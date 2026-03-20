@@ -16,7 +16,6 @@ export function startTimer() {
   stopTimerInterval();
   timerSeconds.set(0);
   timerStopped.set(false);
-  timerIcon.set('');
   timerVisible.set(true);
   interval = setInterval(() => {
     let stopped = false;

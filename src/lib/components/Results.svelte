@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { speak, sounds, cancelSpeech } from '$lib/speech/tts';
+  import { speak, cancelSpeech } from '$lib/speech/tts';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
+  import { scoring, getTimeTier, getScoreTier, type ScoringMode } from '$lib/data/scoring';
   import Confetti from './Confetti.svelte';
   import { onMount, onDestroy } from 'svelte';
 
@@ -10,38 +11,21 @@
     total: number;
     categoryId: string;
     time?: number;
-    timeThresholds?: [number, number];
-    timeResultText?: string;
+    mode?: ScoringMode;
   }
 
-  let {
-    correct, total, categoryId, time,
-    timeThresholds = [120, 240],
-    timeResultText = `Všech ${total} párů`,
-  }: Props = $props();
+  let { correct, total, categoryId, time, mode = 'score' }: Props = $props();
 
   onDestroy(cancelSpeech);
 
-  const scoreTiers = [
-    { min: 0.9, emoji: '🥇', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Jsi šampion!' },
-    { min: 0.6, emoji: '🥈', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
-    { min: 0,   emoji: '🥉', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
-  ] as const;
+  const config = $derived(scoring[mode]);
 
-  const timeTiers = $derived([
-    { max: timeThresholds[0], emoji: '🥇', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Blesková rychlost!' },
-    { max: timeThresholds[1], emoji: '🥈', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
-    { max: Infinity,          emoji: '🥉', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
-  ] as const);
-
-  const isTimeBased = $derived(time !== undefined);
-  const pct = $derived(correct / total);
-
-  const tier = $derived(
-    isTimeBased
-      ? timeTiers.find(t => time! < t.max)!
-      : scoreTiers.find(t => pct >= t.min)!
-  );
+  const tier = $derived(() => {
+    if (config.type === 'time' && time !== undefined) {
+      return getTimeTier(config, time);
+    }
+    return getScoreTier(config as any, correct / total);
+  });
 
   const timeDisplay = $derived(() => {
     if (time === undefined) return '';
@@ -50,28 +34,31 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   });
 
-  const text = $derived(
-    isTimeBased
-      ? `${timeResultText} za ${timeDisplay()}. ${tier.suffix}`
-      : `Správně ${correct} z ${total}. ${tier.suffix}`
-  );
+  const text = $derived(() => {
+    const t = tier();
+    if (config.type === 'time' && time !== undefined) {
+      return `${config.resultText(correct, total)} za ${timeDisplay()}. ${t.suffix}`;
+    }
+    return `Správně ${correct} z ${total}. ${t.suffix}`;
+  });
 
-  const showConfetti = $derived(
-    isTimeBased ? time! < timeThresholds[0] : pct >= 0.9
-  );
+  const showConfetti = $derived(() => {
+    const t = tier();
+    return t.emoji === '🥇';
+  });
 
-  onMount(() => speak(tier.sound));
+  onMount(() => speak(tier().sound));
 </script>
 
-{#if showConfetti}
+{#if showConfetti()}
   <Confetti />
 {/if}
 
 <div class="results">
-  <div class="results-emoji">{tier.emoji}</div>
-  <h2>{tier.title}</h2>
-  <div class="stars-display">{tier.stars}</div>
-  <p>{text}</p>
+  <div class="results-emoji">{tier().emoji}</div>
+  <h2>{tier().title}</h2>
+  <div class="stars-display">{tier().stars}</div>
+  <p>{text()}</p>
   <div class="btn-row">
     <button class="btn-primary" onclick={() => goto(appUrl(categoryId))}>🏠 Menu</button>
   </div>

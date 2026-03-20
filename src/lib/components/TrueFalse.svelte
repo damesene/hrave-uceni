@@ -5,7 +5,8 @@
   import { goto } from '$app/navigation';
   import { appUrl, primaryLanguage } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
-  import { startTimer, stopTimer, hideTimer, setTimerIcon, timerSeconds } from '$lib/stores/timer';
+  import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
+  import ScoreIcon from './ScoreIcon.svelte';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
@@ -37,16 +38,6 @@
   onMount(startTimer);
   onDestroy(() => { cancelSpeech(); hideTimer(); });
 
-  // Time-based rating icon
-  function ratingIcon(secs: number): string {
-    if (secs < 50) return '🥇';
-    if (secs < 90) return '🥈';
-    return '🥉';
-  }
-
-  $effect(() => {
-    setTimerIcon(ratingIcon($timerSeconds));
-  });
 
   function buildQueue(wordList: Word[]): Card[] {
     const picked = shuffle(wordList).slice(0, 10);
@@ -160,6 +151,8 @@
     }
   }
 </script>
+
+<ScoreIcon mode="truefalse" />
 
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>
