@@ -93,7 +93,7 @@
 
       if (matched === total) {
         await delay(400);
-        goto(appUrl(categoryId, `vysledky?correct=${total}&total=${total}`));
+        goto(appUrl(categoryId, `results?correct=${total}&total=${total}`));
       }
     } else {
       await delay(1000);

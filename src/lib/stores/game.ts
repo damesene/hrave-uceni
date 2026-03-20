@@ -1,8 +1,8 @@
 import { writable } from 'svelte/store';
 import type { Category, Word } from '$lib/data/words';
 
-/** Base URL path for the anglictina app. */
-export const APP_BASE = '/anglictina';
+/** Base URL path for the english app. */
+export const APP_BASE = '/english';
 
 /** Loaded categories — populated once in root layout. */
 export const categories = writable<Category[]>([]);
@@ -37,7 +37,7 @@ export function findCategory(id: string, cats: Category[]): Category | undefined
   return cats.find(c => c.id === id);
 }
 
-/** Build a URL path within the anglictina app. */
+/** Build a URL path within the english app. */
 export function appUrl(...segments: string[]): string {
   return APP_BASE + (segments.length ? '/' + segments.join('/') : '');
 }

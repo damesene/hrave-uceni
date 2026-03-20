@@ -13,7 +13,7 @@
 </script>
 
 <div class="mode-select">
-  <button class="mode-btn learn" onclick={() => goto(`${catBase}/uceni`)}>
+  <button class="mode-btn learn" onclick={() => goto(`${catBase}/learn`)}>
     📖 Učení
     <small>Poslechni si slovíčka — česky i anglicky</small>
   </button>
@@ -21,7 +21,7 @@
     🃏 Pexeso
     <small>Najdi česko-anglické dvojice</small>
   </button>
-  <button class="mode-btn quiz" onclick={() => goto(`${catBase}/kviz`)}>
+  <button class="mode-btn quiz" onclick={() => goto(`${catBase}/quiz`)}>
     🎯 Kvíz
     <small>Vyber správné anglické slovo</small>
   </button>

@@ -60,7 +60,7 @@
   });
 
   function goToResults(c: number, t: number) {
-    goto(appUrl(categoryId, `vysledky?correct=${c}&total=${t}`));
+    goto(appUrl(categoryId, `results?correct=${c}&total=${t}`));
   }
 
   function advanceToNext() {
