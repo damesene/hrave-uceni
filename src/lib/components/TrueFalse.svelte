@@ -27,6 +27,7 @@
   let correct  = $state(0);
   let wrong    = $state(0);
   let answered = $state(false);
+  let locked   = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
 
   const current  = $derived<Card | null>(idx < queue.length ? queue[idx] : null);
@@ -86,14 +87,14 @@
     const gen = ++speakGen;
     speaking = true;
     await speakWord(card.word, primaryLang);
+    if (gen !== speakGen) return;
     await delay(200);
+    if (gen !== speakGen) return;
     // Speak the shown translation in target language
     const tLang = primaryLang === 'cs' ? 'en' as const : 'cs' as const;
-    // For wrong pairings, use synth fallback (no audio file for wrong combo)
     if (card.isCorrect) {
       await speakWord(card.word, tLang);
     } else {
-      // Find the word whose translation is shown
       const decoyWord = words.find(w =>
         tLang === 'en' ? w.en === card.shownText : w.cz === card.shownText
       );
@@ -115,9 +116,12 @@
   }
 
   async function answer(userSaidTrue: boolean) {
-    if (answered || !current) return;
+    if (locked || !current) return;
     answered = true;
+    locked = true;
+    speakGen++;
     speaking = false;
+    cancelSpeech();
 
     const isRight = userSaidTrue === current.isCorrect;
 
@@ -145,6 +149,7 @@
     const nextIdx = idx + 1;
     idx = nextIdx;
     answered = false;
+    locked = false;
     lastResult = null;
 
     if (nextIdx >= queue.length) {
@@ -165,7 +170,7 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} class:speaking onclick={() => speakCard(current)}>
+  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} class:speaking onclick={() => !locked && speakCard(current)}>
     <div class="card-question">{questionWord(current)}</div>
     <div class="card-answer">{current.shownText}</div>
     <div class="card-hint">
