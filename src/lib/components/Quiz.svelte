@@ -1,0 +1,186 @@
+<script lang="ts">
+  import type { Word } from '$lib/data/words';
+  import { speakCz, speakEn, cancelSpeech } from '$lib/speech/tts';
+  import { shuffle, delay } from '$lib/utils';
+  import { goto } from '$app/navigation';
+  import { appUrl } from '$lib/stores/game';
+  import { onMount, onDestroy } from 'svelte';
+  import BackButton from './BackButton.svelte';
+  import SoundButton from './SoundButton.svelte';
+  import ScoreBar from './ScoreBar.svelte';
+  import ProgressBar from './ProgressBar.svelte';
+
+  interface Props {
+    words: Word[];
+    categoryId: string;
+  }
+
+  let { words, categoryId }: Props = $props();
+
+  let queue   = $state<Word[]>([]);
+  let idx     = $state(0);
+  let correct = $state(0);
+  let wrong   = $state(0);
+  let options = $state<Word[]>([]);
+
+  let answered   = $state(false);
+  let selectedEn = $state('');
+  let feedback   = $state<{ type: 'good' | 'bad'; text: string } | null>(null);
+
+  const current  = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
+  const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
+
+  onDestroy(cancelSpeech);
+
+  /** Prepare data for a question at given index. Does NOT trigger speech. */
+  function prepareQuestion(index: number, q: Word[]) {
+    if (!q.length || index >= q.length) return;
+    const w = q[index];
+    const others = words.filter(x => x.en !== w.en);
+    options = shuffle([w, ...shuffle(others).slice(0, 3)]);
+    answered = false;
+    selectedEn = '';
+    feedback = null;
+  }
+
+  /** Initialize game data when words change. */
+  $effect(() => {
+    const q = shuffle(words);
+    queue = q;
+    idx = 0;
+    correct = 0;
+    wrong = 0;
+    prepareQuestion(0, q);
+  });
+
+  /** Speak the first question after component is mounted and rendered. */
+  onMount(() => {
+    if (queue.length > 0) {
+      speakCz(queue[0].cz);
+    }
+  });
+
+  function goToResults(c: number, t: number) {
+    goto(appUrl(categoryId, `vysledky?correct=${c}&total=${t}`));
+  }
+
+  function advanceToNext() {
+    const nextIdx = idx + 1;
+    idx = nextIdx;
+    if (nextIdx >= queue.length) {
+      goToResults(correct, queue.length);
+    } else {
+      prepareQuestion(nextIdx, queue);
+      speakCz(queue[nextIdx].cz);
+    }
+  }
+
+  async function submitAnswer(chosenEn: string) {
+    if (answered || !current) return;
+    answered = true;
+    selectedEn = chosenEn;
+
+    if (chosenEn === current.en) {
+      correct++;
+      feedback = { type: 'good', text: '🎉 Správně!' };
+      await delay(300);
+      await speakCz('Správně!');
+    } else {
+      wrong++;
+      feedback = { type: 'bad', text: `😕 Správně je: ${current.en.toUpperCase()}` };
+      await delay(300);
+      await speakCz('Správně je');
+    }
+
+    await delay(200);
+    await speakEn(current.en);
+    await delay(800);
+    advanceToNext();
+  }
+
+  function previewPronunciation(en: string) {
+    if (!answered) speakEn(en);
+  }
+</script>
+
+<BackButton onclick={() => goto(appUrl(categoryId))} />
+
+<ScoreBar>
+  <div class="score-item"><span class="emoji">✅</span> {correct}</div>
+  <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
+  <div class="score-item"><span class="emoji">📝</span> {idx + 1}/{queue.length}</div>
+</ScoreBar>
+
+<ProgressBar value={progress} />
+
+{#if current}
+  <div class="question-card">
+    <div class="question-emoji">{current.emoji}</div>
+    <div class="question-text">Jak se řekne anglicky „{current.cz}"?</div>
+    <SoundButton onclick={() => current && speakCz(current.cz)} />
+  </div>
+
+  <div class="options-grid">
+    {#each options as o (o.en)}
+      <button
+        class="option-btn"
+        class:correct={answered && o.en === current.en}
+        class:wrong={answered && o.en === selectedEn && o.en !== current.en}
+        class:disabled={answered}
+        onmouseenter={() => previewPronunciation(o.en)}
+        onclick={() => submitAnswer(o.en)}
+      >
+        <span class="mini-sound">🔊</span> {o.en.toUpperCase()}
+      </button>
+    {/each}
+  </div>
+
+  <div class="hover-hint">👆 Najeď myší na odpověď — uslyšíš jak zní</div>
+
+  {#if feedback}
+    <div class="feedback" class:good={feedback.type === 'good'} class:bad={feedback.type === 'bad'}>
+      {feedback.text}
+    </div>
+  {/if}
+{/if}
+
+<style>
+  .question-card {
+    background: var(--card); border-radius: var(--radius); padding: 30px;
+    box-shadow: var(--shadow); text-align: center; width: 100%; margin-bottom: 20px;
+    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .question-emoji { font-size: 5rem; margin-bottom: 10px; animation: bounce 2s ease-in-out infinite; }
+  .question-text  { font-family: 'Baloo 2', sans-serif; font-size: 1.4rem; color: var(--text); margin-bottom: 6px; }
+
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-bottom: 16px; }
+
+  .option-btn {
+    padding: 18px 12px; border: 3px solid var(--border); border-radius: 16px;
+    background: var(--card); font-family: 'Baloo 2', sans-serif; font-size: 1.25rem;
+    font-weight: 600; color: var(--text); cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.04); display: flex; align-items: center;
+    justify-content: center; gap: 8px;
+  }
+  .option-btn:hover    { border-color: var(--blue); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
+  .option-btn .mini-sound { font-size: 1rem; opacity: 0.45; }
+  .option-btn.correct  { border-color: var(--green); background: #ECFDF5; animation: popCorrect 0.4s ease; }
+  .option-btn.wrong    { border-color: var(--primary); background: #FFF1F1; animation: shake 0.4s ease; }
+  .option-btn.disabled { pointer-events: none; opacity: 0.6; }
+
+  .hover-hint { font-family: 'Nunito', sans-serif; font-size: 0.85rem; color: var(--text-light); text-align: center; margin-bottom: 8px; opacity: 0.8; }
+
+  .feedback {
+    font-family: 'Baloo 2', sans-serif; font-size: 1.5rem; font-weight: 700;
+    min-height: 44px; display: flex; align-items: center; justify-content: center;
+    gap: 8px; margin-bottom: 10px; animation: fadeIn 0.3s;
+  }
+  .feedback.good { color: var(--green); }
+  .feedback.bad  { color: var(--primary); }
+
+  @media (max-width: 500px) {
+    .question-emoji { font-size: 3.5rem; }
+    .options-grid   { gap: 8px; }
+    .option-btn     { font-size: 1.05rem; padding: 14px 8px; }
+  }
+</style>

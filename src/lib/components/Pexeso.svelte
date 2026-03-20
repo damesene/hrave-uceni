@@ -1,0 +1,194 @@
+<script lang="ts">
+  import type { Word } from '$lib/data/words';
+  import { speakCz, speakEn, cancelSpeech } from '$lib/speech/tts';
+  import { shuffle, delay } from '$lib/utils';
+  import { goto } from '$app/navigation';
+  import { appUrl } from '$lib/stores/game';
+  import { onDestroy } from 'svelte';
+  import BackButton from './BackButton.svelte';
+  import ScoreBar from './ScoreBar.svelte';
+
+  interface Props {
+    words: Word[];
+    categoryId: string;
+    pairs?: number;
+  }
+
+  let { words, categoryId, pairs = 6 }: Props = $props();
+
+  interface PexCard {
+    id: number;
+    type: 'cz' | 'en';
+    word: string;
+    en: string;
+    emoji: string;
+    flipped: boolean;
+    matched: boolean;
+    wrong: boolean;
+    matchedEmoji: string | null;
+  }
+
+  let cards   = $state<PexCard[]>([]);
+  let flipped = $state<number[]>([]);
+  let matched = $state(0);
+  let total   = $state(0);
+  let locked  = $state(false);
+
+  onDestroy(cancelSpeech);
+
+  function initGame() {
+    const pick = shuffle(words).slice(0, pairs);
+    total = pick.length;
+    matched = 0;
+    flipped = [];
+    locked = false;
+
+    let id = 0;
+    const raw: PexCard[] = [];
+    for (const w of pick) {
+      const shared = { en: w.en, emoji: w.emoji, flipped: false, matched: false, wrong: false, matchedEmoji: null };
+      raw.push({ ...shared, id: id++, type: 'cz', word: w.cz });
+      raw.push({ ...shared, id: id++, type: 'en', word: w.en });
+    }
+    cards = shuffle(raw);
+  }
+
+  $effect(() => { words; initGame(); });
+
+  function speakCard(c: PexCard) {
+    return c.type === 'en' ? speakEn(c.word) : speakCz(c.word);
+  }
+
+  function findCard(id: number): PexCard {
+    return cards.find(c => c.id === id)!;
+  }
+
+  async function handleClick(card: PexCard) {
+    if (card.flipped || card.matched) {
+      speakCard(card);
+      return;
+    }
+
+    if (locked) return;
+
+    card.flipped = true;
+    flipped = [...flipped, card.id];
+    speakCard(card);
+
+    if (flipped.length < 2) return;
+
+    locked = true;
+    const first  = findCard(flipped[0]);
+    const second = findCard(flipped[1]);
+    const isMatch = first.en === second.en && first.type !== second.type;
+
+    if (isMatch) {
+      await delay(600);
+      first.matched = true;
+      second.matched = true;
+      first.matchedEmoji = first.emoji;
+      second.matchedEmoji = first.emoji;
+      matched++;
+      await speakCz('Správně!');
+
+      if (matched === total) {
+        await delay(400);
+        goto(appUrl(categoryId, `vysledky?correct=${total}&total=${total}`));
+      }
+    } else {
+      await delay(1000);
+      first.wrong = true;
+      second.wrong = true;
+      await delay(400);
+      first.flipped = false;
+      first.wrong = false;
+      second.flipped = false;
+      second.wrong = false;
+    }
+
+    flipped = [];
+    locked = false;
+  }
+</script>
+
+<BackButton onclick={() => goto(appUrl(categoryId))} />
+
+<ScoreBar>
+  <div class="score-item"><span class="emoji">🃏</span> Nalezeno: {matched}/{total}</div>
+</ScoreBar>
+
+<div class="pexeso-grid">
+  {#each cards as card (card.id)}
+    <button
+      class="pexeso-card"
+      class:flipped={card.flipped}
+      class:matched={card.matched}
+      class:wrong={card.wrong}
+      onclick={() => handleClick(card)}
+    >
+      <div class="pexeso-card-inner">
+        <div class="pexeso-card-front">🃏</div>
+        <div class="pexeso-card-back" class:is-en={card.type === 'en'}>
+          {#if card.matchedEmoji}
+            <div class="pex-emoji">{card.matchedEmoji}</div>
+          {/if}
+          <div class="pex-flag">{card.type === 'en' ? '🇬🇧' : '🇨🇿'}</div>
+          <div class="pex-word">{card.word}</div>
+        </div>
+      </div>
+    </button>
+  {/each}
+</div>
+
+<style>
+  .pexeso-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
+
+  .pexeso-card {
+    aspect-ratio: 3 / 4; perspective: 600px; cursor: pointer;
+    user-select: none; background: none; border: none; padding: 0; font: inherit;
+  }
+
+  .pexeso-card-inner {
+    position: relative; width: 100%; height: 100%;
+    transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1);
+    transform-style: preserve-3d;
+  }
+
+  .pexeso-card.flipped .pexeso-card-inner,
+  .pexeso-card.matched .pexeso-card-inner { transform: rotateY(180deg); }
+
+  .pexeso-card-front, .pexeso-card-back {
+    position: absolute; inset: 0; border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    font-family: 'Baloo 2', sans-serif; padding: 6px;
+  }
+
+  .pexeso-card-front {
+    background: linear-gradient(145deg, var(--blue), var(--purple));
+    color: white; font-size: 2rem;
+    box-shadow: 0 4px 14px rgba(96, 165, 250, 0.3);
+    border: 3px solid rgba(255, 255, 255, 0.2);
+  }
+  .pexeso-card-front::after { content: '?'; font-size: 1.2rem; opacity: 0.6; margin-top: 2px; }
+
+  .pexeso-card-back {
+    background: var(--card); border: 3px solid #E0E0E0;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+    transform: rotateY(180deg); gap: 2px;
+  }
+  .pexeso-card-back .pex-flag { font-size: 0.75rem; opacity: 0.6; }
+  .pexeso-card-back .pex-word { font-size: 1.1rem; font-weight: 700; color: var(--text); text-align: center; line-height: 1.2; word-break: break-word; }
+  .pexeso-card-back.is-en .pex-word { color: var(--primary); text-transform: uppercase; }
+
+  .pexeso-card.matched .pexeso-card-back { border-color: var(--green); background: #ECFDF5; }
+  .pexeso-card.matched .pex-emoji        { font-size: 2rem; animation: popCorrect 0.5s ease; }
+  .pexeso-card.matched .pex-word         { font-size: 0.85rem; opacity: 0.7; }
+  .pexeso-card.wrong .pexeso-card-back   { border-color: var(--primary); background: #FFF1F1; }
+
+  @media (max-width: 500px) {
+    .pexeso-grid { gap: 6px; }
+    .pexeso-card-back .pex-word { font-size: 0.9rem; }
+    .pexeso-card-front { font-size: 1.5rem; }
+  }
+</style>
