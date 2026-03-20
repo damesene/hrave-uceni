@@ -3,7 +3,7 @@
   import { speakWord, speak, sounds, cancelSpeech } from '$lib/speech/tts';
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
-  import { appUrl } from '$lib/stores/game';
+  import { appUrl, primaryLanguage } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
   import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
   import SoundButton from './SoundButton.svelte';
@@ -23,12 +23,20 @@
   let wrong   = $state(0);
   let options = $state<Word[]>([]);
 
-  let answered   = $state(false);
-  let selectedEn = $state('');
-  let feedback   = $state<{ type: 'good' | 'bad'; text: string } | null>(null);
+  let answered  = $state(false);
+  let selected  = $state('');
+  let feedback  = $state<{ type: 'good' | 'bad'; text: string } | null>(null);
 
   const current  = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
+
+  // Primary = question language, target = answer language
+  const primaryLang = $derived($primaryLanguage);
+  const targetLang  = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
+
+  function questionText(w: Word): string { return primaryLang === 'cs' ? w.cz : w.en; }
+  function answerText(w: Word): string   { return targetLang === 'cs' ? w.cz : w.en; }
+  function answerKey(w: Word): string    { return w.en; } // unique key is always en
 
   onMount(startTimer);
   onDestroy(() => { cancelSpeech(); hideTimer(); });
@@ -40,7 +48,7 @@
     const others = words.filter(x => x.en !== w.en);
     options = shuffle([w, ...shuffle(others).slice(0, 3)]);
     answered = false;
-    selectedEn = '';
+    selected = '';
     feedback = null;
   }
 
@@ -57,7 +65,7 @@
   /** Speak the first question after component is mounted and rendered. */
   onMount(() => {
     if (queue.length > 0) {
-      speakWord(queue[0], 'cs');
+      speakWord(queue[0], primaryLang);
     }
   });
 
@@ -73,35 +81,35 @@
       goToResults(correct, queue.length);
     } else {
       prepareQuestion(nextIdx, queue);
-      speakWord(queue[nextIdx], 'cs');
+      speakWord(queue[nextIdx], primaryLang);
     }
   }
 
-  async function submitAnswer(chosenEn: string) {
+  async function submitAnswer(word: Word) {
     if (answered || !current) return;
     answered = true;
-    selectedEn = chosenEn;
+    selected = answerKey(word);
 
-    if (chosenEn === current.en) {
+    if (word.en === current.en) {
       correct++;
       feedback = { type: 'good', text: '🎉 Správně!' };
       await delay(300);
       await speak(sounds.correct);
     } else {
       wrong++;
-      feedback = { type: 'bad', text: `😕 Správně je: ${current.en.toUpperCase()}` };
+      feedback = { type: 'bad', text: `😕 Správně je: ${answerText(current).toUpperCase()}` };
       await delay(300);
       await speak(sounds.correct_answer_is);
     }
 
     await delay(500);
-    await speakWord(current, 'en');
+    await speakWord(current, targetLang);
     await delay(800);
     advanceToNext();
   }
 
   function previewPronunciation(word: Word) {
-    if (!answered) speakWord(word, 'en');
+    if (!answered) speakWord(word, targetLang);
   }
 </script>
 
@@ -115,9 +123,13 @@
 
 {#if current}
   <div class="question-card">
-    <div class="question-emoji">{current.emoji}</div>
-    <div class="question-text">Jak se řekne anglicky „{current.cz}"?</div>
-    <SoundButton onclick={() => current && speakWord(current, 'cs')} />
+    {#if primaryLang === 'cs'}
+      <div class="question-emoji">{current.emoji}</div>
+    {/if}
+    <div class="question-text">
+      {primaryLang === 'cs' ? `Jak se řekne anglicky „${current.cz}"?` : `Jak se řekne česky „${current.en}"?`}
+    </div>
+    <SoundButton onclick={() => current && speakWord(current, primaryLang)} />
   </div>
 
   <div class="options-grid">
@@ -125,12 +137,12 @@
       <button
         class="option-btn"
         class:correct={answered && o.en === current.en}
-        class:wrong={answered && o.en === selectedEn && o.en !== current.en}
+        class:wrong={answered && answerKey(o) === selected && o.en !== current.en}
         class:disabled={answered}
         onmouseenter={() => previewPronunciation(o)}
-        onclick={() => submitAnswer(o.en)}
+        onclick={() => submitAnswer(o)}
       >
-        <span class="mini-sound">🔊</span> {o.en.toUpperCase()}
+        <span class="mini-sound">🔊</span> {answerText(o).toUpperCase()}
       </button>
     {/each}
   </div>

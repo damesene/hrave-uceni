@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Category } from '$lib/data/words';
   import { goto } from '$app/navigation';
-  import { appUrl } from '$lib/stores/game';
+  import { appUrl, primaryLanguage } from '$lib/stores/game';
+  import LanguageToggle from './LanguageToggle.svelte';
 
   interface Props {
     category: Category;
@@ -11,6 +12,8 @@
 
   const catBase = $derived(appUrl(category.id));
 </script>
+
+<LanguageToggle />
 
 <div class="mode-select">
   <button class="mode-btn learn" onclick={() => goto(`${catBase}/learn`)}>
@@ -23,7 +26,7 @@
   </button>
   <button class="mode-btn quiz" onclick={() => goto(`${catBase}/quiz`)}>
     🎯 Kvíz
-    <small>Vyber správné anglické slovo</small>
+    <small>{$primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo'}</small>
   </button>
 </div>
 
@@ -33,7 +36,7 @@
     flex-direction: column;
     gap: 16px;
     align-items: center;
-    margin-top: 30px;
+    margin-top: 16px;
   }
 
   .mode-btn {

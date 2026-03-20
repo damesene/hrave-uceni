@@ -8,6 +8,8 @@
   }
 
   let { categories }: Props = $props();
+
+
 </script>
 
 <div class="cat-grid">
