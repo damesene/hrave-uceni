@@ -1,7 +1,7 @@
 import { sounds } from '$lib/data/sounds';
 import type { Sound } from '$lib/speech/tts';
 
-export type ScoringMode = 'score' | 'pexeso';
+export type ScoringMode = 'score' | 'pexeso' | 'chain';
 
 interface Tier {
   emoji: string;
@@ -44,6 +44,12 @@ export const scoring: Record<ScoringMode, ScoringConfig> = {
     type: 'time',
     thresholds: [120, 240],
     resultText: (_c, total) => `Všech ${total} párů`,
+    tiers: scoreTiers,
+  },
+  chain: {
+    type: 'time',
+    thresholds: [30, 60],
+    resultText: () => `Správné pořadí`,
     tiers: scoreTiers,
   },
 };

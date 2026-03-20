@@ -32,6 +32,10 @@
     ✅❌ Pravda / Lež
     <small>Sedí překlad k obrázku?</small>
   </button>
+  <button class="mode-btn chain" onclick={() => goto(`${catBase}/chain`)}>
+    🔗 Paměťový řetěz
+    <small>Zapamatuj si pořadí a seřaď</small>
+  </button>
 </div>
 
 <style>
@@ -65,6 +69,7 @@
   .mode-btn.pexeso { background: linear-gradient(135deg, var(--secondary), #7EDDD6); }
   .mode-btn.quiz      { background: linear-gradient(135deg, var(--primary), #FF8E8E); }
   .mode-btn.truefalse { background: linear-gradient(135deg, var(--purple), #C4B5FD); }
+  .mode-btn.chain     { background: linear-gradient(135deg, var(--blue), #93C5FD); }
 
   .mode-btn small {
     display: block;
