@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { speak, sounds, cancelSpeech, type Sound } from '$lib/speech/tts';
+  import { speak, sounds, cancelSpeech } from '$lib/speech/tts';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
   import Confetti from './Confetti.svelte';
@@ -9,26 +9,55 @@
     correct: number;
     total: number;
     categoryId: string;
+    time?: number;
   }
 
-  let { correct, total, categoryId }: Props = $props();
+  let { correct, total, categoryId, time }: Props = $props();
 
   onDestroy(cancelSpeech);
 
-  const tiers = [
+  const scoreTiers = [
     { min: 0.9, emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Jsi šampion!' },
     { min: 0.6, emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
     { min: 0,   emoji: '💪', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
   ] as const;
 
-  const pct  = $derived(correct / total);
-  const tier = $derived(tiers.find(t => pct >= t.min)!);
-  const text = $derived(`Správně ${correct} z ${total}. ${tier.suffix}`);
+  const timeTiers = [
+    { max: 120, emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Blesková rychlost!' },
+    { max: 240, emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
+    { max: Infinity, emoji: '💪', title: 'Nevzdávej to!', stars: '⭐', sound: sounds.dont_give_up,  suffix: 'Zkus to znovu!' },
+  ] as const;
+
+  const isPexeso = $derived(time !== undefined);
+  const pct = $derived(correct / total);
+
+  const tier = $derived(
+    isPexeso
+      ? timeTiers.find(t => time! < t.max)!
+      : scoreTiers.find(t => pct >= t.min)!
+  );
+
+  const timeDisplay = $derived(() => {
+    if (time === undefined) return '';
+    const m = Math.floor(time / 60);
+    const s = time % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  });
+
+  const text = $derived(
+    isPexeso
+      ? `Všech ${total} párů za ${timeDisplay()}. ${tier.suffix}`
+      : `Správně ${correct} z ${total}. ${tier.suffix}`
+  );
+
+  const showConfetti = $derived(
+    isPexeso ? time! < 120 : pct >= 0.9
+  );
 
   onMount(() => speak(tier.sound));
 </script>
 
-{#if pct >= 0.9}
+{#if showConfetti}
   <Confetti />
 {/if}
 

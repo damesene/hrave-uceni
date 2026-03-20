@@ -5,8 +5,10 @@
   const categoryId = $derived($page.params.categoryId);
   const correct    = $derived(Number($page.url.searchParams.get('correct')) || 0);
   const total      = $derived(Number($page.url.searchParams.get('total'))   || 0);
+  const timeParam  = $derived($page.url.searchParams.get('time'));
+  const time       = $derived(timeParam !== null ? Number(timeParam) : undefined);
 </script>
 
 {#if total > 0}
-  <Results {correct} {total} {categoryId} />
+  <Results {correct} {total} {categoryId} {time} />
 {/if}

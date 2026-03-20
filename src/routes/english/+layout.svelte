@@ -5,6 +5,14 @@
   import { goto } from '$app/navigation';
   import { loadCategories } from '$lib/data/words';
   import { categories, appUrl, findCategory } from '$lib/stores/game';
+  import { timerSeconds, timerIcon, timerVisible } from '$lib/stores/timer';
+
+  const timerDisplay = $derived(() => {
+    const s = $timerSeconds;
+    const m = Math.min(Math.floor(s / 60), 99);
+    const sec = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  });
 
   let { children }: { children: Snippet } = $props();
 
@@ -49,6 +57,12 @@
         {#if category}{category.icon} {category.name}{/if}
       </div>
     </div>
+    {#if $timerVisible}
+      <div class="timer">
+        {#if $timerIcon}<span class="timer-icon">{$timerIcon}</span>{/if}
+        <span class="timer-display">⏱ {timerDisplay()}</span>
+      </div>
+    {/if}
   </header>
 
   <div class="content">
@@ -129,6 +143,22 @@
   .btn-back:hover  { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
   .btn-back:active { transform: scale(0.96); }
 
+  .timer {
+    position: absolute;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-light);
+    white-space: nowrap;
+  }
+
+  .timer-icon { font-size: 1.1rem; }
+  .timer-display { font-variant-numeric: tabular-nums; }
+
   .content {
     width: 100%;
     padding: 20px;
@@ -137,5 +167,6 @@
   @media (max-width: 500px) {
     .header-center h1 { font-size: 1.1rem; }
     .btn-back { padding: 6px 12px; font-size: 0.8rem; left: 10px; }
+    .timer { font-size: 0.75rem; right: 10px; }
   }
 </style>

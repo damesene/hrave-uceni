@@ -56,10 +56,10 @@ Static adapter uses `200.html` fallback for SPA routing (`ssr: false`, `prerende
 
 ### Layout
 
-The `/english` layout has a **sticky header** (fixed height, doesn't scroll):
+The `/english` layout has a **sticky header** (fixed height 56px, doesn't scroll):
 - Back/Home button (absolute-positioned left)
-- Centered app title
-- Category name shown when inside a category (without changing header height)
+- Centered app title + category name (without changing header height)
+- Game timer (absolute-positioned right, visible only during games)
 
 The home page (`/`) has its own layout without the sticky header.
 
@@ -68,7 +68,7 @@ The home page (`/`) has its own layout without the sticky header.
 1. `english/+layout.svelte` loads categories via `loadCategories()` on mount → `categories` store
 2. Route pages read `categoryId` from `$page.params`, look up the category via `findCategory()`
 3. Components receive `words: Word[]` as props (and `categoryId: string` where needed for results navigation)
-4. Quiz/Pexeso results are passed via URL query params (`?correct=N&total=M`) — survives page refresh
+4. Quiz/Pexeso results are passed via URL query params (`?correct=N&total=M&time=S`) — survives page refresh. `time` is only set by Pexeso for time-based scoring.
 
 ### Custom word selection
 
@@ -116,12 +116,28 @@ Requirements: `pip install edge-tts pydub audioop-lts` + ffmpeg on PATH.
 
 The script reads `static/words.json` and `src/lib/data/sounds.json`, generates EN (en-GB-SoniaNeural) and CS (cs-CZ-VlastaNeural) mp3 files, trims leading/trailing silence. Skips files that already exist — delete a file to regenerate it.
 
+### Game timer
+
+`src/lib/stores/timer.ts` — global timer state displayed in the sticky header (top right).
+
+- `startTimer()` — resets and starts the timer (called in `onMount` of each game component)
+- `stopTimer()` — freezes the timer (called when game finishes)
+- `hideTimer()` — hides and resets (called in `onDestroy` of each game component)
+- `setTimerIcon(icon)` — sets an icon next to the timer (used by Pexeso for live rating)
+- Timer display: `MM:SS`, max `99:59`
+- Timer state is in stores (`timerSeconds`, `timerStopped`, `timerIcon`, `timerVisible`), rendered by the layout
+
+**Scoring by game mode:**
+- **Learn**: timer is informational only, no scoring impact
+- **Quiz**: timer is informational only, scoring based on correct/total answers (≥90% / ≥60% / <60%)
+- **Pexeso**: scoring based on completion time (<2min 🏆 / <4min 😊 / ≥4min 💪). Timer icon updates live to show current rating. Time passed to results via `?time=S` query param.
+
 ### State in components
 
 Components use Svelte 5 runes (`$state`, `$derived`, `$effect`). Key patterns:
 
 - **Quiz**: `$effect` on `words` prop initializes the game. Question advancement is imperative (`nextQuestion()` called after answer), not reactive.
-- **Pexeso**: Card state is mutated directly on `$state` objects. `locked` flag prevents clicks during match evaluation.
+- **Pexeso**: Card state is mutated directly on `$state` objects. `locked` flag prevents clicks during match evaluation. Time-based rating icon updates via `$effect` on `$timerSeconds`.
 - **Learn**: Generation counter pattern (`playGeneration`) to abort stale async speech chains when user clicks a different card mid-speech.
 
 ### Words data

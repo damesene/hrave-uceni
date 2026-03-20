@@ -5,6 +5,7 @@
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
+  import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
   import SoundButton from './SoundButton.svelte';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
@@ -29,7 +30,8 @@
   const current  = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
-  onDestroy(cancelSpeech);
+  onMount(startTimer);
+  onDestroy(() => { cancelSpeech(); hideTimer(); });
 
   /** Prepare data for a question at given index. Does NOT trigger speech. */
   function prepareQuestion(index: number, q: Word[]) {
@@ -60,6 +62,7 @@
   });
 
   function goToResults(c: number, t: number) {
+    stopTimer();
     goto(appUrl(categoryId, `results?correct=${c}&total=${t}`));
   }
 

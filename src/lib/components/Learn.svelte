@@ -2,7 +2,8 @@
   import type { Word } from '$lib/data/words';
   import { speakWord, cancelSpeech } from '$lib/speech/tts';
   import { delay } from '$lib/utils';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { startTimer, hideTimer } from '$lib/stores/timer';
 
   interface Props {
     words: Word[];
@@ -11,7 +12,8 @@
   let { words }: Props = $props();
   let speakingIdx = $state<number | null>(null);
 
-  onDestroy(cancelSpeech);
+  onMount(startTimer);
+  onDestroy(() => { cancelSpeech(); hideTimer(); });
 
   let playGeneration = 0;
 

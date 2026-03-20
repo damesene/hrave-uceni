@@ -4,7 +4,8 @@
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
-  import { onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
+  import { startTimer, stopTimer, hideTimer, setTimerIcon, timerSeconds } from '$lib/stores/timer';
   import ScoreBar from './ScoreBar.svelte';
 
   interface Props {
@@ -34,7 +35,19 @@
   let total   = $state(0);
   let locked  = $state(false);
 
-  onDestroy(cancelSpeech);
+  onMount(startTimer);
+  onDestroy(() => { cancelSpeech(); hideTimer(); });
+
+  // Pexeso time-based rating icon
+  function pexesoIcon(secs: number): string {
+    if (secs < 120) return '🏆';
+    if (secs < 240) return '😊';
+    return '💪';
+  }
+
+  $effect(() => {
+    setTimerIcon(pexesoIcon($timerSeconds));
+  });
 
   function initGame() {
     const pick = shuffle(words).slice(0, pairs);
@@ -92,8 +105,11 @@
       await speak(sounds.correct);
 
       if (matched === total) {
+        stopTimer();
+        let secs = 0;
+        timerSeconds.subscribe(v => secs = v)();
         await delay(400);
-        goto(appUrl(categoryId, `results?correct=${total}&total=${total}`));
+        goto(appUrl(categoryId, `results?correct=${total}&total=${total}&time=${secs}`));
       }
     } else {
       await delay(1000);
