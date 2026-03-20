@@ -46,7 +46,7 @@
 
   /** Initialize game data when words change. */
   $effect(() => {
-    const q = shuffle(words);
+    const q = shuffle(words).slice(0, 10);
     queue = q;
     idx = 0;
     correct = 0;
