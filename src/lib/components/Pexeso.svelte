@@ -40,9 +40,9 @@
 
   // Pexeso time-based rating icon
   function pexesoIcon(secs: number): string {
-    if (secs < 120) return '🏆';
-    if (secs < 240) return '😊';
-    return '💪';
+    if (secs < 120) return '🥇';
+    if (secs < 240) return '🥈';
+    return '🥉';
   }
 
   $effect(() => {

@@ -23,15 +23,15 @@
   onDestroy(cancelSpeech);
 
   const scoreTiers = [
-    { min: 0.9, emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Jsi šampion!' },
-    { min: 0.6, emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
-    { min: 0,   emoji: '💪', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
+    { min: 0.9, emoji: '🥇', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Jsi šampion!' },
+    { min: 0.6, emoji: '🥈', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
+    { min: 0,   emoji: '🥉', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
   ] as const;
 
   const timeTiers = $derived([
-    { max: timeThresholds[0], emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Blesková rychlost!' },
-    { max: timeThresholds[1], emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
-    { max: Infinity,          emoji: '💪', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
+    { max: timeThresholds[0], emoji: '🥇', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Blesková rychlost!' },
+    { max: timeThresholds[1], emoji: '🥈', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
+    { max: Infinity,          emoji: '🥉', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
   ] as const);
 
   const isTimeBased = $derived(time !== undefined);
