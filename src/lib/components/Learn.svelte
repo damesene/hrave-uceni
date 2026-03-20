@@ -4,6 +4,7 @@
   import { delay } from '$lib/utils';
   import { onDestroy, onMount } from 'svelte';
   import { startTimer, hideTimer } from '$lib/stores/timer';
+  import { primaryLanguage } from '$lib/stores/game';
 
   interface Props {
     words: Word[];
@@ -11,6 +12,12 @@
 
   let { words }: Props = $props();
   let speakingIdx = $state<number | null>(null);
+
+  const primaryLang = $derived($primaryLanguage);
+  const targetLang = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
+
+  function primaryText(w: Word): string { return primaryLang === 'cs' ? w.cz : w.en; }
+  function targetText(w: Word): string  { return targetLang === 'cs' ? w.cz : w.en; }
 
   onMount(startTimer);
   onDestroy(() => { cancelSpeech(); hideTimer(); });
@@ -20,11 +27,11 @@
   async function playCard(idx: number, w: Word) {
     const gen = ++playGeneration;
     speakingIdx = idx;
-    await speakWord(w, 'cs');
+    await speakWord(w, primaryLang);
     if (gen !== playGeneration) return;
     await delay(500);
     if (gen !== playGeneration) return;
-    await speakWord(w, 'en');
+    await speakWord(w, targetLang);
     if (gen !== playGeneration) return;
     speakingIdx = null;
   }
@@ -40,8 +47,8 @@
       onclick={() => playCard(i, w)}
     >
       <div class="learn-card-emoji">{w.emoji}</div>
-      <div class="learn-card-cz">{w.cz}</div>
-      <div class="learn-card-en">{w.en}</div>
+      <div class="learn-card-primary">{primaryText(w)}</div>
+      <div class="learn-card-secondary">{targetText(w)}</div>
       <div class="learn-card-sound">🔊 klikni</div>
     </button>
   {/each}
@@ -95,14 +102,14 @@
     to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
   }
 
-  .learn-card-emoji { font-size: 2.8rem; line-height: 1.2; }
-  .learn-card-cz    { font-family: 'Baloo 2', sans-serif; font-size: 1rem; font-weight: 600; color: var(--text); margin-top: 4px; }
-  .learn-card-en    { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
-  .learn-card-sound { font-size: 0.85rem; color: var(--text-light); opacity: 0.6; margin-top: 4px; }
+  .learn-card-emoji     { font-size: 2.8rem; line-height: 1.2; }
+  .learn-card-primary   { font-family: 'Baloo 2', sans-serif; font-size: 1rem; font-weight: 600; color: var(--text); margin-top: 4px; }
+  .learn-card-secondary { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+  .learn-card-sound     { font-size: 0.85rem; color: var(--text-light); opacity: 0.6; margin-top: 4px; }
 
   @media (max-width: 500px) {
-    .learn-card-emoji { font-size: 2.2rem; }
-    .learn-card-en    { font-size: 1.1rem; }
+    .learn-card-emoji     { font-size: 2.2rem; }
+    .learn-card-secondary { font-size: 1.1rem; }
     .learn-grid       { gap: 8px; }
   }
 </style>
