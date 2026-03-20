@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Category } from '$lib/data/words';
-  import { getVoiceInfo } from '$lib/speech/tts';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
 
@@ -9,23 +8,7 @@
   }
 
   let { categories }: Props = $props();
-  let voiceInfo = $state(getVoiceInfo());
-
-  $effect(() => {
-    const interval = setInterval(() => {
-      const info = getVoiceInfo();
-      if (info) { voiceInfo = info; clearInterval(interval); }
-    }, 500);
-    return () => clearInterval(interval);
-  });
 </script>
-
-<div class="sound-notice">
-  🔊 <strong>Hra mluví!</strong> Zapni si zvuk — uslyšíš slova anglicky i česky.
-  {#if voiceInfo}
-    <br><span class="voice-info">EN: {voiceInfo.en} · CZ: {voiceInfo.cz}</span>
-  {/if}
-</div>
 
 <div class="cat-title">Vyber si kategorii:</div>
 
@@ -39,23 +22,6 @@
 </div>
 
 <style>
-  .sound-notice {
-    background: linear-gradient(135deg, #EFF6FF, #F0F9FF);
-    border: 2px solid var(--blue);
-    border-radius: 16px;
-    padding: 16px 20px;
-    text-align: center;
-    margin-bottom: 20px;
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.95rem;
-    color: var(--text);
-    box-shadow: 0 4px 12px rgba(96, 165, 250, 0.15);
-    width: 100%;
-  }
-
-  .sound-notice strong { color: var(--blue); }
-  .voice-info { font-size: 0.8rem; opacity: 0.7; }
-
   .cat-title {
     font-family: 'Baloo 2', sans-serif;
     font-size: 1.2rem;
