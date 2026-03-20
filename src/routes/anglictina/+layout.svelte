@@ -12,13 +12,16 @@
     categories.set(await loadCategories());
   });
 
-  const categoryId = $derived($page.params.categoryId);
-  const category = $derived(categoryId ? findCategory(categoryId, $categories) : undefined);
-
-  // Determine back target from the current path segments
   const pathSegments = $derived($page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
-  // ['anglictina'] → home, ['anglictina','unit1'] → categories, ['anglictina','unit1','kviz'] → game menu
   const isRoot = $derived(pathSegments.length <= 1);
+
+  const categoryId = $derived($page.params.categoryId);
+  const isCustom = $derived(pathSegments[1] === 'custom');
+  const category = $derived(
+    isCustom
+      ? { icon: '✨', name: 'Vlastní výběr' }
+      : categoryId ? findCategory(categoryId, $categories) : undefined
+  );
 
   function goBack() {
     if (isRoot) {

@@ -10,9 +10,12 @@
   let { categories }: Props = $props();
 </script>
 
-<div class="cat-title">Vyber si kategorii:</div>
-
 <div class="cat-grid">
+  <button class="cat-card custom" onclick={() => goto(appUrl('custom'))}>
+    <div class="cat-card-icon">✨</div>
+    <div class="cat-card-name">Vlastní výběr</div>
+  </button>
+
   {#each categories as cat (cat.id)}
     <button class="cat-card" onclick={() => goto(appUrl(cat.id))}>
       <div class="cat-card-icon">{cat.icon}</div>
@@ -22,14 +25,6 @@
 </div>
 
 <style>
-  .cat-title {
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.2rem;
-    color: var(--text);
-    text-align: center;
-    margin-bottom: 16px;
-  }
-
   .cat-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -56,6 +51,14 @@
   }
 
   .cat-card:active { transform: scale(0.96); }
+
+  .cat-card.custom {
+    grid-column: 1 / -1;
+    border-color: var(--purple);
+    background: linear-gradient(135deg, #F5F3FF, #EDE9FE);
+  }
+
+  .cat-card.custom:hover { border-color: var(--purple); box-shadow: 0 8px 24px rgba(167, 139, 250, 0.25); }
   .cat-card-icon { font-size: 2.5rem; margin-bottom: 6px; }
   .cat-card-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--text); }
 
