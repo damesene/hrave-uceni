@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Word } from '$lib/data/words';
-  import { speakCz, speakEn, cancelSpeech } from '$lib/speech/tts';
+  import { speakWord, cancelSpeech } from '$lib/speech/tts';
   import { delay } from '$lib/utils';
   import { onDestroy } from 'svelte';
 
@@ -18,11 +18,11 @@
   async function playCard(idx: number, w: Word) {
     const gen = ++playGeneration;
     speakingIdx = idx;
-    await speakCz(w.cz);
+    await speakWord(w, 'cs');
     if (gen !== playGeneration) return;
     await delay(500);
     if (gen !== playGeneration) return;
-    await speakEn(w.en);
+    await speakWord(w, 'en');
     if (gen !== playGeneration) return;
     speakingIdx = null;
   }

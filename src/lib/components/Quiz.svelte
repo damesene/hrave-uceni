@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Word } from '$lib/data/words';
-  import { speakCz, speakEn, cancelSpeech } from '$lib/speech/tts';
+  import { speakWord, speak, sounds, cancelSpeech } from '$lib/speech/tts';
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
@@ -55,7 +55,7 @@
   /** Speak the first question after component is mounted and rendered. */
   onMount(() => {
     if (queue.length > 0) {
-      speakCz(queue[0].cz);
+      speakWord(queue[0], 'cs');
     }
   });
 
@@ -70,7 +70,7 @@
       goToResults(correct, queue.length);
     } else {
       prepareQuestion(nextIdx, queue);
-      speakCz(queue[nextIdx].cz);
+      speakWord(queue[nextIdx], 'cs');
     }
   }
 
@@ -83,22 +83,22 @@
       correct++;
       feedback = { type: 'good', text: '🎉 Správně!' };
       await delay(300);
-      await speakCz('Správně!');
+      await speak(sounds.correct);
     } else {
       wrong++;
       feedback = { type: 'bad', text: `😕 Správně je: ${current.en.toUpperCase()}` };
       await delay(300);
-      await speakCz('Správně je');
+      await speak(sounds.correct_answer_is);
     }
 
-    await delay(200);
-    await speakEn(current.en);
+    await delay(500);
+    await speakWord(current, 'en');
     await delay(800);
     advanceToNext();
   }
 
-  function previewPronunciation(en: string) {
-    if (!answered) speakEn(en);
+  function previewPronunciation(word: Word) {
+    if (!answered) speakWord(word, 'en');
   }
 </script>
 
@@ -114,7 +114,7 @@
   <div class="question-card">
     <div class="question-emoji">{current.emoji}</div>
     <div class="question-text">Jak se řekne anglicky „{current.cz}"?</div>
-    <SoundButton onclick={() => current && speakCz(current.cz)} />
+    <SoundButton onclick={() => current && speakWord(current, 'cs')} />
   </div>
 
   <div class="options-grid">
@@ -124,7 +124,7 @@
         class:correct={answered && o.en === current.en}
         class:wrong={answered && o.en === selectedEn && o.en !== current.en}
         class:disabled={answered}
-        onmouseenter={() => previewPronunciation(o.en)}
+        onmouseenter={() => previewPronunciation(o)}
         onclick={() => submitAnswer(o.en)}
       >
         <span class="mini-sound">🔊</span> {o.en.toUpperCase()}

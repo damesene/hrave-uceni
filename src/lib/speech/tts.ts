@@ -1,8 +1,26 @@
 import { browser } from '$app/environment';
+import type { Word } from '$lib/data/words';
+
+// --- Types ---
+
+export type Language = 'en' | 'cs';
+
+export interface Sound {
+  id: string;
+  language: Language;
+  text: string;
+}
+
+// --- System sounds (from src/lib/data/sounds.json) ---
+
+export { sounds } from '$lib/data/sounds';
+
+// --- Voice setup ---
 
 const synth = browser ? window.speechSynthesis ?? null : null;
 let bestEnVoice: SpeechSynthesisVoice | null = null;
 let bestCzVoice: SpeechSynthesisVoice | null = null;
+let currentAudio: HTMLAudioElement | null = null;
 
 function voiceScore(v: SpeechSynthesisVoice): number {
   const n = v.name.toLowerCase();
@@ -46,15 +64,30 @@ if (synth) {
   loadVoices();
 }
 
-export function speak(text: string, lang: string): Promise<void> {
+// --- Internal playback ---
+
+const langToLocale: Record<Language, string> = { en: 'en-US', cs: 'cs-CZ' };
+
+function playAudioFile(src: string): Promise<boolean> {
+  return new Promise(resolve => {
+    const audio = new Audio(src);
+    currentAudio = audio;
+
+    audio.onended = () => { currentAudio = null; resolve(true); };
+    audio.onerror = () => { currentAudio = null; resolve(false); };
+    audio.play().catch(() => { currentAudio = null; resolve(false); });
+  });
+}
+
+function synthSpeak(text: string, lang: Language): Promise<void> {
   return new Promise(resolve => {
     if (!synth) { resolve(); return; }
     synth.cancel();
 
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
+    u.lang = langToLocale[lang];
 
-    const isEn = lang.startsWith('en');
+    const isEn = lang === 'en';
     u.voice = (isEn ? bestEnVoice : bestCzVoice) ?? null;
     u.rate  = isEn ? 0.85 : 0.95;
     u.pitch = isEn ? 1.05 : 1.0;
@@ -69,9 +102,40 @@ export function speak(text: string, lang: string): Promise<void> {
   });
 }
 
-export function speakEn(text: string) { return speak(text, 'en-US'); }
-export function speakCz(text: string) { return speak(text, 'cs-CZ'); }
+async function playWithFallback(audioSrc: string, text: string, lang: Language): Promise<void> {
+  cancelSpeech();
+  const played = await playAudioFile(audioSrc);
+  if (!played) {
+    await synthSpeak(text, lang);
+  }
+}
+
+// --- Public API ---
+
+/**
+ * Speak a vocabulary word.
+ * Audio path: /audio/words/{en_key}-{lang}.mp3
+ */
+export function speakWord(word: Word, lang: Language): Promise<void> {
+  const key = word.en.toLowerCase().replace(/\s+/g, '-');
+  const text = lang === 'en' ? word.en : word.cz;
+  return playWithFallback(`/audio/words/${key}_${lang}.mp3`, text, lang);
+}
+
+/**
+ * Speak a system sound (UI phrases).
+ * Audio path: /audio/system/{id}.mp3
+ */
+export function speak(sound: Sound): Promise<void> {
+  const key = sound.id.replace(/_/g, '-');
+  return playWithFallback(`/audio/system/${key}_${sound.language}.mp3`, sound.text, sound.language);
+}
 
 export function cancelSpeech() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
   if (synth) synth.cancel();
 }

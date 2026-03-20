@@ -12,7 +12,7 @@ Webová hra pro děti (cca 7 let) na učení anglických slovíček s hlasovou v
 
 - **SvelteKit 2** se Svelte 5 (runes)
 - **TypeScript**
-- **Web Speech API** pro TTS (automatický výběr nejkvalitnějšího hlasu)
+- **Pre-generated TTS audio** (Edge TTS) s Web Speech API fallbackem
 - **Static adapter** — výstup je čisté SPA, nasaditelné kamkoliv
 
 ## Spuštění
@@ -39,7 +39,7 @@ Aplikace je navržena tak, aby pod jedním projektem mohlo být více nezávisl�
 
 | URL | Stránka |
 |---|---|
-| `/` | Redirect na `/anglictina` |
+| `/` | Rozcestník — výběr aplikace |
 | `/anglictina` | Výběr kategorie |
 | `/anglictina/[categoryId]` | Výběr herního režimu |
 | `/anglictina/[categoryId]/uceni` | Učení — kartičky |
@@ -76,7 +76,7 @@ src/
   routes/
     +layout.svelte          # Root layout — globální CSS (sdílený pro budoucí apps)
     +layout.ts              # SPA config (ssr: false)
-    +page.svelte            # Redirect na /anglictina
+    +page.svelte            # Rozcestník — výběr aplikace
     anglictina/
       +layout.svelte        # Angličtina layout — header, načtení kategorií
       +page.svelte          # Výběr kategorie
@@ -102,7 +102,7 @@ src/
     data/
       words.ts              # Typy, fallback data, loadCategories()
     speech/
-      tts.ts                # Web Speech API wrapper
+      tts.ts                # TTS — audio soubory + Web Speech API fallback
     stores/
       game.ts               # Svelte store — kategorie, appUrl() helper
     styles/
@@ -110,18 +110,38 @@ src/
     utils.ts                # shuffle(), delay()
 static/
   words.json                # Editovatelná slovíčka
+  audio/
+    words/                  # TTS audio pro slovíčka ({word}-en.mp3, {word}-cs.mp3)
+    system/                 # TTS audio pro UI fráze ({id}.mp3)
+scripts/
+  generate-audio.py         # Generátor TTS audio souborů
 ```
 
 ## TTS / Výslovnost
 
-Hra používá Web Speech API. Kvalita závisí na prohlížeči:
+Hra používá dvoustupňový TTS systém:
 
-- **Edge** — nejlepší (Microsoft Natural hlasy, např. Antonín pro CZ, William pro EN)
-- **Chrome** — Google hlasy, slušná kvalita
-- **Safari** — Apple hlasy
-- **Firefox/Linux** — obvykle jen eSpeak, robotický
+### 1. Pre-generated audio (primární)
 
-Hra automaticky vybírá nejkvalitnější dostupný hlas. Informace o vybraném hlasu se zobrazí na úvodní obrazovce.
+- Slovíčka: `static/audio/words/{anglické_slovo}-en.mp3` a `{anglické_slovo}-cs.mp3`
+- Systémové zvuky (UI fráze): `static/audio/system/{id}.mp3`
+- Víceslovné výrazy používají podtržítko: `pencil_case-en.mp3`
+
+- **EN hlas:** en-GB-SoniaNeural (britská angličtina, příjemný ženský hlas)
+- **CS hlas:** cs-CZ-VlastaNeural
+
+#### Generování audio souborů
+
+```bash
+pip install edge-tts pydub audioop-lts   # + ffmpeg na PATH
+python scripts/generate-audio.py
+```
+
+Skript přečte `static/words.json`, vygeneruje EN a CS mp3 pro každé slovíčko do `static/audio/words/` a systémové zvuky do `static/audio/system/`. Ořízne ticho na začátku/konci. Existující soubory přeskočí — pro přegenerování smaž konkrétní soubor.
+
+### 2. Web Speech API (fallback)
+
+Použije se když audio soubor neexistuje nebo přehrání selže. Kvalita závisí na prohlížeči — hra automaticky vybírá nejkvalitnější dostupný hlas.
 
 ## Přidání další aplikace
 
@@ -129,4 +149,4 @@ Projekt je připravený na rozšíření o další aplikace (např. `/matematika
 
 1. Vytvoř `src/routes/matematika/+layout.svelte` s vlastním headerem
 2. Přidej stránky pod `src/routes/matematika/`
-3. Uprav root `src/routes/+page.svelte` na rozcestník místo redirectu
+3. Přidej kartu na root `src/routes/+page.svelte` (rozcestník)

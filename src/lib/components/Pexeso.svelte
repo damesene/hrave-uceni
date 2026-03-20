@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Word } from '$lib/data/words';
-  import { speakCz, speakEn, cancelSpeech } from '$lib/speech/tts';
+  import { speakWord, speak, sounds, cancelSpeech } from '$lib/speech/tts';
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
@@ -20,6 +20,7 @@
     type: 'cz' | 'en';
     word: string;
     en: string;
+    cz: string;
     emoji: string;
     flipped: boolean;
     matched: boolean;
@@ -45,7 +46,7 @@
     let id = 0;
     const raw: PexCard[] = [];
     for (const w of pick) {
-      const shared = { en: w.en, emoji: w.emoji, flipped: false, matched: false, wrong: false, matchedEmoji: null };
+      const shared = { en: w.en, cz: w.cz, emoji: w.emoji, flipped: false, matched: false, wrong: false, matchedEmoji: null };
       raw.push({ ...shared, id: id++, type: 'cz', word: w.cz });
       raw.push({ ...shared, id: id++, type: 'en', word: w.en });
     }
@@ -55,7 +56,7 @@
   $effect(() => { words; initGame(); });
 
   function speakCard(c: PexCard) {
-    return c.type === 'en' ? speakEn(c.word) : speakCz(c.word);
+    return speakWord({ en: c.en, cz: c.cz, emoji: c.emoji }, c.type === 'en' ? 'en' : 'cs');
   }
 
   function findCard(id: number): PexCard {
@@ -88,7 +89,7 @@
       first.matchedEmoji = first.emoji;
       second.matchedEmoji = first.emoji;
       matched++;
-      await speakCz('Správně!');
+      await speak(sounds.correct);
 
       if (matched === total) {
         await delay(400);

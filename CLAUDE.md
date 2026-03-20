@@ -13,6 +13,8 @@ npm run dev          # Dev server at localhost:5173
 npm run build        # Static build → build/
 npm run preview      # Preview production build
 npm run check        # Type checking
+
+python scripts/generate-audio.py   # Generate TTS audio for all words
 ```
 
 ## Architecture
@@ -21,7 +23,7 @@ npm run check        # Type checking
 
 The project is designed to host multiple independent apps under one SvelteKit instance:
 
-- `/` — root, currently redirects to `/anglictina`
+- `/` — root landing page with app cards (links to sub-apps)
 - `/anglictina/` — vocabulary game (this app)
 - `/matematika/` — (future, example)
 
@@ -61,11 +63,36 @@ Components clean up speech via `onDestroy(cancelSpeech)` — not in layout, to a
 
 ### Speech (TTS)
 
-`src/lib/speech/tts.ts` wraps the Web Speech API. Key design decisions:
+`src/lib/speech/tts.ts` — two-tier TTS with pre-generated audio files and Web Speech API fallback.
 
+**Pre-generated audio** (primary):
+- Word audio in `static/audio/words/`, named `{english_word}-en.mp3` and `{english_word}-cs.mp3`
+- System sounds in `static/audio/system/`, named `{id}.mp3`
+- Multi-word keys use underscores: `pencil_case-en.mp3`
+- Generated via `scripts/generate-audio.py` using Edge TTS (see below)
+
+**Public API:**
+- `speakWord(word: Word, lang: Language)` — speaks a vocabulary word, looks up `/audio/words/{en_key}-{lang}.mp3`
+- `speak(sound: Sound)` — speaks a system sound, looks up `/audio/system/{id}.mp3`
+- `sounds` — predefined system sound constants (correct, correct_answer_is, great_champion, good_job, dont_give_up)
+- `cancelSpeech()` — stops any playing audio + Web Speech
+- `Language` type: `'en' | 'cs'`
+
+**Web Speech API** (fallback):
+- Used when no audio file exists or playback fails
 - `synth` is `null` on server and in browsers without `speechSynthesis` — all functions are null-safe
 - Voice selection scores voices by quality keywords (Natural > Online > Google > Microsoft > default > eSpeak)
-- `speak()` returns a Promise with a guard against double-resolve (both `onend` and safety timeout can fire)
+
+**Generating audio files:**
+
+```bash
+python scripts/generate-audio.py
+```
+
+Requirements: `pip install edge-tts pydub audioop-lts` + ffmpeg on PATH.
+
+The script reads `static/words.json`, generates EN (en-GB-SoniaNeural) and CS (cs-CZ-VlastaNeural) mp3 for each word, trims leading/trailing silence, and saves to `static/audio/`. Skips files that already exist — delete a file to regenerate it.
+
 - Each speaking component calls `onDestroy(cancelSpeech)` for cleanup — layout does NOT cancel speech
 
 ### State in components

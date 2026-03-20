@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { speakCz, cancelSpeech } from '$lib/speech/tts';
+  import { speak, sounds, cancelSpeech, type Sound } from '$lib/speech/tts';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
   import Confetti from './Confetti.svelte';
@@ -16,16 +16,16 @@
   onDestroy(cancelSpeech);
 
   const tiers = [
-    { min: 0.9, emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', speech: 'Skvělé! Jsi šampion!',             suffix: 'Jsi šampion!' },
-    { min: 0.6, emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   speech: 'Dobrá práce! Ještě trochu trénuj!', suffix: 'Ještě trochu trénuj!' },
-    { min: 0,   emoji: '💪', title: 'Nevzdávej to!', stars: '⭐',     speech: 'Nevzdávej to! Zkus to znovu!',      suffix: 'Zkus to znovu!' },
+    { min: 0.9, emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Jsi šampion!' },
+    { min: 0.6, emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
+    { min: 0,   emoji: '💪', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
   ] as const;
 
   const pct  = $derived(correct / total);
   const tier = $derived(tiers.find(t => pct >= t.min)!);
   const text = $derived(`Správně ${correct} z ${total}. ${tier.suffix}`);
 
-  onMount(() => speakCz(tier.speech));
+  onMount(() => speak(tier.sound));
 </script>
 
 {#if pct >= 0.9}
