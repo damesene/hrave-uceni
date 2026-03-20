@@ -6,7 +6,6 @@
   import { appUrl, primaryLanguage } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
   import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
-  import SoundButton from './SoundButton.svelte';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
@@ -130,7 +129,7 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <div class="question-card">
+  <button class="question-card" onclick={() => current && speakWord(current, primaryLang)}>
     <div class="question-emoji">
       {#if primaryLang === 'cs' || answered}
         <span class="emoji-reveal" class:animate={primaryLang === 'en' && answered}>{current.emoji}</span>
@@ -141,8 +140,7 @@
     <div class="question-text">
       {primaryLang === 'cs' ? `Jak se řekne anglicky „${current.cz}"?` : `Jak se řekne česky „${current.en}"?`}
     </div>
-    <SoundButton onclick={() => current && speakWord(current, primaryLang)} />
-  </div>
+  </button>
 
   <div class="options-grid" onmouseleave={armHover}>
     {#each options as o (o.en)}
@@ -170,10 +168,12 @@
 
 <style>
   .question-card {
-    background: var(--card); border-radius: var(--radius); padding: 30px;
+    background: var(--card); border: 3px solid var(--border); border-radius: var(--radius); padding: 30px;
     box-shadow: var(--shadow); text-align: center; width: 100%; margin-bottom: 20px;
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    cursor: pointer; font-family: inherit; transition: border-color 0.2s;
   }
+  .question-card:hover { border-color: var(--blue); }
   .question-emoji { font-size: 5rem; margin-bottom: 10px; }
   .question-emoji .emoji-hidden { display: inline-block; animation: bounce 2s ease-in-out infinite; }
   .question-emoji .emoji-reveal { display: inline-block; }
