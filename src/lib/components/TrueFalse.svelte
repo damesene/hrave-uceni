@@ -34,6 +34,9 @@
 
   const primaryLang = $derived($primaryLanguage);
 
+  let speaking = $state(false);
+  let speakGen = 0;
+
   onMount(startTimer);
   onDestroy(() => { cancelSpeech(); hideTimer(); });
 
@@ -80,22 +83,25 @@
   });
 
   async function speakCard(card: Card) {
+    const gen = ++speakGen;
+    speaking = true;
     await speakWord(card.word, primaryLang);
     await delay(200);
     // Speak the shown translation in target language
-    const targetLang = primaryLang === 'cs' ? 'en' : 'cs';
+    const tLang = primaryLang === 'cs' ? 'en' as const : 'cs' as const;
     // For wrong pairings, use synth fallback (no audio file for wrong combo)
     if (card.isCorrect) {
-      await speakWord(card.word, targetLang);
+      await speakWord(card.word, tLang);
     } else {
       // Find the word whose translation is shown
       const decoyWord = words.find(w =>
-        targetLang === 'en' ? w.en === card.shownText : w.cz === card.shownText
+        tLang === 'en' ? w.en === card.shownText : w.cz === card.shownText
       );
       if (decoyWord) {
-        await speakWord(decoyWord, targetLang);
+        await speakWord(decoyWord, tLang);
       }
     }
+    if (gen === speakGen) speaking = false;
   }
 
   onMount(() => {
@@ -111,6 +117,7 @@
   async function answer(userSaidTrue: boolean) {
     if (answered || !current) return;
     answered = true;
+    speaking = false;
 
     const isRight = userSaidTrue === current.isCorrect;
 
@@ -158,7 +165,7 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} onclick={() => speakCard(current)}>
+  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} class:speaking onclick={() => speakCard(current)}>
     <div class="card-question">{questionWord(current)}</div>
     <div class="card-answer">{current.shownText}</div>
     <div class="card-hint">
@@ -192,13 +199,23 @@
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
-    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-    transition: border-color 0.3s, background 0.3s;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
     cursor: pointer;
     font-family: inherit;
   }
 
   .card:hover { border-color: var(--blue); }
+
+  .card.speaking {
+    border-color: var(--purple);
+    background: #F5F3FF;
+    animation: speakPulse 0.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes speakPulse {
+    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
+    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
+  }
 
   .card.good { border-color: var(--green); background: #ECFDF5; }
   .card.bad  { border-color: var(--primary); background: #FFF1F1; }

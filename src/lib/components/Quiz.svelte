@@ -29,6 +29,16 @@
   const current  = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
+  let speaking = $state(false);
+  let speakGen = 0;
+
+  async function speakQuestion(word: Word) {
+    const gen = ++speakGen;
+    speaking = true;
+    await speakWord(word, primaryLang);
+    if (gen === speakGen) speaking = false;
+  }
+
   // Primary = question language, target = answer language
   const primaryLang = $derived($primaryLanguage);
   const targetLang  = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
@@ -65,7 +75,7 @@
   /** Speak the first question after component is mounted and rendered. */
   onMount(() => {
     if (queue.length > 0) {
-      speakWord(queue[0], primaryLang);
+      speakQuestion(queue[0]);
     }
   });
 
@@ -81,13 +91,14 @@
       goToResults(correct, queue.length);
     } else {
       prepareQuestion(nextIdx, queue);
-      speakWord(queue[nextIdx], primaryLang);
+      speakQuestion(queue[nextIdx]);
     }
   }
 
   async function submitAnswer(word: Word) {
     if (answered || !current) return;
     answered = true;
+    speaking = false;
     selected = answerKey(word);
 
     if (word.en === current.en) {
@@ -116,7 +127,11 @@
   function disarmHover() { hoverArmed = false; }
 
   function previewPronunciation(word: Word) {
-    if (!answered && hoverArmed) speakWord(word, targetLang);
+    if (!answered && hoverArmed) {
+      speakGen++;
+      speaking = false;
+      speakWord(word, targetLang);
+    }
   }
 </script>
 
@@ -129,7 +144,7 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="question-card" onclick={() => current && speakWord(current, primaryLang)}>
+  <button class="question-card" class:speaking onclick={() => current && speakQuestion(current)}>
     <div class="question-emoji">
       {#if primaryLang === 'cs' || answered}
         <span class="emoji-reveal" class:animate={primaryLang === 'en' && answered}>{current.emoji}</span>
@@ -170,10 +185,20 @@
   .question-card {
     background: var(--card); border: 3px solid var(--border); border-radius: var(--radius); padding: 30px;
     box-shadow: var(--shadow); text-align: center; width: 100%; margin-bottom: 20px;
-    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-    cursor: pointer; font-family: inherit; transition: border-color 0.2s;
+    cursor: pointer; font-family: inherit; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
   }
   .question-card:hover { border-color: var(--blue); }
+
+  .question-card.speaking {
+    border-color: var(--purple);
+    background: #F5F3FF;
+    animation: speakPulse 0.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes speakPulse {
+    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
+    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
+  }
   .question-emoji { font-size: 5rem; margin-bottom: 10px; }
   .question-emoji .emoji-hidden { display: inline-block; animation: bounce 2s ease-in-out infinite; }
   .question-emoji .emoji-reveal { display: inline-block; }
