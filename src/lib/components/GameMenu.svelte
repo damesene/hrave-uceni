@@ -28,6 +28,10 @@
     🎯 Kvíz
     <small>{$primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo'}</small>
   </button>
+  <button class="mode-btn truefalse" onclick={() => goto(`${catBase}/truefalse`)}>
+    ✅❌ Pravda / Lež
+    <small>Sedí překlad k obrázku?</small>
+  </button>
 </div>
 
 <style>
@@ -59,7 +63,8 @@
 
   .mode-btn.learn  { background: linear-gradient(135deg, var(--orange), #FDBA74); }
   .mode-btn.pexeso { background: linear-gradient(135deg, var(--secondary), #7EDDD6); }
-  .mode-btn.quiz   { background: linear-gradient(135deg, var(--primary), #FF8E8E); }
+  .mode-btn.quiz      { background: linear-gradient(135deg, var(--primary), #FF8E8E); }
+  .mode-btn.truefalse { background: linear-gradient(135deg, var(--purple), #C4B5FD); }
 
   .mode-btn small {
     display: block;

@@ -10,9 +10,15 @@
     total: number;
     categoryId: string;
     time?: number;
+    timeThresholds?: [number, number];
+    timeResultText?: string;
   }
 
-  let { correct, total, categoryId, time }: Props = $props();
+  let {
+    correct, total, categoryId, time,
+    timeThresholds = [120, 240],
+    timeResultText = `Všech ${total} párů`,
+  }: Props = $props();
 
   onDestroy(cancelSpeech);
 
@@ -22,17 +28,17 @@
     { min: 0,   emoji: '💪', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
   ] as const;
 
-  const timeTiers = [
-    { max: 120, emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Blesková rychlost!' },
-    { max: 240, emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
-    { max: Infinity, emoji: '💪', title: 'Nevzdávej to!', stars: '⭐', sound: sounds.dont_give_up,  suffix: 'Zkus to znovu!' },
-  ] as const;
+  const timeTiers = $derived([
+    { max: timeThresholds[0], emoji: '🏆', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Blesková rychlost!' },
+    { max: timeThresholds[1], emoji: '😊', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
+    { max: Infinity,          emoji: '💪', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
+  ] as const);
 
-  const isPexeso = $derived(time !== undefined);
+  const isTimeBased = $derived(time !== undefined);
   const pct = $derived(correct / total);
 
   const tier = $derived(
-    isPexeso
+    isTimeBased
       ? timeTiers.find(t => time! < t.max)!
       : scoreTiers.find(t => pct >= t.min)!
   );
@@ -45,13 +51,13 @@
   });
 
   const text = $derived(
-    isPexeso
-      ? `Všech ${total} párů za ${timeDisplay()}. ${tier.suffix}`
+    isTimeBased
+      ? `${timeResultText} za ${timeDisplay()}. ${tier.suffix}`
       : `Správně ${correct} z ${total}. ${tier.suffix}`
   );
 
   const showConfetti = $derived(
-    isPexeso ? time! < 120 : pct >= 0.9
+    isTimeBased ? time! < timeThresholds[0] : pct >= 0.9
   );
 
   onMount(() => speak(tier.sound));
