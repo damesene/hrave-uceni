@@ -13,5 +13,5 @@
 </script>
 
 {#if total > 0}
-  <Results {correct} {total} {categoryId} {time} {timeThresholds} {timeResultText} />
+  <Results {correct} {total} categoryId={categoryId || ''} {time} {timeThresholds} {timeResultText} />
 {/if}
