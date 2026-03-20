@@ -2,17 +2,13 @@
   import type { Word } from '$lib/data/words';
   import { speakCz, speakEn, cancelSpeech } from '$lib/speech/tts';
   import { delay } from '$lib/utils';
-  import { goto } from '$app/navigation';
-  import { appUrl } from '$lib/stores/game';
   import { onDestroy } from 'svelte';
-  import BackButton from './BackButton.svelte';
 
   interface Props {
     words: Word[];
-    categoryId: string;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words }: Props = $props();
   let speakingIdx = $state<number | null>(null);
 
   onDestroy(cancelSpeech);
@@ -32,7 +28,6 @@
   }
 </script>
 
-<BackButton onclick={() => goto(appUrl(categoryId))} />
 <div class="learn-title">📖 Klikni na kartičku — uslyšíš slovíčko</div>
 
 <div class="learn-grid">

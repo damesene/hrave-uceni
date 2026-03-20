@@ -5,7 +5,6 @@
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
-  import BackButton from './BackButton.svelte';
   import SoundButton from './SoundButton.svelte';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
@@ -102,8 +101,6 @@
     if (!answered) speakEn(en);
   }
 </script>
-
-<BackButton onclick={() => goto(appUrl(categoryId))} />
 
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>

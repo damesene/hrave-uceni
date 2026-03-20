@@ -5,7 +5,6 @@
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
   import { onDestroy } from 'svelte';
-  import BackButton from './BackButton.svelte';
   import ScoreBar from './ScoreBar.svelte';
 
   interface Props {
@@ -110,8 +109,6 @@
     locked = false;
   }
 </script>
-
-<BackButton onclick={() => goto(appUrl(categoryId))} />
 
 <ScoreBar>
   <div class="score-item"><span class="emoji">🃏</span> Nalezeno: {matched}/{total}</div>

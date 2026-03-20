@@ -29,9 +29,9 @@
 
   <div class="app-grid">
     <a class="app-card" href="/anglictina">
-      <div class="app-card-icon">🇬🇧</div>
+      <div class="app-card-icon">🌎</div>
       <div class="app-card-name">Angličtina</div>
-      <div class="app-card-desc">Slovíčka pro děti</div>
+      <div class="app-card-desc">Slovíčka</div>
     </a>
   </div>
 </div>

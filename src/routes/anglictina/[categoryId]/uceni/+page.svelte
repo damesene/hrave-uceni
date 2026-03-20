@@ -13,5 +13,5 @@
 </script>
 
 {#if category}
-  <Learn words={category.words} {categoryId} />
+  <Learn words={category.words} />
 {/if}

@@ -2,7 +2,6 @@
   import type { Category } from '$lib/data/words';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
-  import BackButton from './BackButton.svelte';
 
   interface Props {
     category: Category;
@@ -12,10 +11,6 @@
 
   const catBase = $derived(appUrl(category.id));
 </script>
-
-<BackButton onclick={() => goto(appUrl())} label="⬅ Kategorie" />
-
-<div class="current-cat">{category.icon} {category.name}</div>
 
 <div class="mode-select">
   <button class="mode-btn learn" onclick={() => goto(`${catBase}/uceni`)}>
@@ -33,20 +28,6 @@
 </div>
 
 <style>
-  .current-cat {
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.3rem;
-    font-weight: 700;
-    color: var(--text);
-    text-align: center;
-    margin-bottom: 16px;
-    padding: 10px;
-    background: var(--card);
-    border-radius: 14px;
-    box-shadow: var(--shadow);
-    width: 100%;
-  }
-
   .mode-select {
     display: flex;
     flex-direction: column;

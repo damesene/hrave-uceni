@@ -1,14 +1,36 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
+  import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
   import { loadCategories } from '$lib/data/words';
-  import { categories } from '$lib/stores/game';
+  import { categories, appUrl, findCategory } from '$lib/stores/game';
 
   let { children }: { children: Snippet } = $props();
 
   onMount(async () => {
     categories.set(await loadCategories());
   });
+
+  const categoryId = $derived($page.params.categoryId);
+  const category = $derived(categoryId ? findCategory(categoryId, $categories) : undefined);
+
+  // Determine back target from the current path segments
+  const pathSegments = $derived($page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
+  // ['anglictina'] → home, ['anglictina','unit1'] → categories, ['anglictina','unit1','kviz'] → game menu
+  const isRoot = $derived(pathSegments.length <= 1);
+
+  function goBack() {
+    if (isRoot) {
+      goto('/');
+    } else {
+      // Go up one level
+      const parent = '/' + pathSegments.slice(0, -1).join('/');
+      goto(parent);
+    }
+  }
+
+  const backLabel = $derived(isRoot ? '🏠 Domů' : '⬅ Zpět');
 </script>
 
 <svelte:head>
@@ -16,12 +38,19 @@
 </svelte:head>
 
 <div class="app">
-  <div class="header">
-    <h1>🧒 Angličtina <span>hravě</span></h1>
-    <p class="subtitle">Nauč se anglická slovíčka!</p>
-  </div>
+  <header class="sticky-header">
+    <button class="btn-back" onclick={goBack}>{backLabel}</button>
+    <div class="header-center">
+      <h1>🌎 Angličtina <span>hravě</span></h1>
+      <div class="header-category" class:visible={!!category}>
+        {#if category}{category.icon} {category.name}{/if}
+      </div>
+    </div>
+  </header>
 
-  {@render children()}
+  <div class="content">
+    {@render children()}
+  </div>
 </div>
 
 <style>
@@ -30,34 +59,80 @@
     z-index: 1;
     max-width: 700px;
     margin: 0 auto;
-    padding: 20px;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
     align-items: center;
   }
 
-  .header {
-    text-align: center;
-    padding: 20px 0 10px;
+  .sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    width: 100vw;
+    max-width: 100vw;
+    height: 56px;
+    background: rgba(255, 248, 231, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: sticky;
   }
 
-  .header h1 {
+  .header-center {
+    text-align: center;
+  }
+
+  .header-center h1 {
     font-family: 'Baloo 2', sans-serif;
-    font-size: 2rem;
+    font-size: 1.3rem;
     color: var(--text);
     line-height: 1.2;
   }
 
-  .header h1 span { color: var(--primary); }
+  .header-center h1 span { color: var(--primary); }
 
-  .subtitle {
-    font-size: 1rem;
+  .header-category {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
     color: var(--text-light);
-    margin-top: 4px;
+    line-height: 1.2;
+    visibility: hidden;
+  }
+
+  .header-category.visible { visibility: visible; }
+
+  .btn-back {
+    position: absolute;
+    left: 16px;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 50px;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: white;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    background: linear-gradient(135deg, #94A3B8, #64748B);
+    white-space: nowrap;
+  }
+
+  .btn-back:hover  { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
+  .btn-back:active { transform: scale(0.96); }
+
+  .content {
+    width: 100%;
+    padding: 20px;
   }
 
   @media (max-width: 500px) {
-    .header h1 { font-size: 1.5rem; }
+    .header-center h1 { font-size: 1.1rem; }
+    .btn-back { padding: 6px 12px; font-size: 0.8rem; left: 10px; }
   }
 </style>
