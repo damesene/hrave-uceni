@@ -205,17 +205,18 @@
 
   .card-question {
     font-family: 'Baloo 2', sans-serif;
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: var(--text);
-    margin-bottom: 4px;
-  }
-  .card-answer {
-    font-family: 'Baloo 2', sans-serif;
     font-size: 1.8rem;
     font-weight: 700;
     color: var(--primary);
     text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+  .card-answer {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--text);
     letter-spacing: 1px;
     margin-bottom: 8px;
   }
@@ -268,7 +269,8 @@
 
   @media (max-width: 500px) {
     .card-emoji { font-size: 3rem; }
-    .card-question { font-size: 1.3rem; }
+    .card-question { font-size: 1.4rem; }
+    .card-answer { font-size: 1.1rem; }
     .card-answer { font-size: 1.4rem; }
     .tf-btn { padding: 16px; font-size: 1.1rem; }
   }

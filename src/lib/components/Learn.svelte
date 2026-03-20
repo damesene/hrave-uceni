@@ -103,8 +103,8 @@
   }
 
   .learn-card-emoji     { font-size: 2.8rem; line-height: 1.2; }
-  .learn-card-primary   { font-family: 'Baloo 2', sans-serif; font-size: 1rem; font-weight: 600; color: var(--text); margin-top: 4px; }
-  .learn-card-secondary { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+  .learn-card-primary   { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+  .learn-card-secondary { font-family: 'Baloo 2', sans-serif; font-size: 1rem; font-weight: 600; color: var(--text); margin-top: 2px; }
   .learn-card-sound     { font-size: 0.85rem; color: var(--text-light); opacity: 0.6; margin-top: 4px; }
 
   @media (max-width: 500px) {
