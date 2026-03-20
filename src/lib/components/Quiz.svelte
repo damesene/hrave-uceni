@@ -50,6 +50,7 @@
     answered = false;
     selected = '';
     feedback = null;
+    hoverArmed = false;
   }
 
   /** Initialize game data when words change. */
@@ -108,8 +109,15 @@
     advanceToNext();
   }
 
+  // Hover preview is "armed" only after mouse leaves the options grid and re-enters.
+  // This prevents interrupting question speech when page loads with cursor over an option.
+  let hoverArmed = $state(false);
+
+  function armHover() { hoverArmed = true; }
+  function disarmHover() { hoverArmed = false; }
+
   function previewPronunciation(word: Word) {
-    if (!answered) speakWord(word, targetLang);
+    if (!answered && hoverArmed) speakWord(word, targetLang);
   }
 </script>
 
@@ -132,7 +140,7 @@
     <SoundButton onclick={() => current && speakWord(current, primaryLang)} />
   </div>
 
-  <div class="options-grid">
+  <div class="options-grid" onmouseleave={armHover}>
     {#each options as o (o.en)}
       <button
         class="option-btn"
