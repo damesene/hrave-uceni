@@ -39,8 +39,8 @@
 
   // Time-based rating icon
   function ratingIcon(secs: number): string {
-    if (secs < 20) return '🏆';
-    if (secs < 40) return '😊';
+    if (secs < 50) return '🏆';
+    if (secs < 90) return '😊';
     return '💪';
   }
 

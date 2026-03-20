@@ -8,7 +8,7 @@
   const timeParam  = $derived($page.url.searchParams.get('time'));
   const time       = $derived(timeParam !== null ? Number(timeParam) : undefined);
   const mode       = $derived($page.url.searchParams.get('mode'));
-  const timeThresholds = $derived<[number, number]>(mode === 'truefalse' ? [20, 40] : [120, 240]);
+  const timeThresholds = $derived<[number, number]>(mode === 'truefalse' ? [50, 90] : [120, 240]);
   const timeResultText = $derived(mode === 'truefalse' ? `${correct} z ${total} správně` : `Všech ${total} párů`);
 </script>
 
