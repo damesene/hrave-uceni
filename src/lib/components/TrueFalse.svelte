@@ -5,8 +5,7 @@
   import { goto } from '$app/navigation';
   import { appUrl, primaryLanguage } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
-  import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
-  import ScoreIcon from './ScoreIcon.svelte';
+  import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
@@ -143,16 +142,12 @@
 
     if (nextIdx >= queue.length) {
       stopTimer();
-      let secs = 0;
-      timerSeconds.subscribe(v => secs = v)();
-      goto(appUrl(categoryId, `results?correct=${correct}&total=${queue.length}&time=${secs}&mode=truefalse`));
+      goto(appUrl(categoryId, `results?correct=${correct}&total=${queue.length}`));
     } else {
       speakCard(queue[nextIdx]);
     }
   }
 </script>
-
-<ScoreIcon mode="truefalse" />
 
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>
