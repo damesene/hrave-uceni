@@ -131,9 +131,13 @@
 
 {#if current}
   <div class="question-card">
-    {#if primaryLang === 'cs'}
-      <div class="question-emoji">{current.emoji}</div>
-    {/if}
+    <div class="question-emoji">
+      {#if primaryLang === 'cs' || answered}
+        <span class="emoji-reveal" class:animate={primaryLang === 'en' && answered}>{current.emoji}</span>
+      {:else}
+        <span class="emoji-hidden">❓</span>
+      {/if}
+    </div>
     <div class="question-text">
       {primaryLang === 'cs' ? `Jak se řekne anglicky „${current.cz}"?` : `Jak se řekne česky „${current.en}"?`}
     </div>
@@ -170,7 +174,16 @@
     box-shadow: var(--shadow); text-align: center; width: 100%; margin-bottom: 20px;
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .question-emoji { font-size: 5rem; margin-bottom: 10px; animation: bounce 2s ease-in-out infinite; }
+  .question-emoji { font-size: 5rem; margin-bottom: 10px; }
+  .question-emoji .emoji-hidden { display: inline-block; animation: bounce 2s ease-in-out infinite; }
+  .question-emoji .emoji-reveal { display: inline-block; }
+  .question-emoji .emoji-reveal.animate { animation: emojiFlip 0.5s ease; }
+
+  @keyframes emojiFlip {
+    0%   { transform: scale(0) rotateY(180deg); opacity: 0; }
+    60%  { transform: scale(1.2) rotateY(0deg); opacity: 1; }
+    100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+  }
   .question-text  { font-family: 'Baloo 2', sans-serif; font-size: 1.4rem; color: var(--text); margin-bottom: 6px; }
 
   .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-bottom: 16px; }
