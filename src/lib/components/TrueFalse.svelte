@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Word } from '$lib/data/words';
-  import { speakWord, speak, sounds, cancelSpeech } from '$lib/speech/tts';
+  import { speakWord, speak, cancelSpeech } from '$lib/speech/tts';
+  import { sounds } from '$lib/data/sounds';
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
   import { appUrl, primaryLanguage } from '$lib/stores/game';

@@ -3,7 +3,7 @@ import type { Sound } from '$lib/speech/tts';
 
 export type ScoringMode = 'score' | 'pexeso' | 'chain';
 
-interface Tier {
+export interface Tier {
   emoji: string;
   title: string;
   stars: string;

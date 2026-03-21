@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import TrueFalse from '$lib/components/TrueFalse.svelte';
 
-  const categoryId = $derived($page.params.categoryId);
+  const categoryId = $derived($page.params.categoryId ?? '');
   const category = $derived(findCategory(categoryId, $categories));
 
   $effect(() => {

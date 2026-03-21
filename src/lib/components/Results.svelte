@@ -20,45 +20,40 @@
 
   const config = $derived(scoring[mode]);
 
-  const tier = $derived(() => {
-    if (config.type === 'time' && time !== undefined) {
-      return getTimeTier(config, time);
-    }
-    return getScoreTier(config as any, correct / total);
-  });
+  const tier = $derived(
+    config.type === 'time' && time !== undefined
+      ? getTimeTier(config, time)
+      : config.type === 'score'
+        ? getScoreTier(config, correct / total)
+        : getScoreTier(scoring.score as any, correct / total)
+  );
 
-  const timeDisplay = $derived(() => {
-    if (time === undefined) return '';
-    const m = Math.floor(time / 60);
-    const s = time % 60;
-    return `${m}:${String(s).padStart(2, '0')}`;
-  });
+  const timeDisplay = $derived(
+    time !== undefined
+      ? `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`
+      : ''
+  );
 
-  const text = $derived(() => {
-    const t = tier();
-    if (config.type === 'time' && time !== undefined) {
-      return `${config.resultText(correct, total)} za ${timeDisplay()}. ${t.suffix}`;
-    }
-    return `Správně ${correct} z ${total}. ${t.suffix}`;
-  });
+  const text = $derived(
+    config.type === 'time' && time !== undefined
+      ? `${config.resultText(correct, total)} za ${timeDisplay}. ${tier.suffix}`
+      : `Správně ${correct} z ${total}. ${tier.suffix}`
+  );
 
-  const showConfetti = $derived(() => {
-    const t = tier();
-    return t.emoji === '🥇';
-  });
+  const showConfetti = $derived(tier.emoji === '🥇');
 
-  onMount(() => speak(tier().sound));
+  onMount(() => speak(tier.sound));
 </script>
 
-{#if showConfetti()}
+{#if showConfetti}
   <Confetti />
 {/if}
 
 <div class="results">
-  <div class="results-emoji">{tier().emoji}</div>
-  <h2>{tier().title}</h2>
-  <div class="stars-display">{tier().stars}</div>
-  <p>{text()}</p>
+  <div class="results-emoji">{tier.emoji}</div>
+  <h2>{tier.title}</h2>
+  <div class="stars-display">{tier.stars}</div>
+  <p>{text}</p>
   <div class="btn-row">
     <button class="btn-primary" onclick={() => goto(appUrl(categoryId))}>🏠 Menu</button>
   </div>

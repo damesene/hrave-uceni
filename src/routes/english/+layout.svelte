@@ -96,7 +96,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    position: sticky;
   }
 
   .header-center {

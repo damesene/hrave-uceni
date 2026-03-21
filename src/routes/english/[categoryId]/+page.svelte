@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import GameMenu from '$lib/components/GameMenu.svelte';
 
-  const category = $derived(findCategory($page.params.categoryId, $categories));
+  const category = $derived(findCategory($page.params.categoryId ?? '', $categories));
 
   $effect(() => {
     if ($categories.length > 0 && !category) goto(appUrl());

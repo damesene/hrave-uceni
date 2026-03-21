@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import MemoryChain from '$lib/components/MemoryChain.svelte';
 
-  const categoryId = $derived($page.params.categoryId);
+  const categoryId = $derived($page.params.categoryId ?? '');
   const category = $derived(findCategory(categoryId, $categories));
 
   $effect(() => {

@@ -11,9 +11,6 @@ export interface Sound {
   text: string;
 }
 
-// --- System sounds (from src/lib/data/sounds.json) ---
-
-export { sounds } from '$lib/data/sounds';
 
 // --- Voice setup ---
 

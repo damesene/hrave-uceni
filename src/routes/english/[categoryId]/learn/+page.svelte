@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import Learn from '$lib/components/Learn.svelte';
 
-  const categoryId = $derived($page.params.categoryId);
+  const categoryId = $derived($page.params.categoryId ?? '');
   const category = $derived(findCategory(categoryId, $categories));
 
   $effect(() => {
