@@ -144,7 +144,7 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="question-card" class:speaking onclick={() => current && speakQuestion(current)}>
+  <button class="question-card" class:speaking onclick={() => current && !speaking && speakQuestion(current)}>
     <div class="question-emoji">
       {#if primaryLang === 'cs' || answered}
         <span class="emoji-reveal" class:animate={primaryLang === 'en' && answered}>{current.emoji}</span>

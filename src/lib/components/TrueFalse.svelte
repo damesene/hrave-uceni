@@ -170,7 +170,7 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} class:speaking onclick={() => !locked && speakCard(current)}>
+  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} class:speaking onclick={() => !locked && !speaking && speakCard(current)}>
     <div class="card-question">{questionWord(current)}</div>
     <div class="card-answer">{current.shownText}</div>
     <div class="card-hint">

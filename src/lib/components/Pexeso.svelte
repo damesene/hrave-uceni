@@ -59,8 +59,12 @@
 
   $effect(() => { words; initGame(); });
 
-  function speakCard(c: PexCard) {
-    return speakWord({ en: c.en, cz: c.cz, emoji: c.emoji }, c.type === 'en' ? 'en' : 'cs');
+  let speakingCardId = $state<number | null>(null);
+
+  async function speakCard(c: PexCard) {
+    speakingCardId = c.id;
+    await speakWord({ en: c.en, cz: c.cz, emoji: c.emoji }, c.type === 'en' ? 'en' : 'cs');
+    if (speakingCardId === c.id) speakingCardId = null;
   }
 
   function findCard(id: number): PexCard {
@@ -69,7 +73,7 @@
 
   async function handleClick(card: PexCard) {
     if (card.flipped || card.matched) {
-      speakCard(card);
+      if (speakingCardId !== card.id) speakCard(card);
       return;
     }
 
@@ -131,6 +135,7 @@
       class:flipped={card.flipped}
       class:matched={card.matched}
       class:wrong={card.wrong}
+      class:speaking={speakingCardId === card.id}
       onclick={() => handleClick(card)}
     >
       <div class="pexeso-card-inner">
@@ -187,6 +192,17 @@
   .pexeso-card-back .pex-flag { font-size: 0.75rem; opacity: 0.6; }
   .pexeso-card-back .pex-word { font-size: 1.1rem; font-weight: 700; color: var(--text); text-align: center; line-height: 1.2; word-break: break-word; }
   .pexeso-card-back.is-en .pex-word { color: var(--primary); text-transform: uppercase; }
+
+  .pexeso-card.speaking .pexeso-card-back {
+    border-color: var(--purple);
+    background: #F5F3FF;
+    animation: speakPulse 0.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes speakPulse {
+    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
+    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
+  }
 
   .pexeso-card.matched .pexeso-card-back { border-color: var(--green); background: #ECFDF5; }
   .pexeso-card.matched .pex-emoji        { font-size: 2rem; animation: popCorrect 0.5s ease; }

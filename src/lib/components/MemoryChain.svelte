@@ -36,6 +36,15 @@
   function primaryText(w: Word): string { return primaryLang === 'cs' ? w.cz : w.en; }
   function targetText(w: Word): string  { return targetLang === 'cs' ? w.cz : w.en; }
 
+  let speakingKey = $state<string | null>(null);
+
+  async function speakCardWord(w: Word, lang: 'en' | 'cs', key: string) {
+    if (speakingKey === key) return;
+    speakingKey = key;
+    await speakWord(w, lang);
+    if (speakingKey === key) speakingKey = null;
+  }
+
   function initGame() {
     const picked = shuffle(words).slice(0, 3);
     original = picked;
@@ -145,7 +154,7 @@
 
   <div class="card-row">
     {#each original as w, i (w.en)}
-      <button class="chain-card memorize" onclick={() => speakWord(w, primaryLang)}>
+      <button class="chain-card memorize" class:speaking={speakingKey === `m${i}`} onclick={() => speakCardWord(w, primaryLang, `m${i}`)}>
         <div class="card-number">{i + 1}</div>
         {#if primaryLang === 'cs'}
           <div class="card-emoji">{w.emoji}</div>
@@ -179,7 +188,7 @@
         ontouchstart={(e) => onTouchStart(i, e)}
         ontouchmove={(e) => onTouchMove(e)}
         ontouchend={onTouchEnd}
-        onclick={() => speakWord(w, targetLang)}
+        onclick={() => speakCardWord(w, targetLang, `s${i}`)}
       >
         <div class="card-number">{i + 1}</div>
         <div class="card-text">{targetText(w)}</div>
@@ -198,7 +207,7 @@
   <div class="card-row">
     {#each sortCards as w, i (w.en)}
       {@const isRight = w.en === original[i].en}
-      <button class="chain-card result" class:correct={isRight} class:wrong={!isRight} onclick={() => speakWord(w, targetLang)}>
+      <button class="chain-card result" class:correct={isRight} class:wrong={!isRight} class:speaking={speakingKey === `r${i}`} onclick={() => speakCardWord(w, targetLang, `r${i}`)}>
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>
         <div class="card-text">{targetText(w)}</div>
@@ -210,7 +219,7 @@
 
   <div class="card-row">
     {#each original as w, i (w.en)}
-      <button class="chain-card original-reveal" onclick={() => speakWord(w, primaryLang)}>
+      <button class="chain-card original-reveal" class:speaking={speakingKey === `o${i}`} onclick={() => speakCardWord(w, primaryLang, `o${i}`)}>
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>
         <div class="card-primary">{primaryText(w)}</div>
@@ -258,6 +267,17 @@
   }
 
   .chain-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+
+  .chain-card.speaking {
+    border-color: var(--purple) !important;
+    background: #F5F3FF !important;
+    animation: speakPulse 0.5s ease-in-out infinite alternate !important;
+  }
+
+  @keyframes speakPulse {
+    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
+    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
+  }
   .chain-card:active { transform: scale(0.96); }
 
   .chain-card.memorize {

@@ -44,7 +44,7 @@
     <button
       class="learn-card"
       class:speaking={speakingIdx === i}
-      onclick={() => playCard(i, w)}
+      onclick={() => speakingIdx !== i && playCard(i, w)}
     >
       <div class="learn-card-emoji">{w.emoji}</div>
       <div class="learn-card-primary">{primaryText(w)}</div>
