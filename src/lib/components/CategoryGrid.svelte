@@ -54,11 +54,7 @@
 
   .cat-card.custom {
     grid-column: 1 / -1;
-    border-color: var(--purple);
-    background: linear-gradient(135deg, #F5F3FF, #EDE9FE);
   }
-
-  .cat-card.custom:hover { border-color: var(--purple); box-shadow: 0 8px 24px rgba(167, 139, 250, 0.25); }
   .cat-card-icon { font-size: 2.5rem; margin-bottom: 6px; }
   .cat-card-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--text); }
 
