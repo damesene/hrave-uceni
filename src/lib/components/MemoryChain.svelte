@@ -5,6 +5,7 @@
   import { goto } from '$app/navigation';
   import { appUrl, primaryLanguage } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
+  import { get } from 'svelte/store';
   import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
   import ScoreIcon from './ScoreIcon.svelte';
 
@@ -68,7 +69,7 @@
   function confirm() {
     stopTimer();
     allCorrect = sortCards.every((w, i) => w.en === original[i].en);
-    timerSeconds.subscribe(v => finalTime = v)();
+    finalTime = get(timerSeconds);
     phase = 'done';
   }
 

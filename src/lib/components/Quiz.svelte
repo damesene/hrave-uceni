@@ -124,7 +124,6 @@
   let hoverArmed = $state(false);
 
   function armHover() { hoverArmed = true; }
-  function disarmHover() { hoverArmed = false; }
 
   function previewPronunciation(word: Word) {
     if (!answered && hoverArmed) {
@@ -157,7 +156,7 @@
     </div>
   </button>
 
-  <div class="options-grid" onmouseleave={armHover}>
+  <div class="options-grid" role="group" onmouseleave={armHover}>
     {#each options as o (o.en)}
       <button
         class="option-btn"
@@ -195,10 +194,6 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  @keyframes speakPulse {
-    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
-    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
-  }
   .question-emoji { font-size: 5rem; margin-bottom: 10px; }
   .question-emoji .emoji-hidden { display: inline-block; animation: bounce 2s ease-in-out infinite; }
   .question-emoji .emoji-reveal { display: inline-block; }

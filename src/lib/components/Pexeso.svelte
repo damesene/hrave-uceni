@@ -5,6 +5,7 @@
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
+  import { get } from 'svelte/store';
   import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
   import ScoreIcon from './ScoreIcon.svelte';
   import ScoreBar from './ScoreBar.svelte';
@@ -101,8 +102,7 @@
 
       if (matched === total) {
         stopTimer();
-        let secs = 0;
-        timerSeconds.subscribe(v => secs = v)();
+        const secs = get(timerSeconds);
         await delay(400);
         goto(appUrl(categoryId, `results?correct=${total}&total=${total}&time=${secs}&mode=pexeso`));
       }
@@ -197,11 +197,6 @@
     border-color: var(--purple);
     background: #F5F3FF;
     animation: speakPulse 0.5s ease-in-out infinite alternate;
-  }
-
-  @keyframes speakPulse {
-    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
-    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
   }
 
   .pexeso-card.matched .pexeso-card-back { border-color: var(--green); background: #ECFDF5; }

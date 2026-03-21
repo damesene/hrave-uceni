@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { writable, get } from 'svelte/store';
 
 export const timerSeconds = writable(0);
 export const timerStopped = writable(false);
@@ -7,20 +7,15 @@ export const timerVisible = writable(false);
 
 let interval: ReturnType<typeof setInterval> | null = null;
 
-function tick() {
-  timerStopped.subscribe(() => {})(); // just to init
-  timerSeconds.update(s => Math.min(s + 1, 99 * 60 + 99));
-}
-
 export function startTimer() {
   stopTimerInterval();
   timerSeconds.set(0);
   timerStopped.set(false);
   timerVisible.set(true);
   interval = setInterval(() => {
-    let stopped = false;
-    timerStopped.subscribe(v => stopped = v)();
-    if (!stopped) tick();
+    if (!get(timerStopped)) {
+      timerSeconds.update(s => Math.min(s + 1, 99 * 60 + 99));
+    }
   }, 1000);
 }
 

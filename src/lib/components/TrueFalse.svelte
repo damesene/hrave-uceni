@@ -217,11 +217,6 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  @keyframes speakPulse {
-    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
-    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
-  }
-
   .card.good { border-color: var(--green); background: #ECFDF5; }
   .card.bad  { border-color: var(--primary); background: #FFF1F1; }
 
@@ -290,10 +285,8 @@
   .feedback.bad  { color: var(--primary); }
 
   @media (max-width: 500px) {
-    .card-emoji { font-size: 3rem; }
     .card-question { font-size: 1.4rem; }
     .card-answer { font-size: 1.1rem; }
-    .card-answer { font-size: 1.4rem; }
     .tf-btn { padding: 16px; font-size: 1.1rem; }
   }
 </style>

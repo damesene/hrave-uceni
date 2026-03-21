@@ -97,11 +97,6 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  @keyframes speakPulse {
-    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
-    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
-  }
-
   .learn-card-emoji     { font-size: 2.8rem; line-height: 1.2; }
   .learn-card-primary   { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
   .learn-card-secondary { font-family: 'Baloo 2', sans-serif; font-size: 1rem; font-weight: 600; color: var(--text); margin-top: 2px; }

@@ -79,6 +79,11 @@ body::before {
   50%      { box-shadow: 0 4px 24px rgba(96, 165, 250, 0.55); }
 }
 
+@keyframes speakPulse {
+  from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
+  to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
+}
+
 @keyframes confettiFall {
   0%   { opacity: 1; transform: translateY(0) rotate(0deg); }
   100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
