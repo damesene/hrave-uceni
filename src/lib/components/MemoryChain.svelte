@@ -179,6 +179,7 @@
       <button
         class="chain-card sort"
         class:drag-over={dragOverIdx === i}
+        class:speaking={speakingKey === `s${i}`}
         data-sort-idx={i}
         draggable="true"
         ondragstart={(e) => onDragStart(i, e)}
@@ -259,7 +260,7 @@
     padding: 16px 10px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.2s;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
     font-family: inherit;
     position: relative;
@@ -271,12 +272,7 @@
   .chain-card.speaking {
     border-color: var(--purple) !important;
     background: #F5F3FF !important;
-    animation: speakPulse 0.5s ease-in-out infinite alternate !important;
-  }
-
-  @keyframes speakPulse {
-    from { box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
-    to   { box-shadow: 0 8px 28px rgba(167, 139, 250, 0.4); }
+    box-shadow: 0 6px 20px rgba(167, 139, 250, 0.35) !important;
   }
   .chain-card:active { transform: scale(0.96); }
 
@@ -306,7 +302,7 @@
   }
 
   .chain-card.result {
-    cursor: default;
+    cursor: pointer;
   }
 
   .chain-card.result.correct {
@@ -320,9 +316,9 @@
   }
 
   .chain-card.original-reveal {
-    cursor: default;
-    border-color: var(--purple);
-    background: #F5F3FF;
+    cursor: pointer;
+    border-color: var(--border);
+    background: #F8F9FA;
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 

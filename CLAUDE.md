@@ -4,7 +4,7 @@
 
 A vocabulary learning game for children (~7 years old) learning English. Built with SvelteKit 2 + Svelte 5 (runes mode) + TypeScript. Outputs a static SPA via `@sveltejs/adapter-static`.
 
-The app has three game modes (Learn, Pexeso, Quiz) across multiple word categories loaded from `static/words.json`. Users can also create a custom word selection from any combination of categories/words.
+The app has five game modes (Learn, Pexeso, Quiz, True/False, Memory Chain) across multiple word categories loaded from `static/words.json`. Users can also create a custom word selection from any combination of categories/words.
 
 ## Commands
 
@@ -39,6 +39,8 @@ Route patterns:
 - `/english/[categoryId]/[gameMode]` — standard categories
 - `/english/custom/[[selectionId]]/[gameMode]` — custom word selection
 
+Game modes: `learn`, `pexeso`, `quiz`, `truefalse`, `chain`
+
 `[[selectionId]]` is an optional parameter (SvelteKit double-bracket syntax). Currently only `latest` is used, but the route is ready for future saved selections.
 
 URL building uses the `appUrl()` helper from `$lib/stores/game.ts`, which prepends `APP_BASE` (`'/english'`). All navigation in components uses `goto(appUrl(...))` — never hardcoded strings.
@@ -68,14 +70,25 @@ The home page (`/`) has its own layout without the sticky header.
 1. `english/+layout.svelte` loads categories via `loadCategories()` on mount → `categories` store
 2. Route pages read `categoryId` from `$page.params`, look up the category via `findCategory()`
 3. Components receive `words: Word[]` as props (and `categoryId: string` where needed for results navigation)
-4. Quiz/Pexeso results are passed via URL query params (`?correct=N&total=M&time=S`) — survives page refresh. `time` is only set by Pexeso for time-based scoring.
+4. Results are passed via URL query params (`?correct=N&total=M&time=S&mode=X`) — survives page refresh
 
 ### Custom word selection
 
-- Picker at `/english/custom` lets users select words from any category
+- Picker at `/english/custom` lets users select words from any category (includes "select all")
 - Selection stored in `customWords` writable store, persisted to `localStorage` (`hrave-uceni:custom-words`)
-- Game modes at `/english/custom/latest/learn|quiz|pexeso|results` read from the store
+- Game modes at `/english/custom/latest/learn|quiz|...` read from the store
 - Picker pre-selects previously chosen words on revisit
+
+### Primary language setting
+
+`primaryLanguage` store in `game.ts` — persisted in `localStorage` (`hrave-uceni:primary-language`).
+
+- Toggled via `LanguageToggle` component on the game menu page
+- Values: `'cs'` (default) or `'en'`
+- Affects games where it makes sense: Quiz, True/False, Learn, Memory Chain
+- When primary is Czech: question/card shows Czech text, answers in English
+- When primary is English: question/card shows English text (no emoji icons — use ❓ placeholder), answers in Czech
+- Primary text is displayed large + orange (primary style), secondary text small + dark
 
 ### Navigation
 
@@ -123,22 +136,44 @@ The script reads `static/words.json` and `src/lib/data/sounds.json`, generates E
 - `startTimer()` — resets and starts the timer (called in `onMount` of each game component)
 - `stopTimer()` — freezes the timer (called when game finishes)
 - `hideTimer()` — hides and resets (called in `onDestroy` of each game component)
-- `setTimerIcon(icon)` — sets an icon next to the timer (used by Pexeso for live rating)
 - Timer display: `MM:SS`, max `99:59`
 - Timer state is in stores (`timerSeconds`, `timerStopped`, `timerIcon`, `timerVisible`), rendered by the layout
 
-**Scoring by game mode:**
-- **Learn**: timer is informational only, no scoring impact
-- **Quiz**: timer is informational only, scoring based on correct/total answers (≥90% / ≥60% / <60%)
-- **Pexeso**: scoring based on completion time (<2min 🏆 / <4min 😊 / ≥4min 💪). Timer icon updates live to show current rating. Time passed to results via `?time=S` query param.
+**Scoring config** is centralized in `src/lib/data/scoring.ts`:
+- `ScoringMode`: `'score' | 'pexeso' | 'chain'`
+- Score-based: Quiz, True/False (≥90% 🥇 / ≥60% 🥈 / <60% 🥉)
+- Time-based: Pexeso (<2min / <4min / ≥4min), Memory Chain (<30s / <60s / ≥60s, but only if all correct)
+- `ScoreIcon` component — renderless, sets timer icon reactively based on game mode and elapsed time
+- `getTimerIcon(mode, seconds)` — returns medal emoji for current time
+
+### Game modes
+
+- **Learn** (`learn`): Vocabulary cards with TTS. Click to hear primary → secondary language. Respects primary language setting.
+- **Pexeso** (`pexeso`): Memory card matching game. Find CZ-EN pairs. Time-based scoring.
+- **Quiz** (`quiz`): Multiple choice (4 options). Max 10 questions. Respects primary language. English cards show ❓ placeholder until answered, then reveal emoji with flip animation.
+- **True/False** (`truefalse`): Shows word + translation (correct or wrong), player decides. Both languages are spoken. Score-based. Max 10 cards.
+- **Memory Chain** (`chain`): Shows 3 cards in primary language, player must reorder shuffled target-language cards to match. Drag & drop (mouse + touch). Time-based scoring if all correct, score-based if errors.
+
+### Card speaking behavior
+
+**All cards that are being read aloud must be visually highlighted** — purple border + background (#F5F3FF) with pulsing box-shadow (speakPulse animation or transition). This is consistent across all game modes.
+
+Rules for card click-to-speak:
+- **Same card**: cannot be clicked again while speaking (prevents interrupting its own speech)
+- **Different card**: clicking a different card interrupts the previous speech and starts new one
+- **During answer evaluation** (Quiz, TrueFalse): card is not clickable (`locked` flag)
+- Each game tracks which card is speaking: Learn uses `speakingIdx`, Pexeso uses `speakingCardId`, Quiz/TrueFalse use `speaking` boolean, MemoryChain uses `speakingKey`
+- Generation counter pattern (`speakGen`) prevents stale async speech promises from overriding current state
 
 ### State in components
 
 Components use Svelte 5 runes (`$state`, `$derived`, `$effect`). Key patterns:
 
-- **Quiz**: `$effect` on `words` prop initializes the game. Question advancement is imperative (`nextQuestion()` called after answer), not reactive.
-- **Pexeso**: Card state is mutated directly on `$state` objects. `locked` flag prevents clicks during match evaluation. Time-based rating icon updates via `$effect` on `$timerSeconds`.
+- **Quiz**: `$effect` on `words` prop initializes the game. Question advancement is imperative (`nextQuestion()` called after answer), not reactive. Hover preview is "armed" only after mouse leaves the options grid (prevents interrupting question speech on page load).
+- **Pexeso**: Card state is mutated directly on `$state` objects. `locked` flag prevents clicks during match evaluation.
 - **Learn**: Generation counter pattern (`playGeneration`) to abort stale async speech chains when user clicks a different card mid-speech.
+- **TrueFalse**: `locked` flag blocks all interaction during answer evaluation. `speakGen` counter cancels pending speech chains.
+- **MemoryChain**: `speakingKey` tracks which card is speaking across all phases (memorize/sort/done).
 
 ### Words data
 
@@ -161,13 +196,16 @@ The `id` field is used in URLs — keep it URL-safe (lowercase, no spaces).
 - No external CSS framework — hand-written styles with Baloo 2 (headings) + Nunito (body) fonts
 - Navigation via `appUrl()` helper — never hardcode `/english` in components
 - Audio file naming: hyphens in word names, underscore before language suffix (`pencil-case_en.mp3`)
+- **Cards being read aloud must be highlighted** (purple border + background + pulse/transition). Consistent across all games.
+- **Don't use slideUp/entry animations on game cards** that re-render between questions — causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead.
+- **Same card click-to-speak must be blocked while speaking**, but clicking a different card is allowed (interrupts previous)
 
 ## Common pitfalls
 
 - **Speech + component lifecycle**: Components use `onDestroy(cancelSpeech)` to stop speech when navigating away. Do NOT put `cancelSpeech` in layout effects — it fires on mount and kills speech that child components start in their own effects.
-- **Learn generation counter**: When user clicks card B while card A is still speaking, the old `playCard` async chain must abort. The `playGeneration` counter ensures stale chains exit at each `await` checkpoint.
+- **Speech generation counter**: When speech is interrupted (by clicking another card, answering, etc.), stale async chains must not override current state. Use `speakGen` counter and check at each `await` checkpoint. Increment `speakGen` when interrupting.
 - **Pexeso card reactivity**: Cards are `$state` objects mutated in-place. Svelte 5 tracks property changes on `$state` objects, so `card.flipped = true` triggers reactivity correctly.
-- **Quiz double-shuffle**: The `$effect` creates `queue` from `shuffle(words)`. `buildOptions` also shuffles the 4 answer options. These are intentionally separate shuffles.
+- **Quiz hover preview arming**: `hoverArmed` flag prevents `onmouseenter` from firing on page load when cursor is already over an option. Armed only after mouse leaves the options grid. Reset on each new question.
 - **appUrl and query params**: `appUrl('unit5', 'results?correct=8&total=10')` works because segments are joined with `/`. The query string is part of the last segment — not a separate parameter.
 - **body::before overlay**: `global.css` has a decorative gradient `body::before` with `pointer-events: none` — without this, it blocks all clicks.
 - **Custom selection route**: `/english/custom` (picker) and `/english/custom/latest` (game menu) share one `[[selectionId]]` route. When `selectionId` is undefined → picker view, when set → game menu.
