@@ -44,12 +44,41 @@
   const primaryLang = $derived($primaryLanguage);
   const targetLang  = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
 
-  function questionText(w: Word): string { return primaryLang === 'cs' ? w.cz : w.en; }
-  function answerText(w: Word): string   { return targetLang === 'cs' ? w.cz : w.en; }
+  // Two-click/tap: first click previews + highlights blue, second confirms.
+  // Reset after 10 seconds or when clicking a different option.
+  let preselected = $state<string | null>(null);
+  let preselectedTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  function clearPreselection() {
+    preselected = null;
+    if (preselectedTimeout) { clearTimeout(preselectedTimeout); preselectedTimeout = null; }
+  }
+
+  function handleOptionClick(word: Word) {
+    if (answered || !current) return;
+
+    const key = answerKey(word);
+    if (preselected === key) {
+      // Second click/tap on same option → confirm
+      clearPreselection();
+      submitAnswer(word);
+    } else {
+      // First click/tap or different option → preselect + preview
+      clearPreselection();
+      preselected = key;
+      speakGen++;
+      speaking = false;
+      speakWord(word, targetLang);
+      // Auto-reset after 10 seconds
+      preselectedTimeout = setTimeout(() => { preselected = null; preselectedTimeout = null; }, 10000);
+    }
+  }
+
+  function answerText(w: Word): string { return targetLang === 'cs' ? w.cz : w.en; }
   function answerKey(w: Word): string    { return w.en; } // unique key is always en
 
   onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); });
+  onDestroy(() => { cancelSpeech(); hideTimer(); clearPreselection(); });
 
   /** Prepare data for a question at given index. Does NOT trigger speech. */
   function prepareQuestion(index: number, q: Word[]) {
@@ -60,7 +89,7 @@
     answered = false;
     selected = '';
     feedback = null;
-    hoverArmed = false;
+    clearPreselection();
   }
 
   /** Initialize game data when words change. */
@@ -119,20 +148,6 @@
     await delay(800);
     advanceToNext();
   }
-
-  // Hover preview is "armed" only after mouse leaves the options grid and re-enters.
-  // This prevents interrupting question speech when page loads with cursor over an option.
-  let hoverArmed = $state(false);
-
-  function armHover() { hoverArmed = true; }
-
-  function previewPronunciation(word: Word) {
-    if (!answered && hoverArmed) {
-      speakGen++;
-      speaking = false;
-      speakWord(word, targetLang);
-    }
-  }
 </script>
 
 <ScoreBar>
@@ -144,7 +159,7 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="question-card" class:speaking onclick={() => current && !speaking && speakQuestion(current)}>
+  <button class="question-card" class:speaking onclick={() => { if (current && !speaking) { clearPreselection(); speakQuestion(current); } }}>
     <div class="question-emoji">
       {#if primaryLang === 'cs' || answered}
         <span class="emoji-reveal" class:animate={primaryLang === 'en' && answered}>{current.emoji}</span>
@@ -157,22 +172,22 @@
     </div>
   </button>
 
-  <div class="options-grid" role="group" onmouseleave={armHover}>
+  <div class="options-grid" role="group">
     {#each options as o (o.en)}
       <button
         class="option-btn"
         class:correct={answered && o.en === current.en}
         class:wrong={answered && answerKey(o) === selected && o.en !== current.en}
         class:disabled={answered}
-        onmouseenter={() => previewPronunciation(o)}
-        onclick={() => submitAnswer(o)}
+        class:preselected={!answered && preselected === answerKey(o)}
+        onclick={() => handleOptionClick(o)}
       >
         <span class="mini-sound">🔊</span> {answerText(o).toUpperCase()}
       </button>
     {/each}
   </div>
 
-  <div class="hover-hint">👆 Najeď myší na odpověď — uslyšíš jak zní</div>
+  <div class="hover-hint">👆 Klikni pro poslech, klikni znovu pro potvrzení</div>
 
   {#if feedback}
     <div class="feedback" class:good={feedback.type === 'good'} class:bad={feedback.type === 'bad'}>
@@ -218,6 +233,7 @@
   }
   .option-btn:hover    { border-color: var(--blue); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
   .option-btn .mini-sound { font-size: 1rem; opacity: 0.45; }
+  .option-btn.preselected { border-color: var(--blue); background: #EFF6FF; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.15); }
   .option-btn.correct  { border-color: var(--green); background: #ECFDF5; animation: popCorrect 0.4s ease; }
   .option-btn.wrong    { border-color: var(--primary); background: #FFF1F1; animation: shake 0.4s ease; }
   .option-btn.disabled { pointer-events: none; opacity: 0.6; }
