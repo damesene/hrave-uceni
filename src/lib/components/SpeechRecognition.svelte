@@ -87,6 +87,7 @@
 
   onMount(() => {
     initRecognition();
+    loadDictionary();
     startTimer();
   });
 
@@ -131,6 +132,38 @@
     return s.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
   }
 
+  // IPA lookup: maps english word → IPA from vocabulary + dictionary.json
+  // Used to check if speech recognition returned a homophone (e.g. "I" for "eye")
+  let wordToIpa = $state(new Map<string, string>());
+
+  async function loadDictionary() {
+    const map = new Map<string, string>();
+    // Add vocabulary words
+    for (const w of words) {
+      if (w.ipa) map.set(normalize(w.en), w.ipa);
+    }
+    // Add dictionary words
+    try {
+      const resp = await fetch('/dictionary.json');
+      if (resp.ok) {
+        const data: { en: string; ipa: string }[] = await resp.json();
+        for (const entry of data) {
+          map.set(normalize(entry.en), entry.ipa);
+        }
+      }
+    } catch { /* dictionary not available, vocab-only matching */ }
+    wordToIpa = map;
+  }
+
+  function matchesWord(transcript: string, word: Word): boolean {
+    const t = normalize(transcript);
+    const e = normalize(word.en);
+    if (t === e) return true;
+    if (!word.ipa) return false;
+    const transcriptIpa = wordToIpa.get(t);
+    return transcriptIpa === word.ipa;
+  }
+
   function startListening() {
     if (!recognition || listening || locked) return;
     cancelSpeech();
@@ -152,8 +185,7 @@
     locked = true;
     answered = true;
 
-    const expected = normalize(current.en);
-    const isCorrect = alternatives.some(alt => normalize(alt) === expected);
+    const isCorrect = alternatives.some(alt => matchesWord(alt, current));
 
     if (isCorrect) {
       if (!scored) { correct++; scored = true; }

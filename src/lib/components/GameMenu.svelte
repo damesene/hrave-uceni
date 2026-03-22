@@ -16,72 +16,133 @@
 <LanguageToggle />
 
 <div class="mode-select">
-  <button class="mode-btn learn" onclick={() => goto(`${catBase}/learn`)}>
-    📖 Učení
+  <button class="learn-btn" onclick={() => goto(`${catBase}/learn`)}>
+    <div class="learn-icon">📖</div>
+    <div class="learn-name">Učení</div>
     <small>Poslechni si slovíčka — česky i anglicky</small>
   </button>
-  <button class="mode-btn pexeso" onclick={() => goto(`${catBase}/pexeso`)}>
-    🃏 Pexeso
-    <small>Najdi česko-anglické dvojice</small>
-  </button>
-  <button class="mode-btn quiz" onclick={() => goto(`${catBase}/quiz`)}>
-    🎯 Kvíz
-    <small>{$primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo'}</small>
-  </button>
-  <button class="mode-btn truefalse" onclick={() => goto(`${catBase}/truefalse`)}>
-    ✅❌ Pravda / Lež
-    <small>Sedí překlad k obrázku?</small>
-  </button>
-  <button class="mode-btn chain" onclick={() => goto(`${catBase}/chain`)}>
-    🔗 Paměťový řetěz
-    <small>Zapamatuj si pořadí a seřaď</small>
-  </button>
-  <button class="mode-btn speech" onclick={() => goto(`${catBase}/speech`)}>
-    🎤 Vyslovnost
-    <small>Řekni anglické slovíčko nahlas</small>
-  </button>
+
+  <div class="game-grid">
+    <button class="game-card pexeso" onclick={() => goto(`${catBase}/pexeso`)}>
+      <div class="game-icon">🃏</div>
+      <div class="game-name">Pexeso</div>
+      <small>Najdi česko-anglické dvojice</small>
+    </button>
+    <button class="game-card quiz" onclick={() => goto(`${catBase}/quiz`)}>
+      <div class="game-icon">🎯</div>
+      <div class="game-name">Kvíz</div>
+      <small>{$primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo'}</small>
+    </button>
+    <button class="game-card truefalse" onclick={() => goto(`${catBase}/truefalse`)}>
+      <div class="game-icon">✅❌</div>
+      <div class="game-name">Pravda / Lež</div>
+      <small>Sedí překlad k obrázku?</small>
+    </button>
+    <button class="game-card chain" onclick={() => goto(`${catBase}/chain`)}>
+      <div class="game-icon">🔗</div>
+      <div class="game-name">Paměťový řetěz</div>
+      <small>Zapamatuj si pořadí a seřaď</small>
+    </button>
+    <button class="game-card speech" onclick={() => goto(`${catBase}/speech`)}>
+      <div class="game-icon">🎤</div>
+      <div class="game-name">Vyslovnost</div>
+      <small>Řekni anglické slovíčko nahlas</small>
+    </button>
+  </div>
 </div>
 
 <style>
   .mode-select {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    align-items: center;
+    gap: 12px;
+    width: 100%;
     margin-top: 16px;
   }
 
-  .mode-btn {
-    width: 100%;
-    max-width: 360px;
-    padding: 24px;
-    border: none;
-    border-radius: var(--radius);
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.3rem;
-    font-weight: 600;
-    color: white;
+  /* Learn button — full width, card-like, no color */
+  .learn-btn {
+    background: var(--card);
+    border: 3px solid var(--border);
+    border-radius: 18px;
+    padding: 20px 16px;
+    text-align: center;
     cursor: pointer;
-    box-shadow: var(--shadow);
-    transition: transform 0.2s, box-shadow 0.2s;
+    transition: all 0.2s;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    font-family: inherit;
+    width: 100%;
   }
 
-  .mode-btn:hover  { transform: translateY(-3px) scale(1.02); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15); }
-  .mode-btn:active { transform: scale(0.97); }
+  .learn-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    border-color: var(--blue);
+  }
 
-  .mode-btn.learn  { background: linear-gradient(135deg, var(--orange), #FDBA74); }
-  .mode-btn.pexeso { background: linear-gradient(135deg, var(--secondary), #7EDDD6); }
-  .mode-btn.quiz      { background: linear-gradient(135deg, var(--primary), #FF8E8E); }
-  .mode-btn.truefalse { background: linear-gradient(135deg, var(--purple), #C4B5FD); }
-  .mode-btn.chain     { background: linear-gradient(135deg, var(--blue), #93C5FD); }
-  .mode-btn.speech    { background: linear-gradient(135deg, #10B981, #6EE7B7); }
+  .learn-btn:active { transform: scale(0.96); }
 
-  .mode-btn small {
+  .learn-icon { font-size: 2.5rem; margin-bottom: 4px; }
+  .learn-name { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--text); }
+
+  .learn-btn small {
     display: block;
     font-family: 'Nunito', sans-serif;
     font-size: 0.85rem;
     font-weight: 400;
+    color: var(--text-light);
+    margin-top: 2px;
+  }
+
+  /* Game grid — 2 columns like category grid */
+  .game-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    width: 100%;
+  }
+
+  .game-card {
+    border: 3px solid transparent;
+    border-radius: 18px;
+    padding: 20px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    font-family: inherit;
+    color: white;
+  }
+
+  .game-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+
+  .game-card:active { transform: scale(0.96); }
+
+  .game-card.pexeso   { background: linear-gradient(135deg, var(--secondary), #7EDDD6); }
+  .game-card.quiz     { background: linear-gradient(135deg, var(--primary), #FF8E8E); }
+  .game-card.truefalse { background: linear-gradient(135deg, var(--purple), #C4B5FD); }
+  .game-card.chain    { background: linear-gradient(135deg, var(--blue), #93C5FD); }
+  .game-card.speech   { background: linear-gradient(135deg, #10B981, #6EE7B7); }
+
+  .game-icon { font-size: 2.5rem; margin-bottom: 6px; }
+  .game-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; }
+
+  .game-card small {
+    display: block;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 400;
     opacity: 0.9;
-    margin-top: 4px;
+    margin-top: 2px;
+  }
+
+  @media (max-width: 500px) {
+    .learn-btn { padding: 16px 12px; }
+    .learn-icon { font-size: 2rem; }
+    .game-card { padding: 14px 8px; }
+    .game-icon { font-size: 2rem; }
   }
 </style>
