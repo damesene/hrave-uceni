@@ -36,6 +36,10 @@
     🔗 Paměťový řetěz
     <small>Zapamatuj si pořadí a seřaď</small>
   </button>
+  <button class="mode-btn speech" onclick={() => goto(`${catBase}/speech`)}>
+    🎤 Vyslovnost
+    <small>Řekni anglické slovíčko nahlas</small>
+  </button>
 </div>
 
 <style>
@@ -70,6 +74,7 @@
   .mode-btn.quiz      { background: linear-gradient(135deg, var(--primary), #FF8E8E); }
   .mode-btn.truefalse { background: linear-gradient(135deg, var(--purple), #C4B5FD); }
   .mode-btn.chain     { background: linear-gradient(135deg, var(--blue), #93C5FD); }
+  .mode-btn.speech    { background: linear-gradient(135deg, #10B981, #6EE7B7); }
 
   .mode-btn small {
     display: block;
