@@ -31,22 +31,22 @@
 
   .wave1 {
     fill: var(--wave-1, rgba(96, 165, 250, 0.25));
-    animation: waveMove1 8s ease-in-out infinite;
+    animation: waveMove1 16s ease-in-out infinite;
   }
 
   .wave2 {
     fill: var(--wave-2, rgba(78, 205, 196, 0.3));
-    animation: waveMove2 6s ease-in-out infinite;
+    animation: waveMove2 12s ease-in-out infinite;
   }
 
   .wave3 {
     fill: var(--wave-3, rgba(167, 139, 250, 0.25));
-    animation: waveMove3 7s ease-in-out infinite;
+    animation: waveMove3 14s ease-in-out infinite;
   }
 
   .wave4 {
     fill: var(--wave-4, rgba(96, 165, 250, 0.35));
-    animation: waveMove4 5s ease-in-out infinite;
+    animation: waveMove4 10s ease-in-out infinite;
   }
 
   @keyframes waveMove1 {

@@ -2,6 +2,13 @@
   let { mouseX = 0, mouseY = 0 }: { mouseX?: number; mouseY?: number } = $props();
 
   let owlEl: SVGSVGElement | undefined = $state();
+  let flying = $state(false);
+
+  function handleClick() {
+    if (flying) return;
+    flying = true;
+    setTimeout(() => { flying = false; }, 1500);
+  }
 
   let pupilOffset = $derived.by(() => {
     if (!owlEl) return { lx: 0, ly: 0, rx: 0, ry: 0 };
@@ -31,7 +38,15 @@
   });
 </script>
 
-<svg bind:this={owlEl} viewBox="0 0 200 220" class="owl" xmlns="http://www.w3.org/2000/svg">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<svg
+  bind:this={owlEl}
+  viewBox="0 0 200 220"
+  class="owl"
+  class:flying
+  xmlns="http://www.w3.org/2000/svg"
+  onclick={handleClick}
+>
   <!-- Body -->
   <ellipse cx="100" cy="140" rx="42" ry="45" fill="#C4873B"/>
   <!-- Belly -->
@@ -86,7 +101,24 @@
     width: 120px;
     height: auto;
     filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.15));
+    cursor: pointer;
+    transition: transform 0.3s ease;
+  }
+
+  .owl.flying {
+    animation: flyAway 1.5s ease-in-out;
     pointer-events: none;
+  }
+
+  @keyframes flyAway {
+    0%   { transform: translate(0, 0) rotate(0deg); }
+    15%  { transform: translate(0, -10px) rotate(-5deg); }
+    40%  { transform: translate(80px, -200px) rotate(15deg) scale(0.6); opacity: 1; }
+    50%  { transform: translate(120px, -280px) rotate(15deg) scale(0.4); opacity: 0; }
+    51%  { transform: translate(-120px, -280px) rotate(-15deg) scale(0.4); opacity: 0; }
+    70%  { transform: translate(-60px, -120px) rotate(-10deg) scale(0.7); opacity: 1; }
+    90%  { transform: translate(-5px, 5px) rotate(2deg) scale(1); }
+    100% { transform: translate(0, 0) rotate(0deg) scale(1); }
   }
 
   @media (max-width: 500px) {
