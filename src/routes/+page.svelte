@@ -1,17 +1,3 @@
-<script lang="ts">
-  import { getVoiceInfo } from '$lib/speech/tts';
-
-  let voiceInfo = $state(getVoiceInfo());
-
-  $effect(() => {
-    const interval = setInterval(() => {
-      const info = getVoiceInfo();
-      if (info) { voiceInfo = info; clearInterval(interval); }
-    }, 500);
-    return () => clearInterval(interval);
-  });
-</script>
-
 <svelte:head>
   <title>Hravé učení</title>
 </svelte:head>
@@ -21,10 +7,7 @@
   <p class="subtitle">Vyber si, co chceš procvičovat:</p>
 
   <div class="sound-notice">
-    🔊 <strong>Hra mluví!</strong> Zapni si zvuk — uslyšíš slova anglicky i česky.
-    {#if voiceInfo}
-      <br><span class="voice-info">EN: {voiceInfo.en} · CZ: {voiceInfo.cz}</span>
-    {/if}
+    🔊 <strong>Zapni si zvuk!</strong> uslyšíš slova anglicky i česky.
   </div>
 
   <div class="app-grid">
