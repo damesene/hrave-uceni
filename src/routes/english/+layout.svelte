@@ -144,7 +144,7 @@
 
   .timer {
     position: absolute;
-    right: 16px;
+    right: 60px;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -166,6 +166,6 @@
   @media (max-width: 500px) {
     .header-center h1 { font-size: 1.1rem; }
     .btn-back { padding: 6px 12px; font-size: 0.8rem; left: 10px; }
-    .timer { font-size: 0.75rem; right: 10px; }
+    .timer { font-size: 0.75rem; right: 52px; }
   }
 </style>
