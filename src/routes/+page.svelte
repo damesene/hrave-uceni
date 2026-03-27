@@ -1,9 +1,24 @@
+<script lang="ts">
+  import Owl from '$lib/components/Owl.svelte';
+
+  let mouseX = $state(0);
+  let mouseY = $state(0);
+
+  function handleMouseMove(e: MouseEvent) {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+  }
+</script>
+
+<svelte:window onmousemove={handleMouseMove} />
+
 <svelte:head>
   <title>Hravé učení</title>
 </svelte:head>
 
 <div class="landing">
-  <h1>🎓 Hravé <span>učení</span></h1>
+  <Owl {mouseX} {mouseY} />
+  <h1>Hravé <span>učení</span></h1>
   <p class="subtitle">Vyber si, co chceš procvičovat:</p>
 
   <div class="sound-notice">
@@ -35,8 +50,8 @@
     font-size: 2.4rem;
     color: var(--text);
     text-align: center;
-    padding-top: 30px;
     line-height: 1.2;
+    margin-top: -10px;
   }
 
   h1 span { color: var(--primary); }
