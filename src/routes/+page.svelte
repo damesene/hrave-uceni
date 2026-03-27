@@ -1,5 +1,6 @@
 <script lang="ts">
   import Owl from '$lib/components/Owl.svelte';
+  import SkyScene from '$lib/components/SkyScene.svelte';
 
   let mouseX = $state(0);
   let mouseY = $state(0);
@@ -17,7 +18,9 @@
 </svelte:head>
 
 <div class="landing">
-  <Owl {mouseX} {mouseY} />
+  <SkyScene>
+    <Owl {mouseX} {mouseY} />
+  </SkyScene>
   <h1>Hravé <span>učení</span></h1>
   <p class="subtitle">Vyber si, co chceš procvičovat:</p>
 
