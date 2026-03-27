@@ -42,10 +42,12 @@
     max-width: 700px;
     margin: 0 auto;
     padding: 20px;
-    min-height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
   }
 
   h1 {
