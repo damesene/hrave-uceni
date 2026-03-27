@@ -50,7 +50,7 @@
       </div>
 
       <div class="section">
-        <h3>Téma</h3>
+        <h3>Barevné téma</h3>
         <div class="theme-switcher">
           {#each options as opt}
             <button
