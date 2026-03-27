@@ -178,15 +178,15 @@
   }
 
   .pexeso-card-front {
-    background: linear-gradient(145deg, var(--blue), var(--purple));
+    background: linear-gradient(145deg, var(--card-front-from), var(--card-front-to));
     color: white; font-size: 2rem;
-    box-shadow: 0 4px 14px rgba(96, 165, 250, 0.3);
-    border: 3px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 4px 14px var(--speaking-shadow);
+    border: 3px solid rgba(255, 255, 255, 0.25);
   }
   .pexeso-card-front::after { content: '?'; font-size: 1.2rem; opacity: 0.6; margin-top: 2px; }
 
   .pexeso-card-back {
-    background: var(--card); border: 3px solid #E0E0E0;
+    background: var(--card); border: 3px solid var(--border);
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
     transform: rotateY(180deg); gap: 2px;
   }
@@ -196,14 +196,14 @@
 
   .pexeso-card.speaking .pexeso-card-back {
     border-color: var(--purple);
-    background: #F5F3FF;
+    background: var(--speaking-bg);
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .pexeso-card.matched .pexeso-card-back { border-color: var(--green); background: #ECFDF5; }
+  .pexeso-card.matched .pexeso-card-back { border-color: var(--green); background: var(--correct-bg); }
   .pexeso-card.matched .pex-emoji        { font-size: 2rem; animation: popCorrect 0.5s ease; }
   .pexeso-card.matched .pex-word         { font-size: 0.85rem; opacity: 0.7; }
-  .pexeso-card.wrong .pexeso-card-back   { border-color: var(--primary); background: #FFF1F1; }
+  .pexeso-card.wrong .pexeso-card-back   { border-color: var(--primary); background: var(--wrong-bg); }
 
   @media (max-width: 500px) {
     .pexeso-grid { gap: 6px; }

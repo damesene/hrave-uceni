@@ -356,12 +356,12 @@
 
   .card.speaking {
     border-color: var(--purple);
-    background: #F5F3FF;
+    background: var(--speaking-bg);
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .card.good { border-color: var(--green); background: #ECFDF5; }
-  .card.bad  { border-color: var(--primary); background: #FFF1F1; }
+  .card.good { border-color: var(--green); background: var(--correct-bg); }
+  .card.bad  { border-color: var(--primary); background: var(--wrong-bg); }
 
   .card-emoji {
     font-size: 5rem;
@@ -398,7 +398,7 @@
     padding: 20px;
     border: 3px solid var(--green);
     border-radius: 16px;
-    background: #ECFDF5;
+    background: var(--correct-bg);
     font-family: 'Baloo 2', sans-serif;
     font-size: 1.3rem;
     font-weight: 700;
@@ -415,14 +415,14 @@
   .mic-btn:hover:not(:disabled) {
     transform: translateY(-3px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    background: #D1FAE5;
+    background: var(--correct-bg);
   }
   .mic-btn:active:not(:disabled) { transform: scale(0.96); }
   .mic-btn:disabled { opacity: 0.5; cursor: default; }
 
   .mic-btn.listening {
     border-color: var(--primary);
-    background: #FFF1F1;
+    background: var(--wrong-bg);
     color: var(--primary);
     animation: listenPulse 1s ease-in-out infinite;
   }
@@ -435,7 +435,7 @@
     padding: 20px;
     border: 3px solid var(--blue);
     border-radius: 16px;
-    background: #EFF6FF;
+    background: var(--hover-bg);
     font-family: 'Baloo 2', sans-serif;
     font-size: 1.3rem;
     font-weight: 700;
@@ -448,7 +448,7 @@
   .retry-btn:hover {
     transform: translateY(-3px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    background: #DBEAFE;
+    background: var(--hover-bg);
   }
   .retry-btn:active { transform: scale(0.96); }
 

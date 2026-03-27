@@ -214,12 +214,12 @@
 
   .card.speaking {
     border-color: var(--purple);
-    background: #F5F3FF;
+    background: var(--speaking-bg);
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .card.good { border-color: var(--green); background: #ECFDF5; }
-  .card.bad  { border-color: var(--primary); background: #FFF1F1; }
+  .card.good { border-color: var(--green); background: var(--correct-bg); }
+  .card.bad  { border-color: var(--primary); background: var(--wrong-bg); }
 
   .card-question {
     font-family: 'Baloo 2', sans-serif;
@@ -271,9 +271,9 @@
   .tf-btn:disabled { opacity: 0.5; cursor: default; }
 
   .tf-btn.true  { color: var(--green); }
-  .tf-btn.true:hover:not(:disabled)  { border-color: var(--green); background: #ECFDF5; }
+  .tf-btn.true:hover:not(:disabled)  { border-color: var(--green); background: var(--correct-bg); }
   .tf-btn.false { color: var(--primary); }
-  .tf-btn.false:hover:not(:disabled) { border-color: var(--primary); background: #FFF1F1; }
+  .tf-btn.false:hover:not(:disabled) { border-color: var(--primary); background: var(--wrong-bg); }
 
   .feedback {
     font-family: 'Baloo 2', sans-serif;

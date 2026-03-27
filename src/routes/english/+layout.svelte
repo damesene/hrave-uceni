@@ -89,7 +89,7 @@
     width: 100vw;
     max-width: 100vw;
     height: 56px;
-    background: rgba(255, 248, 231, 0.92);
+    background: var(--header-bg, rgba(255, 248, 231, 0.92));
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 2px solid var(--border);

@@ -65,7 +65,7 @@
   }
 
   .sound-notice {
-    background: linear-gradient(135deg, #EFF6FF, #F0F9FF);
+    background: var(--notice-bg);
     border: 2px solid var(--blue);
     border-radius: 16px;
     padding: 16px 20px;
@@ -74,12 +74,11 @@
     font-family: 'Nunito', sans-serif;
     font-size: 0.95rem;
     color: var(--text);
-    box-shadow: 0 4px 12px rgba(96, 165, 250, 0.15);
+    box-shadow: 0 4px 12px var(--notice-shadow);
     width: 100%;
   }
 
   .sound-notice strong { color: var(--blue); }
-  .voice-info { font-size: 0.8rem; opacity: 0.7; }
 
   .app-grid {
     display: grid;

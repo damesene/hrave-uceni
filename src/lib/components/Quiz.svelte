@@ -206,7 +206,7 @@
 
   .question-card.speaking {
     border-color: var(--purple);
-    background: #F5F3FF;
+    background: var(--speaking-bg);
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
@@ -233,9 +233,9 @@
   }
   .option-btn:hover    { border-color: var(--blue); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
   .option-btn .mini-sound { font-size: 1rem; opacity: 0.45; }
-  .option-btn.preselected { border-color: var(--blue); background: #EFF6FF; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.15); }
-  .option-btn.correct  { border-color: var(--green); background: #ECFDF5; animation: popCorrect 0.4s ease; }
-  .option-btn.wrong    { border-color: var(--primary); background: #FFF1F1; animation: shake 0.4s ease; }
+  .option-btn.preselected { border-color: var(--blue); background: var(--hover-bg); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.15); }
+  .option-btn.correct  { border-color: var(--green); background: var(--correct-bg); animation: popCorrect 0.4s ease; }
+  .option-btn.wrong    { border-color: var(--primary); background: var(--wrong-bg); animation: shake 0.4s ease; }
   .option-btn.disabled { pointer-events: none; opacity: 0.6; }
 
   .hover-hint { font-family: 'Nunito', sans-serif; font-size: 0.85rem; color: var(--text-light); text-align: center; margin-bottom: 8px; opacity: 0.8; }

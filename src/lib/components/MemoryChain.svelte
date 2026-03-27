@@ -272,8 +272,8 @@
 
   .chain-card.speaking {
     border-color: var(--purple) !important;
-    background: #F5F3FF !important;
-    box-shadow: 0 6px 20px rgba(167, 139, 250, 0.35) !important;
+    background: var(--speaking-bg) !important;
+    box-shadow: 0 6px 20px var(--speaking-shadow-strong) !important;
   }
   .chain-card:active { transform: scale(0.96); }
 
@@ -298,7 +298,7 @@
 
   .chain-card.drag-over {
     border-color: var(--purple);
-    background: #F5F3FF;
+    background: var(--speaking-bg);
     transform: scale(1.05);
   }
 
@@ -308,18 +308,18 @@
 
   .chain-card.result.correct {
     border-color: var(--green);
-    background: #ECFDF5;
+    background: var(--correct-bg);
   }
 
   .chain-card.result.wrong {
     border-color: var(--primary);
-    background: #FFF1F1;
+    background: var(--wrong-bg);
   }
 
   .chain-card.original-reveal {
     cursor: pointer;
     border-color: var(--border);
-    background: #F8F9FA;
+    background: var(--card);
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 

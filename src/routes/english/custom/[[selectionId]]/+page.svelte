@@ -170,7 +170,7 @@
     text-align: left;
   }
 
-  .cat-header:hover { background: rgba(0, 0, 0, 0.03); }
+  .cat-header:hover { background: rgba(128, 128, 128, 0.1); }
 
   .cat-check { width: 20px; height: 20px; cursor: pointer; accent-color: var(--purple); }
   .cat-icon { font-size: 1.3rem; }
@@ -201,7 +201,7 @@
     transition: background 0.15s;
   }
 
-  .word-item:hover { background: rgba(0, 0, 0, 0.04); }
+  .word-item:hover { background: rgba(128, 128, 128, 0.12); }
   .word-item.checked { background: rgba(167, 139, 250, 0.1); }
 
   .word-item input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--purple); }

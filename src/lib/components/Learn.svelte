@@ -93,7 +93,7 @@
 
   .learn-card.speaking {
     border-color: var(--purple);
-    background: #F5F3FF;
+    background: var(--speaking-bg);
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 

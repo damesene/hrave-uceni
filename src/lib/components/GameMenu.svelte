@@ -121,11 +121,11 @@
 
   .game-card:active { transform: scale(0.96); }
 
-  .game-card.pexeso   { background: linear-gradient(135deg, var(--secondary), #7EDDD6); }
-  .game-card.quiz     { background: linear-gradient(135deg, var(--primary), #FF8E8E); }
-  .game-card.truefalse { background: linear-gradient(135deg, var(--purple), #C4B5FD); }
-  .game-card.chain    { background: linear-gradient(135deg, var(--blue), #93C5FD); }
-  .game-card.speech   { background: linear-gradient(135deg, #10B981, #6EE7B7); }
+  .game-card.pexeso   { background: linear-gradient(135deg, #5BA8A0, #7CBFB8); }
+  .game-card.quiz     { background: linear-gradient(135deg, #D4726B, #E09A95); }
+  .game-card.truefalse { background: linear-gradient(135deg, #8B7BBF, #A89AD4); }
+  .game-card.chain    { background: linear-gradient(135deg, #6A96CC, #8FB3DB); }
+  .game-card.speech   { background: linear-gradient(135deg, #5BA88A, #7FBFA6); }
 
   .game-icon { font-size: 2.5rem; margin-bottom: 6px; }
   .game-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; }
