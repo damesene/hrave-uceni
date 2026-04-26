@@ -1,6 +1,5 @@
 <script lang="ts">
   import { themePreference, type ThemePreference } from '$lib/stores/timeOfDay';
-  import { englishMaxGame, englishMaxPexeso, englishMaxChain, ENGLISH_GAME_LIMITS, ENGLISH_PEXESO_LIMITS, ENGLISH_CHAIN_LIMITS } from '$lib/stores/game';
 
   let open = $state(false);
 
@@ -21,13 +20,6 @@
 
   function select(value: ThemePreference) {
     themePreference.set(value);
-  }
-
-  function resetAll() {
-    themePreference.set('auto');
-    englishMaxGame.set(ENGLISH_GAME_LIMITS.default);
-    englishMaxPexeso.set(ENGLISH_PEXESO_LIMITS.default);
-    englishMaxChain.set(ENGLISH_CHAIN_LIMITS.default);
   }
 
   function handleBackdrop(e: MouseEvent) {
@@ -73,44 +65,6 @@
         </div>
       </div>
 
-      <div class="section">
-        <h3>🌎 Angličtina — max. počet slovíček</h3>
-        <div class="setting-row">
-          <span class="setting-label">Kvíz, Pravda/Lež, Výslovnost</span>
-          <div class="stepper">
-            <button onclick={() => englishMaxGame.update(v => Math.max(ENGLISH_GAME_LIMITS.min, v - 1))}>−</button>
-            <input class="stepper-input" type="number" min={ENGLISH_GAME_LIMITS.min} max={ENGLISH_GAME_LIMITS.max}
-              value={$englishMaxGame}
-              onblur={(e) => { const n = parseInt((e.target as HTMLInputElement).value, 10); const v = isNaN(n) ? $englishMaxGame : Math.max(ENGLISH_GAME_LIMITS.min, Math.min(ENGLISH_GAME_LIMITS.max, n)); englishMaxGame.set(v); (e.target as HTMLInputElement).value = String(v); }}
-            />
-            <button onclick={() => englishMaxGame.update(v => Math.min(ENGLISH_GAME_LIMITS.max, v + 1))}>+</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span class="setting-label">Pexeso (páry)</span>
-          <div class="stepper">
-            <button onclick={() => englishMaxPexeso.update(v => Math.max(ENGLISH_PEXESO_LIMITS.min, v - 1))}>−</button>
-            <input class="stepper-input" type="number" min={ENGLISH_PEXESO_LIMITS.min} max={ENGLISH_PEXESO_LIMITS.max}
-              value={$englishMaxPexeso}
-              onblur={(e) => { const n = parseInt((e.target as HTMLInputElement).value, 10); const v = isNaN(n) ? $englishMaxPexeso : Math.max(ENGLISH_PEXESO_LIMITS.min, Math.min(ENGLISH_PEXESO_LIMITS.max, n)); englishMaxPexeso.set(v); (e.target as HTMLInputElement).value = String(v); }}
-            />
-            <button onclick={() => englishMaxPexeso.update(v => Math.min(ENGLISH_PEXESO_LIMITS.max, v + 1))}>+</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span class="setting-label">Paměťový řetěz</span>
-          <div class="stepper">
-            <button onclick={() => englishMaxChain.update(v => Math.max(ENGLISH_CHAIN_LIMITS.min, v - 1))}>−</button>
-            <input class="stepper-input" type="number" min={ENGLISH_CHAIN_LIMITS.min} max={ENGLISH_CHAIN_LIMITS.max}
-              value={$englishMaxChain}
-              onblur={(e) => { const n = parseInt((e.target as HTMLInputElement).value, 10); const v = isNaN(n) ? $englishMaxChain : Math.max(ENGLISH_CHAIN_LIMITS.min, Math.min(ENGLISH_CHAIN_LIMITS.max, n)); englishMaxChain.set(v); (e.target as HTMLInputElement).value = String(v); }}
-            />
-            <button onclick={() => englishMaxChain.update(v => Math.min(ENGLISH_CHAIN_LIMITS.max, v + 1))}>+</button>
-          </div>
-        </div>
-      </div>
-
-      <button class="reset-btn" onclick={resetAll}>↺ Obnovit výchozí nastavení</button>
     </div>
   </div>
 {/if}
@@ -241,92 +195,5 @@
     box-shadow: inset 0 0 0 2px var(--purple);
   }
 
-  .section + .section {
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
-  }
 
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
-  }
-
-  .setting-row:last-child { margin-bottom: 0; }
-
-  .setting-label {
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.9rem;
-    color: var(--text);
-  }
-
-  .stepper {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    border: 2px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-
-  .stepper button {
-    width: 32px;
-    height: 32px;
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-size: 1.1rem;
-    color: var(--text);
-    transition: background 0.15s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .stepper button:hover { background: rgba(128, 128, 128, 0.12); }
-
-  .reset-btn {
-    display: block;
-    width: 100%;
-    margin-top: 20px;
-    padding: 10px;
-    border: 2px solid var(--border);
-    border-radius: 12px;
-    background: none;
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.9rem;
-    color: var(--text-light);
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-
-  .reset-btn:hover {
-    background: rgba(128, 128, 128, 0.1);
-    color: var(--text);
-    border-color: var(--text-light);
-  }
-
-  .stepper-input {
-    width: 44px;
-    text-align: center;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--text);
-    background: none;
-    border: none;
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
-    outline: none;
-    padding: 4px 0;
-  }
-
-  /* Hide native number input spinners */
-  .stepper-input::-webkit-outer-spin-button,
-  .stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; }
-  .stepper-input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 </style>

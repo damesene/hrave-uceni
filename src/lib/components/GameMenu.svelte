@@ -1,8 +1,10 @@
 <script lang="ts">
   import type { Category } from '$lib/data/words';
   import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage } from '$lib/stores/game';
-  import LanguageToggle from './LanguageToggle.svelte';
+  import { appUrl, primaryLanguage, englishMaxGame, englishMaxPexeso, englishMaxChain, ENGLISH_GAME_LIMITS, ENGLISH_PEXESO_LIMITS, ENGLISH_CHAIN_LIMITS } from '$lib/stores/game';
+  import SettingsPanel from '$lib/components/SettingsPanel.svelte';
+  import SettingRow from '$lib/components/SettingRow.svelte';
+  import Stepper from '$lib/components/Stepper.svelte';
 
   interface Props {
     category: Category;
@@ -13,11 +15,37 @@
   const catBase = $derived(appUrl(category.id));
 </script>
 
-<LanguageToggle />
-
-<div class="sound-notice">
-  🔊 <strong>Zapni si zvuk!</strong> uslyšíš slova anglicky i česky.
-</div>
+<SettingsPanel>
+  <SettingRow label="Jazyk karet">
+    <button class="lang-toggle-btn" onclick={() => primaryLanguage.update(l => l === 'cs' ? 'en' : 'cs')}>
+      {$primaryLanguage === 'cs' ? '🇨🇿 česky → 🇬🇧 anglicky' : '🇬🇧 anglicky → 🇨🇿 česky'}
+    </button>
+  </SettingRow>
+  <SettingRow label="Kvíz, Pravda/Lež, Výslovnost" description="Max. počet slovíček ve hře">
+    <Stepper
+      value={$englishMaxGame}
+      min={ENGLISH_GAME_LIMITS.min}
+      max={ENGLISH_GAME_LIMITS.max}
+      onchange={(v) => englishMaxGame.set(v)}
+    />
+  </SettingRow>
+  <SettingRow label="Pexeso" description="Max. počet párů">
+    <Stepper
+      value={$englishMaxPexeso}
+      min={ENGLISH_PEXESO_LIMITS.min}
+      max={ENGLISH_PEXESO_LIMITS.max}
+      onchange={(v) => englishMaxPexeso.set(v)}
+    />
+  </SettingRow>
+  <SettingRow label="Paměťový řetěz" description="Max. počet slovíček">
+    <Stepper
+      value={$englishMaxChain}
+      min={ENGLISH_CHAIN_LIMITS.min}
+      max={ENGLISH_CHAIN_LIMITS.max}
+      onchange={(v) => englishMaxChain.set(v)}
+    />
+  </SettingRow>
+</SettingsPanel>
 
 <div class="mode-select">
   <button class="learn-btn" onclick={() => goto(`${catBase}/learn`)}>
@@ -56,22 +84,6 @@
 </div>
 
 <style>
-  .sound-notice {
-    background: var(--notice-bg);
-    border: 2px solid var(--blue);
-    border-radius: 16px;
-    padding: 10px 16px;
-    text-align: center;
-    margin-bottom: 4px;
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.9rem;
-    color: var(--text);
-    box-shadow: 0 4px 12px var(--notice-shadow);
-    width: 100%;
-  }
-
-  .sound-notice strong { color: var(--blue); }
-
   .mode-select {
     display: flex;
     flex-direction: column;
@@ -141,11 +153,11 @@
 
   .game-card:active { transform: scale(0.96); }
 
-  .game-card.pexeso   { background: linear-gradient(135deg, #5BA8A0, #7CBFB8); }
-  .game-card.quiz     { background: linear-gradient(135deg, #D4726B, #E09A95); }
+  .game-card.pexeso    { background: linear-gradient(135deg, #5BA8A0, #7CBFB8); }
+  .game-card.quiz      { background: linear-gradient(135deg, #D4726B, #E09A95); }
   .game-card.truefalse { background: linear-gradient(135deg, #8B7BBF, #A89AD4); }
-  .game-card.chain    { background: linear-gradient(135deg, #6A96CC, #8FB3DB); }
-  .game-card.speech   { background: linear-gradient(135deg, #5BA88A, #7FBFA6); }
+  .game-card.chain     { background: linear-gradient(135deg, #6A96CC, #8FB3DB); }
+  .game-card.speech    { background: linear-gradient(135deg, #5BA88A, #7FBFA6); }
 
   .game-icon { font-size: 2.5rem; margin-bottom: 6px; }
   .game-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; }
@@ -165,4 +177,21 @@
     .game-card { padding: 14px 8px; }
     .game-icon { font-size: 2rem; }
   }
+
+  .lang-toggle-btn {
+    padding: 5px 12px;
+    border: 2px solid var(--border);
+    border-radius: 50px;
+    background: var(--card);
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .lang-toggle-btn:hover { border-color: var(--blue); }
 </style>
