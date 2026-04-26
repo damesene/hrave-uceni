@@ -4,7 +4,7 @@
   import { sounds } from '$lib/data/sounds';
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage } from '$lib/stores/game';
+  import { appUrl, primaryLanguage, englishMaxGame } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
   import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
   import ScoreBar from './ScoreBar.svelte';
@@ -44,7 +44,7 @@
 
 
   function buildQueue(wordList: Word[]): Card[] {
-    const picked = shuffle(wordList).slice(0, 10);
+    const picked = shuffle(wordList).slice(0, $englishMaxGame);
     const cards: Card[] = [];
 
     for (const w of picked) {

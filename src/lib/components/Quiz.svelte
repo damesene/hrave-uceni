@@ -4,7 +4,7 @@
   import { sounds } from '$lib/data/sounds';
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage } from '$lib/stores/game';
+  import { appUrl, primaryLanguage, englishMaxGame } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
   import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
   import ScoreBar from './ScoreBar.svelte';
@@ -94,7 +94,7 @@
 
   /** Initialize game data when words change. */
   $effect(() => {
-    const q = shuffle(words).slice(0, 10);
+    const q = shuffle(words).slice(0, $englishMaxGame);
     queue = q;
     idx = 0;
     correct = 0;

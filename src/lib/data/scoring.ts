@@ -18,7 +18,8 @@ interface ScoreConfig {
 
 interface TimeConfig {
   type: 'time';
-  thresholds: [number, number];
+  /** Seconds per unit (pair / card) for gold and silver thresholds. */
+  secsPerUnit: [number, number];
   resultText: (correct: number, total: number) => string;
   tiers: Tier[];
 }
@@ -42,21 +43,21 @@ export const scoring: Record<ScoringMode, ScoringConfig> = {
   },
   pexeso: {
     type: 'time',
-    thresholds: [120, 240],
+    secsPerUnit: [20, 40],
     resultText: (_c, total) => `Všech ${total} párů`,
     tiers: scoreTiers,
   },
   chain: {
     type: 'time',
-    thresholds: [30, 60],
+    secsPerUnit: [10, 20],
     resultText: () => `Správné pořadí`,
     tiers: scoreTiers,
   },
 };
 
-export function getTimeTier(config: TimeConfig, seconds: number): Tier {
-  if (seconds < config.thresholds[0]) return config.tiers[0];
-  if (seconds < config.thresholds[1]) return config.tiers[1];
+export function getTimeTier(config: TimeConfig, seconds: number, total = 1): Tier {
+  if (seconds < config.secsPerUnit[0] * total) return config.tiers[0];
+  if (seconds < config.secsPerUnit[1] * total) return config.tiers[1];
   return config.tiers[2];
 }
 
@@ -64,8 +65,8 @@ export function getScoreTier(config: ScoreConfig, pct: number): Tier {
   return config.tiers.find(t => pct >= t.min)!.tier;
 }
 
-export function getTimerIcon(mode: ScoringMode, seconds: number): string {
+export function getTimerIcon(mode: ScoringMode, seconds: number, total?: number): string {
   const config = scoring[mode];
   if (config.type !== 'time') return '';
-  return getTimeTier(config, seconds).emoji;
+  return getTimeTier(config, seconds, total).emoji;
 }

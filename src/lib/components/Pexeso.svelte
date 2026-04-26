@@ -4,7 +4,7 @@
   import { sounds } from '$lib/data/sounds';
   import { shuffle, delay } from '$lib/utils';
   import { goto } from '$app/navigation';
-  import { appUrl } from '$lib/stores/game';
+  import { appUrl, englishMaxPexeso } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
@@ -14,10 +14,9 @@
   interface Props {
     words: Word[];
     categoryId: string;
-    pairs?: number;
   }
 
-  let { words, categoryId, pairs = 6 }: Props = $props();
+  let { words, categoryId }: Props = $props();
 
   interface PexCard {
     id: number;
@@ -43,7 +42,7 @@
 
 
   function initGame() {
-    const pick = shuffle(words).slice(0, pairs);
+    const pick = shuffle(words).slice(0, $englishMaxPexeso);
     total = pick.length;
     matched = 0;
     flipped = [];
@@ -123,7 +122,7 @@
   }
 </script>
 
-<ScoreIcon mode="pexeso" />
+<ScoreIcon mode="pexeso" {total} />
 
 <ScoreBar>
   <div class="score-item"><span class="emoji">🃏</span> Nalezeno: {matched}/{total}</div>

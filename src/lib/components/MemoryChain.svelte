@@ -3,7 +3,7 @@
   import { speakWord, cancelSpeech } from '$lib/speech/tts';
   import { shuffle } from '$lib/utils';
   import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage } from '$lib/stores/game';
+  import { appUrl, primaryLanguage, englishMaxChain } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
@@ -47,7 +47,7 @@
   }
 
   function initGame() {
-    const picked = shuffle(words).slice(0, 3);
+    const picked = shuffle(words).slice(0, $englishMaxChain);
     original = picked;
     sortCards = [];
     phase = 'memorize';
@@ -148,7 +148,7 @@
   }
 </script>
 
-<ScoreIcon mode="chain" />
+<ScoreIcon mode="chain" total={original.length} />
 
 {#if phase === 'memorize'}
   <div class="instruction">Zapamatuj si pořadí:</div>

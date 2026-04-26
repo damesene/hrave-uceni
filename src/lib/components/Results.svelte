@@ -22,7 +22,7 @@
 
   const tier = $derived(
     config.type === 'time' && time !== undefined
-      ? getTimeTier(config, time)
+      ? getTimeTier(config, time, total)
       : config.type === 'score'
         ? getScoreTier(config, correct / total)
         : getScoreTier(scoring.score as any, correct / total)

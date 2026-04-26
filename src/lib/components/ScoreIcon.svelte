@@ -5,12 +5,13 @@
 
   interface Props {
     mode: ScoringMode;
+    total?: number;
   }
 
-  let { mode }: Props = $props();
+  let { mode, total }: Props = $props();
 
   $effect(() => {
-    setTimerIcon(getTimerIcon(mode, $timerSeconds));
+    setTimerIcon(getTimerIcon(mode, $timerSeconds, total));
     return () => setTimerIcon('');
   });
 </script>
