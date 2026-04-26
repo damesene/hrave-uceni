@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { mathUrl, mathPyramidMax, mathPyramidDifficulty } from '$lib/stores/math';
+  import { mathUrl, mathPyramidMax, mathPyramidDifficulty, mathPyramidNoDuplicates } from '$lib/stores/math';
   import Pyramid from '$lib/components/Pyramid.svelte';
 
   type PyrType = 'addition' | 'subtraction';
@@ -13,5 +13,5 @@
 </script>
 
 {#if type === 'addition' || type === 'subtraction'}
-  <Pyramid kind={type} maxNum={$mathPyramidMax} difficulty={$mathPyramidDifficulty} />
+  <Pyramid kind={type} maxNum={$mathPyramidMax} difficulty={$mathPyramidDifficulty} noDuplicates={$mathPyramidNoDuplicates} />
 {/if}

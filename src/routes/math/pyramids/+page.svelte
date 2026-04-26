@@ -4,6 +4,7 @@
     mathUrl,
     mathPyramidMax, MATH_PYRAMID_LIMITS,
     mathPyramidDifficulty, MATH_PYRAMID_DIFFICULTY_LIMITS,
+    mathPyramidNoDuplicates,
   } from '$lib/stores/math';
 
   const DIFFICULTY_LABELS = [
@@ -60,6 +61,21 @@
       />
       <button onclick={() => mathPyramidDifficulty.update(v => Math.min(MATH_PYRAMID_DIFFICULTY_LIMITS.max, v + 1))}>+</button>
     </div>
+  </div>
+
+  <div class="max-row">
+    <div class="difficulty-label-group">
+      <span class="max-label">Bez opakování 0 a 1:</span>
+      <span class="difficulty-desc">0 a 1 se v základně neopakují</span>
+    </div>
+    <label class="switch">
+      <input
+        type="checkbox"
+        checked={$mathPyramidNoDuplicates}
+        onchange={() => mathPyramidNoDuplicates.update(v => !v)}
+      />
+      <span class="slider"></span>
+    </label>
   </div>
 
   <div class="type-grid">
@@ -149,6 +165,41 @@
   .stepper-input::-webkit-outer-spin-button,
   .stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; }
   .stepper-input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 52px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .switch input { opacity: 0; width: 0; height: 0; }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 28px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .slider::before {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 4px;
+    top: 4px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+
+  .switch input:checked + .slider { background: var(--green); }
+  .switch input:checked + .slider::before { transform: translateX(24px); }
 
   .type-grid {
     display: grid;

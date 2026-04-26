@@ -8,9 +8,10 @@
     kind: PyrType;
     maxNum: number;
     difficulty: number;
+    noDuplicates: boolean;
   }
 
-  let { kind, maxNum, difficulty }: Props = $props();
+  let { kind, maxNum, difficulty, noDuplicates }: Props = $props();
 
   interface Cell {
     value: number;
@@ -46,6 +47,11 @@
 
   function rand(n: number): number { return Math.floor(Math.random() * (n + 1)); }
 
+  function hasDuplicateLow(a: number, b: number, c: number, d: number): boolean {
+    const base = [a, b, c, d];
+    return [0, 1].some(v => base.filter(x => x === v).length > 1);
+  }
+
   function generate() {
     phase = 'playing';
 
@@ -69,6 +75,7 @@
           B = Bmin + rand(Bmax - Bmin);
           A = S1 - B; C = S2 - B; D = S3 - C;
           valid = true;
+          if (noDuplicates && valid) valid = !hasDuplicateLow(A, B, C, D);
         }
         tries++;
       } while (!valid && tries < 300);
@@ -85,6 +92,7 @@
         C = D + S3; B = C + S2; A = B + S1;
         M1 = S1 - S2; M2 = S2 - S3; T = M1 - M2;
         valid = M1 >= 0 && M2 >= 0 && T >= 0 && A !== D;
+        if (valid && noDuplicates) valid = !hasDuplicateLow(A, B, C, D);
         tries++;
       } while (!valid && tries < 300);
     }
@@ -97,7 +105,7 @@
     }));
   }
 
-  $effect(() => { kind; maxNum; difficulty; generate(); });
+  $effect(() => { kind; maxNum; difficulty; noDuplicates; generate(); });
 
   function handleInput(i: number, val: string) {
     const n = parseInt(val, 10);

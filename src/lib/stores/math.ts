@@ -6,6 +6,19 @@ export function mathUrl(...segments: string[]): string {
   return MATH_BASE + (segments.length ? '/' + segments.join('/') : '');
 }
 
+function createPersistedBoolean(key: string, defaultValue: boolean) {
+  let initial = defaultValue;
+  if (typeof localStorage !== 'undefined') {
+    const stored = localStorage.getItem(key);
+    if (stored !== null) initial = stored === 'true';
+  }
+  const store = writable<boolean>(initial);
+  store.subscribe(v => {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(v));
+  });
+  return store;
+}
+
 function createPersistedNumber(key: string, defaultValue: number) {
   let initial = defaultValue;
   if (typeof localStorage !== 'undefined') {
@@ -27,3 +40,5 @@ export const mathPyramidMax = createPersistedNumber('hrave-uceni:math:pyramid-ma
 
 export const MATH_PYRAMID_DIFFICULTY_LIMITS = { min: 0, max: 5, default: 0 };
 export const mathPyramidDifficulty = createPersistedNumber('hrave-uceni:math:pyramid-difficulty', MATH_PYRAMID_DIFFICULTY_LIMITS.default);
+
+export const mathPyramidNoDuplicates = createPersistedBoolean('hrave-uceni:math:pyramid-no-duplicates', true);
