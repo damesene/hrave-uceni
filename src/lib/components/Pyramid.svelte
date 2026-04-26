@@ -2,8 +2,7 @@
   import { goto } from '$app/navigation';
   import { untrack } from 'svelte';
   import { mathUrl } from '$lib/stores/math';
-
-  type PyrType = 'addition' | 'subtraction' | 'mixed';
+  import { generatePyramid, type PyrType } from '$lib/pyramid';
 
   interface Props {
     kind: PyrType;
@@ -42,108 +41,12 @@
   let selectedIdx = $state<number | null>(null);
   let inputVal = $state('');
 
-  function rand(n: number): number { return Math.floor(Math.random() * (n + 1)); }
-
-  function hasDuplicateLow(a: number, b: number, c: number, d: number): boolean {
-    const base = [a, b, c, d];
-    return [0, 1].some(v => base.filter(x => x === v).length > 1);
-  }
-
-  function randomOp(): '+' | '-' { return Math.random() < 0.5 ? '+' : '-'; }
-  function applyOp(a: number, b: number, op: '+' | '-') { return op === '+' ? a + b : a - b; }
-
   function generate() {
     phase = 'playing';
 
-    let A = 0, B = 0, C = 0, D = 0;
-    let S1 = 0, S2 = 0, S3 = 0, M1 = 0, M2 = 0, T = 0;
-    let tries = 0;
-
-    if (kind === 'addition') {
-      levelOps = ['+', '+', '+'];
-      let valid = false;
-      do {
-        T = Math.max(1, Math.floor(maxNum * 0.4) + rand(Math.ceil(maxNum * 0.6)));
-        T = Math.min(T, maxNum);
-        M2 = rand(T); M1 = T - M2;
-        S2 = rand(Math.min(M1, M2));
-        S1 = M1 - S2; S3 = M2 - S2;
-        const Bmin = Math.max(0, S2 - S3);
-        const Bmax = Math.min(S1, S2);
-        if (Bmin <= Bmax) {
-          B = Bmin + rand(Bmax - Bmin);
-          A = S1 - B; C = S2 - B; D = S3 - C;
-          valid = true;
-          if (noDuplicates && valid) valid = !hasDuplicateLow(A, B, C, D);
-        }
-        tries++;
-      } while (!valid && tries < 300);
-    } else if (kind === 'subtraction') {
-      levelOps = ['-', '-', '-'];
-      let valid = false;
-      do {
-        const Aval = Math.max(4, Math.floor(maxNum * 0.4) + rand(Math.ceil(maxNum * 0.6)));
-        const cuts = [rand(Aval), rand(Aval), rand(Aval)].sort((a, b) => a - b);
-        D = cuts[0]; S3 = cuts[1] - cuts[0]; S2 = cuts[2] - cuts[1]; S1 = Aval - cuts[2];
-        C = D + S3; B = C + S2; A = B + S1;
-        M1 = S1 - S2; M2 = S2 - S3; T = M1 - M2;
-        valid = M1 >= 0 && M2 >= 0 && T >= 0 && A !== D;
-        if (valid && noDuplicates) valid = !hasDuplicateLow(A, B, C, D);
-        tries++;
-      } while (!valid && tries < 300);
-    } else {
-      // mixed: generate top-down so T uses full range, same as other modes
-      // ops[0] = row3→row2, ops[1] = row2→row1, ops[2] = row1→row0
-      let valid = false;
-      let ops: ('+' | '-')[] = ['+', '+', '+'];
-      do {
-        tries++;
-
-        do { ops = [randomOp(), randomOp(), randomOp()]; }
-        while (ops.every(o => o === '+') || ops.every(o => o === '-'));
-
-        // T — full range like addition mode
-        T = Math.max(1, Math.floor(maxNum * 0.4) + rand(Math.ceil(maxNum * 0.6)));
-        T = Math.min(T, maxNum);
-
-        // M1, M2 from T via ops[2]
-        if (ops[2] === '+') {
-          M2 = rand(T); M1 = T - M2;
-        } else {
-          // T = M1 - M2  →  M1 ∈ [T, maxNum]
-          M1 = T + rand(maxNum - T); M2 = M1 - T;
-        }
-
-        // S1, S2, S3 from M1, M2 via ops[1] — S2 is shared between M1 and M2
-        if (ops[1] === '+') {
-          // M1 = S1+S2, M2 = S2+S3
-          S2 = rand(Math.min(M1, M2)); S1 = M1 - S2; S3 = M2 - S2;
-        } else {
-          // M1 = S1-S2, M2 = S2-S3  →  S2 ∈ [M2, maxNum-M1]
-          const s2min = M2, s2max = maxNum - M1;
-          if (s2min > s2max) continue;
-          S2 = s2min + rand(s2max - s2min); S1 = M1 + S2; S3 = S2 - M2;
-        }
-
-        // A, B, C, D from S1, S2, S3 via ops[0]
-        if (ops[0] === '+') {
-          // A+B=S1, B+C=S2, C+D=S3  (same decomposition as addition mode)
-          const Bmin = Math.max(0, S2 - S3), Bmax = Math.min(S1, S2);
-          if (Bmin > Bmax) continue;
-          B = Bmin + rand(Bmax - Bmin); A = S1 - B; C = S2 - B; D = S3 - C;
-        } else {
-          // A-B=S1, B-C=S2, C-D=S3  →  A=D+S1+S2+S3
-          const sum = S1 + S2 + S3;
-          if (sum > maxNum) continue;
-          D = rand(maxNum - sum); C = D + S3; B = C + S2; A = B + S1;
-        }
-
-        valid = A >= 0 && A <= maxNum && B >= 0 && B <= maxNum &&
-                C >= 0 && C <= maxNum && D >= 0 && D <= maxNum;
-        if (valid && noDuplicates) valid = !hasDuplicateLow(A, B, C, D);
-      } while (!valid && tries < 500);
-      levelOps = ops;
-    }
+    const result = generatePyramid(kind, maxNum, noDuplicates);
+    const [T, M1, M2, S1, S2, S3, A, B, C, D] = result.values;
+    levelOps = result.ops as ('+' | '-')[];
 
     const opts = GIVEN_OPTIONS[Math.min(difficulty, GIVEN_OPTIONS.length - 1)];
     const picked = opts[Math.floor(Math.random() * opts.length)];
