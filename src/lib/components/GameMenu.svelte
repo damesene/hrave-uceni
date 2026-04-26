@@ -15,6 +15,10 @@
 
 <LanguageToggle />
 
+<div class="sound-notice">
+  🔊 <strong>Zapni si zvuk!</strong> uslyšíš slova anglicky i česky.
+</div>
+
 <div class="mode-select">
   <button class="learn-btn" onclick={() => goto(`${catBase}/learn`)}>
     <div class="learn-icon">📖</div>
@@ -52,6 +56,22 @@
 </div>
 
 <style>
+  .sound-notice {
+    background: var(--notice-bg);
+    border: 2px solid var(--blue);
+    border-radius: 16px;
+    padding: 10px 16px;
+    text-align: center;
+    margin-bottom: 4px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.9rem;
+    color: var(--text);
+    box-shadow: 0 4px 12px var(--notice-shadow);
+    width: 100%;
+  }
+
+  .sound-notice strong { color: var(--blue); }
+
   .mode-select {
     display: flex;
     flex-direction: column;

@@ -24,10 +24,6 @@
   <h1>Hravé <span>učení</span></h1>
   <p class="subtitle">Vyber si, co chceš procvičovat:</p>
 
-  <div class="sound-notice">
-    🔊 <strong>Zapni si zvuk!</strong> uslyšíš slova anglicky i česky.
-  </div>
-
   <div class="app-grid">
     <a class="app-card" href="/english">
       <div class="app-card-icon">🌎</div>
@@ -68,22 +64,6 @@
     margin-bottom: 24px;
     text-align: center;
   }
-
-  .sound-notice {
-    background: var(--notice-bg);
-    border: 2px solid var(--blue);
-    border-radius: 16px;
-    padding: 16px 20px;
-    text-align: center;
-    margin-bottom: 28px;
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.95rem;
-    color: var(--text);
-    box-shadow: 0 4px 12px var(--notice-shadow);
-    width: 100%;
-  }
-
-  .sound-notice strong { color: var(--blue); }
 
   .app-grid {
     display: grid;
