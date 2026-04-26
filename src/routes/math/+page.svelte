@@ -11,7 +11,7 @@
   </button>
 
   <button class="cat-card" onclick={() => goto(mathUrl('pyramids'))}>
-    <div class="cat-icon">🏔️</div>
+    <div class="cat-icon">▲</div>
     <div class="cat-name">Pyramidy</div>
     <div class="cat-desc">Sčítání a odčítání</div>
   </button>
@@ -50,6 +50,7 @@
   }
 
   .cat-icon { font-size: 2.5rem; margin-bottom: 6px; }
+  .cat-card:not(.special) .cat-icon { color: #22c55e; }
   .cat-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--text); }
   .cat-desc { font-size: 0.85rem; color: var(--text-light); margin-top: 4px; }
 

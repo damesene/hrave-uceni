@@ -6,7 +6,7 @@
   let { children }: { children: Snippet } = $props();
 
   const SECTION_NAMES: Record<string, string> = {
-    pyramids: '🏔️ Pyramidy',
+    pyramids: '▲ Pyramidy',
     learn: '📖 Učení',
   };
 
