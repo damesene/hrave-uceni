@@ -42,3 +42,9 @@ export const MATH_PYRAMID_DIFFICULTY_LIMITS = { min: 0, max: 5, default: 0 };
 export const mathPyramidDifficulty = createPersistedNumber('hrave-uceni:math:pyramid-difficulty', MATH_PYRAMID_DIFFICULTY_LIMITS.default);
 
 export const mathPyramidNoDuplicates = createPersistedBoolean('hrave-uceni:math:pyramid-no-duplicates', true);
+
+export const MATH_LEARN_MAX_LIMITS = { min: 5, max: 20, default: 10 };
+export const mathLearnMax = createPersistedNumber('hrave-uceni:math:learn-max', MATH_LEARN_MAX_LIMITS.default);
+
+export const MATH_LEARN_COUNT_LIMITS = { min: 3, max: 20, default: 10 };
+export const mathLearnCount = createPersistedNumber('hrave-uceni:math:learn-count', MATH_LEARN_COUNT_LIMITS.default);

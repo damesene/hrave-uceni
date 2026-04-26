@@ -7,11 +7,12 @@
 
   const SECTION_NAMES: Record<string, string> = {
     pyramids: '🏔️ Pyramidy',
+    learn: '📖 Učení',
   };
 
   const TYPE_NAMES: Record<string, string> = {
     addition:    'Sčítací',
-    subtraction: 'Odcítací',
+    subtraction: 'Odčítací',
   };
 
   const pathSegments = $derived($page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
