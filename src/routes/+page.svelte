@@ -30,6 +30,11 @@
       <div class="app-card-name">Angličtina</div>
       <div class="app-card-desc">Slovíčka</div>
     </a>
+    <a class="app-card" href="/math">
+      <div class="app-card-icon">🔢</div>
+      <div class="app-card-name">Matematika</div>
+      <div class="app-card-desc">Počítání</div>
+    </a>
   </div>
 </div>
 
