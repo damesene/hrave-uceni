@@ -47,9 +47,11 @@
       onclick={() => speakingIdx !== i && playCard(i, w)}
     >
       <div class="learn-card-emoji">{w.emoji}</div>
-      <div class="learn-card-primary">{primaryText(w)}</div>
-      <div class="learn-card-secondary">{targetText(w)}</div>
-      <div class="learn-card-sound">🔊 klikni</div>
+      <div class="learn-card-body">
+        <div class="learn-card-primary">{primaryText(w)}</div>
+        <div class="learn-card-secondary">{targetText(w)}</div>
+        <div class="learn-card-sound">🔊 klikni</div>
+      </div>
     </button>
   {/each}
 </div>
@@ -74,8 +76,11 @@
     background: var(--card);
     border: 3px solid var(--border);
     border-radius: 18px;
-    padding: 16px 10px;
-    text-align: center;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
     cursor: pointer;
     transition: all 0.2s;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
@@ -97,14 +102,14 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .learn-card-emoji     { font-size: 2.8rem; line-height: 1.2; }
-  .learn-card-primary   { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
-  .learn-card-secondary { font-family: 'Baloo 2', sans-serif; font-size: 1rem; font-weight: 600; color: var(--text); margin-top: 2px; }
-  .learn-card-sound     { font-size: 0.85rem; color: var(--text-light); opacity: 0.6; margin-top: 4px; }
+  .learn-card-emoji  { font-size: 2.2rem; line-height: 1; flex-shrink: 0; }
+  .learn-card-body   { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .learn-card-primary   { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; }
+  .learn-card-secondary { font-family: 'Baloo 2', sans-serif; font-size: 0.95rem; font-weight: 600; color: var(--text); }
+  .learn-card-sound     { font-size: 0.75rem; color: var(--text-light); opacity: 0.6; }
 
   @media (max-width: 500px) {
-    .learn-card-emoji     { font-size: 2.2rem; }
-    .learn-card-secondary { font-size: 1.1rem; }
-    .learn-grid       { gap: 8px; }
+    .learn-card-emoji  { font-size: 1.9rem; }
+    .learn-grid        { gap: 8px; }
   }
 </style>
