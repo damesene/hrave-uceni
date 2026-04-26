@@ -4,14 +4,14 @@
   import { mathUrl, mathPyramidMax, mathPyramidDifficulty, mathPyramidNoDuplicates } from '$lib/stores/math';
   import Pyramid from '$lib/components/Pyramid.svelte';
 
-  type PyrType = 'addition' | 'subtraction';
+  type PyrType = 'addition' | 'subtraction' | 'mixed';
   const type = $derived($page.params.type as PyrType);
 
   $effect(() => {
-    if (type !== 'addition' && type !== 'subtraction') goto(mathUrl('pyramids'));
+    if (type !== 'addition' && type !== 'subtraction' && type !== 'mixed') goto(mathUrl('pyramids'));
   });
 </script>
 
-{#if type === 'addition' || type === 'subtraction'}
+{#if type === 'addition' || type === 'subtraction' || type === 'mixed'}
   <Pyramid kind={type} maxNum={$mathPyramidMax} difficulty={$mathPyramidDifficulty} noDuplicates={$mathPyramidNoDuplicates} />
 {/if}

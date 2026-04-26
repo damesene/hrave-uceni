@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import { mathUrl } from '$lib/stores/math';
 
-  type PyrType = 'addition' | 'subtraction';
+  type PyrType = 'addition' | 'subtraction' | 'mixed';
 
   interface Props {
     kind: PyrType;
@@ -37,6 +37,7 @@
   ];
 
   let cells = $state<Cell[]>([]);
+  let levelOps = $state<('+' | '-')[]>(['+', '+', '+']);
   let phase = $state<'playing' | 'done'>('playing');
   let selectedIdx = $state<number | null>(null);
   let inputVal = $state('');
@@ -48,6 +49,9 @@
     return [0, 1].some(v => base.filter(x => x === v).length > 1);
   }
 
+  function randomOp(): '+' | '-' { return Math.random() < 0.5 ? '+' : '-'; }
+  function applyOp(a: number, b: number, op: '+' | '-') { return op === '+' ? a + b : a - b; }
+
   function generate() {
     phase = 'playing';
 
@@ -56,6 +60,7 @@
     let tries = 0;
 
     if (kind === 'addition') {
+      levelOps = ['+', '+', '+'];
       let valid = false;
       do {
         T = Math.max(1, Math.floor(maxNum * 0.4) + rand(Math.ceil(maxNum * 0.6)));
@@ -73,7 +78,8 @@
         }
         tries++;
       } while (!valid && tries < 300);
-    } else {
+    } else if (kind === 'subtraction') {
+      levelOps = ['-', '-', '-'];
       let valid = false;
       do {
         const Aval = Math.max(4, Math.floor(maxNum * 0.4) + rand(Math.ceil(maxNum * 0.6)));
@@ -85,6 +91,36 @@
         if (valid && noDuplicates) valid = !hasDuplicateLow(A, B, C, D);
         tries++;
       } while (!valid && tries < 300);
+    } else {
+      // mixed: ops[0] = row3→row2, ops[1] = row2→row1, ops[2] = row1→row0
+      let valid = false;
+      let ops: ('+' | '-')[] = ['+', '+', '+'];
+      const base = Math.max(2, Math.floor(maxNum / 3));
+      do {
+        // pick ops — at least one + and one -
+        do { ops = [randomOp(), randomOp(), randomOp()]; }
+        while (ops.every(o => o === '+') || ops.every(o => o === '-'));
+
+        // generate bottom row conditioned on ops[0] so S values are always >= 0
+        if (ops[0] === '+') {
+          A = rand(base); B = rand(base); C = rand(base); D = rand(base);
+        } else {
+          // need A >= B >= C >= D  →  sort 4 random values descending
+          const vs = [rand(base), rand(base), rand(base), rand(base)].sort((a, b) => b - a);
+          [A, B, C, D] = vs;
+        }
+
+        S1 = applyOp(A, B, ops[0]); // >= 0 by construction
+        S2 = applyOp(B, C, ops[0]); // >= 0 by construction
+        S3 = applyOp(C, D, ops[0]); // >= 0 by construction
+        M1 = applyOp(S1, S2, ops[1]);
+        M2 = applyOp(S2, S3, ops[1]);
+        T  = applyOp(M1, M2, ops[2]);
+        valid = M1 >= 0 && M1 <= maxNum && M2 >= 0 && M2 <= maxNum && T >= 1 && T <= maxNum;
+        if (valid && noDuplicates) valid = !hasDuplicateLow(A, B, C, D);
+        tries++;
+      } while (!valid && tries < 500);
+      levelOps = ops;
     }
 
     const opts = GIVEN_OPTIONS[Math.min(difficulty, GIVEN_OPTIONS.length - 1)];
@@ -208,9 +244,9 @@
   }
 
   const hint = $derived(
-    kind === 'addition'
-      ? 'Každé číslo = součet dvou čísel pod ním.'
-      : 'Každé číslo = rozdíl dvou čísel pod ním.'
+    kind === 'addition' ? 'Každé číslo = součet dvou čísel pod ním.' :
+    kind === 'subtraction' ? 'Každé číslo = rozdíl dvou čísel pod ním.' :
+    'Každé číslo = součet nebo rozdíl dvou čísel pod ním.'
   );
 </script>
 
@@ -221,7 +257,7 @@
 <div class="pyramid">
   {#each ROWS as row, ri}
     <div class="pyramid-row">
-      {#if ri > 0}<span class="row-sign">{kind === 'addition' ? '+' : '−'}</span>{/if}
+      {#if ri > 0}<span class="row-sign">{levelOps[3 - ri] === '+' ? '+' : '−'}</span>{/if}
       {#each row as i}
         {@const cell = cells[i]}
         {#if cell}

@@ -58,8 +58,13 @@
     </button>
     <button class="type-card subtraction" onclick={() => goto(mathUrl('pyramids', 'subtraction'))}>
       <div class="type-icon">➖</div>
-      <div class="type-name">Odcítací</div>
+      <div class="type-name">Odečítací</div>
       <small>Doplň pyramidu shora dolů</small>
+    </button>
+    <button class="type-card mixed" onclick={() => goto(mathUrl('pyramids', 'mixed'))}>
+      <div class="type-icon">➕➖</div>
+      <div class="type-name">Smíšená</div>
+      <small>Náhodně sčítání i odečítání</small>
     </button>
   </div>
 </div>
@@ -130,6 +135,7 @@
 
   .type-card.addition    { background: linear-gradient(135deg, #5BA88A, #7FBFA6); }
   .type-card.subtraction { background: linear-gradient(135deg, #D4726B, #E09A95); }
+  .type-card.mixed       { background: linear-gradient(135deg, #8B7BBF, #A89AD4); }
 
   .type-icon { font-size: 2.5rem; margin-bottom: 8px; }
   .type-name { font-family: 'Baloo 2', sans-serif; font-size: 1.2rem; font-weight: 700; }
