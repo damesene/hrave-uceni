@@ -5,16 +5,24 @@
 
   let { children }: { children: Snippet } = $props();
 
+  const SECTION_NAMES: Record<string, string> = {
+    pyramids: '🏔️ Pyramidy',
+  };
+
+  const TYPE_NAMES: Record<string, string> = {
+    addition:    'Sčítací',
+    subtraction: 'Odcítací',
+  };
+
   const pathSegments = $derived($page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
   const isRoot = $derived(pathSegments.length <= 1);
 
+  const sectionName = $derived(pathSegments.length > 1 ? (SECTION_NAMES[pathSegments[1]] ?? '') : '');
+  const typeName    = $derived(pathSegments.length > 2 ? (TYPE_NAMES[pathSegments[2]] ?? '') : '');
+
   function goBack() {
-    if (isRoot) {
-      goto('/');
-    } else {
-      const parent = '/' + pathSegments.slice(0, -1).join('/');
-      goto(parent);
-    }
+    if (isRoot) goto('/');
+    else goto('/' + pathSegments.slice(0, -1).join('/'));
   }
 
   const backLabel = $derived(isRoot ? '🏠 Domů' : '⬅ Zpět');
@@ -29,6 +37,9 @@
     <button class="btn-back" onclick={goBack}>{backLabel}</button>
     <div class="header-center">
       <h1>🔢 Matematika <span>hravě</span></h1>
+      <div class="header-sub" class:visible={!!sectionName}>
+        {sectionName}{typeName ? ` — ${typeName}` : ''}
+      </div>
     </div>
   </header>
 
@@ -65,9 +76,7 @@
     justify-content: center;
   }
 
-  .header-center {
-    text-align: center;
-  }
+  .header-center { text-align: center; }
 
   .header-center h1 {
     font-family: 'Baloo 2', sans-serif;
@@ -77,6 +86,17 @@
   }
 
   .header-center h1 span { color: var(--primary); }
+
+  .header-sub {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-light);
+    line-height: 1.2;
+    visibility: hidden;
+  }
+
+  .header-sub.visible { visibility: visible; }
 
   .btn-back {
     position: absolute;
