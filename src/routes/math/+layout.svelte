@@ -9,6 +9,7 @@
     pyramids: '▲ Pyramidy',
     learn: '📖 Učení',
     cauldron: '🧙 Kotlík',
+    train: '🚂 Vlak',
   };
 
   const TYPE_NAMES: Record<string, string> = {

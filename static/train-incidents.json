@@ -1,0 +1,112 @@
+[
+  {
+    "name": "tunnel",
+    "bg": "linear-gradient(180deg, #312e81 0%, #1e1b4b 100%)",
+    "thief": "🦝",
+    "templates": [
+      "Mývalové v tunelu ukradli {wagon}!",
+      "V temném tunelu se schovávali mývalové a {wagon} sebrali!",
+      "Tunel byl plný mývalů a {wagon} zabavili!"
+    ]
+  },
+  {
+    "name": "dragon",
+    "bg": "linear-gradient(180deg, #7f1d1d 0%, #9a3412 100%)",
+    "thief": "🐉",
+    "templates": [
+      "Drak si odnesl {wagon}!",
+      "Drak vyletěl z jeskyně a chytil {wagon}!",
+      "Drak roztáhl křídla a {wagon} uchvátil!"
+    ]
+  },
+  {
+    "name": "hill",
+    "bg": "linear-gradient(180deg, #bae6fd 0%, #fde68a 60%, #fbbf24 100%)",
+    "thief": "⛰️",
+    "templates": [
+      "Kopec je strmý! Sjely z něj {wagon}!",
+      "Lokomotiva neutáhla kopec a {wagon} musely být odpojeny!",
+      "Vagóny se odpojily na kopci a {wagon} odjely!"
+    ]
+  },
+  {
+    "name": "fog",
+    "bg": "linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%)",
+    "thief": "👻",
+    "templates": [
+      "V mlze se ztratilo {wagon}!",
+      "Hustá mlha pohltila {wagon}!",
+      "V mlze zmizelo z vlaku {wagon}!"
+    ]
+  },
+  {
+    "name": "volcano",
+    "bg": "linear-gradient(180deg, #1e1b4b 0%, #7c2d12 100%)",
+    "thief": "☄️",
+    "templates": [
+      "Sopka chrlí lávu a spálila {wagon}!",
+      "Žhavé kameny dopadly na {wagon} a zničily je!",
+      "Sopka vybuchla a zničila {wagon}!"
+    ]
+  },
+  {
+    "name": "storm",
+    "bg": "linear-gradient(180deg, #1e3a8a 0%, #312e81 100%)",
+    "thief": "💨",
+    "templates": [
+      "Bouřka odfoukla {wagon}!",
+      "Vichr zvedl do vzduchu {wagon}!",
+      "Krupobití rozbilo {wagon}!"
+    ]
+  },
+  {
+    "name": "avalanche",
+    "bg": "linear-gradient(180deg, #e0f2fe 0%, #bae6fd 50%, #cbd5e1 100%)",
+    "thief": "❄️",
+    "templates": [
+      "Lavina spadla z hor a zasypala {wagon}!",
+      "Sněhová masa pohřbila {wagon}!",
+      "Z vrcholu se utrhl sníh a {wagon} odnesl!"
+    ]
+  },
+  {
+    "name": "wolves",
+    "bg": "linear-gradient(180deg, #0f172a 0%, #1e293b 100%)",
+    "thief": "🐺",
+    "templates": [
+      "Smečka vlků zaútočila a odtáhla {wagon}!",
+      "Z lesa vyběhli hladoví vlci a odnesli {wagon}!",
+      "Vlci odvlekli {wagon}!"
+    ]
+  },
+  {
+    "name": "aliens",
+    "bg": "linear-gradient(180deg, #1e1b4b 0%, #581c87 100%)",
+    "thief": "🛸",
+    "templates": [
+      "UFO vytáhlo do vesmíru {wagon}!",
+      "Mimozemšťané si teleportovali {wagon}!",
+      "Záhadný paprsek z létajícího talíře odnesl {wagon}!"
+    ]
+  },
+  {
+    "name": "flood",
+    "bg": "linear-gradient(180deg, #0c4a6e 0%, #075985 100%)",
+    "thief": "🌊",
+    "templates": [
+      "Řeka se vylila z břehů a odplavila {wagon}!",
+      "Velká vlna strhla z trati {wagon}!",
+      "Povodeň zaplavila koleje a {wagon} unesla!"
+    ]
+  },
+  {
+    "name": "witch",
+    "bg": "linear-gradient(180deg, #581c87 0%, #312e81 100%)",
+    "thief": "🧙‍♀️",
+    "templates": [
+      "Zlá čarodějnice začarovala {wagon}!",
+      "Kouzelné zaklínadlo proměnilo {wagon} v dým!",
+      "Černokněžnice mávla hůlkou a unesla {wagon}!"
+    ]
+  }
+]

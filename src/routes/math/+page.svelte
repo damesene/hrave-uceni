@@ -21,6 +21,12 @@
     <div class="cat-name">Čarodějův kotlík</div>
     <div class="cat-desc">Uvař lektvar podle receptu</div>
   </button>
+
+  <button class="cat-card train" onclick={() => goto(mathUrl('train'))}>
+    <div class="cat-icon">🚂</div>
+    <div class="cat-name">Vlak</div>
+    <div class="cat-desc">Odčítej s vagóny</div>
+  </button>
 </div>
 
 <style>
@@ -56,8 +62,9 @@
   }
 
   .cat-icon { font-size: 2.5rem; margin-bottom: 6px; }
-  .cat-card:not(.special):not(.cauldron) .cat-icon { color: #22c55e; }
+  .cat-card:not(.special):not(.cauldron):not(.train) .cat-icon { color: #22c55e; }
   .cat-card.cauldron .cat-icon { color: #a78bfa; }
+  .cat-card.train .cat-icon { color: #60A5FA; }
   .cat-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--text); }
   .cat-desc { font-size: 0.85rem; color: var(--text-light); margin-top: 4px; }
 
