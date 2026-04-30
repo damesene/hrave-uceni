@@ -1,0 +1,438 @@
+{
+  "ingredients": [
+    { "id": "dragon-scale",    "name": "Dračí šupina",      "emoji": "🐉", "color": "#16a34a" },
+    { "id": "crow-eye",        "name": "Vraní oko",          "emoji": "🖤", "color": "#1e293b" },
+    { "id": "moon-dust",       "name": "Měsíční prach",      "emoji": "✨", "color": "#c084fc" },
+    { "id": "goblin-tear",     "name": "Skřítčí slza",       "emoji": "💧", "color": "#2563eb" },
+    { "id": "burning-root",    "name": "Hořící kořen",       "emoji": "🔥", "color": "#ea580c" },
+    { "id": "star-flower",     "name": "Hvězdný květ",       "emoji": "⭐", "color": "#eab308" },
+    { "id": "spider-web",      "name": "Pavučina",           "emoji": "🕸️", "color": "#94a3b8" },
+    { "id": "frog-leg",        "name": "Žabí nožka",         "emoji": "🐸", "color": "#4ade80" },
+    { "id": "wolf-fur",        "name": "Vlčí srst",          "emoji": "🐺", "color": "#78716c" },
+    { "id": "bat-wing",        "name": "Netopýří křídlo",    "emoji": "🦇", "color": "#6d28d9" },
+    { "id": "snake-venom",     "name": "Hadí jed",           "emoji": "🐍", "color": "#84cc16" },
+    { "id": "witch-mushroom",  "name": "Čarodějná houba",    "emoji": "🍄", "color": "#dc2626" },
+    { "id": "mermaid-scale",   "name": "Mořská šupina",      "emoji": "🐠", "color": "#06b6d4" },
+    { "id": "phoenix-feather", "name": "Fénixovo pero",      "emoji": "🪶", "color": "#f59e0b" },
+    { "id": "crystal-tear",    "name": "Křišťálová slza",    "emoji": "💎", "color": "#38bdf8" },
+    { "id": "ghost-breath",    "name": "Duchův dech",        "emoji": "👻", "color": "#e2e8f0" },
+    { "id": "troll-nail",      "name": "Trollí nehet",       "emoji": "🧌", "color": "#65a30d" },
+    { "id": "fairy-dust",      "name": "Vílí prach",         "emoji": "🧚", "color": "#e879f9" },
+    { "id": "vampire-blood",   "name": "Upíří prach",        "emoji": "🧛", "color": "#b91c1c" },
+    { "id": "midnight-dew",    "name": "Půlnoční rosa",      "emoji": "🌙", "color": "#4f46e5" }
+  ],
+  "recipes": [
+    { "name": "Lektvar odvahy",             "ings": ["dragon-scale", "burning-root"] },
+    { "name": "Lektvar léčení",             "ings": ["goblin-tear", "star-flower"] },
+    { "name": "Lektvar neviditelnosti",     "ings": ["crow-eye", "moon-dust"] },
+    { "name": "Lektvar paměti",             "ings": ["crow-eye", "goblin-tear"] },
+    { "name": "Lektvar spánku",             "ings": ["spider-web", "moon-dust"] },
+    { "name": "Lektvar šplhání",            "ings": ["frog-leg", "spider-web"] },
+    { "name": "Lektvar vzteku",             "ings": ["wolf-fur", "burning-root"] },
+    { "name": "Lektvar létání",             "ings": ["bat-wing", "phoenix-feather"] },
+    { "name": "Lektvar transformace",       "ings": ["witch-mushroom", "moon-dust"] },
+    { "name": "Lektvar dýchání pod vodou",  "ings": ["mermaid-scale", "goblin-tear"] },
+    { "name": "Lektvar hojení ran",         "ings": ["phoenix-feather", "star-flower"] },
+    { "name": "Lektvar telekineze",         "ings": ["crystal-tear", "moon-dust"] },
+    { "name": "Lektvar průchodu zdí",       "ings": ["ghost-breath", "spider-web"] },
+    { "name": "Lektvar krásy",              "ings": ["fairy-dust", "crystal-tear"] },
+    { "name": "Lektvar přátelství",         "ings": ["fairy-dust", "goblin-tear"] },
+    { "name": "Lektvar smíchu",             "ings": ["frog-leg", "fairy-dust"] },
+    { "name": "Lektvar strachu",            "ings": ["ghost-breath", "bat-wing"] },
+    { "name": "Lektvar odolnosti",          "ings": ["troll-nail", "dragon-scale"] },
+    { "name": "Lektvar proměny v žábu",    "ings": ["frog-leg", "witch-mushroom"] },
+    { "name": "Lektvar jazyka zvířat",      "ings": ["wolf-fur", "frog-leg"] },
+    { "name": "Lektvar zlatého dotyku",     "ings": ["star-flower", "phoenix-feather"] },
+    { "name": "Lektvar tichého kroku",       "ings": ["fairy-dust", "ghost-breath"] },
+    { "name": "Lektvar síly",               "ings": ["dragon-scale", "crow-eye", "burning-root"] },
+    { "name": "Lektvar štěstí",             "ings": ["moon-dust", "goblin-tear", "star-flower"] },
+    { "name": "Lektvar rychlosti",          "ings": ["dragon-scale", "burning-root", "star-flower"] },
+    { "name": "Lektvar moudrosti",          "ings": ["crow-eye", "moon-dust", "star-flower"] },
+    { "name": "Lektvar nesmrtelnosti",      "ings": ["vampire-blood", "phoenix-feather", "dragon-scale"] },
+    { "name": "Lektvar noční magie",         "ings": ["midnight-dew", "crow-eye", "vampire-blood"] },
+    { "name": "Lektvar oceánu",             "ings": ["mermaid-scale", "goblin-tear", "crystal-tear"] },
+    { "name": "Lektvar divokosti",           "ings": ["burning-root", "bat-wing", "snake-venom"] },
+    { "name": "Lektvar světla",             "ings": ["phoenix-feather", "fairy-dust", "star-flower"] },
+    { "name": "Lektvar tmy",                "ings": ["crow-eye", "midnight-dew", "ghost-breath"] },
+    { "name": "Lektvar čtení myšlenek",    "ings": ["crystal-tear", "moon-dust", "fairy-dust"] },
+    { "name": "Lektvar hvězdného světla",   "ings": ["star-flower", "midnight-dew", "crystal-tear"] },
+    { "name": "Lektvar trollí kůže",        "ings": ["troll-nail", "wolf-fur", "burning-root"] },
+    { "name": "Lektvar mořské panny",       "ings": ["mermaid-scale", "fairy-dust", "crystal-tear"] },
+    { "name": "Lektvar ohnivého dechu",     "ings": ["dragon-scale", "burning-root", "snake-venom"] },
+    { "name": "Lektvar měsíčního tance",    "ings": ["moon-dust", "midnight-dew", "fairy-dust"] },
+    { "name": "Lektvar nočního vidění",     "ings": ["crow-eye", "bat-wing", "midnight-dew"] },
+    { "name": "Lektvar pavučinových sítí",  "ings": ["spider-web", "troll-nail", "snake-venom"] },
+    { "name": "Lektvar zrcadlení",          "ings": ["crystal-tear", "ghost-breath", "mermaid-scale"] },
+    { "name": "Lektvar upíří přeměny",      "ings": ["vampire-blood", "bat-wing", "midnight-dew"] },
+    { "name": "Lektvar hadí rychlosti",     "ings": ["snake-venom", "frog-leg", "burning-root"] },
+    { "name": "Lektvar zvířecích hlasů",    "ings": ["troll-nail", "wolf-fur", "frog-leg"] },
+    { "name": "Lektvar věčného mládí",      "ings": ["dragon-scale", "moon-dust", "goblin-tear", "star-flower"] },
+    { "name": "Lektvar dračího ryku",       "ings": ["dragon-scale", "burning-root", "phoenix-feather", "witch-mushroom"] },
+    { "name": "Lektvar čarodějovy síly",    "ings": ["moon-dust", "vampire-blood", "midnight-dew", "star-flower"] },
+    { "name": "Lektvar věšteckého snu",     "ings": ["midnight-dew", "moon-dust", "crystal-tear", "fairy-dust"] },
+    { "name": "Lektvar třpytivé záře",      "ings": ["phoenix-feather", "fairy-dust", "star-flower", "crystal-tear"] },
+    { "name": "Lektvar záhady",             "ings": ["crow-eye", "spider-web", "ghost-breath", "midnight-dew"] },
+    { "name": "Lektvar mocného hromu",       "ings": ["dragon-scale", "burning-root", "bat-wing", "snake-venom"] },
+    { "name": "Lektvar kouzelného lesa",     "ings": ["frog-leg", "spider-web", "witch-mushroom", "troll-nail"] },
+    { "name": "Lektvar mořské hlubiny",      "ings": ["mermaid-scale", "crystal-tear", "goblin-tear", "ghost-breath"] },
+    { "name": "Lektvar dračí kůže",          "ings": ["dragon-scale", "troll-nail", "wolf-fur", "witch-mushroom"] },
+    { "name": "Lektvar pohádkového spánku",  "ings": ["spider-web", "moon-dust", "fairy-dust", "witch-mushroom"] },
+    { "name": "Lektvar plamenného šípu",     "ings": ["burning-root", "phoenix-feather", "dragon-scale", "snake-venom"] },
+    { "name": "Lektvar ledové bouře",        "ings": ["crystal-tear", "midnight-dew", "ghost-breath", "moon-dust"] },
+    { "name": "Lektvar zvířecí síly",        "ings": ["wolf-fur", "dragon-scale", "troll-nail", "snake-venom"] },
+    { "name": "Lektvar tajemné věštby",      "ings": ["crow-eye", "crystal-tear", "midnight-dew", "spider-web"] },
+    { "name": "Lektvar slunečních paprsků",  "ings": ["phoenix-feather", "star-flower", "burning-root", "fairy-dust"] }
+  ],
+  "customers": [
+    { "name": "Drak Brumla", "emoji": "🐲", "templates": [
+      "Aaaargh! Potřebuju {potion}! Hned!",
+      "Bolí mě krk, dej mi {potion}!",
+      "Chci {potion}, jinak budu řvát!",
+      "Nezdráhej se a dej mi {potion}!",
+      "Ty kouzelníku! {potion} nebo bude zle!"
+    ]},
+    { "name": "Skřítek Frantík", "emoji": "🧝", "templates": [
+      "Pomóóc! Potřebuju {potion}!",
+      "Zase mám problémy... uvař mi {potion}.",
+      "{potion}, Frantík prosí!",
+      "Ježíšmarjá, potřebuju {potion} co nejdříve!",
+      "Všechno se mi pokazilo, jen {potion} mě zachrání!"
+    ]},
+    { "name": "Víla Pampeliška", "emoji": "🧚", "templates": [
+      "Prosím tě, potřebuju {potion}.",
+      "Bylo by možné uvařit mi {potion}?",
+      "Přišla jsem pro {potion}, jestli smím.",
+      "Velice tě prosím o {potion}.",
+      "Dobrý den, chtěla bych {potion}, prosím."
+    ]},
+    { "name": "Princezna Bětka", "emoji": "👸", "templates": [
+      "Chci {potion}. Teď. A ať je perfektní!",
+      "{potion} prosím.",
+      "Jsem princezna a chci {potion}. Jasné?",
+      "Připrav mi {potion}, ale okamžitě!",
+      "Tohle je královský příkaz! {potion}, ihned!"
+    ]},
+    { "name": "Kocour v botách", "emoji": "🐱", "templates": [
+      "Mňau. {potion} prosím. Rychle.",
+      "{potion}. Mňau. Díky.",
+      "Jsem chudý kocour, ale {potion} chci!",
+      "Přede... potřebuju {potion}.",
+      "Mňau mňau. {potion}. Mňau."
+    ]},
+    { "name": "Čaroděj Vousáč", "emoji": "🧙", "templates": [
+      "Vítám tě, kolego čaroději. Potřebuji {potion}.",
+      "Podle mých výpočtů mi chybí {potion}.",
+      "Věz, že {potion} je přesně to, co nyní hledám.",
+      "Mé hvězdy mi pravily, že dnes dostanu {potion}.",
+      "Přišel jsem z dálky pro {potion}. Prosím, nehleď na mé vousy."
+    ]},
+    { "name": "Trpaslík Kulíšek", "emoji": "⛏️", "templates": [
+      "Hele, potřebuju {potion}. Copak je to tak těžké?",
+      "{potion}! A honem, mám práci v dole!",
+      "Kopám od rána, potřebuju {potion}!",
+      "Nebudu tu celý den. {potion}, prosím, a dost.",
+      "Táta říkal, že {potion} je nejlepší. Tak mi ho dej."
+    ]},
+    { "name": "Vodník Bublina", "emoji": "🌊", "templates": [
+      "Bublina bublina... potřebuji {potion}... bublina.",
+      "Přišel jsem z rybníka pro {potion}. Je mokrý?",
+      "{potion}! Moje žabky ho potřebují!",
+      "Blublublub... {potion} prosím... blub.",
+      "Rybník je bez {potion} smutný. Pomoz mi!"
+    ]},
+    { "name": "Upír Bledák", "emoji": "🧛", "templates": [
+      "Dobrý... večer. Potřebuji {potion}.",
+      "Staletí čekám na tento okamžik. Dej mi {potion}.",
+      "{potion}... to je přesně to, po čem toužím.",
+      "Já, hrabě Bledák, žádám o {potion}. Prosím.",
+      "Noc je mladá a já potřebuji {potion}."
+    ]},
+    { "name": "Duch Šimánek", "emoji": "👻", "templates": [
+      "Búúú... potřebuji {potion}... búúú.",
+      "Proletěl jsem třemi zdmi, abych dostal {potion}!",
+      "{potion}... šeptám ti to... {potion}...",
+      "Duch přichází... s prosbou o {potion}...",
+      "Strašidla taky potřebují {potion}, víš?"
+    ]},
+    { "name": "Vlkodlak Měsíčník", "emoji": "🐺", "templates": [
+      "Auuu! Potřebuji {potion}! Auuu!",
+      "Úplněk je blízko a já chci {potion}!",
+      "{potion}! Jinak budu výt celou noc!",
+      "Moje srst se ježí a já potřebuji {potion}.",
+      "Vlci neprosí dvakrát! {potion}, prosím!"
+    ]},
+    { "name": "Mořská panna Zpěvanka", "emoji": "🧜", "templates": [
+      "La la la... {potion} pro mě prosím... la la.",
+      "Připlula jsem z moře pro {potion}!",
+      "Moje šupiny zpívají o {potion}!",
+      "{potion}... zpívám si o tom celé ráno...",
+      "Z hlubiny oceánu volám: dej mi {potion}!"
+    ]},
+    { "name": "Troll Hromáček", "emoji": "🧌", "templates": [
+      "Hromáček chce {potion}. Dát?",
+      "{potion}! Hromáček říkal prosím!",
+      "Velký Hromáček potřebuje {potion}. Jo?",
+      "Hromáček slyšel, {potion} je dobré. Dát!",
+      "Prosím {potion}. Hromáček nezlobí."
+    ]},
+    { "name": "Elf Zlatovlas", "emoji": "🧝‍♀️", "templates": [
+      "Hvězdy lesní mi šeptaly, že ty vaříš {potion}.",
+      "Přišla jsem z pradávného lesa pro {potion}.",
+      "{potion} pro mě, prosím, lesní kouzelníku.",
+      "Vítr mi přinesl vůni {potion} ze tvé dílny.",
+      "Tisíc let starý les potřebuje {potion}. Pomůžeš?"
+    ]},
+    { "name": "Jednorožec Duhák", "emoji": "🦄", "templates": [
+      "Duhový kůň přichází pro {potion}!",
+      "{potion} bude krásný jako duha, že ano?",
+      "Moje kopyta jsou zlatá a chci {potion}!",
+      "Tisíce barev, ale nejkrásnější je {potion}.",
+      "Roh mi svítí, když myslím na {potion}!"
+    ]},
+    { "name": "Ježibaba Křivá", "emoji": "🧹", "templates": [
+      "Hehe, potřebuji {potion}! Hehe!",
+      "I já, ježibaba, potřebuji {potion}. Nebo tě proměním!",
+      "{potion}! Moje koště to žádá!",
+      "Stará ježibaba přišla pro {potion}. A řekni mi recept!",
+      "Krak krak! {potion}, nebo kletba! Krak!"
+    ]},
+    { "name": "Rytíř Statečný", "emoji": "⚔️", "templates": [
+      "Ve jménu cti a pravdy žádám {potion}!",
+      "Rytíř neprosí, ale dnes potřebuji {potion}.",
+      "Mé tažení závisí na {potion}. Prosím tě!",
+      "{potion}! Jde o čest království!",
+      "Za velké dobrodružství potřebuji {potion}. Čest mi to velí!"
+    ]},
+    { "name": "Pirát Hák", "emoji": "🏴‍☠️", "templates": [
+      "Argh! {potion} nebo jdeš na prkno!",
+      "Pirát přichází pro {potion}! Argh!",
+      "Na sedmi mořích jsem hledal {potion}! Dej ho sem!",
+      "{potion}! Nebo tě moji papoušci oklovou!",
+      "Yo ho ho! Chci {potion} a chci ho teď! Argh!"
+    ]},
+    { "name": "Ropucha Bahňáček", "emoji": "🐸", "templates": [
+      "Krak! Potřebuji {potion}! Krak!",
+      "{potion}... krak... potřebuji... krak krak.",
+      "Z bažiny přišla ropucha pro {potion}! Krak!",
+      "Krak krak! {potion} je moje jediná naděje! Krak!",
+      "Ropucha prosí: {potion} prosím. Krak."
+    ]},
+    { "name": "Kupec Penízek", "emoji": "💰", "templates": [
+      "Zaplatím zlatem za {potion}!",
+      "{potion}! Mám zlato, ty máš lektvar. Obchod!",
+      "Tisíc zlatých za {potion}! To je slušná nabídka!",
+      "Penízek potřebuje {potion}. Kolik to stojí?",
+      "Zlato za {potion}! Hned! Penízek platí!"
+    ]},
+    { "name": "Víla Mlžinka", "emoji": "🌫️", "templates": [
+      "Tančím v mlze a chci {potion}!",
+      "Mlžinka zpívá pro {potion}! La la!",
+      "Lehoučká Mlžinka prosí o {potion}.",
+      "V ranní mlze jsem našla cestu k {potion}!",
+      "Mlžinka přiletěla větrem pro {potion}!"
+    ]},
+    { "name": "Lesní víla Mechovka", "emoji": "🌿", "templates": [
+      "Les mě poslal pro {potion}. Smím?",
+      "Listy šeptají: {potion} je potřeba.",
+      "{potion} pro ducha lesa, prosím.",
+      "Kořeny stromů mě volají: hledej {potion}.",
+      "Přírodní duchové potřebují {potion}. Pomůžeš?"
+    ]},
+    { "name": "Kentaur Kopytník", "emoji": "🐴", "templates": [
+      "Přicválal jsem z daleka pro {potion}!",
+      "{potion}! Kopyta mi volají!",
+      "Kentaur stojí! Kopytník chce {potion}!",
+      "Můj koňský kmen potřebuje {potion}. Rychle!",
+      "Přes pláně a lesy jsem cválal pro {potion}!"
+    ]},
+    { "name": "Profesor Pokusník", "emoji": "🧪", "templates": [
+      "Přesně 17 ml {potion} prosím.",
+      "Podle mých vzorců potřebuji {potion}.",
+      "{potion}! Moje experimenty na tom závisí!",
+      "Pokusník analyzoval: potřebuji {potion}.",
+      "Chemická rovnice ukazuje: {potion} je řešení!"
+    ]},
+    { "name": "Čarodějnice Vlasatá", "emoji": "🧙‍♀️", "templates": [
+      "Hvězdy mi ukázaly: {potion} je můj osud.",
+      "{potion}! Můj kotel ho zná, ale tvůj ho uvaří líp.",
+      "Temný les volá a já potřebuji {potion}.",
+      "Mé věštecké kule viděly {potion} ve tvé ruce.",
+      "Přišla jsem potmě pro {potion}. Neptej se proč."
+    ]},
+    { "name": "Druid Dubový", "emoji": "🌳", "templates": [
+      "Starý dub mi dal moudrost: potřebuji {potion}.",
+      "{potion} pro druida, prosím. Příroda ti požehná.",
+      "Tisíciletý strom potřebuje {potion}. Pomůžeš?",
+      "Vítr stromů mi přinesl zprávu: dej mi {potion}.",
+      "Druid kráčí pomalu, ale {potion} potřebuje rychle."
+    ]},
+    { "name": "Sova Moudřinka", "emoji": "🦉", "templates": [
+      "Hú hú! Moudrost mi velí: potřebuji {potion}! Hú!",
+      "{potion}... hú... přemýšlím... hú... ano, {potion}.",
+      "Starý strom mi říkal, že ty máš {potion}. Hú hú!",
+      "Moje velké oči viděly {potion} ve tvé dílně. Hú!",
+      "Hú! Sova potřebuje {potion}! Hú hú hú!"
+    ]},
+    { "name": "Havran Černák", "emoji": "🐦‍⬛", "templates": [
+      "Kár! {potion}! Kár kár!",
+      "Temné peří přináší zprávu: dej mi {potion}. Kár!",
+      "{potion}... kár... to je moje přání... kár.",
+      "Havran kárá: bez {potion} nikam! Kár kár!",
+      "Kár! Přinesl jsem zprávu z temnot: {potion}! Kár!"
+    ]},
+    { "name": "Liška Mazaná", "emoji": "🦊", "templates": [
+      "Hm, a co kdybys mi dal {potion}? Jen tak.",
+      "Mám plán: ty mi dáš {potion} a já budu spokojená.",
+      "{potion}? No, tak to by se mi hodilo...",
+      "Chytrá liška vždy dostane {potion}. Uvidíš.",
+      "Chytrá liška vždy najde cestu k {potion}. Tentokrát slušně."
+    ]},
+    { "name": "Medvěd Brtník", "emoji": "🐻", "templates": [
+      "Mňam mňam... potřebuji {potion}... mňam.",
+      "{potion}! Brtník prosí. Je to jako med?",
+      "Velký medvěd přišel pro {potion}. Je hodný.",
+      "Po medu miluji {potion} nejvíc. Dej mi ho!",
+      "Brtník říká: {potion} prosím. Hrrr."
+    ]},
+    { "name": "Netopýr Tmavák", "emoji": "🦇", "templates": [
+      "Piíí! {potion}! Piíí piíí!",
+      "Visím tu dole a potřebuji {potion}. Piíí!",
+      "{potion}... piíí... slyším jeho ozvěnu... piíí...",
+      "Noc přináší moji prosbu: {potion}. Piíí!",
+      "Létám v kruhu okolo {potion}. Dej mi ho! Piíí!"
+    ]},
+    { "name": "Had Syčící", "emoji": "🐍", "templates": [
+      "Ssss... potřebuji {potion}... ssss.",
+      "{potion}... ssss... had přichází... ssss...",
+      "Ssssyčím pro {potion}! Ssss!",
+      "Had sssslyší, že ty máš {potion}. Ssss!",
+      "Ssss! {potion}! Had nečeká! Ssss!"
+    ]},
+    { "name": "Papoušek Žvatlák", "emoji": "🦜", "templates": [
+      "Žvatlák chce {potion}! Hned! Žvatlák chce!",
+      "{potion}! Papoušek chce! Žvatlák chce!",
+      "Chci {potion}! Chci! Chci! Chci!",
+      "{potion} a krekr! Krekr krekr!",
+      "Hezky! {potion}! Hezky! Žvatlák!"
+    ]},
+    { "name": "Chobotnice Osminožka", "emoji": "🐙", "templates": [
+      "Osmi nohama tě objímám a prosím: {potion}!",
+      "{potion}! Mám osm rukou, ale ani jednou ho neuvařím!",
+      "Připlula jsem z hlubiny pro {potion}. Blup!",
+      "Každá moje nožka říká {potion}! To je osm hlasů!",
+      "Blup blup! {potion} prosím! Blup!"
+    ]},
+    { "name": "Veverka Skočka", "emoji": "🐿️", "templates": [
+      "Hop! {potion}! Hop hop!",
+      "Skočka skáče pro {potion}! Hop!",
+      "Nemám čas! Hop! {potion}! Hop!",
+      "Žaludy, ořechy a {potion}! To je život! Hop!",
+      "Hop hop hop! {potion} rychle! Hop!"
+    ]},
+    { "name": "Ježek Bodlák", "emoji": "🦔", "templates": [
+      "Bodlák přišel pro {potion}. Opatrně, pichám!",
+      "{potion}! Bodlák prosí a kuličkuje se.",
+      "Ježek se rozvinul, aby požádal o {potion}.",
+      "Pich! Potřebuji {potion}! Pich pich!",
+      "Jsem kulatý a pichlavý, ale {potion} potřebuji. Pich."
+    ]},
+    { "name": "Krokodýl Zoubek", "emoji": "🐊", "templates": [
+      "Sklapu čelisti, pokud nedostanu {potion}!",
+      "{potion}! Nebo kousu! Clap clap!",
+      "Z řeky přicházím pro {potion}. Clap!",
+      "Velké zuby, větší přání: {potion}. Clap clap!",
+      "Clap! {potion}! Clap clap clap!"
+    ]},
+    { "name": "Panda Bambulka", "emoji": "🐼", "templates": [
+      "Mňam bamboo... potřebuji {potion}... mňam.",
+      "{potion}... Bambulka je líná, ale přišla...",
+      "Po bambusu chci {potion}. Je možné?",
+      "Panda spí, panda jí, panda chce {potion}.",
+      "Bamboo... {potion}... bamboo... to je plán."
+    ]},
+    { "name": "Tučňák Tučnáček", "emoji": "🐧", "templates": [
+      "Brrr! Potřebuji {potion}! Je mi zima! Brrr!",
+      "{potion}! Tučňák přišel přes ledovce! Brrr!",
+      "Kolébám se k tobě pro {potion}. Brrr brrr!",
+      "Na jižním pólu je zima, ale {potion} mě zahřeje! Brrr!",
+      "Brrr! {potion} rychle! Tučnáček mrzne! Brrr!"
+    ]},
+    { "name": "Slon Dupák", "emoji": "🐘", "templates": [
+      "Velký Dupák přišel tiše pro {potion}.",
+      "Pamatuji si, že {potion} mi pomohl naposledy.",
+      "{potion}, prosím. Slon nikdy nezapomene.",
+      "Můj chobot cítí vůni {potion}. Dej mi ho.",
+      "Velký slon, malá prosba: {potion}, prosím."
+    ]},
+    { "name": "Robot Kolečko", "emoji": "🤖", "templates": [
+      "PÍPP. POTŘEBUJI {potion}. PÍPP.",
+      "{potion}. ZPRACOVÁNÍ. PROSÍM POTVRDIT. PÍPP.",
+      "ROBOT Kolečko ŽÁDÁ: {potion}. PÍPP PÍPP.",
+      "CHYBA: chybí {potion}. PROSÍM OPRAVIT. PÍPP.",
+      "PÍPP. {potion} DETEKOVÁN. ŽÁDÁM VYDÁNÍ. PÍPP."
+    ]},
+    { "name": "Čert Roháček", "emoji": "😈", "templates": [
+      "Hihihi! Chci {potion}! Hihihi!",
+      "{potion}! Nebo tě pošimrám ocáskem! Hihihi!",
+      "Čert přichází pro {potion}. Boj se! Hihihi!",
+      "Malý čert, velká prosba: {potion}! Hihihi!",
+      "Hihihi! {potion} patří mně! Hihihi!"
+    ]},
+    { "name": "Anděl Zářivý", "emoji": "😇", "templates": [
+      "Přicházím s pokorou pro {potion}. Požehnání ti.",
+      "{potion}, jestli ti není líto. Pán ti odplatí.",
+      "Z nebes přicházím pro {potion}. Bůh žehnej.",
+      "Andělé zpívají o {potion}. Mohu ho dostat?",
+      "Světlo dobra mě vedlo k {potion}. Prosím tě."
+    ]},
+    { "name": "Zombie Hnilák", "emoji": "🧟", "templates": [
+      "Uaaaah... {potion}... uaaaah...",
+      "{potion}... zombie chce... uaaaah...",
+      "Uaaaah! {potion}! Hnilák chce! Uaaaah!",
+      "Hnilák jde pomalu pro {potion}. Uaaaah.",
+      "Uaaaah... {potion}... uaaaah uaaaah..."
+    ]},
+    { "name": "Bazilišek Jedovatý", "emoji": "🦎", "templates": [
+      "Ssy! Zavři oči a dej mi {potion}! Ssy!",
+      "{potion}... ssy... nedívej se mi do očí... ssy.",
+      "Bazilišek přichází pro {potion}. Pozor na pohled!",
+      "Ssy! {potion} nebo tě zkamením! Ssy ssy!",
+      "Můj jed chce {potion}. Ssy. Zavři oči."
+    ]},
+    { "name": "Námořník Slaný", "emoji": "⚓", "templates": [
+      "U sta hromů! Chci {potion}!",
+      "Námořník Slaný přichází pro {potion}!",
+      "{potion}! Nebo jdeš přes palubu!",
+      "Sedm světových moří za {potion}! Jo ho!",
+      "Kotvíme! Slaný chce {potion}! Yo ho ho!"
+    ]},
+    { "name": "Šašek Veselý", "emoji": "🃏", "templates": [
+      "Ha ha hó! {potion} prosím! Ha ha!",
+      "Řeknu vtip: {potion}! Chápete? Ha!",
+      "{potion}! Šašek tančí, šašek prosí! Ha ha!",
+      "Ding ding! {potion}! Zvonky zvonky! Ha ha!",
+      "Ha ha! {potion} je nejlepší věc z cirkusu! Ha!"
+    ]},
+    { "name": "Vynálezce Šroubek", "emoji": "🔭", "templates": [
+      "Podle mých výpočtů: {potion} bude mít 42% účinnost.",
+      "{potion}! Moje vynálezy ho potřebují!",
+      "Hm, hm... {potion}! Eureka! To je ono! Hm!",
+      "Šroubek měří, Šroubek váží, Šroubek žádá {potion}.",
+      "Hm! Teorie říká: {potion} je řešení! Hm hm!"
+    ]},
+    { "name": "Krasavice Marnivá", "emoji": "🪞", "templates": [
+      "Jsem nejkrásnější, ale potřebuji {potion}.",
+      "{potion} mi přece pomůže být ještě krásnější?",
+      "Zrcadlo řeklo: jdi pro {potion}. A zrcadlo nelže.",
+      "Pro tu krásu, co mám, zasloužím si {potion}.",
+      "Rychle s {potion}! Kazí mi to plán krásy!"
+    ]},
+    { "name": "Drak Zlatý", "emoji": "🐉", "templates": [
+      "Zlatý drak přichází pro {potion}. Je dostatečně hodnotný?",
+      "{potion}! Přidám ho ke svému pokladu!",
+      "Z pokladnice přicházím pro {potion}. Vzdej hold!",
+      "Zlatý plamen, zlaté šupiny, zlatý {potion}!",
+      "Zlatý drak neprosí. Zlatý drak žádá {potion}."
+    ]}
+  ]
+}

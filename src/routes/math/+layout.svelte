@@ -8,6 +8,7 @@
   const SECTION_NAMES: Record<string, string> = {
     pyramids: '▲ Pyramidy',
     learn: '📖 Učení',
+    cauldron: '🧙 Kotlík',
   };
 
   const TYPE_NAMES: Record<string, string> = {

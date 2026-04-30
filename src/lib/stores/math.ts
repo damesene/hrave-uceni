@@ -48,3 +48,13 @@ export const mathLearnMax = createPersistedNumber('hrave-uceni:math:learn-max', 
 
 export const MATH_LEARN_COUNT_LIMITS = { min: 3, max: 20, default: 10 };
 export const mathLearnCount = createPersistedNumber('hrave-uceni:math:learn-count', MATH_LEARN_COUNT_LIMITS.default);
+
+export const MATH_CAULDRON_MAX_LIMITS = { min: 5, max: 100, default: 20 };
+export const mathCauldronMax = createPersistedNumber('hrave-uceni:math:cauldron-max', MATH_CAULDRON_MAX_LIMITS.default);
+
+export const MATH_CAULDRON_COUNT_LIMITS = { min: 1, max: 10, default: 5 };
+export const mathCauldronCount = createPersistedNumber('hrave-uceni:math:cauldron-count', MATH_CAULDRON_COUNT_LIMITS.default);
+
+export const MATH_CAULDRON_ING_OPTIONS = [0, 2, 3, 4] as const;
+export type MathCauldronIngFilter = 0 | 2 | 3 | 4;
+export const mathCauldronIngFilter = createPersistedNumber('hrave-uceni:math:cauldron-ings', 0) as ReturnType<typeof createPersistedNumber> & { set(v: MathCauldronIngFilter): void };

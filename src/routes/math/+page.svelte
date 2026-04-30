@@ -15,6 +15,12 @@
     <div class="cat-name">Pyramidy</div>
     <div class="cat-desc">Sčítání a odčítání</div>
   </button>
+
+  <button class="cat-card cauldron" onclick={() => goto(mathUrl('cauldron'))}>
+    <div class="cat-icon">🧙</div>
+    <div class="cat-name">Čarodějův kotlík</div>
+    <div class="cat-desc">Uvař lektvar podle receptu</div>
+  </button>
 </div>
 
 <style>
@@ -50,7 +56,8 @@
   }
 
   .cat-icon { font-size: 2.5rem; margin-bottom: 6px; }
-  .cat-card:not(.special) .cat-icon { color: #22c55e; }
+  .cat-card:not(.special):not(.cauldron) .cat-icon { color: #22c55e; }
+  .cat-card.cauldron .cat-icon { color: #a78bfa; }
   .cat-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--text); }
   .cat-desc { font-size: 0.85rem; color: var(--text-light); margin-top: 4px; }
 
