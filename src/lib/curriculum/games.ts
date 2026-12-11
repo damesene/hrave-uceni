@@ -12,7 +12,7 @@ export const ENGLISH_GAMES = ['learn', 'pexeso', 'quiz', 'truefalse', 'chain', '
 export type EnglishGame = (typeof ENGLISH_GAMES)[number];
 
 /** The math sections, as they appear in URLs (`/math/<section>`). */
-export const MATH_SECTIONS = ['learn', 'pyramids', 'cauldron', 'train'] as const;
+export const MATH_SECTIONS = ['learn', 'pyramids', 'cauldron', 'train', 'problems'] as const;
 export type MathSection = (typeof MATH_SECTIONS)[number];
 
 /** The Prvouka (world around us) games, as they appear in URLs (`/world/<game>`). */
@@ -157,6 +157,14 @@ export const MATH_GAME_DEFS: readonly GameDef<MathSection>[] = [
     icon: '🚂',
     description: 'Odčítej s vagóny',
     iconColor: '#60a5fa',
+  },
+  {
+    subject: 'math',
+    slug: 'problems',
+    name: 'Příklady',
+    icon: '🧮',
+    description: 'Sčítej a odčítej z hlavy',
+    iconColor: '#f59e0b',
   },
 ];
 

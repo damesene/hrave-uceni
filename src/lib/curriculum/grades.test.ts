@@ -175,16 +175,25 @@ describe('grade config', () => {
 });
 
 describe('grade lookups', () => {
-  it('give grade 1 everything, grade 2 English and math to 100 (D13)', () => {
+  it('give grade 1 English and four math games, grade 2 English and math to 100 (D13)', () => {
     expect(gradeGames('1', 'english').map((g) => g.slug)).toEqual(
       ENGLISH_GAME_DEFS.map((g) => g.slug),
     );
-    expect(gradeGames('1', 'math').map((g) => g.slug)).toEqual(MATH_GAME_DEFS.map((g) => g.slug));
+    expect(gradeGames('1', 'math').map((g) => g.slug)).toEqual([
+      'learn',
+      'pyramids',
+      'cauldron',
+      'train',
+    ]);
     expect(gradeVariants('1', 'math', 'pyramids')).toEqual(['addition', 'subtraction', 'mixed']);
     expect(gradeGames('2', 'english').map((g) => g.slug)).toEqual(
       ENGLISH_GAME_DEFS.map((g) => g.slug),
     );
-    expect(gradeGames('2', 'math').map((g) => g.slug)).toEqual(['pyramids', 'cauldron']);
+    expect(gradeGames('2', 'math').map((g) => g.slug)).toEqual([
+      'pyramids',
+      'cauldron',
+      'problems',
+    ]);
     expect(gradeVariants('2', 'math', 'pyramids')).toEqual(['addition', 'subtraction', 'mixed']);
     expect(gradeVariants('2', 'math', 'learn')).toEqual([]);
     expect(gradeContent('1', 'english', 'words')).toBe('/content/grade-1/english/words.json');

@@ -32,6 +32,7 @@ describe('game registry', () => {
     const variants = Object.fromEntries(MATH_GAME_DEFS.map((g) => [g.slug, g.variants]));
     expect(variants.learn).toEqual(ARITHMETIC_KINDS);
     expect(variants.pyramids).toEqual(PYRAMID_KINDS);
+    expect(MATH_GAME_DEFS.find((g) => g.slug === 'problems')?.variants).toBeUndefined();
     expect(WORLD_GAME_DEFS.find((g) => g.slug === 'clock')?.variants).toEqual(CLOCK_KINDS);
   });
 
