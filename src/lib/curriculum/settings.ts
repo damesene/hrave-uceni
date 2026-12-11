@@ -28,6 +28,13 @@ const mathSettings = {
   'train-min': { kind: 'number', min: 2, max: 20, default: 5 },
   'train-max': { kind: 'number', min: 5, max: 20, default: 20 },
   'train-count': { kind: 'number', min: 3, max: 15, default: 5 },
+  /** Příklady: smallest and largest operand, largest result (sum or difference). */
+  'problems-min': { kind: 'number', min: 0, max: 100, default: 10 },
+  'problems-max': { kind: 'number', min: 0, max: 100, default: 100 },
+  'problems-result-max': { kind: 'number', min: 10, max: 100, default: 100 },
+  /** Příklady: addition, subtraction, or each round at random. */
+  'problems-ops': { kind: 'enum', options: ['add', 'sub', 'both'], default: 'both' },
+  'problems-count': { kind: 'number', min: 3, max: 20, default: 10 },
 } as const satisfies SettingDefs;
 
 const worldSettings = {
@@ -50,6 +57,7 @@ export type EnglishSettings = typeof englishSettings;
 export type MathSettings = typeof mathSettings;
 export type WorldSettings = typeof worldSettings;
 export type CauldronIngredientCount = SettingValue<MathSettings['cauldron-ings']>;
+export type ProblemOps = SettingValue<MathSettings['problems-ops']>;
 
 /**
  * Train: min ≤ max. The value just changed wins; the other follows it (min
@@ -74,12 +82,73 @@ export function normalizeTrain(
   return { ...values, 'train-min': lowered, 'train-max': Math.max(max, lowered) };
 }
 
+/** The highest smallest number the menu offers: with addition, half the largest result's limit. */
+export function problemsMinCap(
+  defs: Pick<WidenedDefs<MathSettings>, 'problems-min' | 'problems-result-max'>,
+  ops: ProblemOps,
+): number {
+  const own = defs['problems-min'].max;
+  return ops === 'sub' ? own : Math.min(own, Math.floor(defs['problems-result-max'].max / 2));
+}
+
+/**
+ * Příklady: min ≤ max, and with addition on (`add`, `both`) 2 · min ≤ result
+ * max, so every game has a problem. The value just changed wins: raising min
+ * or switching addition on lifts the result max (min is capped when that is
+ * at its limit, see `problemsMinCap`), lowering the result max lowers min,
+ * min above max moves the other one as in Train. Reading stored values only
+ * lowers min. Never changes the operations.
+ */
+export function normalizeProblems(
+  values: SettingValues<MathSettings>,
+  changed: keyof MathSettings | undefined,
+  defs: WidenedDefs<MathSettings>,
+): SettingValues<MathSettings> {
+  let min = values['problems-min'];
+  let max = values['problems-max'];
+  let res = values['problems-result-max'];
+  const addOn = values['problems-ops'] !== 'sub';
+  // A first, so a capped min is final before B lifts max.
+  if (addOn && 2 * min > res) {
+    if (changed === 'problems-min' || changed === 'problems-ops') {
+      res = Math.min(2 * min, defs['problems-result-max'].max);
+      if (2 * min > res) min = Math.floor(res / 2);
+    } else {
+      min = Math.floor(res / 2);
+    }
+  }
+  // B: only lowers min unless min was just raised, so A still holds.
+  if (min > max) {
+    if (changed === 'problems-min') {
+      max = Math.min(min, defs['problems-max'].max);
+      min = Math.min(min, max);
+    } else {
+      min = Math.max(max, defs['problems-min'].min);
+      max = Math.max(max, min);
+    }
+  }
+  if (
+    min === values['problems-min'] &&
+    max === values['problems-max'] &&
+    res === values['problems-result-max']
+  ) {
+    return values;
+  }
+  return { ...values, 'problems-min': min, 'problems-max': max, 'problems-result-max': res };
+}
+
 export const SUBJECT_SETTINGS = {
   english: { keyPrefix: 'en', settings: englishSettings },
   math: {
     keyPrefix: 'math',
     settings: mathSettings,
-    groups: [{ keys: ['train-min', 'train-max'], normalize: normalizeTrain }],
+    groups: [
+      { keys: ['train-min', 'train-max'], normalize: normalizeTrain },
+      {
+        keys: ['problems-min', 'problems-max', 'problems-result-max', 'problems-ops'],
+        normalize: normalizeProblems,
+      },
+    ],
   },
   world: { keyPrefix: 'world', settings: worldSettings },
 } as const satisfies {
