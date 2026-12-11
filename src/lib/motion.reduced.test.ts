@@ -37,7 +37,10 @@ describe('Svelte transitions', () => {
   });
 
   it.each(files)('%s passes every transition through motion()', (file) => {
-    const source = readFileSync(join(src, file), 'utf8');
+    // Markup only: CSS (`transition:opacity`) and comments are not directives.
+    const source = readFileSync(join(src, file), 'utf8')
+      .replace(/<style[\s\S]*?<\/style>/g, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
     for (const [directive] of source.matchAll(DIRECTIVE)) {
       expect(directive, `${file}: ${directive}`).toMatch(/=\{\s*motion\(/);
     }
