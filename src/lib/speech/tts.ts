@@ -1,5 +1,4 @@
-import { browser } from '$app/environment';
-import type { Word } from '$lib/data/words';
+import type { Word } from '#lib/data/words.js';
 
 // --- Types ---
 
@@ -13,7 +12,8 @@ export interface Sound {
 
 // --- Voice setup ---
 
-const synth = browser ? (window.speechSynthesis ?? null) : null;
+// Absent outside browsers (unit tests) and in browsers without Web Speech.
+const synth: SpeechSynthesis | null = globalThis.speechSynthesis ?? null;
 let bestEnVoice: SpeechSynthesisVoice | null = null;
 let bestCzVoice: SpeechSynthesisVoice | null = null;
 let currentAudio: HTMLAudioElement | null = null;

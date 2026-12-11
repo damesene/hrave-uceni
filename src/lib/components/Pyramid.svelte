@@ -1,8 +1,8 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { untrack } from 'svelte';
-  import { mathUrl } from '$lib/stores/math';
-  import { generatePyramid, type PyrType } from '$lib/pyramid';
+  import { mathUrl } from '#lib/stores/math.js';
+  import { generatePyramid, type PyrType } from '#lib/pyramid.js';
 
   interface Props {
     kind: PyrType;

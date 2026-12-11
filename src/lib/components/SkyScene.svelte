@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { timeOfDay } from '$lib/stores/timeOfDay';
+  import { timeOfDay } from '#lib/stores/timeOfDay.js';
   import type { Snippet } from 'svelte';
 
   let { children }: { children: Snippet } = $props();

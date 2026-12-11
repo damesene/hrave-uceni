@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getScoreTier, getTimeTier, getTimerIcon, scoreScoring, scoring } from './scoring';
+import { getScoreTier, getTimeTier, getTimerIcon, scoreScoring, scoring } from './scoring.js';
 
 const gold = '🥇';
 const silver = '🥈';

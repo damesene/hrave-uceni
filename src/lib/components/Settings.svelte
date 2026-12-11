@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { themePreference, timeOfDay, type ThemePreference } from '$lib/stores/timeOfDay';
+  import { themePreference, timeOfDay, type ThemePreference } from '#lib/stores/timeOfDay.js';
 
   let open = $state(false);
 

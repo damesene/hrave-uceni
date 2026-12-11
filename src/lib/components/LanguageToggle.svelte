@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { primaryLanguage } from '$lib/stores/game';
+  import { primaryLanguage } from '#lib/stores/game.js';
 
   function toggle() {
     primaryLanguage.update((l) => (l === 'cs' ? 'en' : 'cs'));

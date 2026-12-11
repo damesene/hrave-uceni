@@ -1,6 +1,6 @@
 <script lang="ts">
-  import CauldronGame from '$lib/components/CauldronGame.svelte';
-  import { mathCauldronMax, mathCauldronCount, mathCauldronIngFilter } from '$lib/stores/math';
+  import CauldronGame from '#lib/components/CauldronGame.svelte';
+  import { mathCauldronMax, mathCauldronCount, mathCauldronIngFilter } from '#lib/stores/math.js';
 </script>
 
 <CauldronGame

@@ -8,11 +8,11 @@
     MATH_CAULDRON_COUNT_LIMITS,
     mathCauldronIngFilter,
     type MathCauldronIngFilter,
-  } from '$lib/stores/math';
-  import SettingsPanel from '$lib/components/SettingsPanel.svelte';
-  import SettingRow from '$lib/components/SettingRow.svelte';
-  import Stepper from '$lib/components/Stepper.svelte';
-  import MultiToggle from '$lib/components/MultiToggle.svelte';
+  } from '#lib/stores/math.js';
+  import SettingsPanel from '#lib/components/SettingsPanel.svelte';
+  import SettingRow from '#lib/components/SettingRow.svelte';
+  import Stepper from '#lib/components/Stepper.svelte';
+  import MultiToggle from '#lib/components/MultiToggle.svelte';
 
   const ING_OPTIONS: { value: MathCauldronIngFilter; label: string }[] = [
     { value: 0, label: 'vše' },

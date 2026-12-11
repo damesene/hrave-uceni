@@ -1,4 +1,4 @@
-import type { Sound } from '$lib/speech/tts';
+import type { Sound } from '#lib/speech/tts.js';
 import data from './sounds.json';
 
 export const soundsList: Sound[] = data as Sound[];

@@ -8,10 +8,10 @@
     MATH_TRAIN_MIN_LIMITS,
     mathTrainCount,
     MATH_TRAIN_COUNT_LIMITS,
-  } from '$lib/stores/math';
-  import SettingsPanel from '$lib/components/SettingsPanel.svelte';
-  import SettingRow from '$lib/components/SettingRow.svelte';
-  import Stepper from '$lib/components/Stepper.svelte';
+  } from '#lib/stores/math.js';
+  import SettingsPanel from '#lib/components/SettingsPanel.svelte';
+  import SettingRow from '#lib/components/SettingRow.svelte';
+  import Stepper from '#lib/components/Stepper.svelte';
 </script>
 
 <div class="selector">

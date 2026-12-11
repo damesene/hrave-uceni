@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { timerSeconds } from '$lib/stores/timer';
-  import { getTimerIcon, type ScoringMode } from '$lib/data/scoring';
-  import { setTimerIcon } from '$lib/stores/timer';
+  import { timerSeconds } from '#lib/stores/timer.js';
+  import { getTimerIcon, type ScoringMode } from '#lib/data/scoring.js';
+  import { setTimerIcon } from '#lib/stores/timer.js';
 
   interface Props {
     mode: ScoringMode;

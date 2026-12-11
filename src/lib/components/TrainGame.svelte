@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { mathUrl } from '$lib/stores/math';
+  import { mathUrl } from '#lib/stores/math.js';
   import { fade, fly } from 'svelte/transition';
 
   interface Props {

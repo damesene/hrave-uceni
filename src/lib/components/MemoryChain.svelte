@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { speakWord, cancelSpeech } from '$lib/speech/tts';
-  import { shuffle } from '$lib/utils';
+  import type { Word } from '#lib/data/words.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { shuffle } from '#lib/utils.js';
   import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxChain } from '$lib/stores/game';
+  import { appUrl, primaryLanguage, englishMaxChain } from '#lib/stores/game.js';
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
-  import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
+  import { startTimer, stopTimer, hideTimer, timerSeconds } from '#lib/stores/timer.js';
   import ScoreIcon from './ScoreIcon.svelte';
 
   interface Props {

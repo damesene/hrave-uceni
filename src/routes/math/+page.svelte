@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { mathUrl } from '$lib/stores/math';
+  import { mathUrl } from '#lib/stores/math.js';
 </script>
 
 <div class="cat-grid">

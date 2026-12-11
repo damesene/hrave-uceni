@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { seededRandom } from '../../tests/helpers/random';
-import { generatePyramid, hasDuplicateLow, type Op, type PyrType } from './pyramid';
+import { seededRandom } from '../../tests/helpers/random.js';
+import { generatePyramid, hasDuplicateLow, type Op, type PyrType } from './pyramid.js';
 
 const SEEDS = 200;
 const KINDS: PyrType[] = ['addition', 'subtraction', 'mixed'];

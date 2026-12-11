@@ -3,7 +3,6 @@ import prettier from 'eslint-config-prettier';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import svelteConfig from './svelte.config.js';
 
 export default ts.config(
   {
@@ -24,11 +23,32 @@ export default ts.config(
     files: ['**/*.ts', '**/*.svelte', '**/*.svelte.ts'],
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['playwright.config.ts'] },
+        projectService: true,
         extraFileExtensions: ['.svelte'],
         parser: ts.parser,
-        svelteConfig,
+        // Our components are always in runes mode (see dynamicCompileOptions in vite.config.ts).
+        svelteConfig: { compilerOptions: { runes: true } },
       },
+    },
+  },
+  {
+    // Modules removed in SvelteKit 3.
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: '$app/stores', message: 'Use $app/state.' },
+            {
+              name: '$app/environment',
+              message: 'Use $app/env (or nothing: the app has ssr = false).',
+            },
+          ],
+          patterns: [
+            { group: ['$lib', '$lib/*'], message: 'Use #lib/... with the file extension.' },
+          ],
+        },
+      ],
     },
   },
   {

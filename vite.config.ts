@@ -1,8 +1,24 @@
+import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [sveltekit()],
+  plugins: [
+    // SvelteKit and vite-plugin-svelte options live here (no svelte.config.js, as in SvelteKit 3).
+    sveltekit({
+      adapter: adapter({
+        pages: 'build',
+        assets: 'build',
+        // SPA: every unknown path serves the app shell.
+        fallback: 'index.html',
+        precompress: false,
+        strict: false,
+      }),
+      // Runes mode for our components; dependencies compile in whatever mode they use.
+      dynamicCompileOptions: ({ filename }) =>
+        filename.includes('node_modules') ? undefined : { runes: true },
+    }),
+  ],
   // Svelte must resolve to its browser build when components or runes run in tests.
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: {

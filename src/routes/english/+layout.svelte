@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { loadCategories } from '$lib/data/words';
-  import { categories, findCategory } from '$lib/stores/game';
-  import { timerSeconds, timerIcon, timerVisible } from '$lib/stores/timer';
+  import { loadCategories } from '#lib/data/words.js';
+  import { categories, findCategory } from '#lib/stores/game.js';
+  import { timerSeconds, timerIcon, timerVisible } from '#lib/stores/timer.js';
 
   const timerDisplay = $derived(() => {
     const s = $timerSeconds;
@@ -20,10 +20,10 @@
     categories.set(await loadCategories());
   });
 
-  const pathSegments = $derived($page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
+  const pathSegments = $derived(page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
   const isRoot = $derived(pathSegments.length <= 1);
 
-  const categoryId = $derived($page.params.categoryId);
+  const categoryId = $derived(page.params.categoryId);
   const isCustom = $derived(pathSegments[1] === 'custom');
   const category = $derived(
     isCustom

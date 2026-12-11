@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
-import type { Category, Word } from '$lib/data/words';
-import type { Language } from '$lib/speech/tts';
+import type { Category, Word } from '#lib/data/words.js';
+import type { Language } from '#lib/speech/tts.js';
 
 /** Base URL path for the english app. */
 export const APP_BASE = '/english';

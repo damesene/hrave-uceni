@@ -7,10 +7,10 @@
     mathPyramidDifficulty,
     MATH_PYRAMID_DIFFICULTY_LIMITS,
     mathPyramidNoDuplicates,
-  } from '$lib/stores/math';
-  import SettingsPanel from '$lib/components/SettingsPanel.svelte';
-  import SettingRow from '$lib/components/SettingRow.svelte';
-  import Stepper from '$lib/components/Stepper.svelte';
+  } from '#lib/stores/math.js';
+  import SettingsPanel from '#lib/components/SettingsPanel.svelte';
+  import SettingRow from '#lib/components/SettingRow.svelte';
+  import Stepper from '#lib/components/Stepper.svelte';
 
   const DIFFICULTY_LABELS = [
     'Jen spodní patro',

@@ -228,9 +228,9 @@ U.2 Kit-3-ready code on Kit 2.70:
   - `$app/stores` → `$app/state` in all 19 files (`page.url` is read-only);
   - `$app/environment` → `$app/env` (`tts.ts:1`); since `ssr = false` the `browser` check can be dropped instead;
   - `$lib` → `#lib/*` in `package.json` `imports`, imports with `.js` / `.svelte.js` / `.svelte` extensions (132 imports); no bare `#lib` entry (there is no `src/lib/index.js`);
-  - `tsconfig.json` extends `$app/tsconfig` (verify the exact name in the Kit 3 docs) with explicit `include` / `exclude` for `src`, `tests`, `e2e`, `scripts`;
+  - `tsconfig.json` moves to `$app/tsconfig` in U.3: Kit 2.70 does not generate it yet (Kit 3 writes it to `node_modules/$app/tsconfig`); `e2e` and `scripts` already have their own tsconfigs;
   - Vitest and ESLint configs adjusted.
-U.3 SvelteKit 3 + adapter-static 4 via `npx sv migrate sveltekit-3` (adapter options `pages`, `assets`, `fallback: 'index.html'`, `precompress`, `strict` unchanged); review `goto` (rejects URLs that match no route), `error(status, message?, props?)`.
+U.3 SvelteKit 3 + adapter-static 4 via `npx sv migrate sveltekit-3`; `tsconfig.json` extends `$app/tsconfig` with explicit `include` and `types: ["$app/types", "node"]` (a child `types` replaces the parent's, which holds `$app/types`) (adapter options `pages`, `assets`, `fallback: 'index.html'`, `precompress`, `strict` unchanged); review `goto` (rejects URLs that match no route), `error(status, message?, props?)`.
 U.4 Stack versions in `CLAUDE.md` / `README.md` (full docs rewrite stays in 2.6).
 Exit: all dependencies on the latest compatible versions (D12), `pnpm verify` green, no deprecated API in use.
 

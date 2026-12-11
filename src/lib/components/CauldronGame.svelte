@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { mathUrl } from '$lib/stores/math';
+  import { mathUrl } from '#lib/stores/math.js';
   import type {
     CauldronIngredient,
     CauldronRecipe as CauldronRecipeData,
     CauldronCustomer as CauldronCustomerData,
-  } from '$lib/data/cauldron';
+  } from '#lib/data/cauldron.js';
   import CauldronPot from './CauldronPot.svelte';
   import CauldronCustomer from './CauldronCustomer.svelte';
   import CauldronRecipe from './CauldronRecipe.svelte';

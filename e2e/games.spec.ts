@@ -75,6 +75,9 @@ test('Memory Chain: sorted by drag and drop', async ({ page }) => {
   await expect(page).toHaveURL(
     /\/english\/unit1\/results\?correct=\d+&total=\d+&time=\d+&mode=chain$/,
   );
+  // A sorted chain is all correct (the exact total is a known bug, see known-bugs.spec.ts).
+  const params = new URL(page.url()).searchParams;
+  expect(params.get('correct')).toBe(params.get('total'));
   await expect(page.getByTestId('results-text')).toContainText('Správné pořadí');
 });
 

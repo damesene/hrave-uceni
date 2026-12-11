@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Owl from '$lib/components/Owl.svelte';
-  import SkyScene from '$lib/components/SkyScene.svelte';
+  import Owl from '#lib/components/Owl.svelte';
+  import SkyScene from '#lib/components/SkyScene.svelte';
 
   let mouseX = $state(0);
   let mouseY = $state(0);

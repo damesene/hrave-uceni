@@ -5,10 +5,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Category } from '$lib/data/words';
-import type { CauldronData } from '$lib/data/cauldron';
-import { soundsList } from '$lib/data/sounds';
-import { soundAudioPath, wordAudioPath } from '$lib/speech/tts';
+import type { Category } from '#lib/data/words.js';
+import type { CauldronData } from '#lib/data/cauldron.js';
+import { soundsList } from '#lib/data/sounds.js';
+import { soundAudioPath, wordAudioPath } from '#lib/speech/tts.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const STATIC = join(ROOT, 'static');

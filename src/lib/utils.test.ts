@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { seededRandom } from '../../tests/helpers/random';
-import { delay, shuffle } from './utils';
+import { seededRandom } from '../../tests/helpers/random.js';
+import { delay, shuffle } from './utils.js';
 
 describe('shuffle', () => {
   it('returns a permutation and leaves the input untouched', () => {

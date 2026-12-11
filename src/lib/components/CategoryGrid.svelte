@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { Category } from '$lib/data/words';
+  import type { Category } from '#lib/data/words.js';
   import { goto } from '$app/navigation';
-  import { appUrl } from '$lib/stores/game';
+  import { appUrl } from '#lib/stores/game.js';
 
   interface Props {
     categories: Category[];

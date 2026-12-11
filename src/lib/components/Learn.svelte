@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { speakWord, cancelSpeech } from '$lib/speech/tts';
-  import { delay } from '$lib/utils';
+  import type { Word } from '#lib/data/words.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { delay } from '#lib/utils.js';
   import { onDestroy, onMount } from 'svelte';
-  import { startTimer, hideTimer } from '$lib/stores/timer';
-  import { primaryLanguage } from '$lib/stores/game';
+  import { startTimer, hideTimer } from '#lib/stores/timer.js';
+  import { primaryLanguage } from '#lib/stores/game.js';
 
   interface Props {
     words: Word[];

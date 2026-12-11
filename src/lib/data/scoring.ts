@@ -1,5 +1,5 @@
-import { sounds } from '$lib/data/sounds';
-import type { Sound } from '$lib/speech/tts';
+import { sounds } from '#lib/data/sounds.js';
+import type { Sound } from '#lib/speech/tts.js';
 
 export type ScoringMode = 'score' | 'pexeso' | 'chain';
 

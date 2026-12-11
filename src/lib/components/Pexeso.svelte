@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { speakWord, speak, cancelSpeech } from '$lib/speech/tts';
-  import { sounds } from '$lib/data/sounds';
-  import { shuffle, delay } from '$lib/utils';
+  import type { Word } from '#lib/data/words.js';
+  import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
+  import { sounds } from '#lib/data/sounds.js';
+  import { shuffle, delay } from '#lib/utils.js';
   import { goto } from '$app/navigation';
-  import { appUrl, englishMaxPexeso } from '$lib/stores/game';
+  import { appUrl, englishMaxPexeso } from '#lib/stores/game.js';
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
-  import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
+  import { startTimer, stopTimer, hideTimer, timerSeconds } from '#lib/stores/timer.js';
   import ScoreIcon from './ScoreIcon.svelte';
   import ScoreBar from './ScoreBar.svelte';
 

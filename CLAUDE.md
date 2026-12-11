@@ -2,7 +2,13 @@
 
 ## Project overview
 
-A vocabulary learning game for children (~7 years old) learning English. Built with SvelteKit 2 + Svelte 5 (runes mode) + TypeScript. Outputs a static SPA via `@sveltejs/adapter-static`.
+A vocabulary learning game for children (~7 years old) learning English. Built with SvelteKit 3 + Svelte 5 (runes mode) + TypeScript 6 on Vite 8, Node 26 and pnpm. Outputs a static SPA via `@sveltejs/adapter-static` 4.
+
+Stack notes (SvelteKit 3):
+- No `svelte.config.js`: SvelteKit and vite-plugin-svelte options are passed to `sveltekit({...})` in `vite.config.ts`.
+- Import app code with `#lib/...` and the file extension (`#lib/stores/game.js`, `#lib/components/Quiz.svelte`); `$lib` no longer exists (`imports` in `package.json`).
+- Page state comes from `$app/state` (`page.params`, `page.url`), never `$app/stores`.
+- `tsconfig.json` extends `$app/tsconfig`; `e2e/` and `scripts/` have their own tsconfig.
 
 The app has five game modes (Learn, Pexeso, Quiz, True/False, Memory Chain) across multiple word categories loaded from `static/words.json`. Users can also create a custom word selection from any combination of categories/words.
 
@@ -12,7 +18,13 @@ The app has five game modes (Learn, Pexeso, Quiz, True/False, Memory Chain) acro
 pnpm dev             # Dev server at localhost:5173
 pnpm build           # Static build → build/
 pnpm preview         # Preview production build
-pnpm check           # Type checking
+pnpm check           # Type checking (svelte-check)
+pnpm lint            # Prettier check + ESLint (warning cap)
+pnpm format          # Prettier write
+pnpm test:unit       # Vitest
+pnpm test:e2e        # Playwright: builds, serves build/ on E2E_PORT (default 4317)
+pnpm check:node      # tsc for scripts/ and e2e/
+pnpm verify          # check, check:node, lint, test:unit, test:e2e; also run in CI
 
 python scripts/generate-audio.py   # Generate TTS audio for all words
 ```
@@ -43,7 +55,7 @@ Game modes: `learn`, `pexeso`, `quiz`, `truefalse`, `chain`
 
 `[[selectionId]]` is an optional parameter (SvelteKit double-bracket syntax). Currently only `latest` is used, but the route is ready for future saved selections.
 
-URL building uses the `appUrl()` helper from `$lib/stores/game.ts`, which prepends `APP_BASE` (`'/english'`). All navigation in components uses `goto(appUrl(...))` — never hardcoded strings.
+URL building uses the `appUrl()` helper from `#lib/stores/game.js`, which prepends `APP_BASE` (`'/english'`). All navigation in components uses `goto(appUrl(...))`, never hardcoded strings.
 
 ```typescript
 appUrl()                        // → '/english'
@@ -54,7 +66,7 @@ appUrl('unit5', 'results?correct=8&total=10')
 appUrl('custom', 'latest')      // → '/english/custom/latest'
 ```
 
-Static adapter uses `200.html` fallback for SPA routing (`ssr: false`, `prerender: false`).
+Static adapter uses `index.html` as the SPA fallback (`ssr: false`, `prerender: false`); adapter options are in `sveltekit({...})` in `vite.config.ts`.
 
 ### Layout
 
@@ -68,7 +80,7 @@ The home page (`/`) has its own layout without the sticky header.
 ### Data flow
 
 1. `english/+layout.svelte` loads categories via `loadCategories()` on mount → `categories` store
-2. Route pages read `categoryId` from `$page.params`, look up the category via `findCategory()`
+2. Route pages read `categoryId` from `page.params` (`$app/state`), look up the category via `findCategory()`
 3. Components receive `words: Word[]` as props (and `categoryId: string` where needed for results navigation)
 4. Results are passed via URL query params (`?correct=N&total=M&time=S&mode=X`) — survives page refresh
 
@@ -92,7 +104,7 @@ The home page (`/`) has its own layout without the sticky header.
 
 ### Navigation
 
-All navigation uses SvelteKit's `goto()` from `$app/navigation` combined with `appUrl()` from `$lib/stores/game`. Back navigation in the sticky header uses "go up one path segment" logic.
+All navigation uses SvelteKit's `goto()` from `$app/navigation` combined with `appUrl()` from `#lib/stores/game.js`. Back navigation in the sticky header uses "go up one path segment" logic.
 
 Components clean up speech via `onDestroy(cancelSpeech)` — not in layout, to avoid cancelling speech that components initiate on mount.
 

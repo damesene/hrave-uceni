@@ -10,8 +10,10 @@ Webová hra pro děti (cca 7 let) na učení anglických slovíček s hlasovou v
 
 ## Tech stack
 
-- **SvelteKit 2** se Svelte 5 (runes)
-- **TypeScript**
+- **SvelteKit 3** se Svelte 5 (runes), Vite 8
+- **TypeScript 6**
+- **Node 26** a **pnpm**
+- **Vitest** a **Playwright** (`pnpm verify`)
 - **Pre-generated TTS audio** (Edge TTS) s Web Speech API fallbackem
 - **Static adapter** — výstup je čisté SPA, nasaditelné kamkoliv
 
@@ -31,7 +33,7 @@ pnpm build
 pnpm preview
 ```
 
-Výstup je ve složce `build/`. Pro nasazení na server je potřeba směrovat všechny neznámé routy na `200.html` (SPA fallback).
+Výstup je ve složce `build/`. Pro nasazení na server je potřeba směrovat všechny neznámé routy na `index.html` (SPA fallback).
 
 ## Routy
 

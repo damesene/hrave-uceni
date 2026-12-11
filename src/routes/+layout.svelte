@@ -1,8 +1,8 @@
 <script lang="ts">
-  import '$lib/styles/global.css';
-  import Waves from '$lib/components/Waves.svelte';
-  import Settings from '$lib/components/Settings.svelte';
-  import { timeOfDay } from '$lib/stores/timeOfDay';
+  import '#lib/styles/global.css';
+  import Waves from '#lib/components/Waves.svelte';
+  import Settings from '#lib/components/Settings.svelte';
+  import { timeOfDay } from '#lib/stores/timeOfDay.js';
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
 

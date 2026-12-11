@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { page } from '$app/stores';
-  import { categories, customWords, appUrl } from '$lib/stores/game';
+  import type { Word } from '#lib/data/words.js';
+  import { page } from '$app/state';
+  import { categories, customWords, appUrl } from '#lib/stores/game.js';
   import { goto } from '$app/navigation';
-  import GameMenu from '$lib/components/GameMenu.svelte';
+  import GameMenu from '#lib/components/GameMenu.svelte';
 
-  const selectionId = $derived($page.params.selectionId);
+  const selectionId = $derived(page.params.selectionId);
   const isPicker = $derived(!selectionId);
 
   // --- Picker state ---

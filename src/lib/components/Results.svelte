@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { speak, cancelSpeech } from '$lib/speech/tts';
+  import { speak, cancelSpeech } from '#lib/speech/tts.js';
   import { goto } from '$app/navigation';
-  import { appUrl } from '$lib/stores/game';
+  import { appUrl } from '#lib/stores/game.js';
   import {
     scoring,
     scoreScoring,
     getTimeTier,
     getScoreTier,
     type ScoringMode,
-  } from '$lib/data/scoring';
+  } from '#lib/data/scoring.js';
   import Confetti from './Confetti.svelte';
   import { onMount, onDestroy } from 'svelte';
 

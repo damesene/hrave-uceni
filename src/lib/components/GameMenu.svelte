@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Category } from '$lib/data/words';
+  import type { Category } from '#lib/data/words.js';
   import { goto } from '$app/navigation';
   import {
     appUrl,
@@ -10,10 +10,10 @@
     ENGLISH_GAME_LIMITS,
     ENGLISH_PEXESO_LIMITS,
     ENGLISH_CHAIN_LIMITS,
-  } from '$lib/stores/game';
-  import SettingsPanel from '$lib/components/SettingsPanel.svelte';
-  import SettingRow from '$lib/components/SettingRow.svelte';
-  import Stepper from '$lib/components/Stepper.svelte';
+  } from '#lib/stores/game.js';
+  import SettingsPanel from '#lib/components/SettingsPanel.svelte';
+  import SettingRow from '#lib/components/SettingRow.svelte';
+  import Stepper from '#lib/components/Stepper.svelte';
 
   interface Props {
     category: Category;

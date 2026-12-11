@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
 
   let { children }: { children: Snippet } = $props();
@@ -17,7 +17,7 @@
     subtraction: 'Odčítací',
   };
 
-  const pathSegments = $derived($page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
+  const pathSegments = $derived(page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
   const isRoot = $derived(pathSegments.length <= 1);
 
   const sectionName = $derived(
