@@ -26,7 +26,7 @@ pnpm test:unit       # Vitest
 pnpm test:e2e        # Playwright: builds, serves build/ on E2E_PORT (default 4317)
 pnpm check:node      # tsc for scripts/ and e2e/
 pnpm exec playwright install chromium   # once, before the first e2e run
-pnpm verify          # check, check:node, lint, test:unit, test:e2e; also run in CI
+pnpm verify          # check, check:node, lint, test:unit, test:e2e; CI runs the same, split into parallel jobs (e2e in 2 shards)
 
 python scripts/generate-audio.py   # Generate TTS audio for all words
 ```

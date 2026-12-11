@@ -8,8 +8,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // Playwright defaults to half the cores; the tests mostly wait on game delays.
-  workers: process.env.CI ? undefined : '100%',
+  // Playwright defaults to half the cores; the tests mostly wait on game delays, so
+  // every core, in CI too (each e2e shard has its own runner).
+  workers: '100%',
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
