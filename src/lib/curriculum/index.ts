@@ -3,10 +3,12 @@ import {
   ENGLISH_GAME_DEFS,
   MATH_GAME_DEFS,
   SUBJECTS,
+  WORLD_GAME_DEFS,
   type EnglishGame,
   type SubjectDef,
   type GameDef,
   type MathSection,
+  type WorldGame,
 } from './games.js';
 import {
   GRADES,
@@ -14,6 +16,7 @@ import {
   type GradeDef,
   type GradeId,
   type MathGrade,
+  type WorldGrade,
 } from './grades.js';
 import type { SubjectId } from './types.js';
 
@@ -31,6 +34,7 @@ export function getGrade(id: GradeId): GradeDef {
 interface SubjectTypes {
   english: { grade: EnglishGrade; game: EnglishGame };
   math: { grade: MathGrade; game: MathSection };
+  world: { grade: WorldGrade; game: WorldGame };
 }
 
 type SubjectOf<S extends SubjectId> = SubjectTypes[S]['grade'];
@@ -62,6 +66,7 @@ export function gradeOffer(grade: GradeId): string {
 const REGISTRY: Record<SubjectId, readonly GameDef[]> = {
   english: ENGLISH_GAME_DEFS,
   math: MATH_GAME_DEFS,
+  world: WORLD_GAME_DEFS,
 };
 
 /** The registry entries of a grade's games for a subject, in the grade's order. */
@@ -91,6 +96,11 @@ export function gradeContent(
   grade: GradeId,
   subject: 'math',
   kind: keyof MathGrade['content'],
+): string;
+export function gradeContent(
+  grade: GradeId,
+  subject: 'world',
+  kind: keyof WorldGrade['content'],
 ): string;
 export function gradeContent(grade: GradeId, subject: SubjectId, kind: string): string {
   const content = gradeSubject(grade, subject)?.content as Record<string, string> | undefined;

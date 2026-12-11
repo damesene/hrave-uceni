@@ -260,3 +260,46 @@ describe('speakWord', () => {
     await expect(result).resolves.toBe('cancelled');
   });
 });
+
+describe('speakText', () => {
+  it('says the text with a Czech Web Speech voice, without any audio file', async () => {
+    const synth = fakeSynth();
+    const tts = await load(synth);
+    const result = tts.speakText('jedna hodina třicet minut odpoledne', 'cs');
+    expect(FakeAudio.all).toHaveLength(0);
+    expect(synth.spoken.map((u) => u.text)).toEqual(['jedna hodina třicet minut odpoledne']);
+    expect((synth.spoken[0] as unknown as { lang: string }).lang).toBe('cs-CZ');
+    synth.spoken[0].onend?.();
+    await expect(result).resolves.toBe('done');
+  });
+
+  it('fails without Web Speech', async () => {
+    const tts = await load(undefined);
+    await expect(tts.speakText('tři hodiny', 'cs')).resolves.toBe('failed');
+  });
+
+  it('is cancelled by its signal, by newer speech and by cancelSpeech()', async () => {
+    const synth = fakeSynth();
+    const tts = await load(synth);
+    const controller = new AbortController();
+    const first = tts.speakText('tři hodiny', 'cs', controller.signal);
+    controller.abort();
+    await expect(first).resolves.toBe('cancelled');
+    expect(synth.cancel).toHaveBeenCalled();
+
+    const second = tts.speakText('čtyři hodiny', 'cs');
+    const third = tts.speakText('pět hodin', 'cs');
+    await expect(second).resolves.toBe('cancelled');
+    // The stale end event of the older phrase does not finish the newer one.
+    synth.spoken[1].onend?.();
+    tts.cancelSpeech();
+    await expect(third).resolves.toBe('cancelled');
+  });
+
+  it('does not speak with an aborted signal', async () => {
+    const synth = fakeSynth();
+    const tts = await load(synth);
+    await expect(tts.speakText('tři hodiny', 'cs', AbortSignal.abort())).resolves.toBe('cancelled');
+    expect(synth.spoken).toHaveLength(0);
+  });
+});

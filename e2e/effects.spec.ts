@@ -76,7 +76,7 @@ test('Math Learn: right, wrong, right, then the fanfare on the done screen', asy
   const expected = ['correct', 'wrong', 'correct'];
   for (let i = 0; i < 3; i++) {
     await expect(page.getByTestId('numpad-confirm')).toBeVisible();
-    await expect(page.getByTestId('math-round')).toHaveText(`${i + 1} / 3`);
+    await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
     const answer = (await page.getByTestId('mathlearn-problem').getAttribute('data-answer')) ?? '';
     await typeNumber(page, expected[i] === 'wrong' ? wrongAnswer(answer) : answer);
     await expect.poll(() => effectLog(page)).toEqual(expected.slice(0, i + 1));

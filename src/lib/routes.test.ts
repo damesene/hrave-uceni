@@ -44,4 +44,12 @@ describe('routes', () => {
     expect(routes.subjectHome(GRADE, 'math')).toBe('/1/math');
     expect(routes.english.gameLinks(GRADE, 'unit2').chain).toBe('/1/english/unit2/chain');
   });
+
+  it('builds the Prvouka URLs', () => {
+    expect(routes.world.home('2')).toBe('/2/world');
+    expect(routes.subjectHome('2', 'world')).toBe('/2/world');
+    expect(routes.world.section('2', 'clock')).toBe('/2/world/clock');
+    expect(routes.world.clock('2', 'digital')).toBe('/2/world/clock/digital');
+    expect(routes.world.clock('2', 'analog')).toBe('/2/world/clock/analog');
+  });
 });

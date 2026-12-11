@@ -17,8 +17,8 @@
   import TrainScene from './TrainScene.svelte';
   import TrainBubble from './TrainBubble.svelte';
   import TrainSlider from './TrainSlider.svelte';
-  import MathDone from './MathDone.svelte';
-  import MathProgress from './MathProgress.svelte';
+  import GameDone from './GameDone.svelte';
+  import GameProgress from './GameProgress.svelte';
 
   /** The train's colours: progress bar and restart button. */
   const TRAIN_BLUE = ['#60a5fa', '#2563eb'] as const;
@@ -134,7 +134,7 @@
   data-phase={phase}
 >
   {#if phase !== 'done'}
-    <MathProgress {round} {count} colors={TRAIN_BLUE} />
+    <GameProgress {round} {count} colors={TRAIN_BLUE} />
 
     <!-- A new scene each round, so the wagons drive in again -->
     {#key cur.incident.name + '-' + round}
@@ -183,7 +183,7 @@
       {/if}
     </div>
   {:else}
-    <MathDone
+    <GameDone
       {score}
       {count}
       label="Vlak úspěšně dorazil do cíle!"

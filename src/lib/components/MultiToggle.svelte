@@ -37,11 +37,15 @@
     border-radius: 10px;
     overflow: hidden;
     flex-shrink: 0;
+    /* Never wider than its row: long labels wrap inside their segment instead. */
+    max-width: 100%;
   }
 
   .seg {
-    height: 36px;
-    padding: 0 14px;
+    align-self: stretch;
+    min-height: 36px;
+    padding: 2px 14px;
+    line-height: 1.15;
     border: none;
     background: none;
     cursor: pointer;
@@ -50,7 +54,6 @@
     font-weight: 700;
     color: var(--text);
     transition: background 0.15s;
-    white-space: nowrap;
   }
 
   .seg:hover:not(.active) {
@@ -64,7 +67,7 @@
 
   .sep {
     width: 1px;
-    height: 36px;
+    align-self: stretch;
     background: var(--border);
     flex-shrink: 0;
   }

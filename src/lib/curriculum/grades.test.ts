@@ -11,10 +11,16 @@ import {
   validateDictionary,
   validateTrainIncidents,
 } from '#lib/content/validate.js';
-import { ENGLISH_GAME_DEFS, isPlayable, MATH_GAME_DEFS } from './games.js';
+import { ENGLISH_GAME_DEFS, isPlayable, MATH_GAME_DEFS, WORLD_GAME_DEFS } from './games.js';
 import type { Category } from '#lib/content/types.js';
-import type { EnglishGame, GameDef, MathSection } from './games.js';
-import { GRADES, type EnglishGrade, type GradeSubject, type MathContent } from './grades.js';
+import type { EnglishGame, GameDef, MathSection, WorldGame } from './games.js';
+import {
+  GRADES,
+  type EnglishGrade,
+  type GradeSubject,
+  type MathContent,
+  type WorldContent,
+} from './grades.js';
 import { GRADE_IDS, gradeContent, gradeGames, gradeVariants, isGradeId } from './index.js';
 import { gradeSettingsDef } from '#lib/state/settings.svelte.js';
 import { SUBJECT_SETTINGS } from './settings.js';
@@ -33,9 +39,11 @@ const VALIDATORS: Record<string, (data: unknown) => unknown> = {
 const NEEDS: {
   english: Partial<Record<EnglishGame | '*', (keyof EnglishGrade['content'])[]>>;
   math: Partial<Record<MathSection | '*', MathContent[]>>;
+  world: Partial<Record<WorldGame | '*', WorldContent[]>>;
 } = {
   english: { '*': ['words'], speech: ['dictionary'] },
   math: { cauldron: ['cauldron'], train: ['trainIncidents'] },
+  world: {},
 };
 
 /** Lowest allowed maximum of a number setting, whatever a grade says. */
@@ -47,6 +55,7 @@ const MIN_MAX: Record<string, number> = {
 const REGISTRIES: Record<GradeSubject['subject'], readonly GameDef[]> = {
   english: ENGLISH_GAME_DEFS,
   math: MATH_GAME_DEFS,
+  world: WORLD_GAME_DEFS,
 };
 const registryOf = (s: GradeSubject) => REGISTRIES[s.subject];
 
@@ -181,5 +190,11 @@ describe('grade lookups', () => {
     expect(gradeContent('1', 'english', 'words')).toBe('/content/grade-1/english/words.json');
     expect(gradeContent('2', 'english', 'words')).toBe('/content/grade-2/english/words.json');
     expect(() => gradeContent('2', 'math', 'trainIncidents')).toThrow();
+  });
+
+  it('give Prvouka with the clock, both faces, to grade 2 only', () => {
+    expect(gradeGames('1', 'world')).toEqual([]);
+    expect(gradeGames('2', 'world').map((g) => g.slug)).toEqual(['clock']);
+    expect(gradeVariants('2', 'world', 'clock')).toEqual(['digital', 'analog']);
   });
 });

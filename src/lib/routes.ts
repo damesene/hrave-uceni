@@ -7,9 +7,15 @@
 import { resolve } from '$app/paths';
 import { CUSTOM_WORD_SET } from '#lib/content/types.js';
 import type { ResolvedPathname } from '$app/types';
-import { ENGLISH_GAMES, type EnglishGame, type MathSection } from '#lib/curriculum/games.js';
+import {
+  ENGLISH_GAMES,
+  type EnglishGame,
+  type MathSection,
+  type WorldGame,
+} from '#lib/curriculum/games.js';
 import type { ArithmeticKind } from '#lib/games/math/arithmetic.js';
 import type { PyrType as PyramidKind } from '#lib/games/math/pyramid.js';
+import type { ClockKind } from '#lib/games/world/clock.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
 import type { SubjectId } from '#lib/curriculum/types.js';
 import { resultToParams, type GameResult } from '#lib/results.js';
@@ -35,7 +41,9 @@ export const routes = {
   /** The subjects of a grade. */
   gradeHome: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]', { grade }),
   subjectHome: (grade: Grade, subject: SubjectId): ResolvedPathname =>
-    ({ english: routes.english.home, math: routes.math.home })[subject](grade),
+    ({ english: routes.english.home, math: routes.math.home, world: routes.world.home })[subject](
+      grade,
+    ),
 
   english: {
     home: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/english', { grade }),
@@ -67,5 +75,14 @@ export const routes = {
     cauldron: (grade: Grade): ResolvedPathname =>
       resolve('/[grade=grade]/math/cauldron/play', { grade }),
     train: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/math/train/play', { grade }),
+  },
+
+  world: {
+    home: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/world', { grade }),
+    /** A game's menu (its settings and variants). */
+    section: (grade: Grade, game: WorldGame): ResolvedPathname =>
+      resolve(`/[grade=grade]/world/${game}`, { grade }),
+    clock: (grade: Grade, kind: ClockKind): ResolvedPathname =>
+      resolve('/[grade=grade]/world/clock/[type=clockKind]', { grade, type: kind }),
   },
 };

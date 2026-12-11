@@ -25,7 +25,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    /* A wide control (a long toggle on a phone) goes under its label instead of off the panel. */
+    flex-wrap: wrap;
+    gap: 8px 12px;
     padding: 14px 18px;
     border-top: 1px solid var(--border);
   }
@@ -35,6 +37,7 @@
   }
 
   .label-group {
+    flex: 1 1 120px;
     display: flex;
     flex-direction: column;
     gap: 2px;

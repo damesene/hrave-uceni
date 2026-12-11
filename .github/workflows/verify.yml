@@ -14,14 +14,40 @@ concurrency:
   # Superseded pull request runs are cancelled; every commit pushed to main is verified.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The parts of `pnpm verify`, run side by side: the checks and unit tests in one
+# job, the e2e tests split into shards, each on its own runner.
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       # Version from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm check:node
+      - run: pnpm lint
+      - run: pnpm test:unit
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      # Every shard reports its failures, not only the first one.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
@@ -50,13 +76,13 @@ jobs:
         if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      - run: pnpm verify
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

@@ -190,6 +190,8 @@ test('the start page is the stored grade, which links to both subjects', async (
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Hravé');
   await expect(page.getByTestId('subject-english')).toHaveAttribute('href', '/1/english');
   await expect(page.getByTestId('subject-math')).toHaveAttribute('href', '/1/math');
+  // Prvouka is grade 2 only.
+  await expect(page.getByTestId('subject-world')).toHaveCount(0);
   await expect(page.getByTestId('grade-empty')).toHaveCount(0);
 });
 
@@ -198,6 +200,8 @@ test('grade 2 lists its subjects', async ({ page }) => {
   await page.goto('/2');
   await expect(page.getByTestId('subject-english')).toHaveAttribute('href', '/2/english');
   await expect(page.getByTestId('subject-math')).toHaveAttribute('href', '/2/math');
+  await expect(page.getByTestId('subject-world')).toHaveAttribute('href', '/2/world');
+  await expect(page.getByTestId('subject-world')).toContainText('Prvouka');
   await expect(page.getByTestId('grade-empty')).toHaveCount(0);
 });
 
@@ -234,6 +238,19 @@ for (const path of [
   test(`${path} is not in grade 2 and goes to its home`, async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL('/2');
+  });
+}
+
+// Prvouka is not in grade 1 (D6): its pages go to the grade home.
+for (const path of [
+  '/1/world',
+  '/1/world/clock',
+  '/1/world/clock/digital',
+  '/1/world/clock/analog',
+]) {
+  test(`${path} is not in grade 1 and goes to its home`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL('/1');
   });
 }
 
@@ -329,7 +346,38 @@ const GRADE_2_ENGLISH: RouteCase[] = [
   },
 ];
 
-for (const r of [...ENGLISH, ...MATH, ...GRADE_2_ENGLISH, ...GRADE_2_MATH]) {
+// Prvouka (grade 2): the menu, the clock's faces and the games.
+const GRADE_2_WORLD: RouteCase[] = [
+  {
+    path: '/2/world',
+    key: 'menu-clock',
+    title: 'Prvouka',
+    subtitle: '',
+    back: '/2',
+    timer: false,
+  },
+  {
+    path: '/2/world/clock',
+    key: 'menu-analog',
+    title: 'Prvouka',
+    subtitle: '🕒 Kolik je hodin?',
+    back: '/2/world',
+    timer: false,
+  },
+  ...[
+    ['digital', 'digitální'],
+    ['analog', 'ručičkové'],
+  ].map(([kind, name]) => ({
+    path: `/2/world/clock/${kind}`,
+    key: 'clock-game',
+    title: 'Prvouka',
+    subtitle: `🕒 Kolik je hodin? · ${name}`,
+    back: '/2/world/clock',
+    timer: true,
+  })),
+];
+
+for (const r of [...ENGLISH, ...MATH, ...GRADE_2_ENGLISH, ...GRADE_2_MATH, ...GRADE_2_WORLD]) {
   test(`route ${r.path}`, ({ page }) => checkRoute(page, r));
 }
 
@@ -420,6 +468,9 @@ test.describe('unknown values are not found', () => {
     '/99/english',
     '/01/english',
     '/0/math/pyramids',
+    '/2/world/nope',
+    '/2/world/clock/nope',
+    '/2/world/clock/mixed',
   ]) {
     test(path, async ({ page }) => {
       await page.goto(path);

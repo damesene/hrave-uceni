@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GradeDef } from '#lib/curriculum/grades.js';
 import { load as englishLoad } from '../routes/[grade=grade]/english/+layout.js';
 import { load as mathLoad } from '../routes/[grade=grade]/math/+layout.js';
+import { load as worldLoad } from '../routes/[grade=grade]/world/+layout.js';
+import { load as clockLoad } from '../routes/[grade=grade]/world/clock/+layout.js';
 
 // Grade 1 has math only, grade 2 nothing: the subject layouts must redirect (D6).
 vi.mock('#lib/curriculum/grades.js', () => ({
@@ -13,6 +15,11 @@ vi.mock('#lib/curriculum/grades.js', () => ({
       subjects: [{ subject: 'math', games: [{ id: 'pyramids' }], content: {} }],
     },
     { id: '2', name: 'empty', subjects: [] },
+    {
+      id: '3',
+      name: 'clock',
+      subjects: [{ subject: 'world', games: [{ id: 'clock' }], content: {} }],
+    },
   ] satisfies readonly GradeDef[],
 }));
 
@@ -36,6 +43,8 @@ async function redirectOf(
 // The generated LayoutLoad types need the whole event; the loads read only params and fetch.
 const english = englishLoad as unknown as Load;
 const math = mathLoad as unknown as Load;
+const world = worldLoad as unknown as Load;
+const clock = clockLoad as unknown as Load;
 
 describe('subject layouts call the subject guard (D6)', () => {
   it('send a grade without English home, before any fetch', async () => {
@@ -47,5 +56,14 @@ describe('subject layouts call the subject guard (D6)', () => {
   it('let a grade with math in, and send one without it home', async () => {
     expect(await redirectOf(math, '1')).toBeNull();
     expect(await redirectOf(math, '2')).toEqual({ status: 307, location: '/2' });
+  });
+});
+
+describe('Prvouka layouts call their guards (D6)', () => {
+  it('let a grade with the clock in, and send others home', async () => {
+    expect(await redirectOf(world, '3')).toBeNull();
+    expect(await redirectOf(clock, '3')).toBeNull();
+    expect(await redirectOf(world, '1')).toEqual({ status: 307, location: '/1' });
+    expect(await redirectOf(clock, '1')).toEqual({ status: 307, location: '/1' });
   });
 });

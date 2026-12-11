@@ -19,8 +19,8 @@
   import CauldronCustomer from './CauldronCustomer.svelte';
   import CauldronRecipe from './CauldronRecipe.svelte';
   import CauldronWeighing from './CauldronWeighing.svelte';
-  import MathDone from './MathDone.svelte';
-  import MathProgress from './MathProgress.svelte';
+  import GameDone from './GameDone.svelte';
+  import GameProgress from './GameProgress.svelte';
 
   interface Props {
     /** Leave the game; the route page navigates to the section menu. */
@@ -214,7 +214,7 @@
   data-phase={phase}
 >
   {#if phase !== 'done'}
-    <MathProgress {round} {count} colors={['#a78bfa', '#c4b5fd']} />
+    <GameProgress {round} {count} colors={['#a78bfa', '#c4b5fd']} />
 
     <CauldronCustomer name={cur.customerName} emoji={cur.customerEmoji} line={cur.customerLine} />
 
@@ -251,7 +251,7 @@
       />
     {/if}
   {:else}
-    <MathDone
+    <GameDone
       {score}
       {count}
       label="správných lektvarů"

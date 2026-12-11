@@ -49,7 +49,9 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    overflow: hidden;
+    /* A phone on its side or with large text may need to scroll the cards. */
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   h1 {
@@ -75,7 +77,7 @@
 
   .app-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
     gap: 16px;
     width: 100%;
   }
@@ -83,6 +85,13 @@
   @media (max-width: 500px) {
     h1 {
       font-size: 1.8rem;
+    }
+  }
+
+  /* Phones: one big card per row (LandingCard lays it out beside its icon). */
+  @media (max-width: 640px) {
+    .app-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>
