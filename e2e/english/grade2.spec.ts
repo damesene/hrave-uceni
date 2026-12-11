@@ -141,7 +141,7 @@ test('grade 2 settings are its own', async ({ page }) => {
   expect(keys).toEqual({ two: '3', one: '2' });
 });
 
-test.describe('a phone-width screen', () => {
+test.describe('a phone-width screen', { tag: '@touch' }, () => {
   test.use({
     viewport: { width: 430, height: 932 },
     storage: {
@@ -189,7 +189,7 @@ test.describe('a phone-width screen', () => {
 });
 
 // The narrowest phone the app supports: Learn's widest unit still fits.
-test.describe('a 360px screen', () => {
+test.describe('a 360px screen', { tag: '@touch' }, () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   test('Learn with number words fits without scrolling sideways', async ({ page }) => {

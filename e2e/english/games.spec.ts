@@ -7,7 +7,7 @@ import { answerQuiz, answerTrueFalse, matchPexeso, skipPause, sortChain } from '
  * game sizes seeded by the fixture: 3 words, 3 pairs, chain of 2.
  */
 
-test('Learn speaks Czech, then English', async ({ page }) => {
+test('Learn speaks Czech, then English', { tag: '@touch' }, async ({ page }) => {
   const word = category('unit1').words[0];
   await page.goto('/1/english/unit1/learn');
   const card = page.locator(`[data-testid="learn-card"][data-word="${word.id}"]`);
@@ -22,7 +22,7 @@ test('Learn speaks Czech, then English', async ({ page }) => {
   ]);
 });
 
-test('Quiz: all answers right', async ({ page }) => {
+test('Quiz: all answers right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/quiz');
   await answerQuiz(page, 3);
   await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
@@ -43,13 +43,13 @@ test('True/False: one wrong answer', async ({ page }) => {
   await expect(page.getByTestId('results-medal')).toHaveText('🥈');
 });
 
-test('True/False: all answers right', async ({ page }) => {
+test('True/False: all answers right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/truefalse');
   await answerTrueFalse(page, 3);
   await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
 });
 
-test('Pexeso: all pairs found', async ({ page }) => {
+test('Pexeso: all pairs found', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/pexeso');
   await expect(page.getByTestId('pexeso-card')).toHaveCount(8);
   await matchPexeso(page);
@@ -59,7 +59,7 @@ test('Pexeso: all pairs found', async ({ page }) => {
   await expect(page.getByTestId('results-text')).toContainText('Všech 4 párů');
 });
 
-test('Memory Chain: sorted by drag and drop', async ({ page }) => {
+test('Memory Chain: sorted by drag and drop', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/chain');
   await expect(page.getByTestId('chain-memorize-card')).toHaveCount(2);
   await sortChain(page);
@@ -88,7 +88,7 @@ test('Memory Chain results count the cards actually played', async ({ page }) =>
   expect(new URL(page.url()).searchParams.get('total')).toBe('2');
 });
 
-test('Speech: every word said right', async ({ page }) => {
+test('Speech: every word said right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/speech');
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByTestId('score-progress')).toContainText(`${i}/3`);

@@ -7,19 +7,24 @@ import { CAULDRON_BREW_PAUSE, setRange, skipPause, typeNumber, weigh } from '../
  */
 
 for (const kind of ['addition', 'subtraction', 'mixed']) {
-  test(`Pyramid ${kind}: every cell right`, async ({ page }) => {
-    await page.goto(`/1/math/pyramids/${kind}`);
-    const cells = page.getByTestId('pyramid-cell');
-    await expect(cells.first()).toBeVisible();
-    const count = await cells.count();
-    expect(count).toBeGreaterThan(0);
-    for (let i = 0; i < count; i++) {
-      await cells.nth(i).click();
-      await typeNumber(page, (await cells.nth(i).getAttribute('data-answer')) ?? '');
-    }
-    await page.getByTestId('pyramid-check').click();
-    await expect(page.getByTestId('done-screen')).toBeVisible();
-  });
+  // One kind on a phone (@touch): the others differ only in the numbers.
+  test(
+    `Pyramid ${kind}: every cell right`,
+    { tag: kind === 'addition' ? '@touch' : [] },
+    async ({ page }) => {
+      await page.goto(`/1/math/pyramids/${kind}`);
+      const cells = page.getByTestId('pyramid-cell');
+      await expect(cells.first()).toBeVisible();
+      const count = await cells.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        await cells.nth(i).click();
+        await typeNumber(page, (await cells.nth(i).getAttribute('data-answer')) ?? '');
+      }
+      await page.getByTestId('pyramid-check').click();
+      await expect(page.getByTestId('done-screen')).toBeVisible();
+    },
+  );
 }
 
 // With every cell filled no cell is selected: Enter on the focused check button checks.
@@ -36,7 +41,7 @@ test('Pyramids: Enter on the focused check button checks the pyramid', async ({ 
   await expect(page.getByTestId('done-screen')).toBeVisible();
 });
 
-test.describe('Pyramid up to 100', () => {
+test.describe('Pyramid up to 100', { tag: '@touch' }, () => {
   test.use({
     storage: { ...MINIMAL_SETTINGS, ...gradeStorage('1', { 'math:pyramid-max': '100' }) },
   });
@@ -58,22 +63,26 @@ test.describe('Math Learn', () => {
   });
 
   for (const kind of ['addition', 'subtraction']) {
-    test(`${kind}: every answer right`, async ({ page }) => {
-      await page.goto(`/1/math/learn/${kind}`);
-      for (let i = 0; i < 3; i++) {
-        await expect(page.getByTestId('numpad-confirm')).toBeVisible();
-        await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
-        const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
-        await typeNumber(page, answer ?? '');
-        await expect(page.getByTestId('numpad-confirm')).toBeHidden();
-        await skipPause(page);
-      }
-      await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
-    });
+    test(
+      `${kind}: every answer right`,
+      { tag: kind === 'addition' ? '@touch' : [] },
+      async ({ page }) => {
+        await page.goto(`/1/math/learn/${kind}`);
+        for (let i = 0; i < 3; i++) {
+          await expect(page.getByTestId('numpad-confirm')).toBeVisible();
+          await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
+          const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
+          await typeNumber(page, answer ?? '');
+          await expect(page.getByTestId('numpad-confirm')).toBeHidden();
+          await skipPause(page);
+        }
+        await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
+      },
+    );
   }
 });
 
-test('Cauldron: the right amount', async ({ page }) => {
+test('Cauldron: the right amount', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/math/cauldron');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('cauldron');
@@ -105,7 +114,7 @@ test('Cauldron: Enter on a focused spoon with nothing weighed adds to the scale'
   await expect(page.getByTestId('cauldron-measured')).toHaveText('1');
 });
 
-test('Train: every stop right', async ({ page }) => {
+test('Train: every stop right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/math/train');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('train');
