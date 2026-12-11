@@ -8,15 +8,22 @@
     options: Option[];
     value: string | number;
     onchange: (v: string | number) => void;
+    /** Test hook: each option button gets data-testid `${testid}-${value}`. */
+    testid?: string;
   }
 
-  let { options, value, onchange }: Props = $props();
+  let { options, value, onchange, testid }: Props = $props();
 </script>
 
 <div class="toggle">
   {#each options as opt, i}
     {#if i > 0}<div class="sep"></div>{/if}
-    <button class="seg" class:active={opt.value === value} onclick={() => onchange(opt.value)}>
+    <button
+      class="seg"
+      class:active={opt.value === value}
+      data-testid={testid && `${testid}-${opt.value}`}
+      onclick={() => onchange(opt.value)}
+    >
       {opt.label}
     </button>
   {/each}

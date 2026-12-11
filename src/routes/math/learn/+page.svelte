@@ -16,6 +16,7 @@
   <SettingsPanel>
     <SettingRow label="Maximální číslo:">
       <Stepper
+        testid="setting-math-learn-max"
         value={$mathLearnMax}
         min={MATH_LEARN_MAX_LIMITS.min}
         max={MATH_LEARN_MAX_LIMITS.max}
@@ -24,6 +25,7 @@
     </SettingRow>
     <SettingRow label="Počet příkladů:">
       <Stepper
+        testid="setting-math-learn-count"
         value={$mathLearnCount}
         min={MATH_LEARN_COUNT_LIMITS.min}
         max={MATH_LEARN_COUNT_LIMITS.max}
@@ -33,12 +35,20 @@
   </SettingsPanel>
 
   <div class="mode-grid">
-    <button class="mode-btn addition" onclick={() => goto(mathUrl('learn', 'addition'))}>
+    <button
+      class="mode-btn addition"
+      data-testid="menu-addition"
+      onclick={() => goto(mathUrl('learn', 'addition'))}
+    >
       <div class="mode-icon">➕</div>
       <div class="mode-name">Sčítání</div>
       <small>Spočítej tečky dohromady</small>
     </button>
-    <button class="mode-btn subtraction" onclick={() => goto(mathUrl('learn', 'subtraction'))}>
+    <button
+      class="mode-btn subtraction"
+      data-testid="menu-subtraction"
+      onclick={() => goto(mathUrl('learn', 'subtraction'))}
+    >
       <div class="mode-icon">➖</div>
       <div class="mode-name">Odčítání</div>
       <small>Spočítej zbývající tečky</small>

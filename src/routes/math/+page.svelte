@@ -4,25 +4,29 @@
 </script>
 
 <div class="cat-grid">
-  <button class="cat-card special" onclick={() => goto(mathUrl('learn'))}>
+  <button class="cat-card special" data-testid="menu-learn" onclick={() => goto(mathUrl('learn'))}>
     <div class="cat-icon">📖</div>
     <div class="cat-name">Učení</div>
     <div class="cat-desc">Sčítání a odčítání s obrázky</div>
   </button>
 
-  <button class="cat-card" onclick={() => goto(mathUrl('pyramids'))}>
+  <button class="cat-card" data-testid="menu-pyramids" onclick={() => goto(mathUrl('pyramids'))}>
     <div class="cat-icon">▲</div>
     <div class="cat-name">Pyramidy</div>
     <div class="cat-desc">Sčítání a odčítání</div>
   </button>
 
-  <button class="cat-card cauldron" onclick={() => goto(mathUrl('cauldron'))}>
+  <button
+    class="cat-card cauldron"
+    data-testid="menu-cauldron"
+    onclick={() => goto(mathUrl('cauldron'))}
+  >
     <div class="cat-icon">🧙</div>
     <div class="cat-name">Čarodějův kotlík</div>
     <div class="cat-desc">Uvař lektvar podle receptu</div>
   </button>
 
-  <button class="cat-card train" onclick={() => goto(mathUrl('train'))}>
+  <button class="cat-card train" data-testid="menu-train" onclick={() => goto(mathUrl('train'))}>
     <div class="cat-icon">🚂</div>
     <div class="cat-name">Vlak</div>
     <div class="cat-desc">Odčítej s vagóny</div>

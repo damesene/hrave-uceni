@@ -34,6 +34,7 @@
   <SettingsPanel>
     <SettingRow label="Čísla do:">
       <Stepper
+        testid="setting-math-cauldron-max"
         value={$mathCauldronMax}
         min={MATH_CAULDRON_MAX_LIMITS.min}
         max={MATH_CAULDRON_MAX_LIMITS.max}
@@ -42,6 +43,7 @@
     </SettingRow>
     <SettingRow label="Počet kol:">
       <Stepper
+        testid="setting-math-cauldron-count"
         value={$mathCauldronCount}
         min={MATH_CAULDRON_COUNT_LIMITS.min}
         max={MATH_CAULDRON_COUNT_LIMITS.max}
@@ -50,6 +52,7 @@
     </SettingRow>
     <SettingRow label="Počet přísad v receptu:">
       <MultiToggle
+        testid="setting-math-cauldron-ings"
         options={ING_OPTIONS}
         value={$mathCauldronIngFilter}
         onchange={(v) => mathCauldronIngFilter.set(v as MathCauldronIngFilter)}
@@ -57,7 +60,11 @@
     </SettingRow>
   </SettingsPanel>
 
-  <button class="btn-start" onclick={() => goto(mathUrl('cauldron', 'play'))}>
+  <button
+    class="btn-start"
+    data-testid="menu-play"
+    onclick={() => goto(mathUrl('cauldron', 'play'))}
+  >
     🔮 Začít vařit!
   </button>
 </div>

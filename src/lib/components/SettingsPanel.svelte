@@ -10,7 +10,7 @@
 </script>
 
 <div class="settings-wrap">
-  <button class="settings-toggle" onclick={() => (open = !open)}>
+  <button class="settings-toggle" data-testid="settings-toggle" onclick={() => (open = !open)}>
     ⚙ Nastavení
     <span class="chevron" class:open>▾</span>
   </button>

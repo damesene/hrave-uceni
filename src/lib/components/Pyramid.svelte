@@ -248,6 +248,8 @@
           {:else}
             <button
               class="cell"
+              data-testid="pyramid-cell"
+              data-answer={cell.value}
               class:correct={cell.status === 'correct'}
               class:wrong={cell.status === 'wrong'}
               class:selected={selectedIdx === i}
@@ -265,7 +267,7 @@
 </div>
 
 {#if phase === 'done'}
-  <div class="done">
+  <div class="done" data-testid="done-screen">
     <div class="done-emoji">🎉</div>
     <h2>Výborně!</h2>
     <p>Pyramida je správně!</p>
@@ -273,15 +275,39 @@
 {/if}
 
 {#if phase === 'playing'}
-  <button class="btn-check" onclick={checkAll} disabled={!canCheck}>✓ Vyhodnotit</button>
+  <button class="btn-check" data-testid="pyramid-check" onclick={checkAll} disabled={!canCheck}>
+    ✓ Vyhodnotit
+  </button>
   <div class="numpad">
     {#each [7, 8, 9, 4, 5, 6, 1, 2, 3] as n}
-      <button class="npbtn" onclick={() => pressNum(n)} disabled={selectedIdx === null}>{n}</button>
+      <button
+        class="npbtn"
+        data-testid="numpad-{n}"
+        onclick={() => pressNum(n)}
+        disabled={selectedIdx === null}
+      >
+        {n}
+      </button>
     {/each}
-    <button class="npbtn back" onclick={pressBack} disabled={selectedIdx === null}>⌫</button>
-    <button class="npbtn" onclick={() => pressNum(0)} disabled={selectedIdx === null}>0</button>
+    <button
+      class="npbtn back"
+      data-testid="numpad-back"
+      onclick={pressBack}
+      disabled={selectedIdx === null}
+    >
+      ⌫
+    </button>
+    <button
+      class="npbtn"
+      data-testid="numpad-0"
+      onclick={() => pressNum(0)}
+      disabled={selectedIdx === null}
+    >
+      0
+    </button>
     <button
       class="npbtn confirm"
+      data-testid="numpad-confirm"
       onclick={pressConfirm}
       disabled={selectedIdx === null || !inputVal}
     >
@@ -292,8 +318,16 @@
 
 {#if phase === 'done'}
   <div class="btn-row">
-    <button class="btn-action restart" onclick={generate}>🔄 Nová pyramida</button>
-    <button class="btn-action home" onclick={() => goto(mathUrl('pyramids'))}>📋 Výběr</button>
+    <button class="btn-action restart" data-testid="done-restart" onclick={generate}>
+      🔄 Nová pyramida
+    </button>
+    <button
+      class="btn-action home"
+      data-testid="done-home"
+      onclick={() => goto(mathUrl('pyramids'))}
+    >
+      📋 Výběr
+    </button>
   </div>
 {/if}
 

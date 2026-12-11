@@ -25,12 +25,12 @@
   <p class="subtitle">Vyber si, co chceš procvičovat:</p>
 
   <div class="app-grid">
-    <a class="app-card" href="/english">
+    <a class="app-card" href="/english" data-testid="subject-english">
       <div class="app-card-icon">🌎</div>
       <div class="app-card-name">Angličtina</div>
       <div class="app-card-desc">Slovíčka</div>
     </a>
-    <a class="app-card" href="/math">
+    <a class="app-card" href="/math" data-testid="subject-math">
       <div class="app-card-icon">🔢</div>
       <div class="app-card-name">Matematika</div>
       <div class="app-card-desc">Počítání</div>

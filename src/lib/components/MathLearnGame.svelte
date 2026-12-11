@@ -233,7 +233,7 @@
       <span class="progress-label">{round + 1} / {count}</span>
     </div>
 
-    <div class="problem">
+    <div class="problem" data-testid="mathlearn-problem" data-answer={correctAns}>
       <span class="num-large">{a}</span>
       <span class="op-large">{opSymbol}</span>
       <span class="num-large">{b}</span>
@@ -331,21 +331,36 @@
     {#if phase === 'playing'}
       <div class="numpad">
         {#each [7, 8, 9, 4, 5, 6, 1, 2, 3] as n}
-          <button class="npbtn" onclick={() => pressNum(n)}>{n}</button>
+          <button class="npbtn" data-testid="numpad-{n}" onclick={() => pressNum(n)}>{n}</button>
         {/each}
-        <button class="npbtn back" onclick={pressBack}>⌫</button>
-        <button class="npbtn" onclick={() => pressNum(0)}>0</button>
-        <button class="npbtn confirm" onclick={pressConfirm} disabled={!input}>✓</button>
+        <button class="npbtn back" data-testid="numpad-back" onclick={pressBack}>⌫</button>
+        <button class="npbtn" data-testid="numpad-0" onclick={() => pressNum(0)}>0</button>
+        <button
+          class="npbtn confirm"
+          data-testid="numpad-confirm"
+          onclick={pressConfirm}
+          disabled={!input}
+        >
+          ✓
+        </button>
       </div>
     {/if}
   {:else}
-    <div class="done">
+    <div class="done" data-testid="done-screen">
       <div class="done-medal">{medal}</div>
-      <div class="done-score">{score} / {count}</div>
+      <div class="done-score" data-testid="done-score">{score} / {count}</div>
       <div class="done-label">správných odpovědí</div>
       <div class="done-btns">
-        <button class="btn-action restart" onclick={restart}>🔄 Znovu</button>
-        <button class="btn-action home" onclick={() => goto(mathUrl('learn'))}>📋 Výběr</button>
+        <button class="btn-action restart" data-testid="done-restart" onclick={restart}>
+          🔄 Znovu
+        </button>
+        <button
+          class="btn-action home"
+          data-testid="done-home"
+          onclick={() => goto(mathUrl('learn'))}
+        >
+          📋 Výběr
+        </button>
       </div>
     </div>
   {/if}

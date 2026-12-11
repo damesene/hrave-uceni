@@ -167,7 +167,10 @@
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>
   <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item"><span class="emoji">📝</span> {idx + 1}/{queue.length}</div>
+  <div class="score-item" data-testid="score-progress">
+    <span class="emoji">📝</span>
+    {idx + 1}/{queue.length}
+  </div>
 </ScoreBar>
 
 <ProgressBar value={progress} />
@@ -175,6 +178,8 @@
 {#if current}
   <button
     class="card"
+    data-testid="truefalse-card"
+    data-correct={current.isCorrect}
     class:good={lastResult === 'good'}
     class:bad={lastResult === 'bad'}
     class:speaking
@@ -188,10 +193,22 @@
   </button>
 
   <div class="buttons">
-    <button class="tf-btn true" onclick={() => answer(true)} disabled={answered}>
+    <button
+      class="tf-btn true"
+      data-testid="truefalse-true"
+      onclick={() => answer(true)}
+      disabled={answered}
+    >
       ✅ Pravda
     </button>
-    <button class="tf-btn false" onclick={() => answer(false)} disabled={answered}> ❌ Lež </button>
+    <button
+      class="tf-btn false"
+      data-testid="truefalse-false"
+      onclick={() => answer(false)}
+      disabled={answered}
+    >
+      ❌ Lež
+    </button>
   </div>
 
   {#if lastResult}

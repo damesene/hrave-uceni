@@ -39,7 +39,6 @@
   // Speech recognition state
   let listening = $state(false);
   let transcript = $state('');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let recognition: Recognition | null = null;
   let supported = $state(true);
 
@@ -276,13 +275,16 @@
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>
   <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item"><span class="emoji">📝</span> {idx + 1}/{queue.length}</div>
+  <div class="score-item" data-testid="score-progress">
+    <span class="emoji">📝</span>
+    {idx + 1}/{queue.length}
+  </div>
 </ScoreBar>
 
 <ProgressBar value={progress} />
 
 {#if !supported}
-  <div class="unsupported">
+  <div class="unsupported" data-testid="speech-unsupported">
     <div class="unsupported-icon">🎤</div>
     <div class="unsupported-text">
       Tvůj prohlížeč nepodporuje rozpoznávání řeči.<br />
@@ -292,6 +294,8 @@
 {:else if current}
   <button
     class="card"
+    data-testid="speech-card"
+    data-word={current.en}
     class:good={lastResult === 'good'}
     class:bad={lastResult === 'bad'}
     class:speaking
@@ -304,11 +308,16 @@
 
   <div class="actions">
     {#if canRetry}
-      <button class="retry-btn" onclick={retryWord}> 🔄 Zkus znovu </button>
-      <button class="skip-btn" onclick={continueToNext}> ➡️ Pokračuj </button>
+      <button class="retry-btn" data-testid="speech-retry" onclick={retryWord}>
+        🔄 Zkus znovu
+      </button>
+      <button class="skip-btn" data-testid="speech-continue" onclick={continueToNext}>
+        ➡️ Pokračuj
+      </button>
     {:else}
       <button
         class="mic-btn"
+        data-testid="speech-mic"
         class:listening
         onclick={startListening}
         disabled={locked || listening}
@@ -320,7 +329,9 @@
         {/if}
       </button>
 
-      <button class="skip-btn" onclick={skipWord} disabled={locked}> ⏭️ Přeskoč </button>
+      <button class="skip-btn" data-testid="speech-skip" onclick={skipWord} disabled={locked}>
+        ⏭️ Přeskoč
+      </button>
     {/if}
   </div>
 

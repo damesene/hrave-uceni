@@ -26,6 +26,7 @@
   <SettingsPanel>
     <SettingRow label="Maximální číslo:">
       <Stepper
+        testid="setting-math-pyramid-max"
         value={$mathPyramidMax}
         min={MATH_PYRAMID_LIMITS.min}
         max={MATH_PYRAMID_LIMITS.max}
@@ -34,6 +35,7 @@
     </SettingRow>
     <SettingRow label="Obtížnost:" description={DIFFICULTY_LABELS[$mathPyramidDifficulty]}>
       <Stepper
+        testid="setting-math-pyramid-difficulty"
         value={$mathPyramidDifficulty}
         min={MATH_PYRAMID_DIFFICULTY_LIMITS.min}
         max={MATH_PYRAMID_DIFFICULTY_LIMITS.max}
@@ -44,6 +46,7 @@
       <label class="switch">
         <input
           type="checkbox"
+          data-testid="setting-math-pyramid-no-duplicates"
           checked={$mathPyramidNoDuplicates}
           onchange={() => mathPyramidNoDuplicates.update((v) => !v)}
         />
@@ -53,17 +56,29 @@
   </SettingsPanel>
 
   <div class="type-grid">
-    <button class="type-card addition" onclick={() => goto(mathUrl('pyramids', 'addition'))}>
+    <button
+      class="type-card addition"
+      data-testid="menu-addition"
+      onclick={() => goto(mathUrl('pyramids', 'addition'))}
+    >
       <div class="type-icon">➕</div>
       <div class="type-name">Sčítací</div>
       <small>Doplň pyramidu odspoda nahoru</small>
     </button>
-    <button class="type-card subtraction" onclick={() => goto(mathUrl('pyramids', 'subtraction'))}>
+    <button
+      class="type-card subtraction"
+      data-testid="menu-subtraction"
+      onclick={() => goto(mathUrl('pyramids', 'subtraction'))}
+    >
       <div class="type-icon">➖</div>
       <div class="type-name">Odečítací</div>
       <small>Doplň pyramidu shora dolů</small>
     </button>
-    <button class="type-card mixed" onclick={() => goto(mathUrl('pyramids', 'mixed'))}>
+    <button
+      class="type-card mixed"
+      data-testid="menu-mixed"
+      onclick={() => goto(mathUrl('pyramids', 'mixed'))}
+    >
       <div class="type-icon">➕➖</div>
       <div class="type-name">Smíšená</div>
       <small>Náhodně sčítání i odečítání</small>

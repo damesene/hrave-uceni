@@ -10,3 +10,6 @@ static/
 
 # Markdown docs keep their hand-made tables
 *.md
+
+# Local tool settings, written by tools in their own layout
+.claude/

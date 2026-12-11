@@ -52,15 +52,15 @@
 
 <div class="app">
   <header class="sticky-header">
-    <button class="btn-back" onclick={goBack}>{backLabel}</button>
+    <button class="btn-back" data-testid="header-back" onclick={goBack}>{backLabel}</button>
     <div class="header-center">
-      <h1>🌎 Angličtina <span>hravě</span></h1>
-      <div class="header-category" class:visible={!!category}>
+      <h1 data-testid="header-title">🌎 Angličtina <span>hravě</span></h1>
+      <div class="header-category" data-testid="header-subtitle" class:visible={!!category}>
         {#if category}{category.icon} {category.name}{/if}
       </div>
     </div>
     {#if $timerVisible}
-      <div class="timer">
+      <div class="timer" data-testid="header-timer">
         {#if $timerIcon}<span class="timer-icon">{$timerIcon}</span>{/if}
         <span class="timer-display">⏱ {timerDisplay()}</span>
       </div>

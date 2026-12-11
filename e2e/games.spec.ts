@@ -1,0 +1,176 @@
+import { customSelection, category } from './data';
+import { audioLog, expect, say, test } from './fixtures';
+import {
+  answerQuiz,
+  answerTrueFalse,
+  matchPexeso,
+  setRange,
+  sortChain,
+  typeNumber,
+  weigh,
+} from './play';
+
+/**
+ * One play-through per finishing game (plan step 0.8), with the minimal
+ * game sizes seeded by the fixture: 3 words, 3 pairs, chain of 2, 3 math tasks,
+ * 1 cauldron round, 3 train stops.
+ */
+
+test('Learn speaks Czech, then English', async ({ page }) => {
+  const word = category('unit1').words[0];
+  await page.goto('/english/unit1/learn');
+  const card = page.locator(`[data-testid="learn-card"][data-word="${word.en}"]`);
+  await card.click();
+  await expect(card).not.toHaveClass(/speaking/);
+  const played = await audioLog(page);
+  expect(played.slice(-2)).toEqual([
+    expect.stringMatching(/^\/audio\/words\/.+_cs\.mp3$/),
+    expect.stringMatching(/^\/audio\/words\/.+_en\.mp3$/),
+  ]);
+});
+
+test('Quiz: all answers right', async ({ page }) => {
+  await page.goto('/english/unit1/quiz');
+  await answerQuiz(page, 3);
+  await expect(page).toHaveURL('/english/unit1/results?correct=3&total=3');
+  await expect(page.getByTestId('results-medal')).toHaveText('🥇');
+});
+
+test('Quiz: one wrong answer', async ({ page }) => {
+  await page.goto('/english/unit1/quiz');
+  await answerQuiz(page, 3, { wrong: [2] });
+  await expect(page).toHaveURL('/english/unit1/results?correct=2&total=3');
+  await expect(page.getByTestId('results-medal')).toHaveText('🥈');
+});
+
+test('True/False: one wrong answer', async ({ page }) => {
+  await page.goto('/english/unit1/truefalse');
+  await answerTrueFalse(page, 3, [1]);
+  await expect(page).toHaveURL('/english/unit1/results?correct=2&total=3');
+  await expect(page.getByTestId('results-medal')).toHaveText('🥈');
+});
+
+test('True/False: all answers right', async ({ page }) => {
+  await page.goto('/english/unit1/truefalse');
+  await answerTrueFalse(page, 3);
+  await expect(page).toHaveURL('/english/unit1/results?correct=3&total=3');
+});
+
+test('Pexeso: all pairs found', async ({ page }) => {
+  await page.goto('/english/unit1/pexeso');
+  await expect(page.getByTestId('pexeso-card')).toHaveCount(6);
+  await matchPexeso(page);
+  await expect(page).toHaveURL(
+    /\/english\/unit1\/results\?correct=3&total=3&time=\d+&mode=pexeso$/,
+  );
+  await expect(page.getByTestId('results-text')).toContainText('Všech 3 párů');
+});
+
+test('Memory Chain: sorted by drag and drop', async ({ page }) => {
+  await page.goto('/english/unit1/chain');
+  await expect(page.getByTestId('chain-memorize-card')).toHaveCount(2);
+  await sortChain(page);
+  await page.getByTestId('chain-confirm').click();
+  await page.getByTestId('chain-results').click();
+  await expect(page).toHaveURL(
+    /\/english\/unit1\/results\?correct=\d+&total=\d+&time=\d+&mode=chain$/,
+  );
+  await expect(page.getByTestId('results-text')).toContainText('Správné pořadí');
+});
+
+test('Speech: every word said right', async ({ page }) => {
+  await page.goto('/english/unit1/speech');
+  for (let i = 1; i <= 3; i++) {
+    await expect(page.getByTestId('score-progress')).toContainText(`${i}/3`);
+    await expect(page.getByTestId('speech-mic')).toBeEnabled();
+    const word = await page.getByTestId('speech-card').getAttribute('data-word');
+    await page.getByTestId('speech-mic').click();
+    await say(page, 'something else', word ?? '');
+    await expect(page.getByTestId('speech-mic')).toBeDisabled();
+  }
+  await expect(page).toHaveURL('/english/unit1/results?correct=3&total=3');
+});
+
+test('Speech: a wrong word can be retried', async ({ page }) => {
+  await page.goto('/english/unit1/speech');
+  await expect(page.getByTestId('speech-mic')).toBeEnabled();
+  const word = await page.getByTestId('speech-card').getAttribute('data-word');
+  await page.getByTestId('speech-mic').click();
+  await say(page, 'definitely not it');
+  // Retrying starts listening right away.
+  await page.getByTestId('speech-retry').click();
+  await expect(page.getByTestId('speech-mic')).toBeDisabled();
+  await say(page, word ?? '');
+  await expect(page.getByTestId('score-progress')).toContainText('2/3');
+});
+
+test.describe('custom selection', () => {
+  test.use({ storage: customSelection(category('unit2').words.slice(0, 3)) });
+
+  test('Quiz results stay in the custom selection', async ({ page }) => {
+    await page.goto('/english/custom/latest/quiz');
+    // No minimal settings here: the default game size covers all 3 words.
+    await answerQuiz(page, 3);
+    await expect(page).toHaveURL('/english/custom/latest/results?correct=3&total=3');
+  });
+});
+
+for (const kind of ['addition', 'subtraction', 'mixed']) {
+  test(`Pyramid ${kind}: every cell right`, async ({ page }) => {
+    await page.goto(`/math/pyramids/${kind}`);
+    const cells = page.getByTestId('pyramid-cell');
+    await expect(cells.first()).toBeVisible();
+    const count = await cells.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      await cells.nth(i).click();
+      await typeNumber(page, (await cells.nth(i).getAttribute('data-answer')) ?? '');
+    }
+    await page.getByTestId('pyramid-check').click();
+    await expect(page.getByTestId('done-screen')).toBeVisible();
+  });
+}
+
+/** Known bug (fixed in plan step 1.6): the first render draws the empty 0 + 0 problem. */
+const MATH_LEARN_NAN = '<rect> attribute';
+
+test.describe('Math Learn', () => {
+  test.use({ allowedErrors: [MATH_LEARN_NAN] });
+
+  for (const kind of ['addition', 'subtraction']) {
+    test(`${kind}: every answer right`, async ({ page }) => {
+      await page.goto(`/math/learn/${kind}`);
+      for (let i = 0; i < 3; i++) {
+        await expect(page.getByTestId('numpad-confirm')).toBeVisible();
+        const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
+        await typeNumber(page, answer ?? '');
+        await expect(page.getByTestId('numpad-confirm')).toBeHidden();
+      }
+      await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
+    });
+  }
+});
+
+test('Cauldron: the right amount', async ({ page }) => {
+  await page.goto('/math/cauldron');
+  await page.getByTestId('menu-play').click();
+  const game = page.getByTestId('cauldron');
+  await expect(game).toHaveAttribute('data-phase', 'playing');
+  await weigh(page, Number(await game.getAttribute('data-answer')));
+  await page.getByTestId('cauldron-brew').click();
+  await expect(page.getByTestId('done-score')).toHaveText('1 / 1');
+});
+
+test('Train: every stop right', async ({ page }) => {
+  await page.goto('/math/train');
+  await page.getByTestId('menu-play').click();
+  const game = page.getByTestId('train');
+  for (let i = 0; i < 3; i++) {
+    await expect(game).toHaveAttribute('data-phase', 'playing');
+    await setRange(page, 'train-slider', (await game.getAttribute('data-answer')) ?? '');
+    await page.getByTestId('train-submit').click();
+    await expect(game).toHaveAttribute('data-phase', 'correct');
+    await page.getByTestId('train-submit').click();
+  }
+  await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
+});

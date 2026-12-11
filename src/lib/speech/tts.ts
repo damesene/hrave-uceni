@@ -125,23 +125,27 @@ async function playWithFallback(audioSrc: string, text: string, lang: Language):
 
 // --- Public API ---
 
-/**
- * Speak a vocabulary word.
- * Audio path: /audio/words/{en_key}-{lang}.mp3
- */
-export function speakWord(word: Word, lang: Language): Promise<void> {
+/** Path of the pre-generated audio for a vocabulary word: /audio/words/{key}_{lang}.mp3 */
+export function wordAudioPath(word: Word, lang: Language): string {
   const key = word.en.toLowerCase().replace(/\s+/g, '-');
-  const text = lang === 'en' ? word.en : word.cz;
-  return playWithFallback(`/audio/words/${key}_${lang}.mp3`, text, lang);
+  return `/audio/words/${key}_${lang}.mp3`;
 }
 
-/**
- * Speak a system sound (UI phrases).
- * Audio path: /audio/system/{id}.mp3
- */
-export function speak(sound: Sound): Promise<void> {
+/** Path of the pre-generated audio for a system sound: /audio/system/{key}_{lang}.mp3 */
+export function soundAudioPath(sound: Sound): string {
   const key = sound.id.replace(/_/g, '-');
-  return playWithFallback(`/audio/system/${key}_${sound.language}.mp3`, sound.text, sound.language);
+  return `/audio/system/${key}_${sound.language}.mp3`;
+}
+
+/** Speak a vocabulary word. */
+export function speakWord(word: Word, lang: Language): Promise<void> {
+  const text = lang === 'en' ? word.en : word.cz;
+  return playWithFallback(wordAudioPath(word, lang), text, lang);
+}
+
+/** Speak a system sound (UI phrases). */
+export function speak(sound: Sound): Promise<void> {
+  return playWithFallback(soundAudioPath(sound), sound.text, sound.language);
 }
 
 export function cancelSpeech() {

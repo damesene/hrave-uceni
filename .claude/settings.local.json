@@ -1,5 +1,8 @@
 {
   "permissions": {
-    "allow": ["Bash(python scripts/generate-audio.py)", "Bash(npm run:*)"]
+    "allow": [
+      "Bash(python scripts/generate-audio.py)",
+      "Bash(npm run:*)"
+    ]
   }
 }

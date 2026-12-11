@@ -161,7 +161,7 @@
 <svelte:window onkeydown={handleKey} bind:innerWidth={vpWidth} />
 
 {#if cur}
-  <div class="game">
+  <div class="game" data-testid="train" data-answer={cur.answer} data-phase={phase}>
     {#if phase !== 'done'}
       <div class="progress-wrap">
         <div class="progress-bar" style="width: {progressPct}%"></div>
@@ -252,9 +252,11 @@
           bind:value={slideVal}
           disabled={phase !== 'playing'}
           class="train-slider"
+          data-testid="train-slider"
         />
         <button
           class="btn-submit"
+          data-testid="train-submit"
           class:tried-wrong={phase === 'wrong'}
           class:tried-correct={phase === 'correct'}
           disabled={phase === 'wrong'}
@@ -278,13 +280,19 @@
         {/if}
       </div>
     {:else}
-      <div class="done">
+      <div class="done" data-testid="done-screen">
         <div class="done-medal">{medal}</div>
-        <div class="done-score">{score} / {count}</div>
+        <div class="done-score" data-testid="done-score">{score} / {count}</div>
         <div class="done-label">Vlak úspěšně dorazil do cíle!</div>
         <div class="done-btns">
-          <button class="btn-action restart" onclick={restart}>🔄 Znovu</button>
-          <button class="btn-action home" onclick={() => goto(mathUrl('train'))}>
+          <button class="btn-action restart" data-testid="done-restart" onclick={restart}>
+            🔄 Znovu
+          </button>
+          <button
+            class="btn-action home"
+            data-testid="done-home"
+            onclick={() => goto(mathUrl('train'))}
+          >
             📋 Nastavení
           </button>
         </div>

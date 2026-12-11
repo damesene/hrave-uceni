@@ -4,15 +4,23 @@
     min: number;
     max: number;
     onchange: (v: number) => void;
+    /** Test hook: data-testid of the stepper; buttons and input get -dec, -inc, -value. */
+    testid?: string;
   }
 
-  let { value, min, max, onchange }: Props = $props();
+  let { value, min, max, onchange, testid }: Props = $props();
 </script>
 
-<div class="stepper">
-  <button onclick={() => onchange(Math.max(min, value - 1))}>−</button>
+<div class="stepper" data-testid={testid}>
+  <button
+    data-testid={testid && `${testid}-dec`}
+    onclick={() => onchange(Math.max(min, value - 1))}
+  >
+    −
+  </button>
   <input
     class="stepper-input"
+    data-testid={testid && `${testid}-value`}
     type="number"
     {min}
     {max}
@@ -24,7 +32,12 @@
       (e.target as HTMLInputElement).value = String(v);
     }}
   />
-  <button onclick={() => onchange(Math.min(max, value + 1))}>+</button>
+  <button
+    data-testid={testid && `${testid}-inc`}
+    onclick={() => onchange(Math.min(max, value + 1))}
+  >
+    +
+  </button>
 </div>
 
 <style>

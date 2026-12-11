@@ -29,7 +29,12 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<button class="theme-btn" onclick={() => (open = !open)} aria-label="Téma">
+<button
+  class="theme-btn"
+  data-testid="theme-button"
+  onclick={() => (open = !open)}
+  aria-label="Téma"
+>
   {ICONS[$timeOfDay]}
 </button>
 
@@ -41,6 +46,8 @@
     {#each options as opt}
       <button
         class="option"
+        data-testid="theme-option"
+        data-value={opt.value}
         class:active={$themePreference === opt.value}
         onclick={() => {
           themePreference.set(opt.value);

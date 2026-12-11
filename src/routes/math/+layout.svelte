@@ -39,10 +39,10 @@
 
 <div class="app">
   <header class="sticky-header">
-    <button class="btn-back" onclick={goBack}>{backLabel}</button>
+    <button class="btn-back" data-testid="header-back" onclick={goBack}>{backLabel}</button>
     <div class="header-center">
-      <h1>🔢 Matematika <span>hravě</span></h1>
-      <div class="header-sub" class:visible={!!sectionName}>
+      <h1 data-testid="header-title">🔢 Matematika <span>hravě</span></h1>
+      <div class="header-sub" data-testid="header-subtitle" class:visible={!!sectionName}>
         {sectionName}{typeName ? ` — ${typeName}` : ''}
       </div>
     </div>

@@ -167,7 +167,10 @@
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>
   <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item"><span class="emoji">📝</span> {idx + 1}/{queue.length}</div>
+  <div class="score-item" data-testid="score-progress">
+    <span class="emoji">📝</span>
+    {idx + 1}/{queue.length}
+  </div>
 </ScoreBar>
 
 <ProgressBar value={progress} />
@@ -175,6 +178,8 @@
 {#if current}
   <button
     class="question-card"
+    data-testid="quiz-question"
+    data-word={current.en}
     class:speaking
     onclick={() => {
       if (current && !speaking) {
@@ -203,6 +208,8 @@
     {#each options as o (o.en)}
       <button
         class="option-btn"
+        data-testid="quiz-option"
+        data-word={o.en}
         class:correct={answered && o.en === current.en}
         class:wrong={answered && answerKey(o) === selected && o.en !== current.en}
         class:disabled={answered}

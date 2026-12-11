@@ -28,6 +28,7 @@
   <SettingRow label="Jazyk karet">
     <button
       class="lang-toggle-btn"
+      data-testid="setting-en-language"
       onclick={() => primaryLanguage.update((l) => (l === 'cs' ? 'en' : 'cs'))}
     >
       {$primaryLanguage === 'cs' ? '🇨🇿 česky → 🇬🇧 anglicky' : '🇬🇧 anglicky → 🇨🇿 česky'}
@@ -35,6 +36,7 @@
   </SettingRow>
   <SettingRow label="Kvíz, Pravda/Lež, Výslovnost" description="Max. počet slovíček ve hře">
     <Stepper
+      testid="setting-en-max-game"
       value={$englishMaxGame}
       min={ENGLISH_GAME_LIMITS.min}
       max={ENGLISH_GAME_LIMITS.max}
@@ -43,6 +45,7 @@
   </SettingRow>
   <SettingRow label="Pexeso" description="Max. počet párů">
     <Stepper
+      testid="setting-en-max-pexeso"
       value={$englishMaxPexeso}
       min={ENGLISH_PEXESO_LIMITS.min}
       max={ENGLISH_PEXESO_LIMITS.max}
@@ -51,6 +54,7 @@
   </SettingRow>
   <SettingRow label="Paměťový řetěz" description="Max. počet slovíček">
     <Stepper
+      testid="setting-en-max-chain"
       value={$englishMaxChain}
       min={ENGLISH_CHAIN_LIMITS.min}
       max={ENGLISH_CHAIN_LIMITS.max}
@@ -60,36 +64,52 @@
 </SettingsPanel>
 
 <div class="mode-select">
-  <button class="learn-btn" onclick={() => goto(`${catBase}/learn`)}>
+  <button class="learn-btn" data-testid="menu-learn" onclick={() => goto(`${catBase}/learn`)}>
     <div class="learn-icon">📖</div>
     <div class="learn-name">Učení</div>
     <small>Poslechni si slovíčka — česky i anglicky</small>
   </button>
 
   <div class="game-grid">
-    <button class="game-card pexeso" onclick={() => goto(`${catBase}/pexeso`)}>
+    <button
+      class="game-card pexeso"
+      data-testid="menu-pexeso"
+      onclick={() => goto(`${catBase}/pexeso`)}
+    >
       <div class="game-icon">🃏</div>
       <div class="game-name">Pexeso</div>
       <small>Najdi česko-anglické dvojice</small>
     </button>
-    <button class="game-card quiz" onclick={() => goto(`${catBase}/quiz`)}>
+    <button class="game-card quiz" data-testid="menu-quiz" onclick={() => goto(`${catBase}/quiz`)}>
       <div class="game-icon">🎯</div>
       <div class="game-name">Kvíz</div>
       <small>
         {$primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo'}
       </small>
     </button>
-    <button class="game-card truefalse" onclick={() => goto(`${catBase}/truefalse`)}>
+    <button
+      class="game-card truefalse"
+      data-testid="menu-truefalse"
+      onclick={() => goto(`${catBase}/truefalse`)}
+    >
       <div class="game-icon">✅❌</div>
       <div class="game-name">Pravda / Lež</div>
       <small>Sedí překlad k obrázku?</small>
     </button>
-    <button class="game-card chain" onclick={() => goto(`${catBase}/chain`)}>
+    <button
+      class="game-card chain"
+      data-testid="menu-chain"
+      onclick={() => goto(`${catBase}/chain`)}
+    >
       <div class="game-icon">🔗</div>
       <div class="game-name">Paměťový řetěz</div>
       <small>Zapamatuj si pořadí a seřaď</small>
     </button>
-    <button class="game-card speech" onclick={() => goto(`${catBase}/speech`)}>
+    <button
+      class="game-card speech"
+      data-testid="menu-speech"
+      onclick={() => goto(`${catBase}/speech`)}
+    >
       <div class="game-icon">🎤</div>
       <div class="game-name">Vyslovnost</div>
       <small>Řekni anglické slovíčko nahlas</small>

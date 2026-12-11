@@ -53,13 +53,15 @@
   <Confetti />
 {/if}
 
-<div class="results">
-  <div class="results-emoji">{tier.emoji}</div>
+<div class="results" data-testid="results">
+  <div class="results-emoji" data-testid="results-medal">{tier.emoji}</div>
   <h2>{tier.title}</h2>
   <div class="stars-display">{tier.stars}</div>
-  <p>{text}</p>
+  <p data-testid="results-text">{text}</p>
   <div class="btn-row">
-    <button class="btn-primary" onclick={() => goto(appUrl(categoryId))}>🏠 Menu</button>
+    <button class="btn-primary" data-testid="results-menu" onclick={() => goto(appUrl(categoryId))}>
+      🏠 Menu
+    </button>
   </div>
 </div>
 

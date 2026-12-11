@@ -150,6 +150,8 @@
   {#each cards as card (card.id)}
     <button
       class="pexeso-card"
+      data-testid="pexeso-card"
+      data-pair={card.en}
       class:flipped={card.flipped}
       class:matched={card.matched}
       class:wrong={card.wrong}

@@ -15,6 +15,7 @@ export default ts.config(
   prettier,
   ...svelte.configs.prettier,
   {
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
     },
@@ -23,7 +24,7 @@ export default ts.config(
     files: ['**/*.ts', '**/*.svelte', '**/*.svelte.ts'],
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['scripts/*.ts'] },
+        projectService: { allowDefaultProject: ['playwright.config.ts'] },
         extraFileExtensions: ['.svelte'],
         parser: ts.parser,
         svelteConfig,
@@ -38,7 +39,8 @@ export default ts.config(
       'svelte/no-navigation-without-resolve': 'warn',
       // 1.6 keyed #each everywhere
       'svelte/require-each-key': 'warn',
-      // 1.2 picker uses SvelteSet
+      // 1.2 picker uses SvelteSet, 1.5 dictionary Map moves to load(),
+      // 1.6 Train and Cauldron template Sets move to the generators
       'svelte/prefer-svelte-reactivity': 'warn',
     },
   },

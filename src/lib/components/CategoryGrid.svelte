@@ -11,13 +11,18 @@
 </script>
 
 <div class="cat-grid">
-  <button class="cat-card custom" onclick={() => goto(appUrl('custom'))}>
+  <button class="cat-card custom" data-testid="menu-custom" onclick={() => goto(appUrl('custom'))}>
     <div class="cat-card-icon">✨</div>
     <div class="cat-card-name">Vlastní výběr</div>
   </button>
 
   {#each categories as cat (cat.id)}
-    <button class="cat-card" onclick={() => goto(appUrl(cat.id))}>
+    <button
+      class="cat-card"
+      data-testid="menu-category"
+      data-category={cat.id}
+      onclick={() => goto(appUrl(cat.id))}
+    >
       <div class="cat-card-icon">{cat.icon}</div>
       <div class="cat-card-name">{cat.name}</div>
     </button>

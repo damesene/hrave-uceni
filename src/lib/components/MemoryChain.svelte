@@ -133,7 +133,8 @@
   }
 
   function onTouchMove(e: TouchEvent) {
-    e.preventDefault();
+    // No preventDefault: Svelte's touch listeners are passive (Chrome logs an error);
+    // scrolling during the drag is blocked by `touch-action: none` on the cards.
     if (touchDragEl === null) return;
 
     const touch = e.touches[0];
@@ -170,6 +171,8 @@
     {#each original as w, i (w.en)}
       <button
         class="chain-card memorize"
+        data-testid="chain-memorize-card"
+        data-word={w.en}
         class:speaking={speakingKey === `m${i}`}
         onclick={() => speakCardWord(w, primaryLang, `m${i}`)}
       >
@@ -185,7 +188,7 @@
     {/each}
   </div>
 
-  <button class="start-btn" onclick={startSorting}> ▶ Jdu na to! </button>
+  <button class="start-btn" data-testid="chain-start" onclick={startSorting}> ▶ Jdu na to! </button>
 {:else if phase === 'sort'}
   <div class="instruction">Seřaď ve správném pořadí:</div>
 
@@ -193,6 +196,8 @@
     {#each sortCards as w, i (w.en)}
       <button
         class="chain-card sort"
+        data-testid="chain-sort-card"
+        data-word={w.en}
         class:drag-over={dragOverIdx === i}
         class:speaking={speakingKey === `s${i}`}
         data-sort-idx={i}
@@ -213,7 +218,7 @@
     {/each}
   </div>
 
-  <button class="confirm-btn" onclick={confirm}> ✅ Hotovo </button>
+  <button class="confirm-btn" data-testid="chain-confirm" onclick={confirm}> ✅ Hotovo </button>
 {:else if phase === 'done'}
   <div class="instruction">Tvoje pořadí:</div>
 
@@ -251,7 +256,9 @@
     {/each}
   </div>
 
-  <button class="confirm-btn" onclick={goToResults}> ▶ Výsledky </button>
+  <button class="confirm-btn" data-testid="chain-results" onclick={goToResults}>
+    ▶ Výsledky
+  </button>
 {/if}
 
 <style>

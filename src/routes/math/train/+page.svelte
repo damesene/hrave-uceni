@@ -26,6 +26,7 @@
   <SettingsPanel>
     <SettingRow label="Minimální počet vagónů:">
       <Stepper
+        testid="setting-math-train-min"
         value={$mathTrainMin}
         min={MATH_TRAIN_MIN_LIMITS.min}
         max={MATH_TRAIN_MIN_LIMITS.max}
@@ -37,6 +38,7 @@
     </SettingRow>
     <SettingRow label="Maximální počet vagónů:">
       <Stepper
+        testid="setting-math-train-max"
         value={$mathTrainMax}
         min={MATH_TRAIN_MAX_LIMITS.min}
         max={MATH_TRAIN_MAX_LIMITS.max}
@@ -48,6 +50,7 @@
     </SettingRow>
     <SettingRow label="Počet zastávek:">
       <Stepper
+        testid="setting-math-train-count"
         value={$mathTrainCount}
         min={MATH_TRAIN_COUNT_LIMITS.min}
         max={MATH_TRAIN_COUNT_LIMITS.max}
@@ -56,7 +59,7 @@
     </SettingRow>
   </SettingsPanel>
 
-  <button class="btn-start" onclick={() => goto(mathUrl('train', 'play'))}>
+  <button class="btn-start" data-testid="menu-play" onclick={() => goto(mathUrl('train', 'play'))}>
     🚂 Vyrazit na trať!
   </button>
 </div>

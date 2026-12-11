@@ -50,6 +50,8 @@
   {#each words as w, i (w.en)}
     <button
       class="learn-card"
+      data-testid="learn-card"
+      data-word={w.en}
       class:speaking={speakingIdx === i}
       onclick={() => speakingIdx !== i && playCard(i, w)}
     >

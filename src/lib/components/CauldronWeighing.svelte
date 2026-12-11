@@ -29,20 +29,41 @@
       <span class="w-text">Odvaž <strong>{unknownIng.name}</strong></span>
     </div>
     <div class="scale">
-      <span class="scale-num">{measuredAmount}</span><span class="scale-unit"> g</span>
+      <span class="scale-num" data-testid="cauldron-measured">{measuredAmount}</span><span
+        class="scale-unit"
+      >
+        g
+      </span>
     </div>
   </div>
   <div class="spoons">
     {#each spoonSizes as s}
-      <button class="spoon" style="background: {SPOON_BG[s]}" onclick={() => onAdd(s)}>
+      <button
+        class="spoon"
+        data-testid="spoon-{s}"
+        style="background: {SPOON_BG[s]}"
+        onclick={() => onAdd(s)}
+      >
         +{s}g
       </button>
     {/each}
-    <button class="spoon clear" onclick={onClear} disabled={measuredAmount === 0}>✕</button>
+    <button
+      class="spoon clear"
+      data-testid="spoon-clear"
+      onclick={onClear}
+      disabled={measuredAmount === 0}
+    >
+      ✕
+    </button>
   </div>
 </div>
 
-<button class="brew-btn" onclick={onBrew} disabled={measuredAmount === 0}>
+<button
+  class="brew-btn"
+  data-testid="cauldron-brew"
+  onclick={onBrew}
+  disabled={measuredAmount === 0}
+>
   🔮 Přidat do kotle!
 </button>
 

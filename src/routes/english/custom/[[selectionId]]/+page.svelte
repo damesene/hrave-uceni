@@ -83,7 +83,7 @@
     <div class="picker-title">Vyber si slovíčka:</div>
 
     <div class="cat-section select-all">
-      <button class="cat-header" onclick={toggleAll}>
+      <button class="cat-header" data-testid="picker-all" onclick={toggleAll}>
         <input
           class="cat-check"
           type="checkbox"
@@ -98,13 +98,19 @@
 
     {#each $categories as cat (cat.id)}
       <div class="cat-section">
-        <button class="cat-header" onclick={() => toggleExpand(cat.id)}>
+        <button
+          class="cat-header"
+          data-testid="picker-category"
+          data-category={cat.id}
+          onclick={() => toggleExpand(cat.id)}
+        >
           <input
             class="cat-check"
             type="checkbox"
             checked={isCatSelected(cat.id)}
             indeterminate={isCatPartial(cat.id)}
             onclick={(e) => e.stopPropagation()}
+            data-testid="picker-category-check"
             onchange={() => toggleCategory(cat.id)}
           />
           <span class="cat-icon">{cat.icon}</span>
@@ -119,6 +125,8 @@
                 <input
                   type="checkbox"
                   checked={selected.has(wordKey(w))}
+                  data-testid="picker-word"
+                  data-word={w.en}
                   onchange={() => toggleWord(w)}
                 />
                 <span class="word-emoji">{w.emoji}</span>
@@ -132,7 +140,7 @@
   </div>
 
   {#if selected.size > 0}
-    <button class="confirm-btn" onclick={confirm}>
+    <button class="confirm-btn" data-testid="picker-confirm" onclick={confirm}>
       ▶ Hrát ({selected.size}
       {selected.size === 1 ? 'slovíčko' : selected.size < 5 ? 'slovíčka' : 'slovíček'})
     </button>
