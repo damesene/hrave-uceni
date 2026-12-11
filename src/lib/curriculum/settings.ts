@@ -30,8 +30,21 @@ const mathSettings = {
   'train-count': { kind: 'number', min: 3, max: 15, default: 5 },
 } as const satisfies SettingDefs;
 
+const worldSettings = {
+  /** Kolik je hodin?: set the clock from words, write the time in words, or each round at random. */
+  'clock-direction': {
+    kind: 'enum',
+    options: ['to-clock', 'to-words', 'mixed'],
+    default: 'to-clock',
+  },
+  /** Minutes between the times asked: whole hours, half hours, quarters, five minutes. */
+  'clock-precision': { kind: 'enum', options: [60, 30, 15, 5], default: 15 },
+  'clock-count': { kind: 'number', min: 3, max: 20, default: 10 },
+} as const satisfies SettingDefs;
+
 export type EnglishSettings = typeof englishSettings;
 export type MathSettings = typeof mathSettings;
+export type WorldSettings = typeof worldSettings;
 export type CauldronIngredientCount = SettingValue<MathSettings['cauldron-ings']>;
 
 /**
@@ -64,7 +77,9 @@ export const SUBJECT_SETTINGS = {
     settings: mathSettings,
     groups: [{ keys: ['train-min', 'train-max'], normalize: normalizeTrain }],
   },
+  world: { keyPrefix: 'world', settings: worldSettings },
 } as const satisfies {
   english: SubjectSettingsDef<EnglishSettings>;
   math: SubjectSettingsDef<MathSettings>;
+  world: SubjectSettingsDef<WorldSettings>;
 };

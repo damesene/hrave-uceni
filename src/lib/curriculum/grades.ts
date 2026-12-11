@@ -4,8 +4,8 @@
  * src/lib/curriculum/grades.test.ts checks every entry against the registry
  * and the content files.
  */
-import type { EnglishGame, MathSection } from './games.js';
-import type { EnglishSettings, MathSettings } from './settings.js';
+import type { EnglishGame, MathSection, WorldGame } from './games.js';
+import type { EnglishSettings, MathSettings, WorldSettings } from './settings.js';
 import type { SettingDef } from './types.js';
 
 /** A grade's change to a registry setting: limits and default, never the kind. */
@@ -45,7 +45,18 @@ export interface MathGrade extends GradeSubjectBase<
 /** Math content files; one is needed only when its game is enabled (grades.test.ts). */
 export type MathContent = 'cauldron' | 'trainIncidents';
 
-export type GradeSubject = EnglishGrade | MathGrade;
+/** Prvouka has no content files: the clock makes up its times. */
+export type WorldContent = never;
+
+export interface WorldGrade extends GradeSubjectBase<
+  WorldGame,
+  NumberSettingId<WorldSettings>,
+  Partial<Record<WorldContent, string>>
+> {
+  subject: 'world';
+}
+
+export type GradeSubject = EnglishGrade | MathGrade | WorldGrade;
 
 export interface GradeDef {
   /** URL segment (`/1/...` from plan step 2.2). */
@@ -111,6 +122,7 @@ export const GRADES = [
           'cauldron-max': { min: 20, max: 100, default: 50 },
         },
       },
+      { subject: 'world', games: [{ id: 'clock' }], content: {} },
     ],
   },
 ] as const satisfies readonly GradeDef[];

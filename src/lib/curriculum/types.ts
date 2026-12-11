@@ -1,5 +1,5 @@
 /** Subjects of the app. A subject's settings are stored under its key prefix. */
-export type SubjectId = 'english' | 'math';
+export type SubjectId = 'english' | 'math' | 'world';
 
 export type SettingDef =
   | {

@@ -10,7 +10,7 @@ Stack notes (SvelteKit 3):
 - Page state comes from `$app/state` (`page.params`, `page.url`), never `$app/stores`.
 - `tsconfig.json` extends `$app/tsconfig`; `e2e/` and `scripts/` have their own tsconfig.
 
-The app has six English games (Learn, Pexeso, Quiz, True/False, Memory Chain, Speech) and four math games (Learn, Pyramids, Cauldron, Train), the English ones over word categories loaded per grade from `static/content/grade-<id>/english/words.json`. Users can also create a custom word selection from any combination of categories/words.
+The app has six English games (Learn, Pexeso, Quiz, True/False, Memory Chain, Speech), four math games (Learn, Pyramids, Cauldron, Train) and one Prvouka game (Kolik je hodin?, a clock), the English ones over word categories loaded per grade from `static/content/grade-<id>/english/words.json`. Users can also create a custom word selection from any combination of categories/words.
 
 ## Commands
 
@@ -35,7 +35,7 @@ python scripts/generate-audio.py   # Generate TTS audio for all words
 
 ### Multi-app structure
 
-Every subject lives under a grade (D1): `/[grade=grade]/english`, `/[grade=grade]/math`.
+Every subject lives under a grade (D1): `/[grade=grade]/english`, `/[grade=grade]/math`, `/[grade=grade]/world` (Prvouka, grade 2 only).
 
 - `/` redirects to the stored grade (`storedGrade` in `src/lib/state/grade.svelte.ts`, key `hrave-uceni:grade`), or to the grade picker `/grades` before the first choice or when the stored grade no longer exists
 - `/grades` is the only place that changes the stored grade (D11); links and legacy redirects to another grade never do
@@ -54,8 +54,9 @@ Route patterns (all under `/[grade]`):
 - `english/[wordSet]` game menu, `english/[wordSet]/[game=englishGame]` one page for every game (component map), `english/[wordSet]/results`; a word set is a category id or `custom` (the last custom selection)
 - `english/custom/select`: the custom word picker (D5)
 - Math: `math/learn/[type=arithmeticKind]`, `math/pyramids/[type=pyramidKind]`, `math/cauldron/play`, `math/train/play`
+- Prvouka: `world` (menu), `world/clock` (settings and faces), `world/clock/[type=clockKind]` (`digital`, `analog`)
 
-Game modes: `learn`, `pexeso`, `quiz`, `truefalse`, `chain`, `speech`. The matchers (`grade`, `englishGame`, `arithmeticKind`, `pyramidKind`) are in `src/params.ts` (Node loads it alone during the build, so it repeats the config lists; `src/params.test.ts` keeps them equal). An unknown grade, category, game or type is the 404 page (`src/routes/+error.svelte`). A subject, game or variant that exists but is not enabled in the grade redirects to the grade home (D6, `src/lib/grade-guard.ts`, called by the loads); menus show only what the grade enables.
+Game modes: `learn`, `pexeso`, `quiz`, `truefalse`, `chain`, `speech`. The matchers (`grade`, `englishGame`, `arithmeticKind`, `pyramidKind`, `clockKind`) are in `src/params.ts` (Node loads it alone during the build, so it repeats the config lists; `src/params.test.ts` keeps them equal). An unknown grade, category, game or type is the 404 page (`src/routes/+error.svelte`). A subject, game or variant that exists but is not enabled in the grade redirects to the grade home (D6, `src/lib/grade-guard.ts`, called by the loads); menus show only what the grade enables.
 
 An unknown word set is a 404; `custom` with nothing left to play redirects to the picker.
 
@@ -70,6 +71,7 @@ routes.english.results('1', 'unit5', { correct: 8, total: 10, mode: 'score' })
                                                              // → '/1/english/unit5/results?correct=8&total=10'
 routes.english.wordSet('1', CUSTOM_WORD_SET)                 // → '/1/english/custom'
 routes.math.pyramid('1', 'mixed')                            // → '/1/math/pyramids/mixed'
+routes.world.clock('2', 'analog')                            // → '/2/world/clock/analog'
 ```
 
 Game components never navigate: they take callbacks (`onfinish(result)`, `onexit()`, `onselect(...)`) and the route page calls `goto(routes...)`. ESLint forbids `$app/navigation`, `$app/state` and `#lib/routes.js` in `src/lib/components/**`.
@@ -108,7 +110,7 @@ The grade page (`/[grade]`) and the picker (`/grades`) are outside the subject l
 
 ### Grades
 
-`src/lib/curriculum/grades.ts` (`GRADES`) says which subjects, games (in menu order), variants, content files and setting overrides each grade has; grade 2 has English with its own words and Math with Pyramids and Cauldron to 100 (D13); a grade without subjects shows an empty state (D3). Lookups are in `src/lib/curriculum/index.ts` (`getGrade`, `gradeSubject`, `gradeGames`, `gradeVariants`, `gradeContent`, `GRADE_IDS`). `grades.test.ts` checks every entry: registered games and variants, the content each game needs exists and validates, overrides only on number settings and inside the registry limits (Cauldron max at least 5).
+`src/lib/curriculum/grades.ts` (`GRADES`) says which subjects, games (in menu order), variants, content files and setting overrides each grade has; grade 2 has English with its own words, Math with Pyramids and Cauldron to 100 (D13) and Prvouka with the clock; a grade without subjects shows an empty state (D3). Lookups are in `src/lib/curriculum/index.ts` (`getGrade`, `gradeSubject`, `gradeGames`, `gradeVariants`, `gradeContent`, `GRADE_IDS`). `grades.test.ts` checks every entry: registered games and variants, the content each game needs exists and validates, overrides only on number settings and inside the registry limits (Cauldron max at least 5).
 
 ### Primary language setting
 
@@ -139,6 +141,7 @@ Games pass `destroySignal()` (or a `sequence` signal from it) to every `speakWor
 **Public API:**
 - `speakWord(word, lang, signal?)`: speaks a vocabulary word, looks up `/audio/words/{id}_{lang}.mp3`; Web Speech says `spokenText(word, lang)`
 - It resolves a `SpeakStatus`: `done`, `cancelled` (newer speech, `cancelSpeech()` or the signal aborted) or `failed` (no file and no Web Speech). Only `failed` audio falls back to Web Speech; an AbortError from `play()` is `cancelled`.
+- `speakText(text, lang, signal?)`: says any text with Web Speech only (no file), for phrases made at run time (the clock's time in words, `spokenTime`); same `SpeakStatus`, `failed` without Web Speech
 - `cancelSpeech()`: stops any playing audio and Web Speech; the pending promise resolves `cancelled`
 - `Language` type: `'en' | 'cs'`
 
@@ -171,6 +174,7 @@ Where they play:
 - Pexeso: `correct` for a found pair; the board stays open while it plays, the last pair's effect ends before the results
 - Memory Chain: `correct` or `wrong` when the order is checked
 - Results page: `finish` for every medal
+- Clock: `correct` or `wrong` for each answer; `finish` from `GameDone`
 - Math: Learn and Train answers, Cauldron brews (`correct` only for a perfect brew), Pyramid check (`wrong` with a wrong cell, `finish` when solved); `GameDone` plays `finish` when the done screen appears. Math effects are not awaited: the game's own pauses run as before.
 
 e2e installs a recording `AudioContext` (`e2e/fakes.ts`); `effectLog(page)` (`e2e/fixtures.ts`) names the effects played, by their notes.
@@ -189,7 +193,7 @@ e2e installs a recording `AudioContext` (`e2e/fakes.ts`); `effectLog(page)` (`e2
 - `src/lib/state/storage.ts`: `appStorage`, a localStorage wrapper that never throws (blocked or full storage falls back to memory). Never use `localStorage` directly.
 - `src/lib/state/persisted.svelte.ts`: `persisted(key, { parse, default })`, a reactive `.value` read lazily from storage; invalid values give the default. Assign new values, do not mutate.
 - `src/lib/state/migrations.ts`: ordered steps run by `init` in `src/hooks.client.ts` before the app starts; the version is in `hrave-uceni:storage-version` (v2: selection as ids; v3: settings and selection moved to grade 1). Steps are frozen: they keep their own copies of keys. Keys outside the `hrave-uceni:` prefix are never touched.
-- Game settings (word counts, math limits): defined once in `src/lib/curriculum/settings.ts` (kind, limits, default; `normalizeTrain` keeps train min ≤ max), per grade (D2): a grade's overrides in `grades.ts` change limits and defaults. Read and write them with `subjectSettings(grade, 'english' | 'math')` from `src/lib/state/settings.svelte.ts` in route pages: `get(id)`, `set(id, value)` (made valid, related values follow), `def(id)` for the limits in force. Stored as `hrave-uceni:grade-<grade>:en:<setting>` and `hrave-uceni:grade-<grade>:math:<setting>`. Game components get the values as props (`maxWords`, `pairs`, `cards`), `GameMenu` gets the settings object; components never pick a grade.
+- Game settings (word counts, math limits, clock choices): defined once in `src/lib/curriculum/settings.ts`. Kinds: `number` (min, max, default), `boolean`, and `enum`, a choice from fixed `options` (numbers or strings, such as the clock's `to-clock` / `to-words` / `mixed`); `normalizeTrain` keeps train min ≤ max. Settings are per grade (D2): a grade's overrides in `grades.ts` change limits and defaults. Read and write them with `subjectSettings(grade, 'english' | 'math' | 'world')` from `src/lib/state/settings.svelte.ts` in route pages: `get(id)`, `set(id, value)` (made valid, related values follow), `def(id)` for the limits in force. Stored as `hrave-uceni:grade-<grade>:en:<setting>`, `...:math:<setting>` and `...:world:<setting>`. Grade overrides change number settings only. Game components get the values as props (`maxWords`, `pairs`, `cards`), `GameMenu` gets the settings object; components never pick a grade.
 - `src/lib/state/theme.svelte.ts`: `theme.preference` (persisted) and `theme.timeOfDay`; `auto` re-checks the clock every minute.
 - Rune unit tests (`*.svelte.test.ts`) need `// @vitest-environment jsdom`.
 
@@ -216,6 +220,10 @@ Math (variants per grade in `grades.ts`, limits from the math settings):
 - **Cauldron** (`math/cauldron/play`): how many ingredients are missing for the recipe.
 - **Train** (`math/train/play`): subtraction with wagons.
 
+Prvouka (grade 2; docs/plans/clock.md):
+
+- **Kolik je hodin?** (`world/clock/[type]`, `digital` or `analog`): settings `clock-direction` (`to-clock`: the time in words, the child sets the clock; `to-words`: the child reads the clock and types the numbers into "__ hodin __ minut", digital also picks the part of the day; `mixed`: each round drawn at random), `clock-precision` (60, 30, 15, 5 minutes: which times the rounds ask) and `clock-count`. Digital asks every time 0:00 to 23:55 on the precision's grid and names the part of the day after the words (hours in words 1 to 12): ráno 🐓 5 to 8, dopoledne 🎒 9 to 11, odpoledne 🛝 12 to 17, večer 🌙 18 to 21, v noci 😴 22 to 4 (`dayPart`, `DAY_PART_INFO`; "12 hodin v noci" is 0:00); to-words digital picks it from five buttons (keys R, D, O, V, N). Analog asks hours 1 to 12, without a part of the day. The words at the top are read aloud on tap (`speakText`, never the icon). The analog clock is set with two handles outside the face (`ClockDial`: hour on the inner ring, minute on the outer, dragged with pointer events, one pointer at a time: `dial-drag.ts`), the +/- buttons (`ClockHand`, beside the clock on wide screens) or the arrow keys; the hour snaps to the hour whose drawn hand is nearest (pointing at a numeral gives that hour), the minute hand always moves by 5 minutes, whatever the precision. A wrong answer never shows or says the right one: "Zkus to znovu", the child's answer stays and its wrong parts (hours, minutes, part of the day, or the hand) turn red until changed; the round goes on until right, and only first tries score (`GameDone`).
+
 ### Card speaking behavior
 
 **All cards that are being read aloud must be visually highlighted**: purple border + background (#F5F3FF) with pulsing box-shadow (speakPulse animation or transition). This is consistent across all game modes.
@@ -231,8 +239,8 @@ Rules for card click-to-speak:
 
 Components use Svelte 5 runes (`$state`, `$derived`, `$effect`). Key patterns:
 
-- **Init**: every game starts once, synchronously, from its props when it is created (no `$effect` that restarts it). A new word set or variant remounts it: the `[wordSet]` layout (by word set), the `[game]` page (by game) and the Math Learn and Pyramid pages wrap it in `{#key}`; Cauldron and Train get their content from a page load without params.
-- **Round generators** are pure functions with an injected `random` in `src/lib/games/english/` (`pickRound`, `quizOptions`, `trueFalseCards`, `pexesoBoard`, speech matching) and `src/lib/games/math/` (pyramid, arithmetic, cauldron, train, stories); deterministic helpers sit next to them (dots geometry, train texts and wagon rows, cauldron colours). A round never holds two words with the same English or Czech text; a True/False decoy is never a valid translation. Components only render and run the flow.
+- **Init**: every game starts once, synchronously, from its props when it is created (no `$effect` that restarts it). A new word set or variant remounts it: the `[wordSet]` layout (by word set), the `[game]` page (by game) and the Math Learn, Pyramid and clock pages wrap it in `{#key}`; Cauldron and Train get their content from a page load without params.
+- **Round generators** are pure functions with an injected `random` in `src/lib/games/english/` (`pickRound`, `quizOptions`, `trueFalseCards`, `pexesoBoard`, speech matching) `src/lib/games/math/` (pyramid, arithmetic, cauldron, train, stories) and `src/lib/games/world/clock.ts` (clock rounds, Czech time words, answers, dial angles and snapping); deterministic helpers sit next to them (dots geometry, train texts and wagon rows, cauldron colours). A round never holds two words with the same English or Czech text; a True/False decoy is never a valid translation. Components only render and run the flow.
 
 - **Quiz**: Question advancement is imperative (`advanceToNext()` after the answer flow), not reactive. An option is previewed on the first click and confirmed on the second; the preselection resets after 10 s.
 - **Pexeso**: Card state is mutated directly on `$state` objects. `locked` flag prevents clicks during match evaluation.
@@ -274,13 +282,14 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 2. Register it in `games.ts` (name, icon, description, look, settings, `minWords`).
    - English: add the slug to `ENGLISH_GAMES` and to `ENGLISH_GAME_SLUGS` in `src/params.ts`, and a branch to the component map in `english/[wordSet]/[game=englishGame]/+page.svelte`.
    - Math: add the slug to `MATH_SECTIONS`, a section folder with a `+layout.ts` using `mathSection()` (`src/lib/math-section.ts`), play pages whose loads call `requireGame`, and a builder in `routes.math`.
+   - Prvouka: add the slug to `WORLD_GAMES`, a section folder `src/routes/[grade=grade]/world/<game>/` whose `+layout.ts` calls `requireGame(grade, 'world', <game>)` and sets `back` and `subtitle` (like `world/clock`), play pages (`requireVariant` when it has variants) and a builder in `routes.world`.
 3. A new scoring mode: add it to `SCORING_MODES` (`src/lib/data/scoring.ts`); the results URL accepts it from there.
 4. If it needs content, add the kind to `NEEDS` in `grades.test.ts` and a validator in `src/lib/content/validate.ts`.
 5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through.
 
 ### Add a variant
 
-1. Add the slug to the variant list in `games.ts` (`ARITHMETIC_KINDS`, `PYRAMID_KINDS`; `ArithmeticKind` and `PyrType` follow) and to the matching list in `src/params.ts`, and its name to `KIND_NAMES`. A new list needs its own matcher and a `params.test.ts` line.
+1. Add the slug to the variant list in `games.ts` (`ARITHMETIC_KINDS`, `PYRAMID_KINDS`, `CLOCK_KINDS`; `ArithmeticKind`, `PyrType` and `ClockKind` follow) and to the matching list in `src/params.ts`, and its name to `KIND_NAMES`. A new list needs its own matcher and a `params.test.ts` line.
 2. Handle it in the round generator and the menu buttons.
 3. Enable it per grade in the game's `variants`; a variant not enabled redirects to the grade home (`requireVariant`).
 
@@ -308,7 +317,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 ## Common pitfalls
 
 - **Speech + component lifecycle**: speech stops with the component's destroy signal; `onDestroy(cancelSpeech)` is a backstop. Do NOT put `cancelSpeech` in layout effects: it fires on mount and kills speech that child components start in their own effects.
-- **Keyboard in games**: a game with a window key handler (`<svelte:window onkeydown>`) binds its root element and starts with `if (!gameKey(e, gameEl)) return;` (`src/lib/utils.ts`), so a focused header link keeps its keys. It calls `e.preventDefault()` only when it acts on the key, so a focused button inside the game is not clicked as well (Enter would answer and continue at once) and a key it ignores still reaches the focused control.
+- **Keyboard in games**: a game with a window key handler (`<svelte:window onkeydown>`) binds its root element and starts with `if (!gameKey(e, gameEl)) return;` (`src/lib/utils.ts`), so a focused header link keeps its keys. It calls `e.preventDefault()` only when it acts on the key, so a focused button inside the game is not clicked as well (Enter would answer and continue at once) and a key it ignores still reaches the focused control. Enter answers only when nothing in the game is focused (the target is the body or the game root): a focused button (a digit, +, a choice) keeps its Enter (the clock does this).
 - **Speech, delays and timers** (`src/lib/lifecycle.ts`): every game takes `destroySignal()` during init and passes it (or a `sequence` signal derived from it) to `speakWord`, `playEffect`, `delay` and `after` (never a bare `setTimeout`). A card reading stops on `cancelled`; a game flow (answer, then next question) uses `runSteps(destroyed, [...])`, which stops only when the game is left, never on a cancelled or failed phrase or effect, so the game cannot stall on speech.
 - **Pexeso card reactivity**: Cards are `$state` objects mutated in-place. Svelte 5 tracks property changes on `$state` objects, so `card.flipped = true` triggers reactivity correctly.
 - **Results URLs**: build them with `routes.english.results(grade, wordSet, result)`, never by hand; `resultToParams` / `resultFromParams` are the only format.

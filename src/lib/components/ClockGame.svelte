@@ -1,0 +1,601 @@
+<script lang="ts">
+  import { onDestroy, onMount } from 'svelte';
+  import { after, gameKey } from '#lib/utils.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { cancelSpeech, speakText } from '#lib/speech/tts.js';
+  import { timer } from '#lib/state/timer.svelte.js';
+  import {
+    analogMistakes,
+    clockRounds,
+    DAY_PART_INFO,
+    DAY_PARTS,
+    dayPart,
+    digitalMistakes,
+    isComplete,
+    spokenTime,
+    stepHour,
+    stepMinutes,
+    timeInWords,
+    typeDigit,
+    wordsMistakes,
+    type ClockDirection,
+    type ClockKind,
+    type ClockPart,
+    type ClockPrecision,
+    type DayPart,
+    type Field,
+  } from '#lib/games/world/clock.js';
+  import type { Hand } from '#lib/games/world/dial-drag.js';
+  import ClockDial from './ClockDial.svelte';
+  import ClockDigital from './ClockDigital.svelte';
+  import ClockHand from './ClockHand.svelte';
+  import ClockWords from './ClockWords.svelte';
+  import GameDone from './GameDone.svelte';
+  import GameProgress from './GameProgress.svelte';
+  import NumPad from './NumPad.svelte';
+
+  interface Props {
+    /** Leave the game; the route page navigates to the game's menu. */
+    onexit: () => void;
+    kind: ClockKind;
+    direction: ClockDirection;
+    precision: ClockPrecision;
+    count: number;
+  }
+
+  let { kind, direction, precision, count, onexit }: Props = $props();
+
+  /**
+   * A round is `playing` until answered right, then shows "Správně" for a moment.
+   * A wrong answer never shows the right one: the child's answer stays, its wrong
+   * parts turn red, and the child corrects it in the same round.
+   */
+  type Phase = 'playing' | 'correct' | 'done';
+
+  const newRounds = () => clockRounds({ count, kind, precision, direction }, Math.random);
+
+  // Every game starts once from its props (the route remounts it with {#key}).
+  let rounds = $state.raw(newRounds());
+  let round = $state(0);
+  let score = $state(0);
+  let phase = $state<Phase>('playing');
+  /** No wrong answer yet in this round: only first tries score. */
+  let firstTry = true;
+
+  // The typed answer (digital clock to set, or the time in words).
+  let hours = $state('');
+  let minutes = $state('');
+  let active = $state<Field>('hours');
+  /** The next digit replaces the field: it was just selected. */
+  let fresh = false;
+  let part = $state<DayPart | null>(null);
+
+  // The dial to set, from 12:00.
+  let dialHours = $state(12);
+  let dialMinutes = $state(0);
+
+  /** The parts of the last answer that were wrong; a part leaves the list when the child changes it. */
+  let mistakes = $state<ClockPart[]>([]);
+  /** "Zkus to znovu" shows until the child changes something. */
+  let tryAgain = $state(false);
+  /** The short red flash of a wrong answer. */
+  let wrongFlash = $state(false);
+
+  const current = $derived(rounds[Math.min(round, rounds.length - 1)]);
+  const time = $derived(current.time);
+  const task = $derived(current.task);
+  const words = $derived(timeInWords(time, kind));
+  /** The analog clock to set takes its hands, everything else the keypad. */
+  const keypad = $derived(!(task === 'to-clock' && kind === 'analog'));
+  /** The highest hour of the field: 23 on a digital clock, 12 in words. */
+  const hourMax = $derived(task === 'to-clock' ? 23 : 12);
+  const wrongFields = $derived(mistakes.filter((p): p is Field => p !== 'part'));
+
+  const ready = $derived.by(() => {
+    if (!keypad) return true;
+    if (task === 'to-clock') return hours !== '' && minutes.length === 2;
+    return hours !== '' && (kind === 'analog' || part !== null);
+  });
+  /** ✓ on the hours moves on to the minutes; on the minutes it answers. */
+  const canConfirm = $derived(active === 'hours' ? hours !== '' : ready);
+  /** A lone 1 or 2 in the hours may still become 12 or 23: the game waits for ✓ or a tap. */
+  const waitsForHour = $derived(
+    keypad &&
+      phase === 'playing' &&
+      active === 'hours' &&
+      hours !== '' &&
+      !isComplete(hours, hourMax),
+  );
+
+  const destroyed = destroySignal();
+  /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
+  const feedback = sequence(destroyed);
+  /** Reading the time aloud; a new round or another reading stops it. */
+  const reading = sequence(destroyed);
+  let speaking = $state(false);
+
+  onMount(() => timer.start());
+  onDestroy(() => {
+    cancelSpeech();
+    timer.hide();
+  });
+
+  async function readTime() {
+    if (speaking) return;
+    const signal = reading.start();
+    speaking = true;
+    await speakText(spokenTime(time, kind), 'cs', signal);
+    if (!signal.aborted) speaking = false;
+  }
+
+  function stopReading() {
+    reading.stop();
+    speaking = false;
+  }
+
+  /** The child changed `changed`: its red mark and "Zkus to znovu" go. */
+  function edited(...changed: ClockPart[]) {
+    tryAgain = false;
+    if (changed.length) mistakes = mistakes.filter((p) => !changed.includes(p));
+  }
+
+  function startRound() {
+    stopReading();
+    hours = '';
+    minutes = '';
+    active = 'hours';
+    fresh = false;
+    part = null;
+    dialHours = 12;
+    dialMinutes = 0;
+    mistakes = [];
+    tryAgain = false;
+    wrongFlash = false;
+    firstTry = true;
+    phase = 'playing';
+  }
+
+  function select(field: Field) {
+    if (phase !== 'playing') return;
+    active = field;
+    fresh = true;
+  }
+
+  function setField(field: Field, value: string) {
+    if (field === 'hours') hours = value;
+    else minutes = value;
+    edited(field);
+  }
+
+  function pressDigit(n: number) {
+    if (phase !== 'playing' || !keypad) return;
+    const field = active;
+    const value = fresh ? String(n) : typeDigit(field === 'hours' ? hours : minutes, n);
+    fresh = false;
+    setField(field, value);
+    if (field === 'hours' && isComplete(value, hourMax)) select('minutes');
+  }
+
+  function pressBack() {
+    if (phase !== 'playing' || !keypad) return;
+    fresh = false;
+    if (active === 'minutes' && minutes === '') {
+      active = 'hours';
+      setField('hours', hours.slice(0, -1));
+    } else setField(active, (active === 'hours' ? hours : minutes).slice(0, -1));
+  }
+
+  function choosePart(p: DayPart) {
+    if (phase !== 'playing') return;
+    part = p;
+    edited('part');
+  }
+
+  function setDial(h: number, m: number) {
+    if (phase !== 'playing') return;
+    const changed: Field[] = [];
+    if (h !== dialHours) changed.push('hours');
+    if (m !== dialMinutes) changed.push('minutes');
+    dialHours = h;
+    dialMinutes = m;
+    if (changed.length) edited(...changed);
+  }
+
+  /** The +/- buttons and arrow keys: hours round the dial, minutes by 5. */
+  function stepHand(hand: Hand, delta: number) {
+    if (hand === 'hour') setDial(stepHour(dialHours, delta), dialMinutes);
+    else setDial(dialHours, stepMinutes(dialMinutes, delta));
+  }
+
+  function wrongParts(): ClockPart[] {
+    if (task === 'to-words') return wordsMistakes(time, kind, { hours, minutes, part });
+    return kind === 'digital'
+      ? digitalMistakes(time, hours, minutes)
+      : analogMistakes(time, dialHours, dialMinutes);
+  }
+
+  function confirm() {
+    if (phase !== 'playing') return;
+    if (keypad && active === 'hours') {
+      if (hours !== '') select('minutes');
+      return;
+    }
+    if (!ready) return;
+    const wrong = wrongParts();
+    void playEffect(wrong.length ? 'wrong' : 'correct', destroyed);
+    if (!wrong.length) {
+      if (firstTry) score++;
+      mistakes = [];
+      tryAgain = false;
+      wrongFlash = false;
+      phase = 'correct';
+      after(1100, nextRound, feedback.start());
+      return;
+    }
+    // Never the right answer: the child's stays, its wrong parts turn red, the round goes on.
+    firstTry = false;
+    mistakes = wrong;
+    tryAgain = true;
+    wrongFlash = true;
+    after(700, () => (wrongFlash = false), feedback.start());
+    // The keypad goes to the first wrong number; the next digit replaces it.
+    const field = wrong.find((p): p is Field => p !== 'part');
+    if (keypad && field) select(field);
+  }
+
+  function nextRound() {
+    round++;
+    if (round >= count) {
+      stopReading();
+      phase = 'done';
+      timer.stop();
+    } else startRound();
+  }
+
+  function restart() {
+    feedback.stop();
+    rounds = newRounds();
+    round = 0;
+    score = 0;
+    startRound();
+    timer.start();
+  }
+
+  const status = $derived(phase === 'correct' ? 'correct' : wrongFlash ? 'wrong' : 'playing');
+  const partInfo = $derived(DAY_PART_INFO[dayPart(time.hours)]);
+
+  let gameEl = $state<HTMLElement>();
+
+  function handleKey(e: KeyboardEvent) {
+    if (phase !== 'playing' || !gameKey(e, gameEl)) return;
+    if (e.key === 'Enter') {
+      // A focused button (a digit, +, a part of the day) keeps its Enter: only with nothing
+      // in the game focused does Enter answer.
+      if (e.target !== document.body && e.target !== gameEl) return;
+      if (keypad && !canConfirm) return;
+      confirm();
+    } else if (keypad) {
+      const byKey =
+        task === 'to-words' && kind === 'digital'
+          ? DAY_PARTS.find((p) => DAY_PART_INFO[p].key === e.key.toLowerCase())
+          : undefined;
+      if (e.key >= '0' && e.key <= '9') pressDigit(+e.key);
+      else if (e.key === 'Backspace') pressBack();
+      else if (byKey && !e.ctrlKey && !e.metaKey && !e.altKey) choosePart(byKey);
+      else return;
+    } else if (e.key === 'ArrowUp') stepHand('hour', 1);
+    else if (e.key === 'ArrowDown') stepHand('hour', -1);
+    else if (e.key === 'ArrowRight') stepHand('minute', 1);
+    else if (e.key === 'ArrowLeft') stepHand('minute', -1);
+    else return;
+    // The key is the game's: a focused button is not clicked as well.
+    e.preventDefault();
+  }
+</script>
+
+<svelte:window onkeydown={handleKey} />
+
+<div
+  class="game"
+  bind:this={gameEl}
+  class:flash-correct={phase === 'correct'}
+  class:flash-wrong={wrongFlash}
+  data-testid="clock-game"
+  data-task={task}
+  data-time="{time.hours}:{time.minutes}"
+>
+  {#if phase !== 'done'}
+    <GameProgress {round} {count} colors={['#6a96cc', '#8fb3db']} />
+
+    {#if task === 'to-clock'}
+      <button
+        class="prompt"
+        class:speaking
+        data-testid="clock-prompt"
+        aria-label="{words}. Přečíst nahlas"
+        onclick={readTime}
+      >
+        <span class="prompt-text" data-testid="clock-prompt-text">{words}</span>
+        {#if kind === 'digital'}
+          <!-- The part of the day's icon after the words; never spoken. -->
+          <span class="prompt-icon" data-testid="clock-prompt-icon" aria-hidden="true">
+            {partInfo.icon}
+          </span>
+        {/if}
+        <span class="prompt-speaker" aria-hidden="true">🔊</span>
+      </button>
+    {/if}
+
+    <!-- One line for the task, a hint or the verdict: it keeps its height, nothing jumps. -->
+    <div class="status" data-testid="clock-status">
+      {#if phase === 'correct'}
+        <span class="verdict ok" data-testid="clock-feedback">✓ Správně!</span>
+      {:else if tryAgain}
+        <span class="verdict nok" data-testid="clock-feedback">✗ Zkus to znovu</span>
+      {:else if waitsForHour}
+        <span class="hint" data-testid="clock-hint">Zmáčkni ✓ nebo klepni na minuty</span>
+      {:else if task === 'to-clock'}
+        <span class="instruction" data-testid="clock-instruction">
+          {kind === 'analog' ? 'Nastav hodiny:' : 'Napiš čas:'}
+        </span>
+      {:else}
+        <h2 class="instruction" data-testid="clock-instruction">Kolik je hodin?</h2>
+      {/if}
+    </div>
+
+    {#if kind === 'digital'}
+      {#if task === 'to-clock'}
+        <ClockDigital
+          {hours}
+          {minutes}
+          active={phase === 'playing' ? active : null}
+          onselect={select}
+          wrong={wrongFields}
+          {status}
+        />
+      {:else}
+        <ClockDigital hours={String(time.hours)} minutes={String(time.minutes).padStart(2, '0')} />
+      {/if}
+    {:else if task === 'to-clock'}
+      <div class="stage">
+        <ClockDial
+          testid="clock-dial"
+          hours={dialHours}
+          minutes={dialMinutes}
+          onchange={setDial}
+          locked={phase !== 'playing'}
+          wrong={wrongFields}
+          {status}
+        />
+        <div class="side hour" inert={phase !== 'playing'}>
+          <ClockHand hand="hour" onstep={stepHand} wrong={wrongFields.includes('hours')} />
+        </div>
+        <div class="side minute" inert={phase !== 'playing'}>
+          <ClockHand hand="minute" onstep={stepHand} wrong={wrongFields.includes('minutes')} />
+        </div>
+      </div>
+    {:else}
+      <ClockDial testid="clock-dial" hours={time.hours} minutes={time.minutes} />
+    {/if}
+
+    {#if task === 'to-words'}
+      <ClockWords
+        {hours}
+        {minutes}
+        active={phase === 'playing' ? active : null}
+        onselect={select}
+        {part}
+        onpart={kind === 'digital' ? choosePart : undefined}
+        wrong={mistakes}
+        disabled={phase !== 'playing'}
+      />
+    {/if}
+
+    <!-- The keypad or ✓ Hotovo stay in place (hidden) while "Správně" shows: nothing jumps. -->
+    <div class="controls" class:idle={phase !== 'playing'} inert={phase !== 'playing'}>
+      {#if keypad}
+        <NumPad ondigit={pressDigit} onclear={pressBack} onconfirm={confirm} {canConfirm} />
+      {:else}
+        <button class="btn-confirm" data-testid="clock-confirm" onclick={confirm}>✓ Hotovo</button>
+      {/if}
+    </div>
+  {:else}
+    <GameDone
+      {score}
+      {count}
+      label="správně napoprvé"
+      exitLabel="📋 Výběr"
+      onrestart={restart}
+      {onexit}
+    />
+  {/if}
+</div>
+
+<style>
+  .game {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 24px;
+    transition: background 0.2s;
+    border-radius: 16px;
+  }
+
+  .flash-correct {
+    background: rgba(52, 211, 153, 0.12);
+  }
+  .flash-wrong {
+    background: rgba(255, 107, 107, 0.1);
+  }
+
+  .prompt {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 48px;
+    border: 3px solid var(--border);
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+
+  .prompt.speaking {
+    border-color: var(--speaking-border);
+    background: var(--speaking-bg);
+    animation: speakPulse 0.5s ease-in-out infinite alternate;
+  }
+
+  .prompt-icon {
+    font-size: 2.2rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .prompt-text {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.7rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--orange);
+    text-align: center;
+  }
+
+  /* Tapping the words reads them: the speaker says so clearly. */
+  .prompt-speaker {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.6rem;
+    line-height: 1;
+    opacity: 0.9;
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.6rem;
+    text-align: center;
+  }
+
+  .instruction {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text);
+    margin: 0;
+  }
+
+  .hint {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--blue);
+  }
+
+  .verdict {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 4px 20px;
+    border-radius: 24px;
+  }
+
+  .verdict.ok {
+    color: #059669;
+    background: var(--correct-bg);
+  }
+  .verdict.nok {
+    color: #dc2626;
+    background: var(--wrong-bg);
+  }
+
+  /* The dial with a hand's buttons under it, left hours and right minutes. */
+  .stage {
+    display: grid;
+    grid-template-areas:
+      'dial dial'
+      'hour minute';
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    justify-items: center;
+    gap: 10px 0;
+    width: 100%;
+  }
+
+  .stage > :global(.dial) {
+    grid-area: dial;
+  }
+  .side.hour {
+    grid-area: hour;
+  }
+  .side.minute {
+    grid-area: minute;
+  }
+
+  /* Wide screens: the buttons beside the clock, so the clock can be bigger. */
+  @media (min-width: 720px) {
+    .stage {
+      grid-template-areas: 'hour dial minute';
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 0 8px;
+    }
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .controls.idle {
+    visibility: hidden;
+  }
+
+  .btn-confirm {
+    width: 100%;
+    max-width: 280px;
+    min-height: 56px;
+    border: none;
+    border-radius: 50px;
+    background: linear-gradient(135deg, #5ba88a, #34d399);
+    color: white;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+  }
+
+  .btn-confirm:active {
+    transform: scale(0.96);
+  }
+
+  @media (max-width: 400px) {
+    .prompt-text {
+      font-size: 1.4rem;
+    }
+    .prompt-icon {
+      font-size: 1.9rem;
+    }
+    .instruction {
+      font-size: 1.4rem;
+    }
+  }
+</style>

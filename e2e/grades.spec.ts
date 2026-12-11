@@ -20,7 +20,7 @@ test.describe('before the first choice', () => {
       'Angličtina, Matematika',
     );
     await expect(page.getByTestId('grade-2').locator('.app-card-desc')).toHaveText(
-      'Angličtina, Matematika',
+      'Angličtina, Matematika, Prvouka',
     );
     await page.getByTestId('grade-2').click();
     await expect(page).toHaveURL('/2');

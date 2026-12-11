@@ -22,6 +22,7 @@ export const ENGLISH_GAME_SLUGS = [
 ] as const;
 export const ARITHMETIC_KIND_SLUGS = ['addition', 'subtraction'] as const;
 export const PYRAMID_KIND_SLUGS = ['addition', 'subtraction', 'mixed'] as const;
+export const CLOCK_KIND_SLUGS = ['digital', 'analog'] as const;
 
 function oneOf<T extends string>(values: readonly T[]) {
   return (param: string): T | undefined => values.find((v) => v === param);
@@ -32,4 +33,5 @@ export const params = defineParams({
   englishGame: oneOf(ENGLISH_GAME_SLUGS),
   arithmeticKind: oneOf(ARITHMETIC_KIND_SLUGS),
   pyramidKind: oneOf(PYRAMID_KIND_SLUGS),
+  clockKind: oneOf(CLOCK_KIND_SLUGS),
 });

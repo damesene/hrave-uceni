@@ -15,14 +15,25 @@ export type EnglishGame = (typeof ENGLISH_GAMES)[number];
 export const MATH_SECTIONS = ['learn', 'pyramids', 'cauldron', 'train'] as const;
 export type MathSection = (typeof MATH_SECTIONS)[number];
 
+/** The Prvouka (world around us) games, as they appear in URLs (`/world/<game>`). */
+export const WORLD_GAMES = ['clock'] as const;
+export type WorldGame = (typeof WORLD_GAMES)[number];
+
 export const ARITHMETIC_KINDS = ['addition', 'subtraction'] as const;
 export const PYRAMID_KINDS = ['addition', 'subtraction', 'mixed'] as const;
+/** Clock faces of "Kolik je hodin?" (`/world/clock/<kind>`). */
+export const CLOCK_KINDS = ['digital', 'analog'] as const;
 
 /** Variant names in the header (mixed pyramids have none, as before). */
-export const KIND_NAMES: Record<(typeof PYRAMID_KINDS)[number], string> = {
+export const KIND_NAMES: Record<
+  (typeof PYRAMID_KINDS)[number] | (typeof CLOCK_KINDS)[number],
+  string
+> = {
   addition: 'Sčítací',
   subtraction: 'Odčítací',
   mixed: '',
+  digital: 'Digitální',
+  analog: 'Ručičkové',
 };
 
 export interface MenuLook {
@@ -149,6 +160,18 @@ export const MATH_GAME_DEFS: readonly GameDef<MathSection>[] = [
   },
 ];
 
+export const WORLD_GAME_DEFS: readonly GameDef<WorldGame>[] = [
+  {
+    subject: 'world',
+    slug: 'clock',
+    name: 'Kolik je hodin?',
+    icon: '🕒',
+    description: 'Nastav hodiny a přečti čas',
+    iconColor: '#2563eb',
+    variants: CLOCK_KINDS,
+  },
+];
+
 export interface SubjectDef extends MenuLook {
   id: SubjectId;
 }
@@ -156,6 +179,7 @@ export interface SubjectDef extends MenuLook {
 export const SUBJECTS: readonly SubjectDef[] = [
   { id: 'english', name: 'Angličtina', icon: '🌎', description: 'Slovíčka' },
   { id: 'math', name: 'Matematika', icon: '🔢', description: 'Počítání' },
+  { id: 'world', name: 'Prvouka', icon: '🌳', description: 'Svět kolem nás' },
 ];
 
 /** The card text for the current primary language. */
