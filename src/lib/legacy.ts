@@ -1,13 +1,17 @@
 /**
- * Old URLs still in bookmarks and history, mapped to today's. One function
- * so every legacy redirect goes in one hop (Phase 2 adds the grade prefix here).
+ * Old URLs still in bookmarks and history, mapped to today's in one hop, the
+ * query kept. Legacy redirects never change the stored grade (D11).
  */
+
+/** The grade old URLs without a grade belonged to. */
+const LEGACY_GRADE = '1';
 
 /** Today's path and query for an old URL, or null when the URL is current. */
 export function legacyTarget(pathname: string, search = ''): string | null {
-  // D5: /english/custom/latest/* became /english/custom/*; the picker /english/custom
-  // became /english/custom/select, but that URL is now the custom menu, so it stays.
-  const match = /^\/english\/custom\/latest(\/.*)?$/.exec(pathname.replace(/\/+$/, ''));
+  const path = pathname.replace(/\/+$/, '');
+  const match = /^\/(english|math)(\/.*)?$/.exec(path);
   if (!match) return null;
-  return `/english/custom${match[1] ?? ''}${search}`;
+  // D5: /english/custom/latest/* became /english/custom/*.
+  const rest = (match[2] ?? '').replace(/^\/custom\/latest(?=\/|$)/, '/custom');
+  return `/${LEGACY_GRADE}/${match[1]}${rest}${search}`;
 }

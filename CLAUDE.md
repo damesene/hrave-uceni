@@ -10,7 +10,7 @@ Stack notes (SvelteKit 3):
 - Page state comes from `$app/state` (`page.params`, `page.url`), never `$app/stores`.
 - `tsconfig.json` extends `$app/tsconfig`; `e2e/` and `scripts/` have their own tsconfig.
 
-The app has five game modes (Learn, Pexeso, Quiz, True/False, Memory Chain) across multiple word categories loaded from `static/content/grade-1/english/words.json`. Users can also create a custom word selection from any combination of categories/words.
+The app has five game modes (Learn, Pexeso, Quiz, True/False, Memory Chain) across multiple word categories loaded per grade from `static/content/grade-<id>/english/words.json`. Users can also create a custom word selection from any combination of categories/words.
 
 ## Commands
 
@@ -33,39 +33,41 @@ python scripts/generate-audio.py   # Generate TTS audio for all words
 
 ### Multi-app structure
 
-The project is designed to host multiple independent apps under one SvelteKit instance:
+Every subject lives under a grade (D1): `/[grade=grade]/english`, `/[grade=grade]/math`.
 
-- `/` — root landing page with app cards (links to sub-apps)
-- `/english/` — vocabulary game (this app)
-- Future apps can be added as sibling routes (e.g. `/math/`)
+- `/` redirects to the stored grade (`storedGrade` in `src/lib/state/grade.svelte.ts`, key `hrave-uceni:grade`), or to the grade picker `/grades` before the first choice or when the stored grade no longer exists
+- `/grades` is the only place that changes the stored grade (D11); links and legacy redirects to another grade never do
+- `/[grade]` lists the grade's subjects, or "Zatím tu nic není" when it has none (D3), with a badge "🎒 1. třída · změnit" to the picker; `/grades` and `/[grade]` share `LandingScene` and `LandingCard`
+- `/english/*` and `/math/*` are old URLs from before grades: `legacyTarget()` (`src/lib/legacy.ts`) sends them to `/1/...` in one hop, query kept (`/english/custom/latest/*` to `/1/english/custom/*`)
 
-Each app has its own layout in `src/routes/[appName]/+layout.svelte`. The root layout (`src/routes/+layout.svelte`) is generic — only loads global CSS.
+Each subject has its own layout (`src/routes/[grade=grade]/<subject>/+layout.svelte`). The root layout (`src/routes/+layout.svelte`) is generic: global CSS, theme, settings.
 
 ### Routing
 
 **All routes must be in English.** UI text stays Czech, but URL segments are English.
 
-No `paths.base` is configured. Routes are explicit filesystem paths under `src/routes/english/`.
+No `paths.base` is configured. Routes are explicit filesystem paths under `src/routes/[grade=grade]/`.
 
-Route patterns:
-- `/english/[wordSet]` game menu, `/english/[wordSet]/[game=englishGame]` one page for every game (component map), `/english/[wordSet]/results`; a word set is a category id or `custom` (the last custom selection)
-- `/english/custom/select`: the custom word picker (D5)
-- `/english/custom/latest/*`: old URLs, redirected to `/english/custom/*` by `legacyTarget()` (`src/lib/legacy.ts`)
+Route patterns (all under `/[grade]`):
+- `english/[wordSet]` game menu, `english/[wordSet]/[game=englishGame]` one page for every game (component map), `english/[wordSet]/results`; a word set is a category id or `custom` (the last custom selection)
+- `english/custom/select`: the custom word picker (D5)
+- Math: `math/learn/[type=arithmeticKind]`, `math/pyramids/[type=pyramidKind]`, `math/cauldron/play`, `math/train/play`
 
-Game modes: `learn`, `pexeso`, `quiz`, `truefalse`, `chain`, `speech`. Math: `/math/learn/[type=arithmeticKind]`, `/math/pyramids/[type=pyramidKind]`, `/math/cauldron/play`, `/math/train/play`. The matchers are in `src/params.ts` (Node loads it alone during the build, so it repeats the registry lists; `src/params.test.ts` keeps them equal). An unknown category, game or type is the 404 page (`src/routes/+error.svelte`).
+Game modes: `learn`, `pexeso`, `quiz`, `truefalse`, `chain`, `speech`. The matchers (`grade`, `englishGame`, `arithmeticKind`, `pyramidKind`) are in `src/params.ts` (Node loads it alone during the build, so it repeats the config lists; `src/params.test.ts` keeps them equal). An unknown grade, category, game or type is the 404 page (`src/routes/+error.svelte`). A subject, game or variant that exists but is not enabled in the grade redirects to the grade home (D6, `src/lib/grade-guard.ts`, called by the loads); menus show only what the grade enables.
 
 An unknown word set is a 404; `custom` with nothing left to play redirects to the picker.
 
-URLs come from `routes` in `src/lib/routes.ts`, built with `resolve()` from route ids (type-checked; `svelte/no-navigation-without-resolve` is an error). Every builder takes the grade (`GRADE`, only `'1'` until Phase 2):
+URLs come from `routes` in `src/lib/routes.ts`, built with `resolve()` from route ids (type-checked; `svelte/no-navigation-without-resolve` is an error). Every builder takes the grade, from `data.grade` (the `[grade]` layout) or `params.grade` in loads:
 
 ```typescript
-routes.english.home(GRADE)                                  // → '/english'
-routes.english.wordSet(GRADE, 'unit5')                       // → '/english/unit5'
-routes.english.game(GRADE, 'unit5', 'quiz')                  // → '/english/unit5/quiz'
-routes.english.results(GRADE, 'unit5', { correct: 8, total: 10, mode: 'score' })
-                                                             // → '/english/unit5/results?correct=8&total=10'
-routes.english.wordSet(GRADE, CUSTOM_WORD_SET)               // → '/english/custom'
-routes.math.pyramid(GRADE, 'mixed')                          // → '/math/pyramids/mixed'
+routes.gradeHome('1')                                        // → '/1'
+routes.english.home('1')                                     // → '/1/english'
+routes.english.wordSet('1', 'unit5')                         // → '/1/english/unit5'
+routes.english.game('1', 'unit5', 'quiz')                    // → '/1/english/unit5/quiz'
+routes.english.results('1', 'unit5', { correct: 8, total: 10, mode: 'score' })
+                                                             // → '/1/english/unit5/results?correct=8&total=10'
+routes.english.wordSet('1', CUSTOM_WORD_SET)                 // → '/1/english/custom'
+routes.math.pyramid('1', 'mixed')                            // → '/1/math/pyramids/mixed'
 ```
 
 Game components never navigate: they take callbacks (`onfinish(result)`, `onexit()`, `onselect(...)`) and the route page calls `goto(routes...)`. ESLint forbids `$app/navigation`, `$app/state` and `#lib/routes.js` in `src/lib/components/**`.
@@ -76,14 +78,14 @@ Static adapter uses `index.html` as the SPA fallback (`ssr: false`, `prerender: 
 
 Both subject layouts render `SubjectShell` with `AppHeader`, a **sticky header** (fixed height 56px, doesn't scroll):
 - Back/Home link (absolute-positioned left); its target is `back` from `load` data (subject layouts set it, sections and pages override it), never computed from the URL
-- Centered subject title + `subtitle` from `load` data (category or section; empty keeps the height)
+- Centered subject title + the grade name and `subtitle` from `load` data ("1. třída · Unit 1 – Škola")
 - Game timer (absolute-positioned right, visible only during games)
 
-The home page (`/`) has its own layout without the sticky header.
+The grade page (`/[grade]`) and the picker (`/grades`) are outside the subject layouts, so they have no sticky header; both use `LandingScene`.
 
 ### Data flow
 
-1. `english/+layout.ts` loads and validates the words once (`loadContent` from `src/lib/content/load.ts`) → `data.categories`
+1. `[grade=grade]/english/+layout.ts` checks the grade has English (D6), then loads and validates the words once (`loadContent` from `src/lib/content/load.ts`) → `data.categories`
 2. `english/[wordSet]/+layout.ts` resolves the word set: a category (unknown → `error(404)`) or `custom` (nothing left → redirect to the picker). It gives `data.words`, `data.wordSetId`, `subtitle` and `back`; the `[game]` page's `load` sends a word set too small for the game (`minWords`) back to the menu and loads the dictionary for Speech
    - Speech pages load the dictionary, `math/cauldron/play` and `math/train/play` their content, all in `+page.ts`; no component calls `fetch`. Missing or invalid content is an `error(500)` shown by `src/routes/+error.svelte`
 3. Components receive `words: Word[]` as props and report the end with `onfinish(result: GameResult)`
@@ -91,24 +93,28 @@ The home page (`/`) has its own layout without the sticky header.
 
 ### Custom word selection
 
-- Picker at `/english/custom/select` lets users select words from any category (includes "select all")
-- Selection is a list of word ids: `selection` in `src/lib/state/selection.ts` (persisted as `hrave-uceni:custom-words`); `selectedWords(ids, categories)` looks them up, once each, skipping ids that no longer exist
-- `/english/custom` is the menu of the last selection; its games get the selected words as `data.words` from `[wordSet]/+layout.ts`
+- Picker at `/[grade]/english/custom/select` lets users select words from any category (includes "select all")
+- Selection is a list of word ids per grade (D4): `gradeSelection(grade)` in `src/lib/state/selection.ts` (persisted as `hrave-uceni:grade-<grade>:custom-words`), looked up only in that grade's words; `selectedWords(ids, categories)` looks them up, once each, skipping ids that no longer exist
+- `/[grade]/english/custom` is the menu of the last selection; its games get the selected words as `data.words` from `[wordSet]/+layout.ts`
 - Picker pre-selects previously chosen words on revisit
 
 ### Game registry
 
-`src/lib/curriculum/games.ts` describes every game and subject: name, icon, description (may depend on the card language), card look, settings it reads, `minWords` and variants. The English game menu, the math menu and the landing page render from it; menu cards are `MenuCard` links (`<a href>`). A game whose `minWords` the word set cannot fill with distinct words (`hasRound`: no two with the same English or Czech text) shows disabled with the reason, and its URL goes back to the menu.
+`src/lib/curriculum/games.ts` describes every game and subject: name, icon, description (may depend on the card language), card look, settings it reads, `minWords` and variants. The English game menu, the math menu and the grade's subject list render from it, filtered by the grade; menu cards are `MenuCard` links (`<a href>`). A game whose `minWords` the word set cannot fill with distinct words (`hasRound`: no two with the same English or Czech text) shows disabled with the reason, and its URL goes back to the menu.
+
+### Grades
+
+`src/lib/curriculum/grades.ts` (`GRADES`) says which subjects, games (in menu order), variants, content files and setting overrides each grade has; grade 2 has English with its own words and Math with Pyramids and Cauldron to 100 (D13); a grade without subjects shows an empty state (D3). Lookups are in `src/lib/curriculum/index.ts` (`getGrade`, `gradeSubject`, `gradeGames`, `gradeVariants`, `gradeContent`, `GRADE_IDS`). `grades.test.ts` checks every entry: registered games and variants, the content each game needs exists and validates, overrides only on number settings and inside the registry limits (Cauldron max at least 5).
 
 ### Primary language setting
 
-`primaryLanguage` store in `game.ts` — persisted in `localStorage` (`hrave-uceni:primary-language`).
+`primaryLanguage` store in `game.ts`, persisted in `localStorage` (`hrave-uceni:primary-language`).
 
 - Toggled in the settings panel of the game menu (`GameMenu.svelte`)
 - Values: `'cs'` (default) or `'en'`
 - Affects games where it makes sense: Quiz, True/False, Learn, Memory Chain
 - When primary is Czech: question/card shows Czech text, answers in English
-- When primary is English: question/card shows English text (no emoji icons — use ❓ placeholder), answers in Czech
+- When primary is English: question/card shows English text (no emoji icons; use the ❓ placeholder), answers in Czech
 - Primary text is displayed large + orange (primary style), secondary text small + dark
 
 ### Navigation
@@ -119,7 +125,7 @@ Games pass `destroySignal()` (or a `sequence` signal from it) to every `speakWor
 
 ### Speech (TTS)
 
-`src/lib/speech/tts.ts` — two-tier TTS with pre-generated audio files and Web Speech API fallback.
+`src/lib/speech/tts.ts`: two-tier TTS with pre-generated audio files and Web Speech API fallback.
 
 **Pre-generated audio** (primary):
 - Word audio in `static/audio/words/`, named by word id: `{id}_en.mp3` and `{id}_cs.mp3` (a homonym such as `cold-adj` has its own files)
@@ -132,13 +138,13 @@ Games pass `destroySignal()` (or a `sequence` signal from it) to every `speakWor
 - `speakWord(word, lang, signal?)`: speaks a vocabulary word, looks up `/audio/words/{id}_{lang}.mp3`
 - `speak(sound, signal?)`: speaks a system sound, looks up `/audio/system/{key}_{lang}.mp3`
 - Both resolve a `SpeakStatus`: `done`, `cancelled` (newer speech, `cancelSpeech()` or the signal aborted) or `failed` (no file and no Web Speech). Only `failed` audio falls back to Web Speech; an AbortError from `play()` is `cancelled`.
-- `sounds` — system sound constants loaded from `src/lib/data/sounds.json`
+- `sounds`: system sound constants loaded from `src/lib/data/sounds.json`
 - `cancelSpeech()`: stops any playing audio and Web Speech; the pending promise resolves `cancelled`
 - `Language` type: `'en' | 'cs'`
 
 **Web Speech API** (fallback):
 - Used when no audio file exists or playback fails
-- `synth` is `null` on server and in browsers without `speechSynthesis` — all functions are null-safe
+- `synth` is `null` on server and in browsers without `speechSynthesis`; all functions are null-safe
 - Voice selection scores voices by quality keywords (Natural > Online > Google > Microsoft > default > eSpeak)
 
 **Generating audio files:**
@@ -149,7 +155,7 @@ python scripts/generate-audio.py
 
 Requirements: `pip install edge-tts pydub audioop-lts` + ffmpeg and ffprobe on PATH.
 
-The script reads every `words.json` under `static/` (as the content tests find them) and `src/lib/data/sounds.json`, generates EN (en-GB-SoniaNeural) and CS (cs-CZ-VlastaNeural) mp3 files and trims leading/trailing silence. `static/audio/manifest.json` records what each file says: a missing file or a changed text is generated, an existing file without an entry is recorded as it is, files and entries of removed words are deleted. Files and the manifest are written atomically, so an interrupted run leaves no broken file. `--dry-run` lists the work and writes nothing. A content test fails when the manifest does not match the current texts. Delete a file to regenerate it anyway.
+The script reads every `words.json` under `static/` (as the content tests find them) and `src/lib/data/sounds.json`, generates EN (en-GB-SoniaNeural) and CS (cs-CZ-VlastaNeural) mp3 files and trims leading/trailing silence. `static/audio/manifest.json` records what each file says: a missing file or a changed text is generated, an existing file without an entry is recorded as it is, files and entries of removed words are deleted (any mp3 no word or sound needs). Files and the manifest are written atomically, so an interrupted run leaves no broken file. `--dry-run` lists the work and writes nothing. A content test fails when the manifest does not match the current texts. Delete a file to regenerate it anyway.
 
 ### Game timer
 
@@ -164,8 +170,8 @@ The script reads every `words.json` under `static/` (as the content tests find t
 
 - `src/lib/state/storage.ts`: `appStorage`, a localStorage wrapper that never throws (blocked or full storage falls back to memory). Never use `localStorage` directly.
 - `src/lib/state/persisted.svelte.ts`: `persisted(key, { parse, default })`, a reactive `.value` read lazily from storage; invalid values give the default. Assign new values, do not mutate.
-- `src/lib/state/migrations.ts`: ordered steps run by `init` in `src/hooks.client.ts` before the app starts; the version is in `hrave-uceni:storage-version`. Keys outside the `hrave-uceni:` prefix are never touched.
-- Game settings (word counts, math limits): defined once in `src/lib/curriculum/settings.ts` (kind, limits, default; `normalizeTrain` keeps train min ≤ max). Read and write them with `subjectSettings('english' | 'math')` from `src/lib/state/settings.svelte.ts`: `get(id)`, `set(id, value)` (made valid, related values follow), `def(id)` for limits in settings screens. Stored as `hrave-uceni:en:<id>` and `hrave-uceni:math:<id>`.
+- `src/lib/state/migrations.ts`: ordered steps run by `init` in `src/hooks.client.ts` before the app starts; the version is in `hrave-uceni:storage-version` (v2: selection as ids; v3: settings and selection moved to grade 1). Steps are frozen: they keep their own copies of keys. Keys outside the `hrave-uceni:` prefix are never touched.
+- Game settings (word counts, math limits): defined once in `src/lib/curriculum/settings.ts` (kind, limits, default; `normalizeTrain` keeps train min ≤ max), per grade (D2): a grade's overrides in `grades.ts` change limits and defaults. Read and write them with `subjectSettings(grade, 'english' | 'math')` from `src/lib/state/settings.svelte.ts` in route pages: `get(id)`, `set(id, value)` (made valid, related values follow), `def(id)` for the limits in force. Stored as `hrave-uceni:grade-<grade>:en:<setting>` and `hrave-uceni:grade-<grade>:math:<setting>`. Game components get the values as props (`maxWords`, `pairs`, `cards`), `GameMenu` gets the settings object; components never pick a grade.
 - `src/lib/state/theme.svelte.ts`: `theme.preference` (persisted) and `theme.timeOfDay`; `auto` re-checks the clock every minute.
 - Rune unit tests (`*.svelte.test.ts`) need `// @vitest-environment jsdom`.
 
@@ -173,8 +179,8 @@ The script reads every `words.json` under `static/` (as the content tests find t
 - `ScoringMode`: `'score' | 'pexeso' | 'chain'`
 - Score-based: Quiz, True/False (≥90% 🥇 / ≥60% 🥈 / <60% 🥉)
 - Time-based, per unit played: Pexeso (<20s / <40s / ≥40s per pair), Memory Chain (<10s / <20s / ≥20s per card, but only if all correct)
-- `ScoreIcon` component — renderless, sets timer icon reactively based on game mode and elapsed time
-- `getTimerIcon(mode, seconds)` — returns medal emoji for current time
+- `ScoreIcon` component: renderless, sets timer icon reactively based on game mode and elapsed time
+- `getTimerIcon(mode, seconds)`: returns medal emoji for current time
 
 ### Game modes
 
@@ -186,7 +192,7 @@ The script reads every `words.json` under `static/` (as the content tests find t
 
 ### Card speaking behavior
 
-**All cards that are being read aloud must be visually highlighted** — purple border + background (#F5F3FF) with pulsing box-shadow (speakPulse animation or transition). This is consistent across all game modes.
+**All cards that are being read aloud must be visually highlighted**: purple border + background (#F5F3FF) with pulsing box-shadow (speakPulse animation or transition). This is consistent across all game modes.
 
 Rules for card click-to-speak:
 - **Same card**: cannot be clicked again while speaking (prevents interrupting its own speech)
@@ -210,33 +216,74 @@ Components use Svelte 5 runes (`$state`, `$derived`, `$effect`). Key patterns:
 
 ### Words data
 
-Content lives in `static/content/` (`grade-1/english/words.json`, `shared/cauldron.json`, `shared/train-incidents.json`, `shared/dictionary.json`; paths in `src/lib/content/paths.ts`), fetched at runtime and editable after the build. Types are in `src/lib/content/types.ts`, validators in `src/lib/content/validate.ts`; `tests/unit/content.test.ts` runs the same validators on the real files.
+Content lives in `static/content/` (`grade-1/english/words.json`, `shared/cauldron.json`, `shared/train-incidents.json`, `shared/dictionary.json`; paths in the grade config, read with `gradeContent()`), fetched at runtime and editable after the build. Types are in `src/lib/content/types.ts`, validators in `src/lib/content/validate.ts`; `tests/unit/content.test.ts` runs the same validators on the real files.
 
 Word schema: `{ id: string, en: string, cz: string, emoji: string, ipa: string }`. `ipa` is British (the en-GB voice; `əʊ`, `e`, `eə`, no `r` after a vowel) in every file, the dictionary included: the Speech game matches homophones by equal IPA. `id` is mandatory and is the word's identity in every grade and category (games compare and key by `id`, never by `en`): lowercase letters, digits and hyphens (`pencil-case`); homonyms get a suffix (`cold-adj`).
 Category schema: `{ id: string, name: string, icon: string, words: Word[] }`
 
-The `id` field is used in URLs — keep it URL-safe (lowercase, no spaces).
+The `id` field is used in URLs; keep it URL-safe (lowercase, no spaces).
+
+## Checklists
+
+Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test.ts`, `params.test.ts`, `content.test.ts`) and type checking name most of what is missing.
+
+### Add a grade
+
+1. Add an entry to `GRADES` in `src/lib/curriculum/grades.ts` (`id`, `name` such as "3. třída", `subjects`; `[]` shows "Zatím tu nic není").
+2. Add the id to `GRADE_SLUGS` in `src/params.ts`.
+3. For each subject: list its games (in menu order) and variants, its content paths and any setting overrides (number settings only, inside the registry limits).
+4. Put new content under `static/content/grade-<id>/...` and run `python scripts/generate-audio.py` for new words.
+5. Routes, menus, the picker, settings keys and the selection key follow from the config. Add e2e route table rows and play-throughs for the grade.
+
+### Add a subject
+
+1. Add its id to `SubjectId` (`src/lib/curriculum/types.ts`), an entry to `SUBJECTS` and its game registry in `src/lib/curriculum/games.ts`.
+2. Add its settings to `SUBJECT_SETTINGS` (`src/lib/curriculum/settings.ts`), its grade entry type to `GradeSubject` (`grades.ts`), and its entries in the per-subject maps: `SubjectTypes` and `REGISTRY` (`src/lib/curriculum/index.ts`, plus a `gradeContent` overload), `REGISTRIES` and `NEEDS` (`grades.test.ts`), `subjectHome` (`src/lib/routes.ts`). Type checking fails until each map has it.
+3. Create `src/routes/[grade=grade]/<subject>/`: `+layout.ts` (`requireSubject`, `back`, `subtitle`), `+layout.svelte` (`SubjectShell`, `{#key data.grade}` around the children), the menu `+page.svelte`, game pages, and param matchers if its URLs take values.
+4. Add its URLs to `routes`; enable it in the grades that have it; add e2e route table rows.
+
+### Add a game
+
+1. Write the component in `src/lib/components/`: words and settings as props, `onfinish`/`onexit` callbacks, `destroySignal()` for speech and delays, timer start/stop/hide; round logic as a pure function in `src/lib/games/<subject>/` with unit tests.
+2. Register it in `games.ts` (name, icon, description, look, settings, `minWords`).
+   - English: add the slug to `ENGLISH_GAMES` and to `ENGLISH_GAME_SLUGS` in `src/params.ts`, and a branch to the component map in `english/[wordSet]/[game=englishGame]/+page.svelte`.
+   - Math: add the slug to `MATH_SECTIONS`, a section folder with a `+layout.ts` using `mathSection()` (`src/lib/math-section.ts`), play pages whose loads call `requireGame`, and a builder in `routes.math`.
+3. A new scoring mode: add it to `ScoringMode` (`src/lib/data/scoring.ts`) and `MODES` (`src/lib/results.ts`).
+4. If it needs content, add the kind to `NEEDS` in `grades.test.ts` and a validator in `src/lib/content/validate.ts`.
+5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through.
+
+### Add a variant
+
+1. Add the slug to the variant list in `games.ts` (`ARITHMETIC_KINDS`, `PYRAMID_KINDS`; `ArithmeticKind` and `PyrType` follow) and to the matching list in `src/params.ts`, and its name to `KIND_NAMES`. A new list needs its own matcher and a `params.test.ts` line.
+2. Handle it in the round generator and the menu buttons.
+3. Enable it per grade in the game's `variants`; a variant not enabled redirects to the grade home (`requireVariant`).
+
+### Add content
+
+1. Words: edit `static/content/grade-<id>/english/words.json`. Every word has a unique `id` (lowercase, hyphens; homonyms get a suffix such as `cold-adj`), `en`, `cz`, `emoji` and British `ipa`; a word shared with another category or grade is an identical entry. `custom` is not a category id.
+2. Run `python scripts/generate-audio.py` (`--dry-run` first), then listen to new files; the content test fails while the manifest is out of date.
+3. Cauldron, train and dictionary content: edit the files in `static/content/shared/` (or point a grade at its own file in `grades.ts`).
 
 ## Conventions
 
 - Czech UI language, English/Czech word content
-- **All route segments must be in English** (e.g. `/english/unit1/learn`, not `/anglictina/unit1/uceni`)
-- Svelte 5 runes mode (`$state`, `$derived`, `$effect`, `$props`) — no legacy `let`/`export let` or `$:` syntax
+- **All route segments must be in English** (e.g. `/1/english/unit1/learn`, not `/1/anglictina/unit1/uceni`)
+- Svelte 5 runes mode (`$state`, `$derived`, `$effect`, `$props`), no legacy `let`/`export let` or `$:` syntax
 - Components use `interface Props` pattern with `$props()`
 - CSS is scoped per component, shared styles/animations in `global.css`
-- CSS variables defined in `:root` in `global.css` — used across all components
-- No external CSS framework — hand-written styles with Baloo 2 (headings) + Nunito (body) fonts
+- CSS variables defined in `:root` in `global.css`, used across all components
+- No external CSS framework: hand-written styles with Baloo 2 (headings) + Nunito (body) fonts
 - Navigation via `routes` (`src/lib/routes.ts`) in route pages only; never hardcode paths
 - Audio file naming: word id, underscore before the language suffix (`pencil-case_en.mp3`)
 - **Cards being read aloud must be highlighted** (purple border + background + pulse/transition). Consistent across all games.
-- **Don't use slideUp/entry animations on game cards** that re-render between questions — causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead.
+- **Don't use slideUp/entry animations on game cards** that re-render between questions: it causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead.
 - **Same card click-to-speak must be blocked while speaking**, but clicking a different card is allowed (interrupts previous)
 
 ## Common pitfalls
 
-- **Speech + component lifecycle**: speech stops with the component's destroy signal; `onDestroy(cancelSpeech)` is a backstop. Do NOT put `cancelSpeech` in layout effects — it fires on mount and kills speech that child components start in their own effects.
+- **Speech + component lifecycle**: speech stops with the component's destroy signal; `onDestroy(cancelSpeech)` is a backstop. Do NOT put `cancelSpeech` in layout effects: it fires on mount and kills speech that child components start in their own effects.
 - **Speech, delays and timers** (`src/lib/lifecycle.ts`): every game takes `destroySignal()` during init and passes it (or a `sequence` signal derived from it) to `speakWord`, `speak`, `delay` and `after` (never a bare `setTimeout`). A card reading stops on `cancelled`; a game flow (answer, then next question) uses `runSteps(destroyed, [...])`, which stops only when the game is left, never on a cancelled or failed phrase, so the game cannot stall on speech.
 - **Pexeso card reactivity**: Cards are `$state` objects mutated in-place. Svelte 5 tracks property changes on `$state` objects, so `card.flipped = true` triggers reactivity correctly.
 - **Results URLs**: build them with `routes.english.results(grade, wordSet, result)`, never by hand; `resultToParams` / `resultFromParams` are the only format.
-- **body::before overlay**: `global.css` has a decorative gradient `body::before` with `pointer-events: none` — without this, it blocks all clicks.
+- **body::before overlay**: `global.css` has a decorative gradient `body::before` with `pointer-events: none`; without it, the overlay blocks all clicks.
 - **Custom selection route**: `custom` is a word set like a category id (the validator reserves it); the picker is the static `custom/select`.

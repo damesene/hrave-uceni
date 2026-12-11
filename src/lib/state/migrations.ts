@@ -1,4 +1,5 @@
 import { selectionToIds } from './migrations.v2.js';
+import { settingsPerGrade } from './migrations.v3.js';
 import { KEY_PREFIX, type KeyValueStorage } from './storage.js';
 
 /** Version of the stored data. A missing key means version 1 (the app before this runner). */
@@ -11,8 +12,8 @@ export interface Migration {
   run(storage: KeyValueStorage): void;
 }
 
-/** Ordered steps (v3 is added in plan step 2.3). */
-export const MIGRATIONS: Migration[] = [selectionToIds];
+/** Ordered steps. */
+export const MIGRATIONS: Migration[] = [selectionToIds, settingsPerGrade];
 
 function storedVersion(storage: KeyValueStorage): number {
   try {

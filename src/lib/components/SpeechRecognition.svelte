@@ -9,13 +9,14 @@
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
   import { getRecognitionConstructor, type Recognition } from '#lib/speech/recognition.js';
   import { primaryLanguage } from '#lib/stores/game.js';
-  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
   interface Props {
+    /** Words in a round (setting `max-game`). */
+    maxWords: number;
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
@@ -23,7 +24,7 @@
     dictionary: DictionaryEntry[];
   }
 
-  let { words, onfinish, dictionary }: Props = $props();
+  let { words, onfinish, dictionary, maxWords }: Props = $props();
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
@@ -117,7 +118,7 @@
 
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
   // svelte-ignore state_referenced_locally
-  queue = pickRound(words, subjectSettings('english').get('max-game'));
+  queue = pickRound(words, maxWords);
 
   onMount(() => {
     if (queue.length > 0) {

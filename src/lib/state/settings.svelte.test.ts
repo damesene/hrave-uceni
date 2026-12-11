@@ -2,7 +2,7 @@
 import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { normalizeTrain, SUBJECT_SETTINGS } from '#lib/curriculum/settings.js';
-import { coerce, SubjectSettings, subjectSettings } from './settings.svelte.js';
+import { coerce, gradeSettingsDef, SubjectSettings, subjectSettings } from './settings.svelte.js';
 import { createStorage } from './storage.js';
 
 function math(seed: Record<string, string> = {}) {
@@ -186,8 +186,31 @@ describe('coerce', () => {
 });
 
 describe('subjectSettings', () => {
-  it('gives one instance per subject', () => {
-    expect(subjectSettings('english')).toBe(subjectSettings('english'));
-    expect(subjectSettings('english').get('max-chain')).toBe(3);
+  it('gives one instance per grade and subject', () => {
+    expect(subjectSettings('1', 'english')).toBe(subjectSettings('1', 'english'));
+    expect(subjectSettings('1', 'english')).not.toBe(subjectSettings('2', 'english'));
+    expect(subjectSettings('1', 'english').get('max-chain')).toBe(3);
+  });
+
+  it('stores each grade under its own keys (D2)', () => {
+    subjectSettings('1', 'english').set('max-chain', 5);
+    subjectSettings('2', 'english').set('max-chain', 4);
+    expect(localStorage.getItem('hrave-uceni:grade-1:en:max-chain')).toBe('5');
+    expect(localStorage.getItem('hrave-uceni:grade-2:en:max-chain')).toBe('4');
+    expect(subjectSettings('1', 'english').get('max-chain')).toBe(5);
+  });
+});
+
+describe('the real grade 2 math limits (D13)', () => {
+  it('lift a stored cauldron max below 20 and default to 50', () => {
+    const def = gradeSettingsDef('2', 'math');
+    const storage = createStorage(() => undefined);
+    storage.set('hrave-uceni:grade-2:math:cauldron-max', '5');
+    const settings = new SubjectSettings(def, storage);
+    expect(settings.get('cauldron-max')).toBe(20);
+    expect(settings.def('pyramid-max')).toMatchObject({ min: 20, max: 100, default: 100 });
+    expect(settings.def('cauldron-max')).toMatchObject({ min: 20, max: 100, default: 50 });
+    storage.remove('hrave-uceni:grade-2:math:cauldron-max');
+    expect(new SubjectSettings(def, storage).get('cauldron-max')).toBe(50);
   });
 });

@@ -4,7 +4,7 @@ import { answerQuiz } from './play';
 /** Plan step 1.3: nothing a game started (speech, delays) acts after the game is left. */
 
 test('leaving the Quiz during the last answer stays on the menu', async ({ page }) => {
-  await page.goto('/english/unit1/quiz');
+  await page.goto('/1/english/unit1/quiz');
   await answerQuiz(page, 2, { total: 3 });
   await expect(page.getByTestId('score-progress')).toContainText('3/3');
   const word = await page.getByTestId('quiz-question').getAttribute('data-word');
@@ -12,16 +12,16 @@ test('leaving the Quiz during the last answer stays on the menu', async ({ page 
   await option.click();
   await option.click();
   await page.getByTestId('header-back').click();
-  await expect(page).toHaveURL('/english/unit1');
+  await expect(page).toHaveURL('/1/english/unit1');
   // The answer's delays add up to about 2 s.
   await page.waitForTimeout(3000);
-  await expect(page).toHaveURL('/english/unit1');
+  await expect(page).toHaveURL('/1/english/unit1');
 });
 
 test('leaving True/False during the last answer stays on the menu and stays quiet', async ({
   page,
 }) => {
-  await page.goto('/english/unit1/truefalse');
+  await page.goto('/1/english/unit1/truefalse');
   for (const n of [1, 2]) {
     await expect(page.getByTestId('score-progress')).toContainText(`${n}/3`);
     await page.getByTestId('truefalse-true').click();
@@ -29,9 +29,9 @@ test('leaving True/False during the last answer stays on the menu and stays quie
   await expect(page.getByTestId('score-progress')).toContainText('3/3');
   await page.getByTestId('truefalse-true').click();
   await page.getByTestId('header-back').click();
-  await expect(page).toHaveURL('/english/unit1');
+  await expect(page).toHaveURL('/1/english/unit1');
   const played = (await audioLog(page)).length;
   await page.waitForTimeout(2500);
-  await expect(page).toHaveURL('/english/unit1');
+  await expect(page).toHaveURL('/1/english/unit1');
   expect(await audioLog(page)).toHaveLength(played);
 });

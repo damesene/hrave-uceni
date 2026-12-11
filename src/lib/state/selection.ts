@@ -1,9 +1,10 @@
 import type { Category, Word } from '#lib/content/types.js';
-import { persisted } from './persisted.svelte.js';
-import { KEY_PREFIX } from './storage.js';
+import type { GradeId } from '#lib/curriculum/grades.js';
+import { persisted, type Persisted } from './persisted.svelte.js';
+import { appStorage, gradeKeyPrefix, type KeyValueStorage } from './storage.js';
 
-/** Storage key of the custom word selection: a JSON list of word ids (since v2). */
-export const SELECTION_KEY = `${KEY_PREFIX}custom-words`;
+/** Storage key of a grade's custom word selection (D4): a JSON list of word ids. */
+export const selectionKey = (grade: GradeId): string => `${gradeKeyPrefix(grade)}custom-words`;
 
 /** Keeps the strings of a list, once each, in order. */
 export function uniqueIds(value: unknown): string[] | undefined {
@@ -11,11 +12,25 @@ export function uniqueIds(value: unknown): string[] | undefined {
   return [...new Set(value.filter((v): v is string => typeof v === 'string' && v !== ''))];
 }
 
-/** The custom selection: word ids, in the order they were picked. */
-export const selection = persisted<string[]>(SELECTION_KEY, {
-  parse: (raw) => uniqueIds(JSON.parse(raw)),
-  default: [],
-});
+// A plain cache, not state: each entry is reactive itself.
+const selections = new Map<GradeId, Persisted<string[]>>();
+
+/** A grade's custom selection: word ids of that grade's words, in the order picked. */
+export function gradeSelection(
+  grade: GradeId,
+  storage: KeyValueStorage = appStorage,
+): Persisted<string[]> {
+  let selection = storage === appStorage ? selections.get(grade) : undefined;
+  if (!selection) {
+    selection = persisted<string[]>(selectionKey(grade), {
+      parse: (raw) => uniqueIds(JSON.parse(raw)),
+      default: [],
+      storage,
+    });
+    if (storage === appStorage) selections.set(grade, selection);
+  }
+  return selection;
+}
 
 /**
  * The selected words, looked up in the loaded categories. A word present in

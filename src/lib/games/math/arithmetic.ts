@@ -1,6 +1,8 @@
 import type { Random } from '#lib/utils.js';
 
-export type ArithmeticKind = 'addition' | 'subtraction';
+import type { ARITHMETIC_KINDS } from '#lib/curriculum/games.js';
+
+export type ArithmeticKind = (typeof ARITHMETIC_KINDS)[number];
 
 export interface ArithmeticProblem {
   a: number;

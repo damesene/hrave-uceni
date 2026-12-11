@@ -1,14 +1,34 @@
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import { installFakes } from './fakes';
 
-/** Smallest game sizes, so play-throughs stay short. Keys as stored by the app today. */
+/**
+ * Storage entries of one grade (D2, D4): `name` is `en:<setting>`, `math:<setting>`
+ * or `custom-words`. No storage version, so they also combine with older seeds.
+ */
+export function gradeStorage(
+  grade: string,
+  entries: Record<string, string>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(entries).map(([name, value]) => [`hrave-uceni:grade-${grade}:${name}`, value]),
+  );
+}
+
+/**
+ * Small game sizes in grade 1, so play-throughs stay short. Each English size
+ * differs, so a game reading the wrong setting fails a test.
+ */
 export const MINIMAL_SETTINGS: Record<string, string> = {
-  'hrave-uceni:en:max-game': '3',
-  'hrave-uceni:en:max-pexeso': '3',
-  'hrave-uceni:en:max-chain': '2',
-  'hrave-uceni:math:learn-count': '3',
-  'hrave-uceni:math:cauldron-count': '1',
-  'hrave-uceni:math:train-count': '3',
+  // Grade 1 chosen, so / goes straight to it (the picker has its own tests).
+  'hrave-uceni:grade': '1',
+  ...gradeStorage('1', {
+    'en:max-game': '3',
+    'en:max-pexeso': '4',
+    'en:max-chain': '2',
+    'math:learn-count': '3',
+    'math:cauldron-count': '1',
+    'math:train-count': '3',
+  }),
 };
 
 interface Options {

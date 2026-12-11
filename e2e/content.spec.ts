@@ -14,22 +14,22 @@ test.describe('broken content', () => {
     await page.route('**/words.json', (route) =>
       route.fulfill({ json: [{ id: 'unit1', name: 'Unit 1', icon: '🎒', words }] }),
     );
-    await page.goto('/english/unit1/quiz');
+    await page.goto('/1/english/unit1/quiz');
     await expect(page.getByTestId('error-page')).toHaveAttribute('data-status', '500');
     await expect(page.getByTestId('error-retry')).toBeVisible();
   });
 
   test('missing words show the error page on the custom selection too', async ({ page }) => {
     await page.route('**/words.json', (route) => route.fulfill({ status: 404 }));
-    await page.goto('/english/custom/learn');
+    await page.goto('/1/english/custom/learn');
     await expect(page.getByTestId('error-page')).toHaveAttribute('data-status', '500');
   });
 
   test('a missing dictionary stops the Speech game, not the others', async ({ page }) => {
     await page.route('**/dictionary.json', (route) => route.fulfill({ status: 500 }));
-    await page.goto('/english/unit1/speech');
+    await page.goto('/1/english/unit1/speech');
     await expect(page.getByTestId('error-page')).toBeVisible();
-    await page.goto('/english/unit1/learn');
+    await page.goto('/1/english/unit1/learn');
     await expect(page.getByTestId('learn-card').first()).toBeVisible();
   });
 
@@ -37,7 +37,7 @@ test.describe('broken content', () => {
     await page.route('**/cauldron.json', (route) =>
       route.fulfill({ json: { ingredients: [], recipes: [], customers: [] } }),
     );
-    await page.goto('/math/cauldron/play');
+    await page.goto('/1/math/cauldron/play');
     await expect(page.getByTestId('error-page')).toHaveAttribute('data-status', '500');
   });
 });
@@ -46,5 +46,5 @@ test('an unknown address shows the not-found page with a way home', async ({ pag
   await page.goto('/no-such-page');
   await expect(page.getByTestId('error-page')).toHaveAttribute('data-status', '404');
   await page.getByTestId('error-home').click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/1');
 });

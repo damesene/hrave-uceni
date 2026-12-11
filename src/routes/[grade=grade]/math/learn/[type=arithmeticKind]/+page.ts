@@ -1,0 +1,14 @@
+import { KIND_NAMES } from '#lib/curriculum/games.js';
+import { requireVariant } from '#lib/grade-guard.js';
+import { routes } from '#lib/routes.js';
+import type { PageLoad } from './$types';
+
+export const load: PageLoad = async ({ params, parent }) => {
+  requireVariant(params.grade, 'math', 'learn', params.type);
+  const section = (await parent()).subtitle;
+  const kind = KIND_NAMES[params.type];
+  return {
+    back: routes.math.section(params.grade, 'learn'),
+    subtitle: kind ? `${section}: ${kind}` : section,
+  };
+};

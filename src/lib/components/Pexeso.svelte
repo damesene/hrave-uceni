@@ -6,25 +6,24 @@
   import { sounds } from '#lib/data/sounds.js';
   import { delay } from '#lib/utils.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
-  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
   import ScoreBar from './ScoreBar.svelte';
 
   interface Props {
+    /** Pairs on the board (setting `max-pexeso`). */
+    pairs: number;
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
   }
 
-  let { words, onfinish }: Props = $props();
+  let { words, onfinish, pairs }: Props = $props();
 
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
   // svelte-ignore state_referenced_locally
-  let cards = $state<PexesoCard[]>(
-    pexesoBoard(words, subjectSettings('english').get('max-pexeso')),
-  );
+  let cards = $state<PexesoCard[]>(pexesoBoard(words, pairs));
   let flipped = $state<number[]>([]);
   let matched = $state(0);
   const total = cards.length / 2;

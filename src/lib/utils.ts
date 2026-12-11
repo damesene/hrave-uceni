@@ -38,3 +38,8 @@ export function after(ms: number, fn: () => void, signal: AbortSignal): void {
     if (status === 'done') fn();
   });
 }
+
+/** For exhaustive branches: a value that should be impossible fails type checking here. */
+export function assertNever(value: never): never {
+  throw new Error(`Unexpected value: ${String(value)}`);
+}

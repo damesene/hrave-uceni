@@ -20,7 +20,12 @@
   <a class="btn-back" data-testid="header-back" href={back}>{home ? '🏠 Domů' : '⬅ Zpět'}</a>
   <div class="header-center">
     <h1 data-testid="header-title">{title} <span>hravě</span></h1>
-    <div class="header-sub" data-testid="header-subtitle" class:visible={!!subtitle}>
+    <div
+      class="header-sub"
+      data-testid="header-subtitle"
+      class:visible={!!subtitle}
+      class:with-timer={timer.visible}
+    >
       {subtitle}
     </div>
   </div>
@@ -135,6 +140,17 @@
     .timer {
       font-size: 0.75rem;
       right: 52px;
+    }
+    /* Clear of the back button (and the timer in a game): a long line ends in "…". */
+    .header-sub {
+      max-width: calc(100vw - 160px);
+      margin: 0 auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-sub.with-timer {
+      max-width: calc(100vw - 256px);
     }
   }
 </style>

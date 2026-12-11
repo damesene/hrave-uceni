@@ -142,6 +142,14 @@ describe('audio manifest', () => {
       );
     expect(stale, 'run python scripts/generate-audio.py').toEqual([]);
   });
+
+  it('has an entry for every audio file (the script deletes the others)', () => {
+    const audio = join(STATIC, 'audio');
+    const files = readdirSync(audio, { recursive: true, encoding: 'utf8' })
+      .filter((path) => path.endsWith('.mp3'))
+      .map((path) => path.split(/[\\/]/).join('/'));
+    expect(files.filter((file) => !(file in manifest))).toEqual([]);
+  });
 });
 
 describe('cauldron content', () => {

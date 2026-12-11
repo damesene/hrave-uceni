@@ -255,7 +255,13 @@
 <svelte:window onkeydown={handleKey} />
 
 {#if cur}
-  <div class="game" data-testid="cauldron" data-answer={cur.correctAnswer} data-phase={phase}>
+  <div
+    class="game"
+    data-testid="cauldron"
+    data-answer={cur.correctAnswer}
+    data-total={cur.total}
+    data-phase={phase}
+  >
     {#if phase !== 'done'}
       <div class="progress-wrap">
         <div class="progress-bar" style="width: {progressPct}%"></div>

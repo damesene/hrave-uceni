@@ -3,28 +3,31 @@
   import type { ResolvedPathname } from '$app/types';
   import type { Word } from '#lib/content/types.js';
   import {
-    ENGLISH_GAME_DEFS,
     describe,
     isPlayable,
     type EnglishGame,
+    type GameDef,
     wordsNeeded,
   } from '#lib/curriculum/games.js';
   import MenuCard from '#lib/components/MenuCard.svelte';
-  import { subjectSettings } from '#lib/state/settings.svelte.js';
+  import type { EnglishSettings } from '#lib/curriculum/settings.js';
+  import type { SubjectSettings } from '#lib/state/settings.svelte.js';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
 
   interface Props {
+    /** The grade's English settings (the route page picks them). */
+    settings: SubjectSettings<EnglishSettings>;
+    /** The grade's games, in menu order. */
+    games: readonly GameDef<EnglishGame>[];
     /** Link of each game, built by the route page. */
     links: Record<EnglishGame, ResolvedPathname>;
     /** The word set's words: a game needing more distinct words shows disabled. */
     words: readonly Word[];
   }
 
-  let { links, words }: Props = $props();
-
-  const settings = subjectSettings('english');
+  let { links, words, games, settings }: Props = $props();
 </script>
 
 <SettingsPanel>
@@ -67,7 +70,7 @@
 </SettingsPanel>
 
 <div class="menu-grid mode-select">
-  {#each ENGLISH_GAME_DEFS as game (game.slug)}
+  {#each games as game (game.slug)}
     {@const needed = wordsNeeded(game)}
     <MenuCard
       href={links[game.slug]}

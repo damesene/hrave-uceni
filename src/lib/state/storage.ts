@@ -15,6 +15,9 @@ export interface KeyValueStorage {
 /** Key prefix of everything the app stores. */
 export const KEY_PREFIX = 'hrave-uceni:';
 
+/** Key prefix of what is stored per grade (D2, D4): `hrave-uceni:grade-<id>:`. */
+export const gradeKeyPrefix = (grade: string): string => `${KEY_PREFIX}grade-${grade}:`;
+
 export function createStorage(backend: () => Storage | null | undefined): KeyValueStorage {
   const memory = new Map<string, string>();
   /** Keys removed while the backend failed, so a stale backend value is not read back. */

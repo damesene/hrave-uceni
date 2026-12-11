@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Category } from '#lib/content/types.js';
 import { selectionToIds } from './migrations.v2.js';
-import { SELECTION_KEY, selectedWords, uniqueIds } from './selection.js';
+import { gradeSelection, selectedWords, selectionKey, uniqueIds } from './selection.js';
 import { createStorage } from './storage.js';
+
+/** Where v1 and v2 kept the selection (before grades). */
+const SELECTION_KEY = 'hrave-uceni:custom-words';
 
 const bag = { id: 'bag', en: 'bag', cz: 'taška', emoji: '🎒', ipa: 'bæɡ' };
 const pencilCase = {
@@ -80,5 +83,24 @@ describe('migration v1 → v2 (selection as ids)', () => {
 
   it('keeps an empty list empty', () => {
     expect(run('[]')).toBe('[]');
+  });
+});
+
+describe('gradeSelection (D4)', () => {
+  it('keeps one selection per grade under its own key', () => {
+    const storage = createStorage(() => undefined);
+    gradeSelection('1', storage).value = ['bag'];
+    gradeSelection('2', storage).value = ['dog'];
+    expect(storage.get(selectionKey('1'))).toBe('["bag"]');
+    expect(storage.get('hrave-uceni:grade-2:custom-words')).toBe('["dog"]');
+    expect(gradeSelection('1', storage).value).toEqual(['bag']);
+  });
+});
+
+describe('gradeSelection cache', () => {
+  it('gives one instance per grade', () => {
+    expect(gradeSelection('1')).toBe(gradeSelection('1'));
+    expect(gradeSelection('1')).not.toBe(gradeSelection('2'));
+    expect(gradeSelection('2').key).toBe('hrave-uceni:grade-2:custom-words');
   });
 });

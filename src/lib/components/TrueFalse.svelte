@@ -7,19 +7,20 @@
   import { delay } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
   import { primaryLanguage } from '#lib/stores/game.js';
-  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
   interface Props {
+    /** Cards in a round (setting `max-game`). */
+    maxWords: number;
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
   }
 
-  let { words, onfinish }: Props = $props();
+  let { words, onfinish, maxWords }: Props = $props();
 
   let queue = $state<TrueFalseCard[]>([]);
   let idx = $state(0);
@@ -47,7 +48,7 @@
   });
 
   function buildQueue(wordList: Word[]): TrueFalseCard[] {
-    const round = pickRound(wordList, subjectSettings('english').get('max-game'));
+    const round = pickRound(wordList, maxWords);
     return trueFalseCards(round, wordList, primaryLang);
   }
 

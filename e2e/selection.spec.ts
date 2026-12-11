@@ -1,4 +1,4 @@
-import { category, legacySelection, STORAGE_VERSION, type Category } from './data';
+import { category, customSelection, legacySelection, STORAGE_VERSION, type Category } from './data';
 import { expect, MINIMAL_SETTINGS, test } from './fixtures';
 
 /** Plan step 1.2: the custom selection keeps word ids. */
@@ -13,7 +13,7 @@ test.describe('a word present in two categories', () => {
 
   test('is selected once in the custom picker', async ({ page }) => {
     await page.route('**/words.json', (route) => route.fulfill({ json: fixture }));
-    await page.goto('/english/custom/select');
+    await page.goto('/1/english/custom/select');
     await page.locator('[data-testid="picker-category"][data-category="alpha"]').click();
     await page.locator(`[data-testid="picker-word"][data-word="${shared.id}"]`).check();
     await expect(page.getByTestId('picker-confirm')).toContainText('1 slovíčko');
@@ -31,7 +31,7 @@ test.describe('a selection saved before word ids (v1)', () => {
   });
 
   test('is migrated to ids and still playable', async ({ page }) => {
-    await page.goto('/english/custom');
+    await page.goto('/1/english/custom');
     await page.getByTestId('menu-learn').click();
     const cards = page.getByTestId('learn-card');
     await expect(cards).toHaveCount(3);
@@ -39,7 +39,7 @@ test.describe('a selection saved before word ids (v1)', () => {
       await expect(page.locator(`[data-testid="learn-card"][data-word="${w.id}"]`)).toBeVisible();
     const stored = await page.evaluate(() => ({
       version: localStorage.getItem('hrave-uceni:storage-version'),
-      selection: localStorage.getItem('hrave-uceni:custom-words'),
+      selection: localStorage.getItem('hrave-uceni:grade-1:custom-words'),
     }));
     expect(stored).toEqual({
       version: STORAGE_VERSION,
@@ -48,7 +48,7 @@ test.describe('a selection saved before word ids (v1)', () => {
   });
 
   test('is preselected in the picker', async ({ page }) => {
-    await page.goto('/english/custom/select');
+    await page.goto('/1/english/custom/select');
     await expect(page.getByTestId('picker-confirm')).toContainText('3 slovíčka');
   });
 });
@@ -57,13 +57,12 @@ test.describe('a selection with ids that no longer exist', () => {
   test.use({
     storage: {
       ...MINIMAL_SETTINGS,
-      'hrave-uceni:storage-version': STORAGE_VERSION,
-      'hrave-uceni:custom-words': JSON.stringify(['gone-word', category('unit1').words[0].id]),
+      ...customSelection([{ id: 'gone-word' } as never, category('unit1').words[0]]),
     },
   });
 
   test('plays the words that still exist', async ({ page }) => {
-    await page.goto('/english/custom/learn');
+    await page.goto('/1/english/custom/learn');
     await expect(page.getByTestId('learn-card')).toHaveCount(1);
   });
 });
@@ -72,13 +71,12 @@ test.describe('a selection whose words are all gone', () => {
   test.use({
     storage: {
       ...MINIMAL_SETTINGS,
-      'hrave-uceni:storage-version': STORAGE_VERSION,
-      'hrave-uceni:custom-words': JSON.stringify(['gone-word']),
+      ...customSelection([{ id: 'gone-word' } as never]),
     },
   });
 
   test('goes to the picker', async ({ page }) => {
-    await page.goto('/english/custom/quiz');
-    await expect(page).toHaveURL('/english/custom/select');
+    await page.goto('/1/english/custom/quiz');
+    await expect(page).toHaveURL('/1/english/custom/select');
   });
 });

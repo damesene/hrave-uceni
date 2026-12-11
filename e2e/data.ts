@@ -16,28 +16,35 @@ export interface Category {
   words: Word[];
 }
 
-/** Today's grade-1 vocabulary, read from the file the app fetches. */
-export const categories: Category[] = JSON.parse(
-  readFileSync(
-    fileURLToPath(new URL('../static/content/grade-1/english/words.json', import.meta.url)),
-    'utf8',
-  ),
-);
+/** A grade's vocabulary, read from the file the app fetches. */
+export function gradeCategories(grade: string): Category[] {
+  return JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL(`../static/content/grade-${grade}/english/words.json`, import.meta.url),
+      ),
+      'utf8',
+    ),
+  );
+}
 
-export function category(id: string): Category {
-  const found = categories.find((c) => c.id === id);
-  if (!found) throw new Error(`No category ${id}`);
+/** Grade 1's vocabulary. */
+export const categories: Category[] = gradeCategories('1');
+
+export function category(id: string, grade = '1'): Category {
+  const found = (grade === '1' ? categories : gradeCategories(grade)).find((c) => c.id === id);
+  if (!found) throw new Error(`No category ${id} in grade ${grade}`);
   return found;
 }
 
 /** The newest storage version (src/lib/state/migrations.ts); raise it with each migration step. */
-export const STORAGE_VERSION = '2';
+export const STORAGE_VERSION = '3';
 
-/** Storage entries for a custom selection in the current format (v2: word ids). */
-export function customSelection(words: Word[]): Record<string, string> {
+/** Storage entries for a grade's custom selection in the current format (v3: ids per grade). */
+export function customSelection(words: Word[], grade = '1'): Record<string, string> {
   return {
     'hrave-uceni:storage-version': STORAGE_VERSION,
-    'hrave-uceni:custom-words': JSON.stringify(words.map((w) => w.id)),
+    [`hrave-uceni:grade-${grade}:custom-words`]: JSON.stringify(words.map((w) => w.id)),
   };
 }
 

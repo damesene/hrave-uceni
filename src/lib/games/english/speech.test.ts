@@ -47,3 +47,24 @@ describe('matchesSpoken', () => {
     expect(matchesSpoken('eye', bare, map)).toBe(true);
   });
 });
+
+describe('matchesSpoken with digits, spaces and hyphens', () => {
+  const word = (id: string, en: string): Word => ({ id, en, cz: '', emoji: '', ipa: '' });
+  const lookup = new Map<string, string>();
+
+  it('accepts a number said as digits', () => {
+    expect(matchesSpoken('11', word('eleven', 'eleven'), lookup)).toBe(true);
+    expect(matchesSpoken('20.', word('twenty', 'twenty'), lookup)).toBe(true);
+    expect(matchesSpoken('7', word('seven', 'seven'), lookup)).toBe(true);
+    expect(matchesSpoken('12', word('eleven', 'eleven'), lookup)).toBe(false);
+    expect(matchesSpoken('21', word('twenty', 'twenty'), lookup)).toBe(false);
+  });
+
+  it('ignores spaces and hyphens inside the word', () => {
+    expect(matchesSpoken('T shirt', word('t-shirt', 'T-shirt'), lookup)).toBe(true);
+    expect(matchesSpoken('t-shirt', word('t-shirt', 'T-shirt'), lookup)).toBe(true);
+    expect(matchesSpoken('hula-hoop', word('hula-hoop', 'hula hoop'), lookup)).toBe(true);
+    expect(matchesSpoken('ice-cream', ice, lookup)).toBe(true);
+    expect(matchesSpoken('hula', word('hula-hoop', 'hula hoop'), lookup)).toBe(false);
+  });
+});

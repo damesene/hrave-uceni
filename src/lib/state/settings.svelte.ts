@@ -1,4 +1,6 @@
 import { untrack } from 'svelte';
+import type { GradeId } from '#lib/curriculum/grades.js';
+import { gradeSubject } from '#lib/curriculum/index.js';
 import { SUBJECT_SETTINGS } from '#lib/curriculum/settings.js';
 import type {
   SettingDef,
@@ -10,7 +12,7 @@ import type {
   WidenedDefs,
 } from '#lib/curriculum/types.js';
 import { integerIn, persisted, type Persisted } from './persisted.svelte.js';
-import { appStorage, KEY_PREFIX, type KeyValueStorage } from './storage.js';
+import { appStorage, gradeKeyPrefix, KEY_PREFIX, type KeyValueStorage } from './storage.js';
 
 function parserFor(def: SettingDef): (raw: string) => string | number | boolean | undefined {
   switch (def.kind) {
@@ -59,9 +61,9 @@ export class SubjectSettings<S extends SettingDefs> {
     this.#values = values as unknown as PersistedValues<S>;
   }
 
-  /** The definition of a setting (limits, options) for settings screens. */
-  def<K extends keyof S>(id: K): S[K] {
-    return this.#def.settings[id];
+  /** The definition in force (grade overrides included): limits, options, for settings screens. */
+  def<K extends keyof S>(id: K): WidenedDefs<S>[K] {
+    return this.#widened()[id];
   }
 
   #group(id: keyof S) {
@@ -121,19 +123,37 @@ export class SubjectSettings<S extends SettingDefs> {
 type Registry = typeof SUBJECT_SETTINGS;
 // A plain cache, not state: nothing renders from it, only from the settings it holds.
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
-const cache = new Map<SubjectId, SubjectSettings<SettingDefs>>();
+const cache = new Map<string, SubjectSettings<SettingDefs>>();
 
 /**
- * The settings of a subject, created on first use (one instance per subject,
- * so one per storage key). Per grade from plan step 2.3.
+ * A subject's definitions in a grade: the registry with the grade's overrides
+ * (limits and defaults, D2) and the grade's storage keys
+ * (`hrave-uceni:grade-<id>:<subject prefix>:<setting id>`).
+ */
+export function gradeSettingsDef(grade: GradeId, subject: SubjectId): SubjectSettingsDef {
+  const registry: SubjectSettingsDef = SUBJECT_SETTINGS[subject] as unknown as SubjectSettingsDef;
+  const overrides: Record<string, object | undefined> =
+    gradeSubject(grade, subject)?.settings ?? {};
+  const settings = Object.fromEntries(
+    Object.entries(registry.settings).map(([id, def]) => [id, { ...def, ...overrides[id] }]),
+  ) as unknown as SettingDefs;
+  const prefix = gradeKeyPrefix(grade).slice(KEY_PREFIX.length);
+  return { ...registry, keyPrefix: `${prefix}${registry.keyPrefix}`, settings };
+}
+
+/**
+ * The settings of a subject in a grade, created on first use (one instance per
+ * grade and subject, so one per storage key).
  */
 export function subjectSettings<T extends SubjectId>(
+  grade: GradeId,
   subject: T,
 ): SubjectSettings<Registry[T]['settings']> {
-  let settings = cache.get(subject);
+  const key = `${grade}:${subject}`;
+  let settings = cache.get(key);
   if (!settings) {
-    settings = new SubjectSettings(SUBJECT_SETTINGS[subject] as unknown as SubjectSettingsDef);
-    cache.set(subject, settings);
+    settings = new SubjectSettings(gradeSettingsDef(grade, subject));
+    cache.set(key, settings);
   }
   return settings as unknown as SubjectSettings<Registry[T]['settings']>;
 }

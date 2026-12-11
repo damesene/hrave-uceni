@@ -5,7 +5,7 @@ import { expect, test } from './fixtures';
 
 test('the game timer stops at 99:59', async ({ page }) => {
   await page.clock.install();
-  await page.goto('/english/unit1/learn');
+  await page.goto('/1/english/unit1/learn');
   const timer = page.getByTestId('header-timer');
   await expect(timer).toContainText('00:00');
   // runFor fires every interval tick (fastForward would fire each timer only once).
@@ -18,7 +18,7 @@ test('the game timer stops at 99:59', async ({ page }) => {
 
 test('auto theme follows the clock without a reload', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 0, 1, 11, 58) });
-  await page.goto('/');
+  await page.goto('/1');
   await expect(page.locator('body')).toHaveClass(/morning/);
   await page.clock.fastForward('03:00');
   await expect(page.locator('body')).toHaveClass(/afternoon/);
@@ -27,7 +27,7 @@ test('auto theme follows the clock without a reload', async ({ page }) => {
 
 test('a chosen theme does not follow the clock', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 0, 1, 11, 58) });
-  await page.goto('/');
+  await page.goto('/1');
   await page.getByTestId('theme-button').click();
   await page.locator('[data-testid="theme-option"][data-value="night"]').click();
   await page.clock.fastForward('03:00');
@@ -35,7 +35,7 @@ test('a chosen theme does not follow the clock', async ({ page }) => {
 });
 
 test('the storage version is written on start', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/1');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('hrave-uceni:storage-version')))
     .toBe(STORAGE_VERSION);
@@ -55,7 +55,7 @@ test.describe('with storage blocked', () => {
   });
 
   test('the app works and keeps settings for the visit', async ({ page }) => {
-    await page.goto('/english/unit1');
+    await page.goto('/1/english/unit1');
     await page.getByTestId('settings-toggle').click();
     const value = page.getByTestId('setting-en-max-chain-value');
     await expect(value).toHaveValue('3');
@@ -68,4 +68,42 @@ test.describe('with storage blocked', () => {
     await page.getByTestId('settings-toggle').click();
     await expect(value).toHaveValue('4');
   });
+});
+
+// Plan step 2.3: storage written before grades (v2) moves to grade 1.
+test.describe('storage from before grades (v2)', () => {
+  const words = category('unit2').words.slice(0, 2);
+  test.use({
+    storage: {
+      'hrave-uceni:storage-version': '2',
+      'hrave-uceni:en:max-chain': '5',
+      'hrave-uceni:custom-words': JSON.stringify(words.map((w) => w.id)),
+      'hrave-uceni:theme': 'night',
+    },
+  });
+
+  test('keeps settings, selection and theme in grade 1', async ({ page }) => {
+    await page.goto('/1/english/custom');
+    await page.getByTestId('settings-toggle').click();
+    await expect(page.getByTestId('setting-en-max-chain-value')).toHaveValue('5');
+    await page.getByTestId('menu-learn').click();
+    await expect(page.getByTestId('learn-card')).toHaveCount(2);
+    await expect(page.locator('body')).toHaveClass(/night/);
+    const stored = await page.evaluate(() => ({
+      version: localStorage.getItem('hrave-uceni:storage-version'),
+      old: localStorage.getItem('hrave-uceni:en:max-chain'),
+      moved: localStorage.getItem('hrave-uceni:grade-1:en:max-chain'),
+    }));
+    expect(stored).toEqual({ version: STORAGE_VERSION, old: null, moved: '5' });
+  });
+});
+
+test('a setting changed in grade 1 is stored for grade 1', async ({ page }) => {
+  await page.goto('/1/english/unit1');
+  await page.getByTestId('settings-toggle').click();
+  await page.getByTestId('setting-en-max-chain-inc').click();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('hrave-uceni:grade-1:en:max-chain')))
+    .toBe('3');
+  expect(await page.evaluate(() => localStorage.getItem('hrave-uceni:en:max-chain'))).toBeNull();
 });

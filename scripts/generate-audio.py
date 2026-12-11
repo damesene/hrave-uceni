@@ -6,8 +6,8 @@ like tests/unit/content.test.ts finds them: every words.json under static/.
 
 static/audio/manifest.json records the text each file says. A file is generated
 when it is missing or its text changed; an existing file without a manifest entry
-is taken as correct and recorded. Files of words and sounds that are gone are
-deleted with their entries, so a word that comes back is generated anew.
+is taken as correct and recorded. Files of words and sounds that are gone
+(any mp3 no word or sound needs) are deleted with their entries, so a word that comes back is generated anew.
 Each file is written to a temporary name and moved in place only when complete,
 and the manifest is saved after every file, so an interrupted run loses nothing
 and never leaves a broken file that a later run would take as correct.
@@ -117,7 +117,14 @@ async def main(dry_run):
     adopted = 0
     all_jobs = jobs()
     wanted = {key for key, _lang, _text in all_jobs}
-    dropped = [key for key in manifest if key not in wanted]
+    on_disk = {
+        os.path.relpath(os.path.join(dirpath, name), AUDIO_DIR).replace(os.sep, '/')
+        for dirpath, _dirs, files in os.walk(AUDIO_DIR)
+        for name in files
+        if name.endswith('.mp3')
+    }
+    # Entries and files of words and sounds that are gone, recorded or not.
+    dropped = sorted((set(manifest) | on_disk) - wanted)
     for key, lang, text in all_jobs:
         path = os.path.join(AUDIO_DIR, *key.split('/'))
         exists = os.path.exists(path)
@@ -145,10 +152,10 @@ async def main(dry_run):
             if name.endswith('.part'):
                 os.remove(os.path.join(dirpath, name))
     for key in dropped:
-        path = os.path.join(AUDIO_DIR, *key.split('/'))
-        if os.path.exists(path):
-            os.remove(path)
-        del manifest[key]
+        # Only files found under static/audio are deleted; a manifest key never names a path.
+        if key in on_disk:
+            os.remove(os.path.join(AUDIO_DIR, *key.split('/')))
+        manifest.pop(key, None)
 
     save_manifest(manifest)
     for i, (key, lang, text, path) in enumerate(todo, 1):

@@ -1,5 +1,5 @@
 import { customSelection, category } from './data';
-import { audioLog, expect, MINIMAL_SETTINGS, say, test } from './fixtures';
+import { audioLog, expect, gradeStorage, MINIMAL_SETTINGS, say, test } from './fixtures';
 import {
   answerQuiz,
   answerTrueFalse,
@@ -18,7 +18,7 @@ import {
 
 test('Learn speaks Czech, then English', async ({ page }) => {
   const word = category('unit1').words[0];
-  await page.goto('/english/unit1/learn');
+  await page.goto('/1/english/unit1/learn');
   const card = page.locator(`[data-testid="learn-card"][data-word="${word.id}"]`);
   await card.click();
   await expect(card).not.toHaveClass(/speaking/);
@@ -30,44 +30,44 @@ test('Learn speaks Czech, then English', async ({ page }) => {
 });
 
 test('Quiz: all answers right', async ({ page }) => {
-  await page.goto('/english/unit1/quiz');
+  await page.goto('/1/english/unit1/quiz');
   await answerQuiz(page, 3);
-  await expect(page).toHaveURL('/english/unit1/results?correct=3&total=3');
+  await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
   await expect(page.getByTestId('results-medal')).toHaveText('🥇');
 });
 
 test('Quiz: one wrong answer', async ({ page }) => {
-  await page.goto('/english/unit1/quiz');
+  await page.goto('/1/english/unit1/quiz');
   await answerQuiz(page, 3, { wrong: [2] });
-  await expect(page).toHaveURL('/english/unit1/results?correct=2&total=3');
+  await expect(page).toHaveURL('/1/english/unit1/results?correct=2&total=3');
   await expect(page.getByTestId('results-medal')).toHaveText('🥈');
 });
 
 test('True/False: one wrong answer', async ({ page }) => {
-  await page.goto('/english/unit1/truefalse');
+  await page.goto('/1/english/unit1/truefalse');
   await answerTrueFalse(page, 3, [1]);
-  await expect(page).toHaveURL('/english/unit1/results?correct=2&total=3');
+  await expect(page).toHaveURL('/1/english/unit1/results?correct=2&total=3');
   await expect(page.getByTestId('results-medal')).toHaveText('🥈');
 });
 
 test('True/False: all answers right', async ({ page }) => {
-  await page.goto('/english/unit1/truefalse');
+  await page.goto('/1/english/unit1/truefalse');
   await answerTrueFalse(page, 3);
-  await expect(page).toHaveURL('/english/unit1/results?correct=3&total=3');
+  await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
 });
 
 test('Pexeso: all pairs found', async ({ page }) => {
-  await page.goto('/english/unit1/pexeso');
-  await expect(page.getByTestId('pexeso-card')).toHaveCount(6);
+  await page.goto('/1/english/unit1/pexeso');
+  await expect(page.getByTestId('pexeso-card')).toHaveCount(8);
   await matchPexeso(page);
   await expect(page).toHaveURL(
-    /\/english\/unit1\/results\?correct=3&total=3&time=\d+&mode=pexeso$/,
+    /\/english\/unit1\/results\?correct=4&total=4&time=\d+&mode=pexeso$/,
   );
-  await expect(page.getByTestId('results-text')).toContainText('Všech 3 párů');
+  await expect(page.getByTestId('results-text')).toContainText('Všech 4 párů');
 });
 
 test('Memory Chain: sorted by drag and drop', async ({ page }) => {
-  await page.goto('/english/unit1/chain');
+  await page.goto('/1/english/unit1/chain');
   await expect(page.getByTestId('chain-memorize-card')).toHaveCount(2);
   await sortChain(page);
   await page.getByTestId('chain-confirm').click();
@@ -85,7 +85,7 @@ test('Memory Chain: sorted by drag and drop', async ({ page }) => {
 // Fixed in 1.7: the total used to be hard-coded to 3.
 test('Memory Chain results count the cards actually played', async ({ page }) => {
   // No sorting needed: the total is right whatever the order.
-  await page.goto('/english/unit1/chain');
+  await page.goto('/1/english/unit1/chain');
   await expect(page.getByTestId('chain-memorize-card')).toHaveCount(2);
   await page.getByTestId('chain-start').click();
   await page.getByTestId('chain-confirm').click();
@@ -95,7 +95,7 @@ test('Memory Chain results count the cards actually played', async ({ page }) =>
 });
 
 test('Speech: every word said right', async ({ page }) => {
-  await page.goto('/english/unit1/speech');
+  await page.goto('/1/english/unit1/speech');
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByTestId('score-progress')).toContainText(`${i}/3`);
     await expect(page.getByTestId('speech-mic')).toBeEnabled();
@@ -104,11 +104,11 @@ test('Speech: every word said right', async ({ page }) => {
     await say(page, 'something else', word ?? '');
     await expect(page.getByTestId('speech-mic')).toBeDisabled();
   }
-  await expect(page).toHaveURL('/english/unit1/results?correct=3&total=3');
+  await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
 });
 
 test('Speech: a wrong word can be retried', async ({ page }) => {
-  await page.goto('/english/unit1/speech');
+  await page.goto('/1/english/unit1/speech');
   await expect(page.getByTestId('speech-mic')).toBeEnabled();
   const word = await page.getByTestId('speech-card').getAttribute('data-answer');
   await page.getByTestId('speech-mic').click();
@@ -124,16 +124,16 @@ test.describe('custom selection', () => {
   test.use({ storage: customSelection(category('unit2').words.slice(0, 3)) });
 
   test('Quiz results stay in the custom selection', async ({ page }) => {
-    await page.goto('/english/custom/quiz');
+    await page.goto('/1/english/custom/quiz');
     // No minimal settings here: the default game size covers all 3 words.
     await answerQuiz(page, 3);
-    await expect(page).toHaveURL('/english/custom/results?correct=3&total=3');
+    await expect(page).toHaveURL('/1/english/custom/results?correct=3&total=3');
   });
 });
 
 for (const kind of ['addition', 'subtraction', 'mixed']) {
   test(`Pyramid ${kind}: every cell right`, async ({ page }) => {
-    await page.goto(`/math/pyramids/${kind}`);
+    await page.goto(`/1/math/pyramids/${kind}`);
     const cells = page.getByTestId('pyramid-cell');
     await expect(cells.first()).toBeVisible();
     const count = await cells.count();
@@ -148,10 +148,12 @@ for (const kind of ['addition', 'subtraction', 'mixed']) {
 }
 
 test.describe('Pyramid up to 100', () => {
-  test.use({ storage: { ...MINIMAL_SETTINGS, 'hrave-uceni:math:pyramid-max': '100' } });
+  test.use({
+    storage: { ...MINIMAL_SETTINGS, ...gradeStorage('1', { 'math:pyramid-max': '100' }) },
+  });
 
   test('accepts three-digit answers', async ({ page }) => {
-    await page.goto('/math/pyramids/addition');
+    await page.goto('/1/math/pyramids/addition');
     const cell = page.getByTestId('pyramid-cell').first();
     await cell.click();
     for (const digit of '123') await page.getByTestId(`numpad-${digit}`).click();
@@ -162,13 +164,13 @@ test.describe('Pyramid up to 100', () => {
 test.describe('Math Learn', () => {
   // Fixed in 1.6 (synchronous init): the first render used to draw 0 + 0 and log SVG errors.
   test('draws its first problem without SVG errors', async ({ page }) => {
-    await page.goto('/math/learn/addition');
+    await page.goto('/1/math/learn/addition');
     await expect(page.getByTestId('numpad-confirm')).toBeVisible();
   });
 
   for (const kind of ['addition', 'subtraction']) {
     test(`${kind}: every answer right`, async ({ page }) => {
-      await page.goto(`/math/learn/${kind}`);
+      await page.goto(`/1/math/learn/${kind}`);
       for (let i = 0; i < 3; i++) {
         await expect(page.getByTestId('numpad-confirm')).toBeVisible();
         const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
@@ -181,7 +183,7 @@ test.describe('Math Learn', () => {
 });
 
 test('Cauldron: the right amount', async ({ page }) => {
-  await page.goto('/math/cauldron');
+  await page.goto('/1/math/cauldron');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('cauldron');
   await expect(game).toHaveAttribute('data-phase', 'playing');
@@ -191,7 +193,7 @@ test('Cauldron: the right amount', async ({ page }) => {
 });
 
 test('Train: every stop right', async ({ page }) => {
-  await page.goto('/math/train');
+  await page.goto('/1/math/train');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('train');
   for (let i = 0; i < 3; i++) {

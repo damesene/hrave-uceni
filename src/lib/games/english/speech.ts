@@ -20,9 +20,42 @@ export function ipaLookup(
   return map;
 }
 
+/** Recognisers often write numbers as digits: "11" for "eleven". */
+const NUMBER_WORDS = [
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+  'twenty',
+];
+
+/** The spoken text without spaces, numbers spelled out: "T shirt", "T-shirt" and "tshirt" agree. */
+function compact(normalized: string): string {
+  const spelled = /^\d+$/.test(normalized)
+    ? (NUMBER_WORDS[Number(normalized)] ?? normalized)
+    : normalized;
+  return spelled.replace(/ /g, '');
+}
+
 /**
- * True when the recognised text is the word, or a homophone of it (same IPA,
- * e.g. "I" for "eye").
+ * True when the recognised text is the word (spaces, hyphens and digits aside),
+ * or a homophone of it (same IPA, e.g. "I" for "eye").
  */
 export function matchesSpoken(
   transcript: string,
@@ -30,6 +63,6 @@ export function matchesSpoken(
   lookup: ReadonlyMap<string, string>,
 ): boolean {
   const t = normalizeSpoken(transcript);
-  if (t === normalizeSpoken(word.en)) return true;
+  if (compact(t) === compact(normalizeSpoken(word.en))) return true;
   return word.ipa !== '' && lookup.get(t) === word.ipa;
 }

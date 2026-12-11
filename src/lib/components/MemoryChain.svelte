@@ -6,18 +6,19 @@
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { shuffle } from '#lib/utils.js';
   import { primaryLanguage } from '#lib/stores/game.js';
-  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
 
   interface Props {
+    /** Cards in the chain (setting `max-chain`). */
+    cards: number;
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
   }
 
-  let { words, onfinish }: Props = $props();
+  let { words, onfinish, cards }: Props = $props();
 
   const primaryLang = $derived($primaryLanguage);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -27,7 +28,7 @@
   let phase = $state<Phase>('memorize');
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
   // svelte-ignore state_referenced_locally
-  let original = $state<Word[]>(pickRound(words, subjectSettings('english').get('max-chain')));
+  let original = $state<Word[]>(pickRound(words, cards));
   let sortCards = $state<Word[]>([]);
   let allCorrect = $state(false);
 
@@ -160,7 +161,7 @@
 {#if phase === 'memorize'}
   <div class="instruction">Zapamatuj si pořadí:</div>
 
-  <div class="card-row">
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
     {#each original as w, i (w.id)}
       <button
         class="chain-card memorize"
@@ -185,7 +186,7 @@
 {:else if phase === 'sort'}
   <div class="instruction">Seřaď ve správném pořadí:</div>
 
-  <div class="card-row">
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
     {#each sortCards as w, i (w.id)}
       <button
         class="chain-card sort"
@@ -215,7 +216,7 @@
 {:else if phase === 'done'}
   <div class="instruction">Tvoje pořadí:</div>
 
-  <div class="card-row">
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
     {#each sortCards as w, i (w.id)}
       {@const isRight = w.id === original[i].id}
       <button
@@ -234,7 +235,7 @@
 
   <div class="instruction">Správné pořadí:</div>
 
-  <div class="card-row">
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
     {#each original as w, i (w.id)}
       <button
         class="chain-card original-reveal"
@@ -265,6 +266,8 @@
 
   .card-row {
     display: flex;
+    /* Up to 6 cards: a narrow screen puts them on two lines instead of cutting them off. */
+    flex-wrap: wrap;
     gap: 12px;
     justify-content: center;
     width: 100%;
@@ -272,7 +275,7 @@
   }
 
   .chain-card {
-    flex: 1;
+    flex: 1 1 64px;
     max-width: 160px;
     background: var(--card);
     border: 3px solid var(--border);
@@ -465,6 +468,11 @@
   }
 
   @media (max-width: 500px) {
+    /* Up to 3 cards per line, in reading order (6 cards: 3 + 3). */
+    .card-row {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    }
     .card-emoji {
       font-size: 1.8rem;
     }

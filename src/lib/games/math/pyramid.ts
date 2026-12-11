@@ -1,6 +1,8 @@
 import { pick, type Random } from '#lib/utils.js';
 
-export type PyrType = 'addition' | 'subtraction' | 'mixed';
+import type { PYRAMID_KINDS } from '#lib/curriculum/games.js';
+
+export type PyrType = (typeof PYRAMID_KINDS)[number];
 export type Op = '+' | '-';
 
 export interface PyramidResult {
