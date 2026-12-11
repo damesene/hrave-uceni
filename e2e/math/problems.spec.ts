@@ -65,6 +65,9 @@ test('a wrong answer is marked, never told; only first tries score', async ({ pa
   await expect(page.getByTestId('problems-status')).toHaveText('✗ Zkus to znovu');
   // The result is nowhere: the line holds the problem and the child's number only.
   await expect(page.getByTestId('problems-line')).toHaveText(`${a} ${SIGN[op]} ${b} = ${w}`);
+  await expect(page.getByTestId('problems-spoken')).toHaveText(
+    `${a} ${op === 'add' ? 'plus' : 'minus'} ${b} se rovná ${w}`,
+  );
   await expect(page.getByTestId('game-round')).toHaveText('1 / 3');
   await expect(page.getByTestId('numpad-confirm')).toBeDisabled();
   for (let i = 0; i < String(w).length; i++) await page.getByTestId('numpad-back').click();
@@ -77,6 +80,51 @@ test('a wrong answer is marked, never told; only first tries score', async ({ pa
   await answerRight(page);
   await expect(page.getByTestId('done-score')).toHaveText('2 / 3');
   expect(await effectLog(page)).toEqual(['wrong', 'correct', 'correct', 'correct', 'finish']);
+});
+
+test('play again starts afresh; Výběr goes back to the menu', async ({ page }) => {
+  // A seeded random source: the two games' problems are known to differ.
+  await page.addInitScript(() => {
+    let seed = 7;
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  });
+  await page.goto('/2/math/problems/play');
+  const seen = async () => {
+    const { op, a, b } = await problemOf(page);
+    return `${a} ${op} ${b}`;
+  };
+  const first: string[] = [await seen()];
+  const { answer } = await problemOf(page);
+  const w = String(answer === 0 ? 1 : answer - 1);
+  await typeNumber(page, w);
+  await expect(page.getByTestId('problems-status')).toHaveText('✗ Zkus to znovu');
+  for (let i = 0; i < w.length; i++) await page.getByTestId('numpad-back').click();
+  await typeNumber(page, String(answer));
+  await skipPause(page);
+  for (let i = 0; i < 2; i++) {
+    first.push(await seen());
+    await answerRight(page);
+  }
+  await expect(page.getByTestId('done-score')).toHaveText('2 / 3');
+  // Time stands still from here and moves only when the test moves it.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.getByTestId('done-restart').click();
+  // The timer starts again from zero and runs.
+  await expect(page.getByTestId('header-timer')).toContainText('00:00');
+  await page.clock.runFor(2000);
+  await expect(page.getByTestId('header-timer')).toContainText('00:02');
+  await expect(page.getByTestId('game-round')).toHaveText('1 / 3');
+  await expect(page.getByTestId('problems-answer')).toHaveAttribute('data-state', 'empty');
+  const second: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    second.push(await seen());
+    await answerRight(page);
+  }
+  // New problems, and the score starts again from zero: three first tries.
+  expect(second).not.toEqual(first);
+  await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
+  await page.getByTestId('done-home').click();
+  await expect(page).toHaveURL('/2/math/problems');
 });
 
 test('a digit that changes nothing keeps the mark; the next one appends', async ({ page }) => {
@@ -118,7 +166,10 @@ test('keyboard: digits, Backspace and Enter; Enter on a focused keypad button pr
   await skipPause(page);
   await expect(page.getByTestId('game-round')).toHaveText('2 / 3');
   await page.keyboard.press('1');
-  await page.getByTestId('numpad-5').focus();
+  const five = page.getByTestId('numpad-5');
+  await expect(five).toBeVisible();
+  await five.focus();
+  await expect(five).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(box).toHaveText('15');
   await expect(page.getByTestId('game-round')).toHaveText('2 / 3');
@@ -254,6 +305,15 @@ test.describe('a 360px phone', { tag: '@touch' }, () => {
       expect(box.y + box.height, id).toBeLessThanOrEqual(740);
     }
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // The numbers themselves stay inside the line (the line is as wide as its card).
+    const line = (await page.getByTestId('problems-line').boundingBox())!;
+    const first = (await page.getByTestId('problems-a').boundingBox())!;
+    const last = (await page.getByTestId('problems-answer').boundingBox())!;
+    expect(first.x).toBeGreaterThanOrEqual(line.x);
+    expect(last.x + last.width).toBeLessThanOrEqual(line.x + line.width);
+    expect(
+      await page.getByTestId('problems-line').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
 
     const answer = page.getByTestId('problems-answer');
     const boxes = async () => {

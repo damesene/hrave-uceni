@@ -5,10 +5,10 @@ A web game for children (about 7 years old) to learn English vocabulary and prac
 ## Subjects and games
 
 - **English** (by textbook unit, or a custom word selection): Learn (cards read aloud), Pexeso (find Czech-English pairs), Quiz, True/False, Memory Chain, Speech (say the word).
-- **Math**: Learn (addition, subtraction), Pyramids, Cauldron, Train.
+- **Math**: Learn (addition, subtraction), Pyramids, Cauldron, Train, Příklady (grade 2).
 - **Prvouka** (the world around us): Kolik je hodin? (What time is it?) on a digital or an analog clock: set the clock to a time given in Czech words, or write the time shown.
 
-Which subjects, games and variants a grade has is configured in `src/lib/curriculum/grades.ts`. Grade 1 has everything; grade 2 has English with its own words (Shine Now 2), Math with Pyramids and Cauldron up to 100, and Prvouka with the clock. A grade without subjects shows "Zatím tu nic není".
+Which subjects, games and variants a grade has is configured in `src/lib/curriculum/grades.ts`. Grade 1 has every game except Příklady; grade 2 has English with its own words (Shine Now 2), Math with Pyramids and Cauldron up to 100 and Příklady, and Prvouka with the clock. A grade without subjects shows "Zatím tu nic není".
 
 ## Tech stack
 
@@ -60,6 +60,7 @@ URL segments are English, UI text is Czech. Everything lives under a grade.
 | `/1/english/[wordSet]/results?correct=N&total=M` | Results |
 | `/1/english/custom/select` | Custom word picker |
 | `/1/math`, `/1/math/learn/addition`, `/1/math/pyramids/mixed`, `/1/math/cauldron/play`, `/1/math/train/play` | Math |
+| `/2/math/problems`, `/2/math/problems/play` | Math: Příklady (grade 2) |
 | `/2/world`, `/2/world/clock`, `/2/world/clock/digital`, `/2/world/clock/analog` | Prvouka: menu, clock settings, the two clocks |
 
 An unknown address shows the 404 page. A subject, game or variant the grade does not have redirects to the grade's page. Old addresses without a grade (`/english/...`, `/math/...`, `/english/custom/latest/...`) redirect to `/1/...`.
@@ -116,7 +117,7 @@ src/
     [grade=grade]/
       +page.svelte           # subjects of the grade
       english/               # categories, [wordSet] menu, games, results, custom/select
-      math/                  # menu, learn, pyramids, cauldron, train
+      math/                  # menu, learn, pyramids, cauldron, train, problems
       world/                 # Prvouka: menu, clock/ (settings), clock/[type] (digital, analog)
   lib/
     components/              # Svelte components (games take props and callbacks, never navigate)

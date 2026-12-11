@@ -1,6 +1,6 @@
 # Plan: Matematika "Příklady"
 
-Status: plan, not implemented. Every decision below is final (owner).
+Status: implemented. Every decision below is final (owner).
 
 A new math game for grade 2: only the problem is shown (`47 + 28 = ?`, no dots or pictures, unlike Math "Učení"), the child types the result on the keypad.
 

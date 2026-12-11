@@ -24,7 +24,7 @@
   data-b={problem.b}
   data-answer={problem.answer}
 >
-  <span class="sr-only">
+  <span class="sr-only" data-testid="problems-spoken">
     {problem.a}
     {problem.op === 'add' ? 'plus' : 'minus'}
     {problem.b} se rovná {input || 'otazník'}
