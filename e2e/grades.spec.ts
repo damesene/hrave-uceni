@@ -182,3 +182,37 @@ test('switching grade in the app switches words and math limits', async ({ page 
   await page.getByTestId('settings-toggle').click();
   await expect(page.getByTestId('setting-math-pyramid-max-value')).toHaveValue('20');
 });
+
+// Phones (up to 640px wide, large text too): one subject card per row, no text sticking out.
+for (const [width, height, fontScale] of [
+  [360, 740, 1],
+  [600, 900, 1],
+  [412, 915, 1.5],
+] as const) {
+  test(`subject cards at ${width}px, text ${fontScale * 100}%: one per row, nothing sticks out`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/2');
+    if (fontScale !== 1)
+      await page.addStyleTag({ content: `html { font-size: ${fontScale * 100}% }` });
+    const cards = page.locator('.app-card');
+    await expect(cards).toHaveCount(3);
+    const boxes = await cards.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const inside = [...el.querySelectorAll('*')].every((c) => {
+          const b = c.getBoundingClientRect();
+          return b.left >= r.left - 0.5 && b.right <= r.right + 0.5;
+        });
+        return { left: r.left, top: r.top, inside };
+      }),
+    );
+    expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(1);
+    expect(boxes[0].top).toBeLessThan(boxes[1].top);
+    for (const b of boxes) expect(b.inside).toBe(true);
+    // The last card can be reached (scrolled to) even with large text.
+    await cards.last().scrollIntoViewIfNeeded();
+    await expect(cards.last()).toBeInViewport({ ratio: 1 });
+  });
+}

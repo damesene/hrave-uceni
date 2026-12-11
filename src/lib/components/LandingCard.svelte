@@ -84,39 +84,43 @@
     margin-bottom: 10px;
   }
   .app-card-name {
+    overflow-wrap: anywhere;
     font-family: 'Baloo 2', sans-serif;
     font-size: 1.4rem;
     font-weight: 700;
     color: var(--text);
   }
   .app-card-desc {
+    overflow-wrap: anywhere;
     font-size: 0.9rem;
     color: var(--text-light);
     margin-top: 4px;
   }
 
-  /* Phones: icon beside the text, so three subjects fit on one screen (the scene does not scroll). */
-  @media (max-width: 500px) {
+  /* Phones: one big card per row (LandingScene), the icon beside the text. */
+  @media (max-width: 640px) {
     .app-card {
       display: grid;
-      grid-template-columns: auto 1fr;
-      column-gap: 16px;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 18px;
       align-items: center;
-      padding: 14px 18px;
+      padding: 18px 22px;
       text-align: left;
     }
     .app-card-icon {
       grid-row: 1 / span 2;
-      font-size: 2.6rem;
+      font-size: 3rem;
       line-height: 1;
       margin: 0;
     }
     .app-card-name {
       align-self: end;
+      font-size: 1.6rem;
       line-height: 1.2;
     }
     .app-card-desc {
       align-self: start;
+      font-size: 1rem;
       margin-top: 0;
     }
   }
