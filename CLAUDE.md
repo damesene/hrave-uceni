@@ -26,7 +26,8 @@ pnpm test:unit       # Vitest
 pnpm test:e2e        # Playwright: builds, serves build/ on E2E_PORT (default 4317)
 pnpm check:node      # tsc for scripts/ and e2e/
 pnpm exec playwright install chromium   # once, before the first e2e run
-pnpm verify          # check, check:node, lint, test:unit, test:e2e; CI runs the same, split into parallel jobs (e2e in 2 shards)
+pnpm verify          # check, check:node, lint, test:unit, test:e2e; CI runs the same in parallel jobs (one e2e job per domain)
+pnpm test:e2e e2e/math/   # one domain's e2e tests only
 
 python scripts/generate-audio.py   # Generate TTS audio for all words
 ```
@@ -257,6 +258,10 @@ Category schema: `{ id: string, name: string, icon: string, words: Word[] }`
 
 The `id` field is used in URLs; keep it URL-safe (lowercase, no spaces).
 
+### E2E tests
+
+Playwright specs live in one folder per domain: `e2e/english/`, `e2e/math/`, `e2e/world/` (a subject each) and `e2e/app/` (grades, landing, legacy URLs, stored state, theme, scroll). Helpers stay in `e2e/` (`fixtures.ts`, `fakes.ts`, `play.ts`, `data.ts`, `routes.ts`); a spec left in `e2e/` itself fails CI. CI (`.github/workflows/verify.yml`) runs one e2e job per folder with spec files; a folder too slow for one runner gets a file `shards` holding N and runs as N jobs (`e2e/world/shards`). The required check is the final `verify` job.
+
 ## Checklists
 
 Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test.ts`, `params.test.ts`, `content.test.ts`) and type checking name most of what is missing.
@@ -267,14 +272,14 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 2. Add the id to `GRADE_SLUGS` in `src/params.ts`.
 3. For each subject: list its games (in menu order) and variants, its content paths and any setting overrides (number settings only, inside the registry limits).
 4. Put new content under `static/content/grade-<id>/...` and run `python scripts/generate-audio.py` for new words.
-5. Routes, menus, the picker, settings keys and the selection key follow from the config. Add e2e route table rows and play-throughs for the grade.
+5. Routes, menus, the picker, settings keys and the selection key follow from the config. Add e2e route table rows and play-throughs for the grade, each in its subject's folder (`e2e/<subject>/`).
 
 ### Add a subject
 
 1. Add its id to `SubjectId` (`src/lib/curriculum/types.ts`), an entry to `SUBJECTS` and its game registry in `src/lib/curriculum/games.ts`.
 2. Add its settings to `SUBJECT_SETTINGS` (`src/lib/curriculum/settings.ts`), its grade entry type to `GradeSubject` (`grades.ts`), and its entries in the per-subject maps: `SubjectTypes` and `REGISTRY` (`src/lib/curriculum/index.ts`, plus a `gradeContent` overload), `REGISTRIES` and `NEEDS` (`grades.test.ts`), `subjectHome` (`src/lib/routes.ts`). Type checking fails until each map has it.
 3. Create `src/routes/[grade=grade]/<subject>/`: `+layout.ts` (`requireSubject`, `back`, `subtitle`), `+layout.svelte` (`SubjectShell`, `{#key data.grade}` around the children), the menu `+page.svelte`, game pages, and param matchers if its URLs take values.
-4. Add its URLs to `routes`; enable it in the grades that have it; add e2e route table rows.
+4. Add its URLs to `routes`; enable it in the grades that have it; add its e2e tests in a new folder `e2e/<subject>/` (route table rows with `checkRoute` from `e2e/routes.ts`, play-throughs). CI runs every folder of `e2e/` with spec files as its own job, so the new folder needs no workflow change (a `shards` file splits a slow one, see E2E tests); add it to the android project's `testMatch` in `playwright.config.ts` if its games matter on a phone.
 
 ### Add a game
 
@@ -285,7 +290,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
    - Prvouka: add the slug to `WORLD_GAMES`, a section folder `src/routes/[grade=grade]/world/<game>/` whose `+layout.ts` calls `requireGame(grade, 'world', <game>)` and sets `back` and `subtitle` (like `world/clock`), play pages (`requireVariant` when it has variants) and a builder in `routes.world`.
 3. A new scoring mode: add it to `SCORING_MODES` (`src/lib/data/scoring.ts`); the results URL accepts it from there.
 4. If it needs content, add the kind to `NEEDS` in `grades.test.ts` and a validator in `src/lib/content/validate.ts`.
-5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through.
+5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through in `e2e/<subject>/`.
 
 ### Add a variant
 

@@ -1,5 +1,5 @@
-import { audioLog, expect, test } from './fixtures';
-import { answerQuiz } from './play';
+import { audioLog, expect, test } from '../fixtures';
+import { answerQuiz } from '../play';
 
 /**
  * Plan step 1.3: nothing a game started (speech, delays) acts after the game is

@@ -307,3 +307,14 @@ export async function handAngle(page: Page, hand: 'hour' | 'minute'): Promise<nu
   const deg = (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI;
   return (Math.round((((deg % 360) + 360) % 360) * 10) / 10) % 360;
 }
+
+/** Moves a settings stepper one step (down at its maximum) and returns the new value. */
+export async function nudge(page: Page, id: string): Promise<string> {
+  const input = page.getByTestId(`${id}-value`);
+  const before = Number(await input.inputValue());
+  const atMax = before >= Number(await input.getAttribute('max'));
+  await page.getByTestId(atMax ? `${id}-dec` : `${id}-inc`).click();
+  const after = String(atMax ? before - 1 : before + 1);
+  await expect(input).toHaveValue(after);
+  return after;
+}

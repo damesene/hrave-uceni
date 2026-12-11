@@ -1,4 +1,4 @@
-import { audioLog, expect, test } from './fixtures';
+import { audioLog, expect, test } from '../fixtures';
 
 test('landing page shows the subjects', async ({ page }) => {
   await page.goto('/');

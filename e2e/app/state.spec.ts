@@ -1,5 +1,5 @@
-import { category, STORAGE_VERSION } from './data';
-import { expect, test } from './fixtures';
+import { category, STORAGE_VERSION } from '../data';
+import { expect, test } from '../fixtures';
 
 /** Plan step 1.1: storage, migrations, timer and theme. */
 

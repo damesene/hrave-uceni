@@ -1,5 +1,11 @@
-import { category, customSelection, legacySelection, STORAGE_VERSION, type Category } from './data';
-import { expect, MINIMAL_SETTINGS, test } from './fixtures';
+import {
+  category,
+  customSelection,
+  legacySelection,
+  STORAGE_VERSION,
+  type Category,
+} from '../data';
+import { expect, MINIMAL_SETTINGS, test } from '../fixtures';
 
 /** Plan step 1.2: the custom selection keeps word ids. */
 

@@ -24,7 +24,12 @@ export default defineConfig({
     {
       name: 'android',
       use: { ...devices['Pixel 7'] },
-      testMatch: ['smoke.spec.ts', 'games.spec.ts', 'grade2.spec.ts', 'world.spec.ts'],
+      testMatch: [
+        'app/smoke.spec.ts',
+        '{english,math}/games.spec.ts',
+        '{english,math}/grade2.spec.ts',
+        'world/clock.spec.ts',
+      ],
     },
   ],
   // The real static output with the SPA fallback, as on the hosting.

@@ -1,5 +1,5 @@
-import { categories, category, gradeCategories } from './data';
-import { expect, gradeStorage, MINIMAL_SETTINGS, test } from './fixtures';
+import { categories, category, gradeCategories } from '../data';
+import { expect, gradeStorage, MINIMAL_SETTINGS, test } from '../fixtures';
 
 /** Plan step 2.4: choosing a grade (D11: only the picker changes the stored grade). */
 
