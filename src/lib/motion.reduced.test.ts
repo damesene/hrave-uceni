@@ -23,15 +23,23 @@ describe('motion with the system set to reduce motion', () => {
 });
 
 describe('Svelte transitions', () => {
-  // Every transition directive takes its parameters through motion(), so reduced motion
-  // reaches it; a transition without parameters would run at its default length.
-  const dir = join(import.meta.dirname, 'components');
-  const files = readdirSync(dir).filter((f) => f.endsWith('.svelte'));
+  // Every transition and animate directive takes its parameters through motion(), so
+  // reduced motion reaches it; one without parameters would run at its default length.
+  const src = join(import.meta.dirname, '..');
+  const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) =>
+    f.endsWith('.svelte'),
+  );
+  // `in:fade|local={...}`, possibly over several lines.
+  const DIRECTIVE = /\b(?:in|out|transition|animate):[\w.]+(?:\|[a-z]+)*(?:=\{[^}]*\}?)?/g;
+
+  it('finds the components', () => {
+    expect(files.length).toBeGreaterThan(10);
+  });
 
   it.each(files)('%s passes every transition through motion()', (file) => {
-    const source = readFileSync(join(dir, file), 'utf8');
-    for (const [directive] of source.matchAll(/\b(?:in|out|transition):[a-z]+(?:=\{[^}]*\}?)?/g)) {
-      expect(directive, `${file}: ${directive}`).toMatch(/=\{motion\(/);
+    const source = readFileSync(join(src, file), 'utf8');
+    for (const [directive] of source.matchAll(DIRECTIVE)) {
+      expect(directive, `${file}: ${directive}`).toMatch(/=\{\s*motion\(/);
     }
   });
 });

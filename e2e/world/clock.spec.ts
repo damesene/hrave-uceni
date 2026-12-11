@@ -189,46 +189,59 @@ test('to-clock, digital: ✓ moves from the hours to the minutes, ⌫ goes back'
   await expect(digital).toHaveAttribute('data-time', '7:15');
 });
 
+// A phone has no keys: the same rounds with the +/- buttons alone.
 test(
-  'to-clock, analog: set every time with the +/- buttons and the keyboard',
+  'to-clock, analog: set every time with the +/- buttons',
   { tag: '@touch' },
   async ({ page }) => {
     await page.goto('/2/world/clock/analog');
-    const dial = page.getByTestId('clock-dial');
-    // From 12:00.
-    await expect(dial).toHaveAttribute('data-hours', '12');
-    await expect(dial).toHaveAttribute('data-minutes', '0');
-    await expect(page.getByTestId('clock-instruction')).toHaveText('Nastav hodiny:');
-    // The keys: ↑↓ hours, ←→ minutes by 5 (whatever the precision); minutes never change the hour.
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('ArrowLeft');
-    await expect(dial).toHaveAttribute('data-hours', '1');
-    await expect(dial).toHaveAttribute('data-minutes', '55');
-    await page.keyboard.press('ArrowRight');
-    await expect(dial).toHaveAttribute('data-hours', '1');
-    await expect(dial).toHaveAttribute('data-minutes', '0');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await expect(dial).toHaveAttribute('data-hours', '11');
-
-    let round = 0;
     await playAll(
       page,
       async (t) => {
-        // The analog words have no part of the day.
-        await expect(page.getByTestId('clock-prompt-text')).toHaveText(clockWords(t, false));
-        await expect(page.getByTestId('clock-prompt-icon')).toHaveCount(0);
         await setDialByButtons(page, t);
-        // Enter answers the first round (nothing focused), ✓ the others.
-        if (round++ === 0) {
-          await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-          await page.keyboard.press('Enter');
-        } else await page.getByTestId('clock-confirm').click();
+        await page.getByTestId('clock-confirm').click();
       },
       { expectTask: 'to-clock' },
     );
   },
 );
+
+test('to-clock, analog: set every time with the +/- buttons and the keyboard', async ({ page }) => {
+  await page.goto('/2/world/clock/analog');
+  const dial = page.getByTestId('clock-dial');
+  // From 12:00.
+  await expect(dial).toHaveAttribute('data-hours', '12');
+  await expect(dial).toHaveAttribute('data-minutes', '0');
+  await expect(page.getByTestId('clock-instruction')).toHaveText('Nastav hodiny:');
+  // The keys: ↑↓ hours, ←→ minutes by 5 (whatever the precision); minutes never change the hour.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await expect(dial).toHaveAttribute('data-hours', '1');
+  await expect(dial).toHaveAttribute('data-minutes', '55');
+  await page.keyboard.press('ArrowRight');
+  await expect(dial).toHaveAttribute('data-hours', '1');
+  await expect(dial).toHaveAttribute('data-minutes', '0');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(dial).toHaveAttribute('data-hours', '11');
+
+  let round = 0;
+  await playAll(
+    page,
+    async (t) => {
+      // The analog words have no part of the day.
+      await expect(page.getByTestId('clock-prompt-text')).toHaveText(clockWords(t, false));
+      await expect(page.getByTestId('clock-prompt-icon')).toHaveCount(0);
+      await setDialByButtons(page, t);
+      // Enter answers the first round (nothing focused), ✓ the others.
+      if (round++ === 0) {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.keyboard.press('Enter');
+      } else await page.getByTestId('clock-confirm').click();
+    },
+    { expectTask: 'to-clock' },
+  );
+});
 
 test('Enter on a focused button presses that button, it does not answer', async ({ page }) => {
   await page.goto('/2/world/clock/analog');

@@ -155,7 +155,10 @@ jobs:
           [ "$CHECKS" = success ] && [ "$E2E" = success ]
 
   # Production deploy only after everything above is green. Cloudflare Pages' own
-  # automatic deploys of main are off; its deploy hook builds the branch head.
+  # automatic deploys of main are off; its deploy hook builds the branch head when the
+  # build starts. Accepted gap: a commit pushed between this check and Cloudflare's
+  # clone is built before its own run finishes (main only takes pull requests that
+  # passed CI). When a newer run fails, main stays on the last deployed commit.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
@@ -180,5 +183,5 @@ jobs:
             echo "main moved on to $head; its own run deploys it"
             exit 0
           fi
-          curl -fsS -X POST "$HOOK" > /dev/null
+          curl -fsS --retry 3 --retry-all-errors -X POST "$HOOK" > /dev/null
           echo "Cloudflare Pages build started for $SHA"

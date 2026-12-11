@@ -329,7 +329,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 - Navigation via `routes` (`src/lib/routes.ts`) in route pages only; never hardcode paths
 - Audio file naming: word id, underscore before the language suffix (`pencil-case_en.mp3`)
 - **Cards being read aloud must be highlighted** (purple border + background + pulse/transition). Consistent across all games.
-- **Reduced motion**: with "reduce motion" in the system settings every CSS animation and transition ends at once (`global.css`), and Svelte transitions take their parameters through `motion()` (`src/lib/motion.ts`): `in:fly={motion({ x: 30, duration: 280 })}`. A state must not depend on motion: a card being read keeps its highlight, only its pulse stops. `motion.reduced.test.ts` fails on a component transition without `motion()`.
+- **Reduced motion**: with "reduce motion" in the system settings every CSS animation and transition ends at once (`global.css`), and Svelte transitions take their parameters through `motion()` (`src/lib/motion.ts`): `in:fly={motion({ x: 30, duration: 280 })}`. A state must not depend on motion: a card being read keeps its highlight, only its pulse stops. `motion.reduced.test.ts` fails on a transition or `animate:` directive in any `.svelte` file under `src/` without `motion()`.
 - **Don't use slideUp/entry animations on game cards** that re-render between questions: it causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead.
 - **Same card click-to-speak must be blocked while speaking**, but clicking a different card is allowed (interrupts previous)
 
