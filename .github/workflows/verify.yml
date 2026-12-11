@@ -45,8 +45,20 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.domains.outputs.matrix }}
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Playwright version
+        id: playwright
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^  playwright@([0-9][^:]*):$/\1/p' pnpm-lock.yaml | head -n 1)
+          if [ -z "$version" ]; then
+            echo "::error file=pnpm-lock.yaml::no playwright version in the lockfile"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Find e2e domains
         id: domains
@@ -95,6 +107,10 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # Playwright's own image has Chromium and its system libraries: no apt step,
+    # which took from seconds to minutes on the runner. Same version as the lockfile.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
     strategy:
       # Every domain reports its failures, not only the first one.
       fail-fast: false
@@ -110,25 +126,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        id: browsers
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Chromium
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Install Chromium system dependencies
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
 
       - run: pnpm test:e2e ${{ matrix.args }}
 
