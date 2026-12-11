@@ -1,5 +1,5 @@
 import { expect, gradeStorage, MINIMAL_SETTINGS, test } from '../fixtures';
-import { typeNumber, weigh } from '../play';
+import { skipPause, typeNumber, weigh } from '../play';
 
 /** Plan step 3.4: grade 2 math goes to 100 (D13). */
 
@@ -39,11 +39,14 @@ test('Cauldron to 50: the right amount', async ({ page }) => {
   await page.goto('/2/math/cauldron');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('cauldron');
+  await expect(game).toBeVisible();
+  await skipPause(page);
   await expect(game).toHaveAttribute('data-phase', 'playing');
   const amount = Number(await game.getAttribute('data-answer'));
   expect(amount).toBeLessThanOrEqual(50);
   await weigh(page, amount);
   await page.getByTestId('cauldron-brew').click();
+  await skipPause(page);
   await expect(page.getByTestId('done-score')).toHaveText('1 / 1');
 });
 

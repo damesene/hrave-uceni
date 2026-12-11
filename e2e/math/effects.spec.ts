@@ -1,5 +1,5 @@
 import { effectLog, expect, test } from '../fixtures';
-import { typeNumber } from '../play';
+import { skipPause, typeNumber } from '../play';
 
 /** Feedback is a sound effect (src/lib/audio/effects.ts), never a spoken phrase. */
 
@@ -15,6 +15,7 @@ test('Math Learn: right, wrong, right, then the fanfare on the done screen', asy
     const answer = (await page.getByTestId('mathlearn-problem').getAttribute('data-answer')) ?? '';
     await typeNumber(page, expected[i] === 'wrong' ? wrongAnswer(answer) : answer);
     await expect.poll(() => effectLog(page)).toEqual(expected.slice(0, i + 1));
+    await skipPause(page);
   }
   await expect(page.getByTestId('done-score')).toHaveText('2 / 3');
   await expect.poll(() => effectLog(page)).toEqual([...expected, 'finish']);

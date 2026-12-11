@@ -6,6 +6,33 @@ import { expect, type Page } from '@playwright/test';
  */
 
 /**
+ * Longer than any pause the app makes in one go: the longest answer flow
+ * (effect, word and waits in Quiz, True/False, Speech; Math Learn's 2.2 s
+ * after a wrong answer; the Cauldron's brew and its intro drops).
+ */
+export const LONGEST_PAUSE = 5000;
+
+/**
+ * Skips the app's pause after an action (an answer, a found pair, a brew) instead
+ * of waiting it out: the fixture's page clock (fixtures.ts, option `clock`) runs
+ * `ms` ahead at once. `runFor` fires every timer due in that time, also timers
+ * started during the run, with promise continuations in between, so a whole
+ * `runSteps` flow (wait, effect, word, wait) and what follows (next question,
+ * results page) happens in one call. Call it right after the action and after
+ * the assertions on the state the pause shows (time also moves the game timer
+ * on by `ms`). A missed skip only means waiting in real time, as without the clock.
+ */
+export async function skipPause(page: Page, ms = LONGEST_PAUSE): Promise<void> {
+  await page.clock.runFor(ms);
+}
+
+/** Pexeso waits this long before it marks two cards as a pair (Pexeso.svelte). */
+const PEXESO_MATCH_PAUSE = 600;
+
+/** The Cauldron waits this long after a brew before it tells how it went (CauldronGame.svelte). */
+export const CAULDRON_BREW_PAUSE = 500;
+
+/**
  * Answers the first `answers` of `total` questions. Questions whose 1-based
  * number is in `wrong` get a wrong option.
  */
@@ -25,6 +52,7 @@ export async function answerQuiz(
     await option.click();
     await option.click();
     await expect(option).toHaveClass(wrong.includes(i) ? /wrong/ : /correct/);
+    await skipPause(page);
   }
 }
 
@@ -42,6 +70,7 @@ export async function answerTrueFalse(
     const sayTrue = wrong.includes(i) ? !correct : correct;
     await page.getByTestId(sayTrue ? 'truefalse-true' : 'truefalse-false').click();
     await expect(page.getByTestId('truefalse-true')).toBeDisabled();
+    await skipPause(page);
   }
 }
 
@@ -56,9 +85,13 @@ export async function matchPexeso(page: Page): Promise<void> {
     await expect(cards).toHaveCount(2);
     await cards.nth(0).click();
     await cards.nth(1).click();
+    // Only up to the pair: after the last one the results follow.
+    await skipPause(page, PEXESO_MATCH_PAUSE);
     await expect(cards.nth(0)).toHaveClass(/matched/);
     await expect(cards.nth(1)).toHaveClass(/matched/);
   }
+  // The last pair's effect, then the results.
+  await skipPause(page);
 }
 
 /**
@@ -272,15 +305,27 @@ export async function ringPoint(page: Page, ring: 'hour' | 'minute', angle: numb
   };
 }
 
-/** The centre of an element, in page pixels. */
-export async function centre(page: Page, testid: string) {
-  const box = (await page.getByTestId(testid).boundingBox())!;
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+/**
+ * The centre of a handle of the dial, in page pixels, from where the dial puts it
+ * (its `translate`), not from the handle's box: right after `skipPause` the browser
+ * may not have drawn a frame yet, and the box of an SVG group moved by its transform
+ * can still be where the previous round left it (the press then misses the handle).
+ */
+export async function handleCentre(page: Page, hand: 'hour' | 'minute') {
+  const transform = await page.getByTestId(`clock-${hand}-handle`).getAttribute('transform');
+  const [, x, y] = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(transform ?? '') ?? [];
+  if (x === undefined) throw new Error(`no translate on the ${hand} handle: ${transform}`);
+  const box = (await page.getByTestId('clock-dial').boundingBox())!;
+  const scale = box.width / (DIAL_HALF * 2);
+  return {
+    x: box.x + box.width / 2 + Number(x) * scale,
+    y: box.y + box.height / 2 + Number(y) * scale,
+  };
 }
 
 /** Drags a handle with real mouse pointer events (down, several moves, up). */
 export async function dragHandle(page: Page, hand: 'hour' | 'minute', angle: number) {
-  const from = await centre(page, `clock-${hand}-handle`);
+  const from = await handleCentre(page, hand);
   const to = await ringPoint(page, hand, angle);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();

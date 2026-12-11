@@ -1,5 +1,5 @@
 import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, test } from '../fixtures';
-import { setRange, typeNumber, weigh } from '../play';
+import { CAULDRON_BREW_PAUSE, setRange, skipPause, typeNumber, weigh } from '../play';
 
 /**
  * One play-through per finishing math game (plan step 0.8), with the minimal
@@ -66,6 +66,7 @@ test.describe('Math Learn', () => {
         const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
         await typeNumber(page, answer ?? '');
         await expect(page.getByTestId('numpad-confirm')).toBeHidden();
+        await skipPause(page);
       }
       await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
     });
@@ -76,10 +77,16 @@ test('Cauldron: the right amount', async ({ page }) => {
   await page.goto('/1/math/cauldron');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('cauldron');
+  // The known ingredients drop in first (once the game is there).
+  await expect(game).toBeVisible();
+  await skipPause(page);
   await expect(game).toHaveAttribute('data-phase', 'playing');
   await weigh(page, Number(await game.getAttribute('data-answer')));
   await page.getByTestId('cauldron-brew').click();
+  // Only up to the brew's effect: the done screen would add its fanfare.
+  await skipPause(page, CAULDRON_BREW_PAUSE);
   await expect.poll(() => effectLog(page)).toEqual(['correct']);
+  await skipPause(page);
   await expect(page.getByTestId('done-score')).toHaveText('1 / 1');
   await expect.poll(() => effectLog(page)).toEqual(['correct', 'finish']);
 });
@@ -90,6 +97,8 @@ test('Cauldron: Enter on a focused spoon with nothing weighed adds to the scale'
 }) => {
   await page.goto('/1/math/cauldron');
   await page.getByTestId('menu-play').click();
+  await expect(page.getByTestId('cauldron')).toBeVisible();
+  await skipPause(page);
   await expect(page.getByTestId('cauldron')).toHaveAttribute('data-phase', 'playing');
   await page.getByTestId('spoon-1').focus();
   await page.keyboard.press('Enter');

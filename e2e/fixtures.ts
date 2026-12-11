@@ -36,6 +36,12 @@ interface Options {
   storage: Record<string, string>;
   /** Substrings of error messages or failing URLs that a test expects. */
   allowedErrors: string[];
+  /**
+   * `manual` (default): the page clock is installed before the app starts. Time flows
+   * as usual, and a test skips the app's pauses with `skipPause` (play.ts) instead of
+   * waiting them out. `real`: the page keeps the browser's own clock.
+   */
+  clock: 'manual' | 'real';
 }
 
 /**
@@ -70,9 +76,10 @@ function watchPage(page: Page, problems: string[], allowed: (text: string) => bo
 export const test = base.extend<Options & { context: BrowserContext }>({
   storage: [MINIMAL_SETTINGS, { option: true }],
   allowedErrors: [[], { option: true }],
+  clock: ['manual', { option: true }],
 
   // Everything is installed on the context, so new tabs behave like the first one.
-  context: async ({ context, storage, allowedErrors }, use) => {
+  context: async ({ context, storage, allowedErrors, clock }, use) => {
     const problems: string[] = [];
     const allowed = (text: string) => allowedErrors.some((a) => text.includes(a));
 
@@ -81,6 +88,8 @@ export const test = base.extend<Options & { context: BrowserContext }>({
       route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
     );
     await context.addInitScript(installFakes);
+    // Before any page loads. A test may install it again with a start time (Date.now()).
+    if (clock === 'manual') await context.clock.install();
     await context.addInitScript(
       ({ entries, marker }) => {
         // Runs in every frame, including about:blank where storage is denied.

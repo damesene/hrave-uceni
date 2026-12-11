@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, synthLog, test } from '../fixtures';
 import {
-  centre,
+  handleCentre,
   clockWords,
   dayPartOf,
   DIAL_HALF,
@@ -15,6 +15,7 @@ import {
   setDialByButtons,
   setDialByDragging,
   setDigitalClock,
+  skipPause,
   twelve,
   writeClockWords,
   type ClockTask,
@@ -49,6 +50,7 @@ async function playAll(
     seen.push(t);
     await answer(t);
     await expect(page.getByTestId('clock-feedback')).toHaveText('✓ Správně!');
+    await skipPause(page);
   }
   await expect(page.getByTestId('done-score')).toHaveText(`${rounds} / ${rounds}`);
   return seen;
@@ -71,8 +73,7 @@ test('the Prvouka menu leads to the clock and its two faces', async ({ page }) =
 test('to-clock, digital: set every time with the keypad; effects and the timer', async ({
   page,
 }) => {
-  // The page's clock is under the test's control: the timer is checked without waiting.
-  await page.clock.install();
+  // The fixture's page clock: the timer is checked without waiting.
   await page.goto('/2/world/clock/digital');
   const timerEl = page.getByTestId('header-timer');
   await expect(timerEl).toBeVisible();
@@ -121,7 +122,8 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
   await expect(page.getByTestId('clock-digital-hours')).toHaveAttribute('data-wrong', 'true');
   await expect(page.getByTestId('clock-digital-minutes')).toHaveAttribute('data-wrong', 'false');
   await expect(page.getByTestId('clock-game')).not.toContainText(right);
-  await page.waitForTimeout(1500);
+  // Past the pause after the answer: nothing changes by itself.
+  await skipPause(page);
   await expect(digital).toHaveAttribute(
     'data-time',
     `${wrongHour}:${String(first.minutes).padStart(2, '0')}`,
@@ -141,12 +143,14 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
     await page.getByTestId('numpad-confirm').click();
   await page.getByTestId('numpad-confirm').click();
   await expect(feedback).toHaveText('✓ Správně!');
+  await skipPause(page);
   // Rounds 2 and 3, a one-digit hour typed with a leading zero.
   for (let i = 2; i <= 3; i++) {
     await expect(page.getByTestId('game-round')).toHaveText(`${i} / 3`);
     const t = await clockTask(page);
     await setDigitalClock(page, t, String(t.hours).padStart(2, '0'));
     await expect(feedback).toHaveText('✓ Správně!');
+    await skipPause(page);
   }
   // Only first tries score.
   await expect(page.getByTestId('done-score')).toHaveText('2 / 3');
@@ -244,7 +248,7 @@ test('to-clock, analog: set every time by dragging the handles', async ({ page }
   await dragHandle(page, 'hour', 90);
   await expect(dial).toHaveAttribute('data-hours', '3');
   // The right mouse button does not drag.
-  const from = await centre(page, 'clock-hour-handle');
+  const from = await handleCentre(page, 'hour');
   const to = await ringPoint(page, 'hour', 200);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down({ button: 'right' });
@@ -288,7 +292,8 @@ test("to-clock, analog: a wrong time keeps the child's hands and marks the wrong
   await expect(page.getByTestId('clock-minute-control')).not.toContainText('✗');
   // The settable dial keeps its size and its handles all round.
   expect((await dial.boundingBox())!.width).toBeCloseTo(before.width, 0);
-  await page.waitForTimeout(1500);
+  // Past the pause after the answer: nothing changes by itself.
+  await skipPause(page);
   await expect(dial).toHaveAttribute('data-hours', childHour);
   // The child corrects the hour: its mark goes.
   await page.getByTestId('clock-hour-dec').click();
@@ -775,7 +780,7 @@ test.describe('a 360px phone', () => {
         touchPoints: p ? [{ x: p.x, y: p.y }] : [],
       });
     const drag = async (hand: 'hour' | 'minute', angle: number) => {
-      const from = await centre(page, `clock-${hand}-handle`);
+      const from = await handleCentre(page, hand);
       const to = await ringPoint(page, hand, angle);
       await touch('touchStart', from);
       for (let i = 1; i <= 6; i++)
@@ -860,7 +865,7 @@ test.describe('the hour hand', () => {
       await expect(dial).toHaveAttribute('data-hours', '3');
       // At :45 the hand of 3 stays on the 3, the handle too.
       expect(await handAngle(page, 'hour')).toBe(90);
-      const handle = await centre(page, 'clock-hour-handle');
+      const handle = await handleCentre(page, 'hour');
       const at3 = await ringPoint(page, 'hour', 90);
       expect(Math.abs(handle.x - at3.x)).toBeLessThan(2);
       expect(Math.abs(handle.y - at3.y)).toBeLessThan(2);
@@ -1014,7 +1019,8 @@ test.describe('school forms', () => {
         'true',
       );
       await expect(page.getByTestId('clock-words-hours')).toHaveText(String(wrongHour));
-      await page.waitForTimeout(1500);
+      // Past the pause after the answer: nothing changes by itself.
+      await skipPause(page);
       await expect(page.getByTestId(`clock-form-${form.id}`)).toHaveAttribute(
         'aria-pressed',
         'false',

@@ -1,6 +1,6 @@
 import { customSelection, category } from '../data';
 import { audioLog, effectLog, expect, say, test, failRecognition } from '../fixtures';
-import { answerQuiz, answerTrueFalse, matchPexeso, sortChain } from '../play';
+import { answerQuiz, answerTrueFalse, matchPexeso, skipPause, sortChain } from '../play';
 
 /**
  * One play-through per finishing English game (plan step 0.8), with the minimal
@@ -12,6 +12,8 @@ test('Learn speaks Czech, then English', async ({ page }) => {
   await page.goto('/1/english/unit1/learn');
   const card = page.locator(`[data-testid="learn-card"][data-word="${word.id}"]`);
   await card.click();
+  // The pause between the two languages.
+  await skipPause(page);
   await expect(card).not.toHaveClass(/speaking/);
   const played = await audioLog(page);
   expect(played.slice(-2)).toEqual([
@@ -95,6 +97,7 @@ test('Speech: every word said right', async ({ page }) => {
     await page.getByTestId('speech-mic').click();
     await say(page, 'something else', word ?? '');
     await expect(page.getByTestId('speech-mic')).toBeDisabled();
+    await skipPause(page);
   }
   await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
 });
@@ -105,6 +108,7 @@ test('Speech: a wrong word can be retried', async ({ page }) => {
   const word = await page.getByTestId('speech-card').getAttribute('data-answer');
   await page.getByTestId('speech-mic').click();
   await say(page, 'definitely not it');
+  await skipPause(page);
   // The wrong effect, then the word itself (no spoken phrase in between).
   await expect(page.getByTestId('speech-retry')).toBeVisible();
   expect(await effectLog(page)).toEqual(['wrong']);
@@ -114,6 +118,7 @@ test('Speech: a wrong word can be retried', async ({ page }) => {
   await page.getByTestId('speech-retry').click();
   await expect(page.getByTestId('speech-mic')).toBeDisabled();
   await say(page, word ?? '');
+  await skipPause(page);
   await expect.poll(() => effectLog(page)).toEqual(['wrong', 'correct']);
   await expect(page.getByTestId('score-progress')).toContainText('2/3');
 });

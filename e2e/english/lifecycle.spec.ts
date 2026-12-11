@@ -1,15 +1,11 @@
 import { audioLog, expect, test } from '../fixtures';
-import { answerQuiz } from '../play';
+import { answerQuiz, skipPause } from '../play';
 
 /**
  * Plan step 1.3: nothing a game started (speech, delays) acts after the game is
- * left. The page clock is installed, so the test jumps a minute ahead instead of
+ * left. The fixture's page clock lets the test jump a minute ahead instead of
  * waiting: any pending delay, however long, has fired by then.
  */
-
-test.beforeEach(async ({ page }) => {
-  await page.clock.install();
-});
 
 test('leaving the Quiz during the last answer stays on the menu', async ({ page }) => {
   await page.goto('/1/english/unit1/quiz');
@@ -32,6 +28,8 @@ test('leaving True/False during the last answer stays on the menu and stays quie
   for (const n of [1, 2]) {
     await expect(page.getByTestId('score-progress')).toContainText(`${n}/3`);
     await page.getByTestId('truefalse-true').click();
+    await expect(page.getByTestId('truefalse-true')).toBeDisabled();
+    await skipPause(page);
   }
   await expect(page.getByTestId('score-progress')).toContainText('3/3');
   await page.getByTestId('truefalse-true').click();

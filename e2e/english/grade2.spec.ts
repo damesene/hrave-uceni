@@ -1,6 +1,6 @@
 import { category, categories, gradeCategories } from '../data';
 import { audioLog, expect, gradeStorage, MINIMAL_SETTINGS, say, test } from '../fixtures';
-import { answerQuiz, answerTrueFalse, matchPexeso, sortChain } from '../play';
+import { answerQuiz, answerTrueFalse, matchPexeso, skipPause, sortChain } from '../play';
 
 /** Plan step 3.4: grade 2 has its own words (Shine Now 2). */
 
@@ -43,6 +43,8 @@ test("Learn shows grade 2's words and speaks their audio", async ({ page }) => {
   const word = unit1.words[0];
   const card = page.locator(`[data-testid="learn-card"][data-word="${word.id}"]`);
   await card.click();
+  // The pause between the two languages.
+  await skipPause(page);
   await expect(card).not.toHaveClass(/speaking/);
   expect((await audioLog(page)).slice(-2)).toEqual([
     `/audio/words/${word.id}_cs.mp3`,
@@ -96,6 +98,7 @@ test('Speech: every word said right', async ({ page }) => {
     await page.getByTestId('speech-mic').click();
     await say(page, word ?? '');
     await expect(page.getByTestId('speech-mic')).toBeDisabled();
+    await skipPause(page);
   }
   await expect(page).toHaveURL('/2/english/unit8/results?correct=3&total=3');
 });

@@ -1,4 +1,5 @@
 import { audioLog, expect, test } from '../fixtures';
+import { skipPause } from '../play';
 
 test('landing page shows the subjects', async ({ page }) => {
   await page.goto('/');
@@ -11,6 +12,8 @@ test('the audio fake plays a word in Czech, then in English', async ({ page }) =
   await page.goto('/1/english/unit1/learn');
   const firstCard = page.getByTestId('learn-card').first();
   await firstCard.click();
+  // The pause between the two languages.
+  await skipPause(page);
   await expect(firstCard).not.toHaveClass(/speaking/);
   const played = await audioLog(page);
   expect(played).toHaveLength(2);

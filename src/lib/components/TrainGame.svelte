@@ -13,6 +13,7 @@
   import { after, gameKey } from '#lib/utils.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { motion } from '#lib/motion.js';
   import { fade } from 'svelte/transition';
   import TrainScene from './TrainScene.svelte';
   import TrainBubble from './TrainBubble.svelte';
@@ -175,7 +176,7 @@
       </button>
 
       {#if phase === 'correct'}
-        <div class="cheer-msg" in:fade={{ duration: 200 }}>
+        <div class="cheer-msg" in:fade={motion({ duration: 200 })}>
           ✨ Bravo, vlaku {leftVerb(cur.answer)}
           {cur.answer}
           {wagonWord(cur.answer)}.
