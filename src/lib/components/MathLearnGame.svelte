@@ -9,8 +9,8 @@
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import MathLearnDots from './MathLearnDots.svelte';
   import MathLearnEquation from './MathLearnEquation.svelte';
-  import MathDone from './MathDone.svelte';
-  import MathProgress from './MathProgress.svelte';
+  import GameDone from './GameDone.svelte';
+  import GameProgress from './GameProgress.svelte';
   import NumPad from './NumPad.svelte';
 
   interface Props {
@@ -104,7 +104,7 @@
   class:flash-wrong={phase === 'wrong'}
 >
   {#if phase !== 'done'}
-    <MathProgress {round} {count} colors={['#5ba88a', '#34d399']} />
+    <GameProgress {round} {count} colors={['#5ba88a', '#34d399']} />
 
     <MathLearnEquation {kind} {problem} {input} status={phase} />
 
@@ -123,7 +123,7 @@
       </div>
     {/if}
   {:else}
-    <MathDone
+    <GameDone
       {score}
       {count}
       label="správných odpovědí"

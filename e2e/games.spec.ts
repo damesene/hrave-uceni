@@ -227,7 +227,7 @@ test.describe('Math Learn', () => {
       await page.goto(`/1/math/learn/${kind}`);
       for (let i = 0; i < 3; i++) {
         await expect(page.getByTestId('numpad-confirm')).toBeVisible();
-        await expect(page.getByTestId('math-round')).toHaveText(`${i + 1} / 3`);
+        await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
         const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
         await typeNumber(page, answer ?? '');
         await expect(page.getByTestId('numpad-confirm')).toBeHidden();
@@ -267,7 +267,7 @@ test('Train: every stop right', async ({ page }) => {
   const game = page.getByTestId('train');
   for (let i = 0; i < 3; i++) {
     await expect(game).toHaveAttribute('data-phase', 'playing');
-    await expect(page.getByTestId('math-round')).toHaveText(`${i + 1} / 3`);
+    await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
     await setRange(page, 'train-slider', (await game.getAttribute('data-answer')) ?? '');
     await page.getByTestId('train-submit').click();
     await expect(game).toHaveAttribute('data-phase', 'correct');

@@ -171,7 +171,7 @@ Where they play:
 - Pexeso: `correct` for a found pair; the board stays open while it plays, the last pair's effect ends before the results
 - Memory Chain: `correct` or `wrong` when the order is checked
 - Results page: `finish` for every medal
-- Math: Learn and Train answers, Cauldron brews (`correct` only for a perfect brew), Pyramid check (`wrong` with a wrong cell, `finish` when solved); `MathDone` plays `finish` when the done screen appears. Math effects are not awaited: the game's own pauses run as before.
+- Math: Learn and Train answers, Cauldron brews (`correct` only for a perfect brew), Pyramid check (`wrong` with a wrong cell, `finish` when solved); `GameDone` plays `finish` when the done screen appears. Math effects are not awaited: the game's own pauses run as before.
 
 e2e installs a recording `AudioContext` (`e2e/fakes.ts`); `effectLog(page)` (`e2e/fixtures.ts`) names the effects played, by their notes.
 

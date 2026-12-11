@@ -16,7 +16,7 @@
   import { answerDigits } from '#lib/games/math/arithmetic.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
-  import MathDoneButtons from './MathDoneButtons.svelte';
+  import GameDoneButtons from './GameDoneButtons.svelte';
   import NumPad from './NumPad.svelte';
   import PyramidBoard from './PyramidBoard.svelte';
 
@@ -156,7 +156,7 @@
       <h2>Výborně!</h2>
       <p>Pyramida je správně!</p>
     </div>
-    <MathDoneButtons
+    <GameDoneButtons
       restartLabel="🔄 Nová pyramida"
       exitLabel="📋 Výběr"
       onrestart={generate}

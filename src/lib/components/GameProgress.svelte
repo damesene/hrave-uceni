@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * The round progress of the math games: a thin bar and "N / count" beside it.
+   * The round progress of the scored games: a thin bar and "N / count" beside it.
    * Each game keeps its own colours.
    */
   interface Props {
@@ -26,7 +26,7 @@
       style:--to={colors[1]}
     ></div>
   </div>
-  <span class="progress-label" data-testid="math-round">{current} / {count}</span>
+  <span class="progress-label" data-testid="game-round">{current} / {count}</span>
 </div>
 
 <style>

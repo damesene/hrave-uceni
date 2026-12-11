@@ -3,10 +3,10 @@
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal } from '#lib/lifecycle.js';
   import { onMount } from 'svelte';
-  import MathDoneButtons from './MathDoneButtons.svelte';
+  import GameDoneButtons from './GameDoneButtons.svelte';
 
   /**
-   * The end of a scored math game (Learn, Cauldron, Train): medal, "score / count",
+   * The end of a scored game (Math Learn, Cauldron, Train): medal, "score / count",
    * what was counted, and the buttons to play again or leave.
    */
   interface Props {
@@ -16,9 +16,9 @@
     count: number;
     /** What the score counts, or a closing line ("správných odpovědí"). */
     label: string;
-    /** The leave button's text (passed to MathDoneButtons). */
+    /** The leave button's text (passed to GameDoneButtons). */
     exitLabel: string;
-    /** The restart button's gradient; MathDoneButtons' blue-violet when left out. */
+    /** The restart button's gradient; GameDoneButtons' blue-violet when left out. */
     restartColors?: readonly [string, string];
     /** Play the game again. */
     onrestart: () => void;
@@ -39,7 +39,7 @@
   <div class="done-medal">{medal}</div>
   <div class="done-score" data-testid="done-score">{score} / {count}</div>
   <div class="done-label">{label}</div>
-  <MathDoneButtons {onrestart} {onexit} {exitLabel} {restartColors} />
+  <GameDoneButtons {onrestart} {onexit} {exitLabel} {restartColors} />
 </div>
 
 <style>

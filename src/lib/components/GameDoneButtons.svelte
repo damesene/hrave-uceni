@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * "Play again" and "leave" at the end of a math game (MathDone, Pyramid).
+   * "Play again" and "leave" at the end of a game (GameDone, Pyramid).
    */
   interface Props {
     /** Play the game again. */
