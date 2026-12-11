@@ -889,10 +889,16 @@ test.describe('the hour hand', () => {
       await expect(dial).toHaveAttribute('data-hours', '3');
       // At :45 the hand of 3 stays on the 3, the handle too.
       expect(await handAngle(page, 'hour')).toBe(90);
-      const handle = await handleCentre(page, 'hour');
+      // Where the handle is drawn (its box), not only where the dial puts it.
       const at3 = await ringPoint(page, 'hour', 90);
-      expect(Math.abs(handle.x - at3.x)).toBeLessThan(2);
-      expect(Math.abs(handle.y - at3.y)).toBeLessThan(2);
+      await expect
+        .poll(async () => {
+          const box = (await page.getByTestId('clock-hour-handle').boundingBox())!;
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          return Math.hypot(x - at3.x, y - at3.y);
+        })
+        .toBeLessThan(2);
       // Where a following hand of 3:45 would be (112.5°), the nearest numeral is 4.
       await dragHandle(page, 'hour', 112.5);
       await expect(dial).toHaveAttribute('data-hours', '4');

@@ -266,14 +266,14 @@ Two projects: `desktop` runs every test; `android` (Pixel 7, touch) runs only th
 
 The tests run with reduced motion (`reducedMotion: 'reduce'` in `playwright.config.ts`), which the app honours anyway (see Conventions), so nothing waits for an animation.
 
-Time: the fixture installs Playwright's page clock before the app starts (`clock` option, `'manual'` by default; `'real'` keeps the browser's clock). Time still flows as usual, so a test can also install it again with a start time (`page.clock.install({ time })`). Tests never sleep (`waitForTimeout`): after an action that starts a pause (an answer, a found pair, a brew), call `skipPause(page, ms?)` from `e2e/play.ts`. It runs the clock ahead with `runFor` (default `LONGEST_PAUSE`, longer than any pause), which fires every timer due, also timers started on the way, with promise continuations in between: a whole answer flow (wait, effect, word, wait) and what follows (next question, results) happens in one call. Writing a play-through:
+Time: the fixture installs Playwright's page clock before the app starts (`context.clock.install()` in `e2e/fixtures.ts`). Time still flows as usual, so a test can also install it again with a start time (`page.clock.install({ time })`). Tests never sleep (`waitForTimeout`): after an action that starts a pause (an answer, a found pair, a brew), call `skipPause(page, ms?)` from `e2e/play.ts`. It runs the clock ahead with `runFor` (default `LONGEST_PAUSE`, longer than any pause), which fires every timer due, also timers started on the way, with promise continuations in between: a whole answer flow (wait, effect, word, wait) and what follows (next question, results) happens in one call. Writing a play-through:
 
 - Assert the state the pause shows (the answer marked, "✓ Správně!") before `skipPause`, then the state after it.
 - The pause must have started: skip after the screen that starts it is shown (`expect(game).toBeVisible()` before skipping the Cauldron's intro).
 - Where the next state is only a step of the flow (a Pexeso pair before the results, the Cauldron's effect before the done screen), skip just that step (`PEXESO_MATCH_PAUSE`, `CAULDRON_BREW_PAUSE` in `play.ts`).
 - "Nothing changes by itself": `skipPause`, then assert it is unchanged.
 - Skipping moves the game timer on too; a time-based medal from a real play-through is not asserted (results pages test medals by URL).
-- A missed skip only makes a test slower (it waits in real time), never wrong.
+- A missed skip only makes a test slower (it waits in real time), never wrong, as long as every pause stays shorter than the 5 s expect timeout (the longest flow is about 3 s today).
 
 ## Checklists
 
@@ -329,7 +329,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 - Navigation via `routes` (`src/lib/routes.ts`) in route pages only; never hardcode paths
 - Audio file naming: word id, underscore before the language suffix (`pencil-case_en.mp3`)
 - **Cards being read aloud must be highlighted** (purple border + background + pulse/transition). Consistent across all games.
-- **Reduced motion**: with "reduce motion" in the system settings every CSS animation and transition ends at once (`global.css`), and Svelte transitions take their parameters through `motion()` (`src/lib/motion.ts`): `in:fly={motion({ x: 30, duration: 280 })}`. A state must not depend on motion: a card being read keeps its highlight, only its pulse stops.
+- **Reduced motion**: with "reduce motion" in the system settings every CSS animation and transition ends at once (`global.css`), and Svelte transitions take their parameters through `motion()` (`src/lib/motion.ts`): `in:fly={motion({ x: 30, duration: 280 })}`. A state must not depend on motion: a card being read keeps its highlight, only its pulse stops. `motion.reduced.test.ts` fails on a component transition without `motion()`.
 - **Don't use slideUp/entry animations on game cards** that re-render between questions: it causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead.
 - **Same card click-to-speak must be blocked while speaking**, but clicking a different card is allowed (interrupts previous)
 

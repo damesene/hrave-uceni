@@ -307,9 +307,9 @@ export async function ringPoint(page: Page, ring: 'hour' | 'minute', angle: numb
 
 /**
  * The centre of a handle of the dial, in page pixels, from where the dial puts it
- * (its `translate`), not from the handle's box: right after `skipPause` the browser
- * may not have drawn a frame yet, and the box of an SVG group moved by its transform
- * can still be where the previous round left it (the press then misses the handle).
+ * (its `translate`), not from the handle's box: a precaution for drags right after
+ * `skipPause`, when the box might still be where the previous round left it. To check
+ * where a handle is drawn, measure its box instead.
  */
 export async function handleCentre(page: Page, hand: 'hour' | 'minute') {
   const transform = await page.getByTestId(`clock-${hand}-handle`).getAttribute('transform');
