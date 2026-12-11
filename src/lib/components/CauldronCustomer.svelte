@@ -1,5 +1,9 @@
 <script lang="ts">
-  interface Props { name: string; emoji: string; line: string; }
+  interface Props {
+    name: string;
+    emoji: string;
+    line: string;
+  }
   let { name, emoji, line }: Props = $props();
 </script>
 
@@ -18,7 +22,11 @@
     align-items: flex-end;
     gap: 10px;
   }
-  .cust-emoji { font-size: 2.4rem; line-height: 1; flex-shrink: 0; }
+  .cust-emoji {
+    font-size: 2.4rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
   .bubble {
     background: var(--card);
     border: 2px solid var(--border);
@@ -27,7 +35,7 @@
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--text);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     line-height: 1.4;
   }
   .cust-name {

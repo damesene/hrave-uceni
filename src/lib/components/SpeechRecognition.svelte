@@ -1,50 +1,60 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { speakWord, speak, cancelSpeech } from '$lib/speech/tts';
-  import { sounds } from '$lib/data/sounds';
-  import { shuffle, delay } from '$lib/utils';
-  import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxGame } from '$lib/stores/game';
+  import type { GameResult } from '#lib/results.js';
+  import { ipaLookup, matchesSpoken } from '#lib/games/english/speech.js';
+  import { pickRound } from '#lib/games/english/rounds.js';
+  import type { DictionaryEntry, Word } from '#lib/content/types.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { delay } from '#lib/utils.js';
+  import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
+  import { getRecognitionConstructor, type Recognition } from '#lib/speech/recognition.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
   interface Props {
+    /** Words in a round (setting `max-game`). */
+    maxWords: number;
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
+    /** Extra words the child may say, for homophone matching (loaded by the page). */
+    dictionary: DictionaryEntry[];
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish, dictionary, maxWords }: Props = $props();
 
-  let queue   = $state<Word[]>([]);
-  let idx     = $state(0);
+  let queue = $state<Word[]>([]);
+  let idx = $state(0);
   let correct = $state(0);
-  let wrong   = $state(0);
-  let answered = $state(false);
-  let locked   = $state(false);
+  let wrong = $state(0);
+  let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
   let feedback = $state<string>('');
   let canRetry = $state(false);
   let scored = $state(false);
 
-  const current  = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
+  const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
-  const primaryLang = $derived($primaryLanguage);
+  const primaryLang = $derived(primaryLanguage.value);
 
   let speaking = $state(false);
-  let speakGen = 0;
+
+  const destroyed = destroySignal();
+  /** Reading the card: listening or an answer stops it. */
+  const reading = sequence(destroyed);
 
   // Speech recognition state
   let listening = $state(false);
   let transcript = $state('');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let recognition: any = null;
+  let recognition: Recognition | null = null;
   let supported = $state(true);
 
   function initRecognition() {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognition = getRecognitionConstructor();
     if (!SpeechRecognition) {
       supported = false;
       return;
@@ -56,7 +66,7 @@
     recognition.interimResults = false;
     recognition.maxAlternatives = 5;
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event) => {
       if (locked || !current) return;
 
       // Collect all alternatives
@@ -70,13 +80,18 @@
       checkAnswer(alternatives);
     };
 
-    recognition.onerror = (event: any) => {
+    recognition.onerror = (event) => {
       listening = false;
       if (event.error === 'no-speech') {
-        feedback = '🤷 Nic jsem neslyšel — zkus to znovu';
+        feedback = '🤷 Nic jsem neslyšel, zkus to znovu';
       } else if (event.error === 'not-allowed') {
         feedback = '🎤 Povol prosím přístup k mikrofonu';
         supported = false;
+      } else if (event.error === 'network' || event.error === 'service-not-allowed') {
+        // The browser has the API but no recognition service behind it (some
+        // Chromium-based browsers on desktop); offline, the same error is temporary.
+        if (navigator.onLine === false) feedback = '📡 Chybí připojení k internetu, zkus to znovu';
+        else supported = false;
       }
     };
 
@@ -87,13 +102,12 @@
 
   onMount(() => {
     initRecognition();
-    loadDictionary();
-    startTimer();
+    timer.start();
   });
 
   onDestroy(() => {
     cancelSpeech();
-    hideTimer();
+    timer.hide();
     if (recognition) {
       recognition.abort();
       recognition = null;
@@ -101,26 +115,15 @@
   });
 
   async function speakCard(word: Word) {
-    const gen = ++speakGen;
+    const signal = reading.start();
     speaking = true;
-    await speakWord(word, primaryLang);
-    if (gen === speakGen) speaking = false;
+    await speakWord(word, primaryLang, signal);
+    if (!signal.aborted) speaking = false;
   }
 
-  $effect(() => {
-    const q = shuffle(words).slice(0, $englishMaxGame);
-    queue = q;
-    idx = 0;
-    correct = 0;
-    wrong = 0;
-    answered = false;
-    locked = false;
-    lastResult = null;
-    feedback = '';
-    transcript = '';
-    canRetry = false;
-    scored = false;
-  });
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  queue = pickRound(words, maxWords);
 
   onMount(() => {
     if (queue.length > 0) {
@@ -128,46 +131,12 @@
     }
   });
 
-  function normalize(s: string): string {
-    return s.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
-  }
-
-  // IPA lookup: maps english word → IPA from vocabulary + dictionary.json
-  // Used to check if speech recognition returned a homophone (e.g. "I" for "eye")
-  let wordToIpa = $state(new Map<string, string>());
-
-  async function loadDictionary() {
-    const map = new Map<string, string>();
-    // Add vocabulary words
-    for (const w of words) {
-      if (w.ipa) map.set(normalize(w.en), w.ipa);
-    }
-    // Add dictionary words
-    try {
-      const resp = await fetch('/dictionary.json');
-      if (resp.ok) {
-        const data: { en: string; ipa: string }[] = await resp.json();
-        for (const entry of data) {
-          map.set(normalize(entry.en), entry.ipa);
-        }
-      }
-    } catch { /* dictionary not available, vocab-only matching */ }
-    wordToIpa = map;
-  }
-
-  function matchesWord(transcript: string, word: Word): boolean {
-    const t = normalize(transcript);
-    const e = normalize(word.en);
-    if (t === e) return true;
-    if (!word.ipa) return false;
-    const transcriptIpa = wordToIpa.get(t);
-    return transcriptIpa === word.ipa;
-  }
+  // English text → IPA, to accept a homophone the recognition returned (e.g. "I" for "eye").
+  const lookup = $derived(ipaLookup(words, dictionary));
 
   function startListening() {
     if (!recognition || listening || locked) return;
-    cancelSpeech();
-    speakGen++;
+    reading.stop();
     speaking = false;
     transcript = '';
     feedback = '';
@@ -180,29 +149,41 @@
     }
   }
 
+  /** Runs to its end (next word, or retry offered); only leaving the game stops it. */
   async function checkAnswer(alternatives: string[]) {
     if (locked || !current) return;
+    const word = current;
     locked = true;
-    answered = true;
 
-    const isCorrect = alternatives.some(alt => matchesWord(alt, current));
+    const isCorrect = alternatives.some((alt) => matchesSpoken(alt, word, lookup));
 
     if (isCorrect) {
-      if (!scored) { correct++; scored = true; }
+      if (!scored) {
+        correct++;
+        scored = true;
+      }
       lastResult = 'good';
-      feedback = `🎉 Správně! "${current.en}"`;
-      await delay(300);
-      await speak(sounds.correct);
-      await delay(1000);
-      advanceToNext();
+      feedback = `🎉 Správně! "${word.en}"`;
+      const finished = await runSteps(destroyed, [
+        () => delay(300, destroyed),
+        () => playEffect('correct', destroyed),
+        () => delay(1000, destroyed),
+      ]);
+      if (finished) advanceToNext();
     } else {
-      if (!scored) { wrong++; scored = true; }
+      if (!scored) {
+        wrong++;
+        scored = true;
+      }
       lastResult = 'bad';
-      feedback = `😕 Slyšel jsem: "${transcript}" — správně je: "${current.en}"`;
-      await delay(300);
-      await speak(sounds.correct_answer_is);
-      await delay(300);
-      await speakWord(current, 'en');
+      feedback = `😕 Slyšel jsem: "${transcript}". Správně je: "${word.en}"`;
+      const finished = await runSteps(destroyed, [
+        () => delay(300, destroyed),
+        () => playEffect('wrong', destroyed),
+        () => delay(300, destroyed),
+        () => speakWord(word, 'en', destroyed),
+      ]);
+      if (!finished) return;
       canRetry = true;
       locked = false;
     }
@@ -210,7 +191,6 @@
 
   function retryWord() {
     canRetry = false;
-    answered = false;
     lastResult = null;
     feedback = '';
     transcript = '';
@@ -223,8 +203,10 @@
 
   function skipWord() {
     if (locked || !current) return;
+    const word = current;
     locked = true;
-    answered = true;
+    reading.stop();
+    speaking = false;
     if (recognition && listening) {
       recognition.abort();
       listening = false;
@@ -232,20 +214,20 @@
 
     wrong++;
     lastResult = 'bad';
-    feedback = `⏭️ Přeskočeno — správně je: "${current.en}"`;
+    feedback = `⏭️ Přeskočeno. Správně je: "${word.en}"`;
 
-    (async () => {
-      await delay(300);
-      await speakWord(current!, 'en');
-      await delay(1000);
-      advanceToNext();
-    })();
+    void runSteps(destroyed, [
+      () => delay(300, destroyed),
+      () => speakWord(word, 'en', destroyed),
+      () => delay(1000, destroyed),
+    ]).then((finished) => {
+      if (finished) advanceToNext();
+    });
   }
 
   function advanceToNext() {
     const nextIdx = idx + 1;
     idx = nextIdx;
-    answered = false;
     locked = false;
     lastResult = null;
     feedback = '';
@@ -254,8 +236,8 @@
     scored = false;
 
     if (nextIdx >= queue.length) {
-      stopTimer();
-      goto(appUrl(categoryId, `results?correct=${correct}&total=${queue.length}`));
+      timer.stop();
+      onfinish({ correct, total: queue.length, mode: 'score' });
     } else {
       speakCard(queue[nextIdx]);
     }
@@ -269,22 +251,25 @@
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>
   <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item"><span class="emoji">📝</span> {idx + 1}/{queue.length}</div>
+  <div class="score-item" data-testid="score-progress">
+    <span class="emoji">📝</span>
+    {idx + 1}/{queue.length}
+  </div>
 </ScoreBar>
 
 <ProgressBar value={progress} />
 
 {#if !supported}
-  <div class="unsupported">
+  <div class="unsupported" data-testid="speech-unsupported">
     <div class="unsupported-icon">🎤</div>
-    <div class="unsupported-text">
-      Tvůj prohlížeč nepodporuje rozpoznávání řeči.<br>
-      Zkus Chrome nebo Edge.
-    </div>
+    <div class="unsupported-text">Tvůj prohlížeč nepodporuje rozpoznávání řeči.</div>
   </div>
 {:else if current}
   <button
     class="card"
+    data-testid="speech-card"
+    data-word={current.id}
+    data-answer={current.en}
     class:good={lastResult === 'good'}
     class:bad={lastResult === 'bad'}
     class:speaking
@@ -297,18 +282,16 @@
 
   <div class="actions">
     {#if canRetry}
-      <button class="retry-btn" onclick={retryWord}>
+      <button class="retry-btn" data-testid="speech-retry" onclick={retryWord}>
         🔄 Zkus znovu
       </button>
-      <button
-        class="skip-btn"
-        onclick={continueToNext}
-      >
+      <button class="skip-btn" data-testid="speech-continue" onclick={continueToNext}>
         ➡️ Pokračuj
       </button>
     {:else}
       <button
         class="mic-btn"
+        data-testid="speech-mic"
         class:listening
         onclick={startListening}
         disabled={locked || listening}
@@ -320,18 +303,19 @@
         {/if}
       </button>
 
-      <button
-        class="skip-btn"
-        onclick={skipWord}
-        disabled={locked}
-      >
+      <button class="skip-btn" data-testid="speech-skip" onclick={skipWord} disabled={locked}>
         ⏭️ Přeskoč
       </button>
     {/if}
   </div>
 
   {#if feedback}
-    <div class="feedback" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'}>
+    <div
+      class="feedback"
+      data-testid="speech-feedback"
+      class:good={lastResult === 'good'}
+      class:bad={lastResult === 'bad'}
+    >
       {feedback}
     </div>
   {/if}
@@ -347,12 +331,17 @@
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
-    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s;
     cursor: pointer;
     font-family: inherit;
   }
 
-  .card:hover { border-color: var(--blue); }
+  .card:hover {
+    border-color: var(--blue);
+  }
 
   .card.speaking {
     border-color: var(--purple);
@@ -360,8 +349,14 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .card.good { border-color: var(--green); background: var(--correct-bg); }
-  .card.bad  { border-color: var(--primary); background: var(--wrong-bg); }
+  .card.good {
+    border-color: var(--green);
+    background: var(--correct-bg);
+  }
+  .card.bad {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   .card-emoji {
     font-size: 5rem;
@@ -417,8 +412,13 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     background: var(--correct-bg);
   }
-  .mic-btn:active:not(:disabled) { transform: scale(0.96); }
-  .mic-btn:disabled { opacity: 0.5; cursor: default; }
+  .mic-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .mic-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
   .mic-btn.listening {
     border-color: var(--primary);
@@ -427,8 +427,12 @@
     animation: listenPulse 1s ease-in-out infinite;
   }
 
-  .mic-icon { font-size: 1.5rem; }
-  .mic-icon.pulse { animation: bounce 0.6s ease-in-out infinite; }
+  .mic-icon {
+    font-size: 1.5rem;
+  }
+  .mic-icon.pulse {
+    animation: bounce 0.6s ease-in-out infinite;
+  }
 
   .retry-btn {
     flex: 1;
@@ -450,7 +454,9 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     background: var(--hover-bg);
   }
-  .retry-btn:active { transform: scale(0.96); }
+  .retry-btn:active {
+    transform: scale(0.96);
+  }
 
   .skip-btn {
     padding: 20px;
@@ -471,12 +477,22 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     border-color: var(--text-light);
   }
-  .skip-btn:active:not(:disabled) { transform: scale(0.96); }
-  .skip-btn:disabled { opacity: 0.5; cursor: default; }
+  .skip-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .skip-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
   @keyframes listenPulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3); }
-    50%      { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3);
+    }
+    50% {
+      box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
+    }
   }
 
   .feedback {
@@ -486,14 +502,21 @@
     text-align: center;
     animation: fadeIn 0.3s;
   }
-  .feedback.good { color: var(--green); }
-  .feedback.bad  { color: var(--primary); }
+  .feedback.good {
+    color: var(--green);
+  }
+  .feedback.bad {
+    color: var(--primary);
+  }
 
   .unsupported {
     text-align: center;
     padding: 40px 20px;
   }
-  .unsupported-icon { font-size: 4rem; margin-bottom: 16px; }
+  .unsupported-icon {
+    font-size: 4rem;
+    margin-bottom: 16px;
+  }
   .unsupported-text {
     font-family: 'Nunito', sans-serif;
     font-size: 1.1rem;
@@ -502,9 +525,19 @@
   }
 
   @media (max-width: 500px) {
-    .card-emoji { font-size: 3.5rem; }
-    .card-question { font-size: 1.4rem; }
-    .mic-btn { font-size: 1.1rem; padding: 16px; }
-    .skip-btn { font-size: 0.95rem; padding: 16px; }
+    .card-emoji {
+      font-size: 3.5rem;
+    }
+    .card-question {
+      font-size: 1.4rem;
+    }
+    .mic-btn {
+      font-size: 1.1rem;
+      padding: 16px;
+    }
+    .skip-btn {
+      font-size: 0.95rem;
+      padding: 16px;
+    }
   }
 </style>

@@ -1,78 +1,58 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { speakWord, speak, cancelSpeech } from '$lib/speech/tts';
-  import { sounds } from '$lib/data/sounds';
-  import { shuffle, delay } from '$lib/utils';
-  import { goto } from '$app/navigation';
-  import { appUrl, englishMaxPexeso } from '$lib/stores/game';
+  import type { GameResult } from '#lib/results.js';
+  import { pexesoBoard, type PexesoCard } from '#lib/games/english/rounds.js';
+  import type { Word } from '#lib/content/types.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { delay } from '#lib/utils.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { onMount, onDestroy } from 'svelte';
-  import { get } from 'svelte/store';
-  import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
   import ScoreBar from './ScoreBar.svelte';
 
   interface Props {
+    /** Pairs on the board (setting `max-pexeso`). */
+    pairs: number;
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish, pairs }: Props = $props();
 
-  interface PexCard {
-    id: number;
-    type: 'cz' | 'en';
-    word: string;
-    en: string;
-    cz: string;
-    emoji: string;
-    flipped: boolean;
-    matched: boolean;
-    wrong: boolean;
-    matchedEmoji: string | null;
-  }
-
-  let cards   = $state<PexCard[]>([]);
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  let cards = $state<PexesoCard[]>(pexesoBoard(words, pairs));
   let flipped = $state<number[]>([]);
   let matched = $state(0);
-  let total   = $state(0);
-  let locked  = $state(false);
+  const total = cards.length / 2;
+  let locked = $state(false);
 
-  onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); });
-
-
-  function initGame() {
-    const pick = shuffle(words).slice(0, $englishMaxPexeso);
-    total = pick.length;
-    matched = 0;
-    flipped = [];
-    locked = false;
-
-    let id = 0;
-    const raw: PexCard[] = [];
-    for (const w of pick) {
-      const shared = { en: w.en, cz: w.cz, emoji: w.emoji, flipped: false, matched: false, wrong: false, matchedEmoji: null };
-      raw.push({ ...shared, id: id++, type: 'cz', word: w.cz });
-      raw.push({ ...shared, id: id++, type: 'en', word: w.en });
-    }
-    cards = shuffle(raw);
-  }
-
-  $effect(() => { words; initGame(); });
+  onMount(() => timer.start());
+  onDestroy(() => {
+    cancelSpeech();
+    timer.hide();
+  });
 
   let speakingCardId = $state<number | null>(null);
 
-  async function speakCard(c: PexCard) {
+  const destroyed = destroySignal();
+  /** Reading a card: another card stops the older reading. */
+  const reading = sequence(destroyed);
+
+  async function speakCard(c: PexesoCard) {
+    const signal = reading.start();
     speakingCardId = c.id;
-    await speakWord({ en: c.en, cz: c.cz, emoji: c.emoji }, c.type === 'en' ? 'en' : 'cs');
-    if (speakingCardId === c.id) speakingCardId = null;
+    await speakWord(c.word, c.type === 'en' ? 'en' : 'cs', signal);
+    if (!signal.aborted) speakingCardId = null;
   }
 
-  function findCard(id: number): PexCard {
-    return cards.find(c => c.id === id)!;
+  function findCard(id: number): PexesoCard {
+    return cards.find((c) => c.id === id)!;
   }
 
-  async function handleClick(card: PexCard) {
+  async function handleClick(card: PexesoCard) {
     if (card.flipped || card.matched) {
       if (speakingCardId !== card.id) speakCard(card);
       return;
@@ -87,30 +67,37 @@
     if (flipped.length < 2) return;
 
     locked = true;
-    const first  = findCard(flipped[0]);
+    const first = findCard(flipped[0]);
     const second = findCard(flipped[1]);
-    const isMatch = first.en === second.en && first.type !== second.type;
+    const isMatch = first.word.id === second.word.id && first.type !== second.type;
 
+    // The pair is evaluated to the end; only leaving the game (destroyed) stops it.
+    // Written out instead of runSteps because state changes sit between the waits.
     if (isMatch) {
-      await delay(600);
+      if ((await delay(600, destroyed)) === 'cancelled') return;
       first.matched = true;
       second.matched = true;
-      first.matchedEmoji = first.emoji;
-      second.matchedEmoji = first.emoji;
+      first.matchedEmoji = first.word.emoji;
+      second.matchedEmoji = first.word.emoji;
       matched++;
-      await speak(sounds.correct);
+      reading.stop();
+      speakingCardId = null;
+      // The board stays open while it plays: reading a card does not stop an effect.
+      const effect = playEffect('correct', destroyed);
 
       if (matched === total) {
-        stopTimer();
-        const secs = get(timerSeconds);
-        await delay(400);
-        goto(appUrl(categoryId, `results?correct=${total}&total=${total}&time=${secs}&mode=pexeso`));
+        timer.stop();
+        const secs = timer.seconds;
+        // The last pair's effect ends before the results' fanfare starts.
+        await effect;
+        if ((await delay(400, destroyed)) === 'cancelled') return;
+        onfinish({ correct: total, total, time: secs, mode: 'pexeso' });
       }
     } else {
-      await delay(1000);
+      if ((await delay(1000, destroyed)) === 'cancelled') return;
       first.wrong = true;
       second.wrong = true;
-      await delay(400);
+      if ((await delay(400, destroyed)) === 'cancelled') return;
       first.flipped = false;
       first.wrong = false;
       second.flipped = false;
@@ -132,6 +119,8 @@
   {#each cards as card (card.id)}
     <button
       class="pexeso-card"
+      data-testid="pexeso-card"
+      data-pair={card.word.id}
       class:flipped={card.flipped}
       class:matched={card.matched}
       class:wrong={card.wrong}
@@ -145,7 +134,7 @@
             <div class="pex-emoji">{card.matchedEmoji}</div>
           {/if}
           <div class="pex-flag">{card.type === 'en' ? '🇬🇧' : '🇨🇿'}</div>
-          <div class="pex-word">{card.word}</div>
+          <div class="pex-word">{card.text}</div>
         </div>
       </div>
     </button>
@@ -153,45 +142,89 @@
 </div>
 
 <style>
-  .pexeso-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
+  .pexeso-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    width: 100%;
+  }
 
   .pexeso-card {
-    aspect-ratio: 3 / 4; perspective: 600px; cursor: pointer;
-    user-select: none; background: none; border: none; padding: 0; font: inherit;
+    aspect-ratio: 3 / 4;
+    perspective: 600px;
+    cursor: pointer;
+    user-select: none;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
   }
 
   .pexeso-card-inner {
-    position: relative; width: 100%; height: 100%;
+    position: relative;
+    width: 100%;
+    height: 100%;
     transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1);
     transform-style: preserve-3d;
   }
 
   .pexeso-card.flipped .pexeso-card-inner,
-  .pexeso-card.matched .pexeso-card-inner { transform: rotateY(180deg); }
+  .pexeso-card.matched .pexeso-card-inner {
+    transform: rotateY(180deg);
+  }
 
-  .pexeso-card-front, .pexeso-card-back {
-    position: absolute; inset: 0; border-radius: 14px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    font-family: 'Baloo 2', sans-serif; padding: 6px;
+  .pexeso-card-front,
+  .pexeso-card-back {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    font-family: 'Baloo 2', sans-serif;
+    padding: 6px;
   }
 
   .pexeso-card-front {
     background: linear-gradient(145deg, var(--card-front-from), var(--card-front-to));
-    color: white; font-size: 2rem;
+    color: white;
+    font-size: 2rem;
     box-shadow: 0 4px 14px var(--speaking-shadow);
     border: 3px solid rgba(255, 255, 255, 0.25);
   }
-  .pexeso-card-front::after { content: '?'; font-size: 1.2rem; opacity: 0.6; margin-top: 2px; }
+  .pexeso-card-front::after {
+    content: '?';
+    font-size: 1.2rem;
+    opacity: 0.6;
+    margin-top: 2px;
+  }
 
   .pexeso-card-back {
-    background: var(--card); border: 3px solid var(--border);
+    background: var(--card);
+    border: 3px solid var(--border);
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
-    transform: rotateY(180deg); gap: 2px;
+    transform: rotateY(180deg);
+    gap: 2px;
   }
-  .pexeso-card-back .pex-flag { font-size: 0.75rem; opacity: 0.6; }
-  .pexeso-card-back .pex-word { font-size: 1.1rem; font-weight: 700; color: var(--text); text-align: center; line-height: 1.2; word-break: break-word; }
-  .pexeso-card-back.is-en .pex-word { color: var(--primary); text-transform: uppercase; }
+  .pexeso-card-back .pex-flag {
+    font-size: 0.75rem;
+    opacity: 0.6;
+  }
+  .pexeso-card-back .pex-word {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text);
+    text-align: center;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+  .pexeso-card-back.is-en .pex-word {
+    color: var(--primary);
+    text-transform: uppercase;
+  }
 
   .pexeso-card.speaking .pexeso-card-back {
     border-color: var(--purple);
@@ -199,14 +232,32 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .pexeso-card.matched .pexeso-card-back { border-color: var(--green); background: var(--correct-bg); }
-  .pexeso-card.matched .pex-emoji        { font-size: 2rem; animation: popCorrect 0.5s ease; }
-  .pexeso-card.matched .pex-word         { font-size: 0.85rem; opacity: 0.7; }
-  .pexeso-card.wrong .pexeso-card-back   { border-color: var(--primary); background: var(--wrong-bg); }
+  .pexeso-card.matched .pexeso-card-back {
+    border-color: var(--green);
+    background: var(--correct-bg);
+  }
+  .pexeso-card.matched .pex-emoji {
+    font-size: 2rem;
+    animation: popCorrect 0.5s ease;
+  }
+  .pexeso-card.matched .pex-word {
+    font-size: 0.85rem;
+    opacity: 0.7;
+  }
+  .pexeso-card.wrong .pexeso-card-back {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   @media (max-width: 500px) {
-    .pexeso-grid { gap: 6px; }
-    .pexeso-card-back .pex-word { font-size: 0.9rem; }
-    .pexeso-card-front { font-size: 1.5rem; }
+    .pexeso-grid {
+      gap: 6px;
+    }
+    .pexeso-card-back .pex-word {
+      font-size: 0.9rem;
+    }
+    .pexeso-card-front {
+      font-size: 1.5rem;
+    }
   }
 </style>

@@ -1,152 +1,136 @@
-# Angličtina hravě — Slovíčka pro děti
+# Hravé učení
 
-Webová hra pro děti (cca 7 let) na učení anglických slovíček s hlasovou výslovností. Slovíčka jsou organizovaná podle lekcí z učebnice (Unit 1–8).
+A web game for children (about 7 years old) to learn English vocabulary and practise math, with spoken pronunciation. Content is organized by school grade (třída); the UI is Czech.
 
-## Herní režimy
+## Subjects and games
 
-- **📖 Učení** — kartičky všech slovíček, kliknutím se přečte česky a pak anglicky
-- **🃏 Pexeso** — najdi česko-anglické dvojice, po otočení se karta přečte, po spárování se ukáže emoji
-- **🎯 Kvíz** — vyber správný anglický překlad, najetím myší si poslechneš výslovnost před odpovědí
+- **English** (by textbook unit, or a custom word selection): Learn (cards read aloud), Pexeso (find Czech-English pairs), Quiz, True/False, Memory Chain, Speech (say the word).
+- **Math**: Learn (addition, subtraction), Pyramids, Cauldron, Train.
+
+Which subjects, games and variants a grade has is configured in `src/lib/curriculum/grades.ts`. Grade 1 has everything; grade 2 has English with its own words (Shine Now 2) and Math with Pyramids and Cauldron up to 100. A grade without subjects shows "Zatím tu nic není".
 
 ## Tech stack
 
-- **SvelteKit 2** se Svelte 5 (runes)
-- **TypeScript**
-- **Pre-generated TTS audio** (Edge TTS) s Web Speech API fallbackem
-- **Static adapter** — výstup je čisté SPA, nasaditelné kamkoliv
+- SvelteKit 3 with Svelte 5 (runes), Vite 8, TypeScript 6
+- Node 26 and pnpm
+- Vitest and Playwright
+- Pre-generated TTS audio (Edge TTS) with a Web Speech API fallback
+- Feedback sound effects synthesized with Web Audio (no files)
+- Static adapter: the output is a plain SPA that can be hosted anywhere
 
-## Spuštění
+## Getting started
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm dev:https  # https on the network (self-signed, the browser warns once); the Speech game needs it on phones
 ```
 
-Hra běží na `http://localhost:5173/anglictina`.
+The first visit opens the grade picker; the chosen grade is remembered.
 
 ## Build
 
 ```bash
-npm run build
-npm run preview
+pnpm build
+pnpm preview
 ```
 
-Výstup je ve složce `build/`. Pro nasazení na server je potřeba směrovat všechny neznámé routy na `200.html` (SPA fallback).
+The output is in `build/`. The server must send every unknown path to `index.html` (SPA fallback).
 
-## Routy
+## Checks
 
-Aplikace je navržena tak, aby pod jedním projektem mohlo být více nezávislých aplikací. Angličtina žije pod `/anglictina/`.
+```bash
+pnpm exec playwright install chromium   # once, for the e2e tests
+pnpm verify     # type checks (app and scripts), lint, unit tests, e2e tests (also run in CI)
+```
 
-| URL | Stránka |
+## Routes
+
+URL segments are English, UI text is Czech. Everything lives under a grade.
+
+| URL | Page |
 |---|---|
-| `/` | Rozcestník — výběr aplikace |
-| `/anglictina` | Výběr kategorie |
-| `/anglictina/[categoryId]` | Výběr herního režimu |
-| `/anglictina/[categoryId]/uceni` | Učení — kartičky |
-| `/anglictina/[categoryId]/kviz` | Kvíz |
-| `/anglictina/[categoryId]/pexeso` | Pexeso |
-| `/anglictina/[categoryId]/vysledky?correct=N&total=M` | Výsledky |
+| `/` | Redirects to the chosen grade, or to the grade picker on the first visit |
+| `/grades` | Grade picker (the only place the chosen grade changes) |
+| `/1` | Subjects of the grade |
+| `/1/english` | Category list |
+| `/1/english/[wordSet]` | Game menu of a category (`custom` = the last custom selection) |
+| `/1/english/[wordSet]/learn`, `pexeso`, `quiz`, `truefalse`, `chain`, `speech` | Games |
+| `/1/english/[wordSet]/results?correct=N&total=M` | Results |
+| `/1/english/custom/select` | Custom word picker |
+| `/1/math`, `/1/math/learn/addition`, `/1/math/pyramids/mixed`, `/1/math/cauldron/play`, `/1/math/train/play` | Math |
 
-## Slovíčka
+An unknown address shows the 404 page. A subject, game or variant the grade does not have redirects to the grade's page. Old addresses without a grade (`/english/...`, `/math/...`, `/english/custom/latest/...`) redirect to `/1/...`.
 
-Slovíčka se načítají z `static/words.json`. Po buildu je soubor v `build/words.json` a lze ho editovat bez recompilace.
+## Content
 
-### Přidání nové kategorie
+Content is fetched at runtime from `static/content/` (`build/content/` after a build), so it can be edited without rebuilding. It is validated on load; an invalid file shows an error page.
 
-Přidej objekt do pole v `words.json`:
+- `grade-1/english/words.json`, `grade-2/english/words.json`: English categories and words per grade
+- `shared/dictionary.json`, `shared/cauldron.json`, `shared/train-incidents.json`: Speech dictionary, Cauldron and Train content
+
+### Adding a category
+
+Add an object to the array in `words.json`. Every word needs a unique `id` (lowercase letters, digits and hyphens; homonyms get a suffix such as `cold-adj`), `en`, `cz`, `emoji` and a British `ipa`:
 
 ```json
 {
   "id": "unit9",
   "name": "Unit 9 – Oblečení",
   "icon": "👕",
-  "words": [
-    { "en": "shirt", "cz": "košile", "emoji": "👕", "hint": "Nosíš ji na sobě" },
-    ...
-  ]
+  "words": [{ "id": "shirt", "en": "shirt", "cz": "košile", "emoji": "👕", "ipa": "ʃɜːt" }]
 }
 ```
 
-Pole `id` se použije v URL (`/anglictina/unit9`). Fallback data v `src/lib/data/words.ts` se použijí pouze pokud `words.json` nejde načíst.
+The category `id` is used in the URL (`/1/english/unit9`); `custom` is reserved. Then generate the audio (below).
 
-## Struktura projektu
+## Speech
 
-```
-src/
-  routes/
-    +layout.svelte          # Root layout — globální CSS (sdílený pro budoucí apps)
-    +layout.ts              # SPA config (ssr: false)
-    +page.svelte            # Rozcestník — výběr aplikace
-    anglictina/
-      +layout.svelte        # Angličtina layout — header, načtení kategorií
-      +page.svelte          # Výběr kategorie
-      [categoryId]/
-        +page.svelte        # Výběr herního režimu
-        uceni/+page.svelte  # Učení
-        kviz/+page.svelte   # Kvíz
-        pexeso/+page.svelte # Pexeso
-        vysledky/+page.svelte # Výsledky (score v query params)
-  lib/
-    components/             # Svelte komponenty
-      BackButton            # Tlačítko zpět
-      CategoryGrid          # Výběr kategorie
-      Confetti              # Konfety efekt při výhře
-      GameMenu              # Výběr herního režimu
-      Learn                 # Režim učení — kartičky
-      Pexeso                # Režim pexeso
-      ProgressBar           # Sdílený progress bar
-      Quiz                  # Režim kvíz
-      Results               # Obrazovka výsledků
-      ScoreBar              # Sdílený score bar
-      SoundButton           # Tlačítko přehrání zvuku
-    data/
-      words.ts              # Typy, fallback data, loadCategories()
-    speech/
-      tts.ts                # TTS — audio soubory + Web Speech API fallback
-    stores/
-      game.ts               # Svelte store — kategorie, appUrl() helper
-    styles/
-      global.css            # CSS proměnné, reset, sdílené animace
-    utils.ts                # shuffle(), delay()
-static/
-  words.json                # Editovatelná slovíčka
-  audio/
-    words/                  # TTS audio pro slovíčka ({word}-en.mp3, {word}-cs.mp3)
-    system/                 # TTS audio pro UI fráze ({id}.mp3)
-scripts/
-  generate-audio.py         # Generátor TTS audio souborů
-```
+1. **Pre-generated audio** (primary): `static/audio/words/{id}_en.mp3` and `{id}_cs.mp3` for words. Voices: en-GB-SoniaNeural and cs-CZ-VlastaNeural.
+2. **Web Speech API** (fallback): used when a file is missing or fails to play; the best available voice is picked.
 
-## TTS / Výslovnost
+Feedback (right, wrong, game finished) is not spoken: `src/lib/audio/effects.ts` synthesizes short sound effects with Web Audio.
 
-Hra používá dvoustupňový TTS systém:
-
-### 1. Pre-generated audio (primární)
-
-- Slovíčka: `static/audio/words/{anglické_slovo}-en.mp3` a `{anglické_slovo}-cs.mp3`
-- Systémové zvuky (UI fráze): `static/audio/system/{id}.mp3`
-- Víceslovné výrazy používají podtržítko: `pencil_case-en.mp3`
-
-- **EN hlas:** en-GB-SoniaNeural (britská angličtina, příjemný ženský hlas)
-- **CS hlas:** cs-CZ-VlastaNeural
-
-#### Generování audio souborů
+### Generating audio
 
 ```bash
-pip install edge-tts pydub audioop-lts   # + ffmpeg na PATH
+pip install edge-tts pydub audioop-lts   # plus ffmpeg and ffprobe on PATH
+python scripts/generate-audio.py --dry-run
 python scripts/generate-audio.py
 ```
 
-Skript přečte `static/words.json`, vygeneruje EN a CS mp3 pro každé slovíčko do `static/audio/words/` a systémové zvuky do `static/audio/system/`. Ořízne ticho na začátku/konci. Existující soubory přeskočí — pro přegenerování smaž konkrétní soubor.
+The script reads every `words.json` under `static/` and trims silence. `static/audio/manifest.json` records what each file says: missing files and changed texts are generated, files of removed words are deleted. Delete a file to regenerate it.
 
-### 2. Web Speech API (fallback)
+## Project structure
 
-Použije se když audio soubor neexistuje nebo přehrání selže. Kvalita závisí na prohlížeči — hra automaticky vybírá nejkvalitnější dostupný hlas.
+```
+src/
+  params.ts                  # URL matchers (other values are a 404)
+  hooks.client.ts            # storage migrations before the app starts
+  routes/
+    +page.ts                 # / → chosen grade or the picker
+    grades/                  # grade picker
+    english/, math/          # old URLs without a grade → /1/...
+    [grade=grade]/
+      +page.svelte           # subjects of the grade
+      english/               # categories, [wordSet] menu, games, results, custom/select
+      math/                  # menu, learn, pyramids, cauldron, train
+  lib/
+    components/              # Svelte components (games take props and callbacks, never navigate)
+    content/                 # content types, validation, loading
+    curriculum/              # game registry, settings, grades
+    games/                   # pure round generators (English, math)
+    state/                   # storage, migrations, settings, selection, grade, timer, theme
+    data/                    # scoring
+    speech/, audio/          # TTS, audio file names, sound effects
+    routes.ts                # every URL, built with resolve()
+static/
+  content/                   # editable content
+  audio/                     # generated speech
+scripts/
+  generate-audio.py
+e2e/                         # Playwright tests
+docs/plans/                  # design plans
+```
 
-## Přidání další aplikace
-
-Projekt je připravený na rozšíření o další aplikace (např. `/matematika`):
-
-1. Vytvoř `src/routes/matematika/+layout.svelte` s vlastním headerem
-2. Přidej stránky pod `src/routes/matematika/`
-3. Přidej kartu na root `src/routes/+page.svelte` (rozcestník)
+`CLAUDE.md` describes the architecture and has checklists for adding a grade, subject, game, variant or content.

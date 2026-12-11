@@ -1,0 +1,71 @@
+/**
+ * Every URL the app navigates to, built with `resolve()` from route ids, so
+ * links are type-checked against the routes and pass
+ * `svelte/no-navigation-without-resolve`. Components never
+ * import this: route pages and layouts navigate (plan 4.4).
+ */
+import { resolve } from '$app/paths';
+import { CUSTOM_WORD_SET } from '#lib/content/types.js';
+import type { ResolvedPathname } from '$app/types';
+import { ENGLISH_GAMES, type EnglishGame, type MathSection } from '#lib/curriculum/games.js';
+import type { ArithmeticKind } from '#lib/games/math/arithmetic.js';
+import type { PyrType as PyramidKind } from '#lib/games/math/pyramid.js';
+import type { GradeId } from '#lib/curriculum/grades.js';
+import type { SubjectId } from '#lib/curriculum/types.js';
+import { resultToParams, type GameResult } from '#lib/results.js';
+
+/** A configured grade (D1): the first URL segment of every subject page. */
+export type Grade = GradeId;
+
+/**
+ * A category id, or `custom` for the custom selection (as `data.wordSetId`).
+ * `resolve()` does not encode params; category ids are URL-safe
+ * (`URL_SAFE_ID_PATTERN`) and `custom` is reserved by the validator.
+ */
+export type WordSetId = string;
+
+export { CUSTOM_WORD_SET };
+
+const query = (result: GameResult) => resultToParams(result).toString();
+
+export const routes = {
+  home: (): ResolvedPathname => resolve('/'),
+  /** The grade picker. */
+  grades: (): ResolvedPathname => resolve('/grades'),
+  /** The subjects of a grade. */
+  gradeHome: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]', { grade }),
+  subjectHome: (grade: Grade, subject: SubjectId): ResolvedPathname =>
+    ({ english: routes.english.home, math: routes.math.home })[subject](grade),
+
+  english: {
+    home: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/english', { grade }),
+    /** The custom word picker. */
+    picker: (grade: Grade): ResolvedPathname =>
+      resolve('/[grade=grade]/english/custom/select', { grade }),
+    /** The game menu of a word set (`custom`: of the last custom selection). */
+    wordSet: (grade: Grade, wordSet: WordSetId): ResolvedPathname =>
+      resolve('/[grade=grade]/english/[wordSet]', { grade, wordSet }),
+    game: (grade: Grade, wordSet: WordSetId, game: EnglishGame): ResolvedPathname =>
+      resolve('/[grade=grade]/english/[wordSet]/[game=englishGame]', { grade, wordSet, game }),
+    /** Every game's link for a word set's menu. */
+    gameLinks: (grade: Grade, wordSet: WordSetId): Record<EnglishGame, ResolvedPathname> =>
+      Object.fromEntries(
+        ENGLISH_GAMES.map((game) => [game, routes.english.game(grade, wordSet, game)]),
+      ) as Record<EnglishGame, ResolvedPathname>,
+    results: (grade: Grade, wordSet: WordSetId, result: GameResult): ResolvedPathname =>
+      resolve(`/[grade=grade]/english/[wordSet]/results?${query(result)}`, { grade, wordSet }),
+  },
+
+  math: {
+    home: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/math', { grade }),
+    section: (grade: Grade, section: MathSection): ResolvedPathname =>
+      resolve(`/[grade=grade]/math/${section}`, { grade }),
+    learn: (grade: Grade, kind: ArithmeticKind): ResolvedPathname =>
+      resolve('/[grade=grade]/math/learn/[type=arithmeticKind]', { grade, type: kind }),
+    pyramid: (grade: Grade, kind: PyramidKind): ResolvedPathname =>
+      resolve('/[grade=grade]/math/pyramids/[type=pyramidKind]', { grade, type: kind }),
+    cauldron: (grade: Grade): ResolvedPathname =>
+      resolve('/[grade=grade]/math/cauldron/play', { grade }),
+    train: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/math/train/play', { grade }),
+  },
+};

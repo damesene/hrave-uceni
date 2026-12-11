@@ -1,0 +1,647 @@
+[
+  {
+    "id": "unit1",
+    "name": "Unit 1 – Narozeniny",
+    "icon": "🎂",
+    "words": [
+      {
+        "id": "balloon",
+        "en": "balloon",
+        "cz": "balónek",
+        "emoji": "🎈",
+        "ipa": "bəˈluːn"
+      },
+      {
+        "id": "basketball",
+        "en": "basketball",
+        "cz": "basketbalový míč",
+        "emoji": "🏀",
+        "ipa": "ˈbɑːskɪtbɔːl"
+      },
+      {
+        "id": "cake",
+        "en": "cake",
+        "cz": "dort",
+        "emoji": "🎂",
+        "ipa": "keɪk"
+      },
+      {
+        "id": "candle",
+        "en": "candle",
+        "cz": "svíčka",
+        "emoji": "🕯️",
+        "ipa": "ˈkændəl"
+      },
+      {
+        "id": "car",
+        "en": "car",
+        "cz": "auto",
+        "emoji": "🚗",
+        "ipa": "kɑː"
+      },
+      {
+        "id": "card",
+        "en": "card",
+        "cz": "přání",
+        "emoji": "💌",
+        "ipa": "kɑːd"
+      },
+      {
+        "id": "clown",
+        "en": "clown",
+        "cz": "klaun",
+        "emoji": "🤡",
+        "ipa": "klaʊn"
+      },
+      {
+        "id": "present",
+        "en": "present",
+        "cz": "dárek",
+        "emoji": "🎁",
+        "ipa": "ˈprezənt"
+      },
+      {
+        "id": "puzzle",
+        "en": "puzzle",
+        "cz": "puzzle",
+        "say": { "cs": "pucle" },
+        "emoji": "🧩",
+        "ipa": "ˈpʌzəl"
+      },
+      {
+        "id": "robot",
+        "en": "robot",
+        "cz": "robot",
+        "emoji": "🤖",
+        "ipa": "ˈrəʊbɒt"
+      }
+    ]
+  },
+  {
+    "id": "unit2",
+    "name": "Unit 2 – Počasí",
+    "icon": "⛅",
+    "words": [
+      {
+        "id": "cloudy",
+        "en": "cloudy",
+        "cz": "zatažený",
+        "emoji": "☁️",
+        "ipa": "ˈklaʊdi"
+      },
+      {
+        "id": "cold-adj",
+        "en": "cold",
+        "cz": "chladný",
+        "emoji": "🧊",
+        "ipa": "kəʊld"
+      },
+      {
+        "id": "dry",
+        "en": "dry",
+        "cz": "suchý",
+        "emoji": "🏜️",
+        "ipa": "draɪ"
+      },
+      {
+        "id": "hot-adj",
+        "en": "hot",
+        "cz": "horký",
+        "emoji": "🔥",
+        "ipa": "hɒt"
+      },
+      {
+        "id": "rainy",
+        "en": "rainy",
+        "cz": "deštivý",
+        "emoji": "🌧️",
+        "ipa": "ˈreɪni"
+      },
+      {
+        "id": "snowy",
+        "en": "snowy",
+        "cz": "zasněžený",
+        "emoji": "🌨️",
+        "ipa": "ˈsnəʊi"
+      },
+      {
+        "id": "stormy",
+        "en": "stormy",
+        "cz": "bouřkový",
+        "emoji": "⛈️",
+        "ipa": "ˈstɔːmi"
+      },
+      {
+        "id": "sunny",
+        "en": "sunny",
+        "cz": "slunečný",
+        "emoji": "☀️",
+        "ipa": "ˈsʌni"
+      },
+      {
+        "id": "wet",
+        "en": "wet",
+        "cz": "mokrý",
+        "emoji": "💦",
+        "ipa": "wet"
+      },
+      {
+        "id": "windy",
+        "en": "windy",
+        "cz": "větrný",
+        "emoji": "🌬️",
+        "ipa": "ˈwɪndi"
+      }
+    ]
+  },
+  {
+    "id": "unit3",
+    "name": "Unit 3 – Oblečení",
+    "icon": "👕",
+    "words": [
+      {
+        "id": "boots",
+        "en": "boots",
+        "cz": "vysoké boty",
+        "emoji": "🥾",
+        "ipa": "buːts"
+      },
+      {
+        "id": "hat",
+        "en": "hat",
+        "cz": "klobouk",
+        "emoji": "👒",
+        "ipa": "hæt"
+      },
+      {
+        "id": "jacket",
+        "en": "jacket",
+        "cz": "bunda",
+        "emoji": "🧥",
+        "ipa": "ˈdʒækɪt"
+      },
+      {
+        "id": "shoes",
+        "en": "shoes",
+        "cz": "boty",
+        "emoji": "👟",
+        "ipa": "ʃuːz"
+      },
+      {
+        "id": "socks",
+        "en": "socks",
+        "cz": "ponožky",
+        "emoji": "🧦",
+        "ipa": "sɒks"
+      },
+      {
+        "id": "trousers",
+        "en": "trousers",
+        "cz": "kalhoty",
+        "emoji": "👖",
+        "ipa": "ˈtraʊzəz"
+      },
+      {
+        "id": "shorts",
+        "en": "shorts",
+        "cz": "kraťasy",
+        "emoji": "🩳",
+        "ipa": "ʃɔːts"
+      },
+      {
+        "id": "skirt",
+        "en": "skirt",
+        "cz": "sukně",
+        "emoji": "👗",
+        "ipa": "skɜːt"
+      },
+      {
+        "id": "sweater",
+        "en": "sweater",
+        "cz": "svetr",
+        "emoji": "🧶",
+        "ipa": "ˈswetə"
+      },
+      {
+        "id": "t-shirt",
+        "en": "T-shirt",
+        "cz": "tričko",
+        "emoji": "👕",
+        "ipa": "ˈtiː ʃɜːt"
+      }
+    ]
+  },
+  {
+    "id": "unit4",
+    "name": "Unit 4 – Doma",
+    "icon": "🏠",
+    "words": [
+      {
+        "id": "bath",
+        "en": "bath",
+        "cz": "vana",
+        "emoji": "🛁",
+        "ipa": "bɑːθ"
+      },
+      {
+        "id": "bathroom",
+        "en": "bathroom",
+        "cz": "koupelna",
+        "emoji": "🚿",
+        "ipa": "ˈbɑːθruːm"
+      },
+      {
+        "id": "bed",
+        "en": "bed",
+        "cz": "postel",
+        "emoji": "🛏️",
+        "ipa": "bed"
+      },
+      {
+        "id": "bedroom",
+        "en": "bedroom",
+        "cz": "ložnice",
+        "emoji": "🛌",
+        "ipa": "ˈbedruːm"
+      },
+      {
+        "id": "dining-room",
+        "en": "dining room",
+        "cz": "jídelna",
+        "emoji": "🍽️",
+        "ipa": "ˈdaɪnɪŋ ruːm"
+      },
+      {
+        "id": "garden",
+        "en": "garden",
+        "cz": "zahrada",
+        "emoji": "🌷",
+        "ipa": "ˈɡɑːdən"
+      },
+      {
+        "id": "kitchen",
+        "en": "kitchen",
+        "cz": "kuchyně",
+        "emoji": "🍳",
+        "ipa": "ˈkɪtʃɪn"
+      },
+      {
+        "id": "living-room",
+        "en": "living room",
+        "cz": "obývací pokoj",
+        "emoji": "📺",
+        "ipa": "ˈlɪvɪŋ ruːm"
+      },
+      {
+        "id": "sofa",
+        "en": "sofa",
+        "cz": "pohovka",
+        "emoji": "🛋️",
+        "ipa": "ˈsəʊfə"
+      },
+      {
+        "id": "table",
+        "en": "table",
+        "cz": "stůl",
+        "emoji": "🍽️",
+        "ipa": "ˈteɪbəl"
+      }
+    ]
+  },
+  {
+    "id": "unit5",
+    "name": "Unit 5 – Co umím",
+    "icon": "🤸",
+    "words": [
+      {
+        "id": "catch",
+        "en": "catch",
+        "cz": "chytit",
+        "emoji": "🤾",
+        "ipa": "kætʃ"
+      },
+      {
+        "id": "climb",
+        "en": "climb",
+        "cz": "lézt",
+        "emoji": "🧗",
+        "ipa": "klaɪm"
+      },
+      {
+        "id": "cook",
+        "en": "cook",
+        "cz": "vařit",
+        "emoji": "👩‍🍳",
+        "ipa": "kʊk"
+      },
+      {
+        "id": "dance",
+        "en": "dance",
+        "cz": "tančit",
+        "emoji": "💃",
+        "ipa": "dɑːns"
+      },
+      {
+        "id": "dive",
+        "en": "dive",
+        "cz": "potápět se",
+        "emoji": "🤿",
+        "ipa": "daɪv"
+      },
+      {
+        "id": "fly",
+        "en": "fly",
+        "cz": "létat",
+        "emoji": "🕊️",
+        "ipa": "flaɪ"
+      },
+      {
+        "id": "jump",
+        "en": "jump",
+        "cz": "skákat",
+        "emoji": "🦘",
+        "ipa": "dʒʌmp"
+      },
+      {
+        "id": "run",
+        "en": "run",
+        "cz": "běžet",
+        "emoji": "🏃",
+        "ipa": "rʌn"
+      },
+      {
+        "id": "sing",
+        "en": "sing",
+        "cz": "zpívat",
+        "emoji": "🎤",
+        "ipa": "sɪŋ"
+      },
+      {
+        "id": "swim",
+        "en": "swim",
+        "cz": "plavat",
+        "emoji": "🏊",
+        "ipa": "swɪm"
+      }
+    ]
+  },
+  {
+    "id": "unit6",
+    "name": "Unit 6 – Zvířata",
+    "icon": "🐄",
+    "words": [
+      {
+        "id": "bat",
+        "en": "bat",
+        "cz": "netopýr",
+        "emoji": "🦇",
+        "ipa": "bæt"
+      },
+      {
+        "id": "chicken",
+        "en": "chicken",
+        "cz": "kuře",
+        "emoji": "🐥",
+        "ipa": "ˈtʃɪkɪn"
+      },
+      {
+        "id": "cow",
+        "en": "cow",
+        "cz": "kráva",
+        "emoji": "🐄",
+        "ipa": "kaʊ"
+      },
+      {
+        "id": "duck",
+        "en": "duck",
+        "cz": "kachna",
+        "emoji": "🦆",
+        "ipa": "dʌk"
+      },
+      {
+        "id": "fox",
+        "en": "fox",
+        "cz": "liška",
+        "emoji": "🦊",
+        "ipa": "fɒks"
+      },
+      {
+        "id": "frog",
+        "en": "frog",
+        "cz": "žába",
+        "emoji": "🐸",
+        "ipa": "frɒɡ"
+      },
+      {
+        "id": "goat",
+        "en": "goat",
+        "cz": "koza",
+        "emoji": "🐐",
+        "ipa": "ɡəʊt"
+      },
+      {
+        "id": "horse",
+        "en": "horse",
+        "cz": "kůň",
+        "emoji": "🐴",
+        "ipa": "hɔːs"
+      },
+      {
+        "id": "pig",
+        "en": "pig",
+        "cz": "prase",
+        "emoji": "🐷",
+        "ipa": "pɪɡ"
+      },
+      {
+        "id": "squirrel",
+        "en": "squirrel",
+        "cz": "veverka",
+        "emoji": "🐿️",
+        "ipa": "ˈskwɪrəl"
+      }
+    ]
+  },
+  {
+    "id": "unit7",
+    "name": "Unit 7 – Jídlo",
+    "icon": "🍝",
+    "words": [
+      {
+        "id": "cheese",
+        "en": "cheese",
+        "cz": "sýr",
+        "emoji": "🧀",
+        "ipa": "tʃiːz"
+      },
+      {
+        "id": "chicken-meat",
+        "en": "chicken",
+        "cz": "kuřecí maso",
+        "emoji": "🍗",
+        "ipa": "ˈtʃɪkɪn"
+      },
+      {
+        "id": "chips",
+        "en": "chips",
+        "cz": "hranolky",
+        "emoji": "🍟",
+        "ipa": "tʃɪps"
+      },
+      {
+        "id": "ice-cream",
+        "en": "ice cream",
+        "cz": "zmrzlina",
+        "emoji": "🍦",
+        "ipa": "ˈaɪs kriːm"
+      },
+      {
+        "id": "pasta",
+        "en": "pasta",
+        "cz": "těstoviny",
+        "emoji": "🍝",
+        "ipa": "ˈpæstə"
+      },
+      {
+        "id": "milk",
+        "en": "milk",
+        "cz": "mléko",
+        "emoji": "🥛",
+        "ipa": "mɪlk"
+      },
+      {
+        "id": "rice",
+        "en": "rice",
+        "cz": "rýže",
+        "emoji": "🍚",
+        "ipa": "raɪs"
+      },
+      {
+        "id": "salad",
+        "en": "salad",
+        "cz": "salát",
+        "emoji": "🥗",
+        "ipa": "ˈsæləd"
+      },
+      {
+        "id": "sweets",
+        "en": "sweets",
+        "cz": "sladkosti",
+        "emoji": "🍬",
+        "ipa": "swiːts"
+      },
+      {
+        "id": "water",
+        "en": "water",
+        "cz": "voda",
+        "emoji": "💧",
+        "ipa": "ˈwɔːtə"
+      }
+    ]
+  },
+  {
+    "id": "unit8",
+    "name": "Unit 8 – Čísla 11–20 a hry",
+    "icon": "🛹",
+    "words": [
+      {
+        "id": "eleven",
+        "en": "eleven",
+        "cz": "jedenáct",
+        "emoji": "1️⃣1️⃣",
+        "ipa": "ɪˈlevən"
+      },
+      {
+        "id": "twelve",
+        "en": "twelve",
+        "cz": "dvanáct",
+        "emoji": "1️⃣2️⃣",
+        "ipa": "twelv"
+      },
+      {
+        "id": "thirteen",
+        "en": "thirteen",
+        "cz": "třináct",
+        "emoji": "1️⃣3️⃣",
+        "ipa": "ˌθɜːˈtiːn"
+      },
+      {
+        "id": "fourteen",
+        "en": "fourteen",
+        "cz": "čtrnáct",
+        "emoji": "1️⃣4️⃣",
+        "ipa": "ˌfɔːˈtiːn"
+      },
+      {
+        "id": "fifteen",
+        "en": "fifteen",
+        "cz": "patnáct",
+        "emoji": "1️⃣5️⃣",
+        "ipa": "ˌfɪfˈtiːn"
+      },
+      {
+        "id": "sixteen",
+        "en": "sixteen",
+        "cz": "šestnáct",
+        "emoji": "1️⃣6️⃣",
+        "ipa": "ˌsɪksˈtiːn"
+      },
+      {
+        "id": "seventeen",
+        "en": "seventeen",
+        "cz": "sedmnáct",
+        "emoji": "1️⃣7️⃣",
+        "ipa": "ˌsevənˈtiːn"
+      },
+      {
+        "id": "eighteen",
+        "en": "eighteen",
+        "cz": "osmnáct",
+        "emoji": "1️⃣8️⃣",
+        "ipa": "ˌeɪˈtiːn"
+      },
+      {
+        "id": "nineteen",
+        "en": "nineteen",
+        "cz": "devatenáct",
+        "emoji": "1️⃣9️⃣",
+        "ipa": "ˌnaɪnˈtiːn"
+      },
+      {
+        "id": "twenty",
+        "en": "twenty",
+        "cz": "dvacet",
+        "emoji": "2️⃣0️⃣",
+        "ipa": "ˈtwenti"
+      },
+      {
+        "id": "hula-hoop",
+        "en": "hula hoop",
+        "cz": "obruč",
+        "emoji": "⭕",
+        "ipa": "ˈhuːlə huːp"
+      },
+      {
+        "id": "skateboard",
+        "en": "skateboard",
+        "cz": "skateboard",
+        "emoji": "🛹",
+        "ipa": "ˈskeɪtbɔːd"
+      },
+      {
+        "id": "skipping-rope",
+        "en": "skipping rope",
+        "cz": "švihadlo",
+        "emoji": "🪢",
+        "ipa": "ˈskɪpɪŋ rəʊp"
+      },
+      {
+        "id": "trampoline",
+        "en": "trampoline",
+        "cz": "trampolína",
+        "emoji": "🤸",
+        "ipa": "ˈtræmpəliːn"
+      }
+    ]
+  }
+]

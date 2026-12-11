@@ -1,23 +1,29 @@
 <script lang="ts">
-  import type { Category } from '$lib/data/words';
-  import { goto } from '$app/navigation';
-  import { appUrl } from '$lib/stores/game';
+  import type { Category } from '#lib/content/types.js';
 
   interface Props {
     categories: Category[];
+    /** The route page navigates to a category's menu. */
+    onselect: (categoryId: string) => void;
+    oncustom: () => void;
   }
 
-  let { categories }: Props = $props();
+  let { categories, onselect, oncustom }: Props = $props();
 </script>
 
 <div class="cat-grid">
-  <button class="cat-card custom" onclick={() => goto(appUrl('custom'))}>
+  <button class="cat-card custom" data-testid="menu-custom" onclick={oncustom}>
     <div class="cat-card-icon">✨</div>
     <div class="cat-card-name">Vlastní výběr</div>
   </button>
 
   {#each categories as cat (cat.id)}
-    <button class="cat-card" onclick={() => goto(appUrl(cat.id))}>
+    <button
+      class="cat-card"
+      data-testid="menu-category"
+      data-category={cat.id}
+      onclick={() => onselect(cat.id)}
+    >
       <div class="cat-card-icon">{cat.icon}</div>
       <div class="cat-card-name">{cat.name}</div>
     </button>
@@ -50,16 +56,30 @@
     border-color: var(--blue);
   }
 
-  .cat-card:active { transform: scale(0.96); }
+  .cat-card:active {
+    transform: scale(0.96);
+  }
 
   .cat-card.custom {
     grid-column: 1 / -1;
   }
-  .cat-card-icon { font-size: 2.5rem; margin-bottom: 6px; }
-  .cat-card-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--text); }
+  .cat-card-icon {
+    font-size: 2.5rem;
+    margin-bottom: 6px;
+  }
+  .cat-card-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text);
+  }
 
   @media (max-width: 500px) {
-    .cat-card { padding: 14px 8px; }
-    .cat-card-icon { font-size: 2rem; }
+    .cat-card {
+      padding: 14px 8px;
+    }
+    .cat-card-icon {
+      font-size: 2rem;
+    }
   }
 </style>

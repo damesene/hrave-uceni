@@ -1,0 +1,139 @@
+[
+  {
+    "id": "unit1",
+    "name": "Unit 1 – Škola",
+    "icon": "🎒",
+    "words": [
+      { "id": "bag", "en": "bag", "cz": "taška", "emoji": "🎒", "ipa": "bæɡ" },
+      { "id": "book", "en": "book", "cz": "kniha", "emoji": "📖", "ipa": "bʊk" },
+      { "id": "chair", "en": "chair", "cz": "židle", "emoji": "🪑", "ipa": "tʃeə" },
+      { "id": "desk", "en": "desk", "cz": "lavice", "emoji": "📝", "ipa": "desk" },
+      { "id": "pen", "en": "pen", "cz": "propiska", "emoji": "🖊️", "ipa": "pen" },
+      { "id": "pencil", "en": "pencil", "cz": "tužka", "emoji": "✏️", "ipa": "ˈpensəl" },
+      { "id": "crayon", "en": "crayon", "cz": "voskovka", "emoji": "🖍️", "ipa": "ˈkreɪɒn" },
+      { "id": "pencil-case", "en": "pencil case", "cz": "penál", "emoji": "👝", "ipa": "ˈpensəl keɪs" },
+      { "id": "picture", "en": "picture", "cz": "obrázek", "emoji": "🖼️", "ipa": "ˈpɪktʃə" },
+      { "id": "ruler", "en": "ruler", "cz": "pravítko", "emoji": "📏", "ipa": "ˈruːlə" }
+    ]
+  },
+  {
+    "id": "unit2",
+    "name": "Unit 2 – Barvy",
+    "icon": "🎨",
+    "words": [
+      { "id": "black", "en": "black", "cz": "černá", "emoji": "⚫", "ipa": "blæk" },
+      { "id": "blue", "en": "blue", "cz": "modrá", "emoji": "🔵", "ipa": "bluː" },
+      { "id": "green", "en": "green", "cz": "zelená", "emoji": "🟢", "ipa": "ɡriːn" },
+      { "id": "red", "en": "red", "cz": "červená", "emoji": "🔴", "ipa": "red" },
+      { "id": "white", "en": "white", "cz": "bílá", "emoji": "⚪", "ipa": "waɪt" },
+      { "id": "yellow", "en": "yellow", "cz": "žlutá", "emoji": "🟡", "ipa": "ˈjeləʊ" },
+      { "id": "brown", "en": "brown", "cz": "hnědá", "emoji": "🟤", "ipa": "braʊn" },
+      { "id": "grey", "en": "grey", "cz": "šedá", "emoji": "🩶", "ipa": "ɡreɪ" },
+      { "id": "orange", "en": "orange", "cz": "oranžová", "emoji": "🟠", "ipa": "ˈɒrɪndʒ" },
+      { "id": "pink", "en": "pink", "cz": "růžová", "emoji": "🩷", "ipa": "pɪŋk" },
+      { "id": "purple", "en": "purple", "cz": "fialová", "emoji": "🟣", "ipa": "ˈpɜːpəl" }
+    ]
+  },
+  {
+    "id": "unit3",
+    "name": "Unit 3 – Hračky",
+    "icon": "🧸",
+    "words": [
+      { "id": "ball", "en": "ball", "cz": "míč", "emoji": "⚽", "ipa": "bɔːl" },
+      { "id": "bike", "en": "bike", "cz": "kolo", "emoji": "🚲", "ipa": "baɪk" },
+      { "id": "doll", "en": "doll", "cz": "panenka", "emoji": "🪆", "ipa": "dɒl" },
+      { "id": "kite", "en": "kite", "cz": "drak", "emoji": "🪁", "ipa": "kaɪt" },
+      { "id": "scooter", "en": "scooter", "cz": "koloběžka", "emoji": "🛴", "ipa": "ˈskuːtə" },
+      { "id": "teddy", "en": "teddy", "cz": "medvídek", "emoji": "🧸", "ipa": "ˈtedi" },
+      { "id": "boat", "en": "boat", "cz": "loď", "emoji": "⛵", "ipa": "bəʊt" },
+      { "id": "helicopter", "en": "helicopter", "cz": "helikoptéra", "emoji": "🚁", "ipa": "ˈhelɪkɒptə" },
+      { "id": "plane", "en": "plane", "cz": "letadlo", "emoji": "✈️", "ipa": "pleɪn" },
+      { "id": "train", "en": "train", "cz": "vlak", "emoji": "🚂", "ipa": "treɪn" }
+    ]
+  },
+  {
+    "id": "unit4",
+    "name": "Unit 4 – Čísla",
+    "icon": "🔢",
+    "words": [
+      { "id": "one", "en": "one", "cz": "jedna", "emoji": "1️⃣", "ipa": "wʌn" },
+      { "id": "two", "en": "two", "cz": "dva", "emoji": "2️⃣", "ipa": "tuː" },
+      { "id": "three", "en": "three", "cz": "tři", "emoji": "3️⃣", "ipa": "θriː" },
+      { "id": "four", "en": "four", "cz": "čtyři", "emoji": "4️⃣", "ipa": "fɔː" },
+      { "id": "five", "en": "five", "cz": "pět", "emoji": "5️⃣", "ipa": "faɪv" },
+      { "id": "six", "en": "six", "cz": "šest", "emoji": "6️⃣", "ipa": "sɪks" },
+      { "id": "seven", "en": "seven", "cz": "sedm", "emoji": "7️⃣", "ipa": "ˈsevən" },
+      { "id": "eight", "en": "eight", "cz": "osm", "emoji": "8️⃣", "ipa": "eɪt" },
+      { "id": "nine", "en": "nine", "cz": "devět", "emoji": "9️⃣", "ipa": "naɪn" },
+      { "id": "ten", "en": "ten", "cz": "deset", "emoji": "🔟", "ipa": "ten" }
+    ]
+  },
+  {
+    "id": "unit5",
+    "name": "Unit 5 – Lidské tělo",
+    "icon": "🧍",
+    "words": [
+      { "id": "arm", "en": "arm", "cz": "paže", "emoji": "💪", "ipa": "ɑːm" },
+      { "id": "head", "en": "head", "cz": "hlava", "emoji": "🗣️", "ipa": "hed" },
+      { "id": "foot", "en": "foot", "cz": "chodidlo", "emoji": "🦶", "ipa": "fʊt" },
+      { "id": "nose", "en": "nose", "cz": "nos", "emoji": "👃", "ipa": "nəʊz" },
+      { "id": "eye", "en": "eye", "cz": "oko", "emoji": "👁️", "ipa": "aɪ" },
+      { "id": "mouth", "en": "mouth", "cz": "ústa", "emoji": "👄", "ipa": "maʊθ" },
+      { "id": "ear", "en": "ear", "cz": "ucho", "emoji": "👂", "ipa": "ɪə" },
+      { "id": "hand", "en": "hand", "cz": "ruka", "emoji": "✋", "ipa": "hænd" },
+      { "id": "finger", "en": "finger", "cz": "prst", "emoji": "☝️", "ipa": "ˈfɪŋɡə" },
+      { "id": "leg", "en": "leg", "cz": "noha", "emoji": "🦵", "ipa": "leɡ" }
+    ]
+  },
+  {
+    "id": "unit6",
+    "name": "Unit 6 – Zvířata v ZOO",
+    "icon": "🦁",
+    "words": [
+      { "id": "giraffe", "en": "giraffe", "cz": "žirafa", "emoji": "🦒", "ipa": "dʒɪˈrɑːf" },
+      { "id": "hippo", "en": "hippo", "cz": "hroch", "emoji": "🦛", "ipa": "ˈhɪpəʊ" },
+      { "id": "lion", "en": "lion", "cz": "lev", "emoji": "🦁", "ipa": "ˈlaɪən" },
+      { "id": "monkey", "en": "monkey", "cz": "opice", "emoji": "🐒", "ipa": "ˈmʌŋki" },
+      { "id": "snake", "en": "snake", "cz": "had", "emoji": "🐍", "ipa": "sneɪk" },
+      { "id": "zebra", "en": "zebra", "cz": "zebra", "emoji": "🦓", "ipa": "ˈziːbrə" },
+      { "id": "bear", "en": "bear", "cz": "medvěd", "emoji": "🐻", "ipa": "beə" },
+      { "id": "kangaroo", "en": "kangaroo", "cz": "klokan", "emoji": "🦘", "ipa": "ˌkæŋɡəˈruː" },
+      { "id": "penguin", "en": "penguin", "cz": "tučňák", "emoji": "🐧", "ipa": "ˈpeŋɡwɪn" },
+      { "id": "tiger", "en": "tiger", "cz": "tygr", "emoji": "🐯", "ipa": "ˈtaɪɡə" }
+    ]
+  },
+  {
+    "id": "unit7",
+    "name": "Unit 7 – Rodina a mazlíčci",
+    "icon": "👨‍👩‍👧",
+    "words": [
+      { "id": "brother", "en": "brother", "cz": "bratr", "emoji": "👦", "ipa": "ˈbrʌðə" },
+      { "id": "dad", "en": "dad", "cz": "tatínek", "emoji": "👨", "ipa": "dæd" },
+      { "id": "grandma", "en": "grandma", "cz": "babička", "emoji": "👵", "ipa": "ˈɡrænmɑː" },
+      { "id": "grandpa", "en": "grandpa", "cz": "dědeček", "emoji": "👴", "ipa": "ˈɡrænpɑː" },
+      { "id": "mum", "en": "mum", "cz": "maminka", "emoji": "👩", "ipa": "mʌm" },
+      { "id": "sister", "en": "sister", "cz": "sestra", "emoji": "👧", "ipa": "ˈsɪstə" },
+      { "id": "bird", "en": "bird", "cz": "pták", "emoji": "🐦", "ipa": "bɜːd" },
+      { "id": "cat", "en": "cat", "cz": "kočka", "emoji": "🐈", "ipa": "kæt" },
+      { "id": "dog", "en": "dog", "cz": "pes", "emoji": "🐕", "ipa": "dɒɡ" },
+      { "id": "hamster", "en": "hamster", "cz": "křeček", "emoji": "🐹", "ipa": "ˈhæmstə" }
+    ]
+  },
+  {
+    "id": "unit8",
+    "name": "Unit 8 – Pocity a vlastnosti",
+    "icon": "😊",
+    "words": [
+      { "id": "cold", "en": "cold", "cz": "zima", "emoji": "🥶", "ipa": "kəʊld" },
+      { "id": "happy", "en": "happy", "cz": "šťastný", "emoji": "😊", "ipa": "ˈhæpi" },
+      { "id": "hot", "en": "hot", "cz": "horko", "emoji": "🥵", "ipa": "hɒt" },
+      { "id": "hungry", "en": "hungry", "cz": "hladový", "emoji": "😋", "ipa": "ˈhʌŋɡri" },
+      { "id": "sad", "en": "sad", "cz": "smutný", "emoji": "😢", "ipa": "sæd" },
+      { "id": "tired", "en": "tired", "cz": "unavený", "emoji": "😴", "ipa": "taɪəd" },
+      { "id": "fast", "en": "fast", "cz": "rychlý", "emoji": "⚡", "ipa": "fɑːst" },
+      { "id": "noisy", "en": "noisy", "cz": "hlučný", "emoji": "🔊", "ipa": "ˈnɔɪzi" },
+      { "id": "quiet", "en": "quiet", "cz": "tichý", "emoji": "🤫", "ipa": "ˈkwaɪət" },
+      { "id": "slow", "en": "slow", "cz": "pomalý", "emoji": "🐌", "ipa": "sləʊ" }
+    ]
+  }
+]

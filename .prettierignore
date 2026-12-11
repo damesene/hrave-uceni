@@ -1,0 +1,15 @@
+# Generated
+build/
+.svelte-kit/
+node_modules/
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
+# Content and assets are edited as data, not formatted
+static/
+
+# Markdown docs keep their hand-made tables
+*.md
+
+# Local tool settings, written by tools in their own layout
+.claude/

@@ -1,109 +1,71 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { speakWord, speak, cancelSpeech } from '$lib/speech/tts';
-  import { sounds } from '$lib/data/sounds';
-  import { shuffle, delay } from '$lib/utils';
-  import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxGame } from '$lib/stores/game';
+  import type { GameResult } from '#lib/results.js';
+  import { pickRound, trueFalseCards, type TrueFalseCard } from '#lib/games/english/rounds.js';
+  import type { Word } from '#lib/content/types.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { delay } from '#lib/utils.js';
+  import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { startTimer, stopTimer, hideTimer } from '$lib/stores/timer';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
   interface Props {
+    /** Cards in a round (setting `max-game`). */
+    maxWords: number;
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish, maxWords }: Props = $props();
 
-  interface Card {
-    word: Word;
-    shownText: string;
-    isCorrect: boolean;
-  }
-
-  let queue    = $state<Card[]>([]);
-  let idx      = $state(0);
-  let correct  = $state(0);
-  let wrong    = $state(0);
+  let queue = $state<TrueFalseCard[]>([]);
+  let idx = $state(0);
+  let correct = $state(0);
+  let wrong = $state(0);
   let answered = $state(false);
-  let locked   = $state(false);
+  let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
 
-  const current  = $derived<Card | null>(idx < queue.length ? queue[idx] : null);
+  const current = $derived<TrueFalseCard | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
-  const primaryLang = $derived($primaryLanguage);
+  const primaryLang = $derived(primaryLanguage.value);
 
   let speaking = $state(false);
-  let speakGen = 0;
 
-  onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); });
+  const destroyed = destroySignal();
+  /** Reading a card: a newer reading (or an answer) stops the older. */
+  const reading = sequence(destroyed);
 
-
-  function buildQueue(wordList: Word[]): Card[] {
-    const picked = shuffle(wordList).slice(0, $englishMaxGame);
-    const cards: Card[] = [];
-
-    for (const w of picked) {
-      // ~50% chance to show correct pairing, ~50% wrong
-      if (Math.random() < 0.5) {
-        // Correct pairing
-        cards.push({
-          word: w,
-          shownText: primaryLang === 'cs' ? w.en : w.cz,
-          isCorrect: true,
-        });
-      } else {
-        // Wrong pairing — pick a random different word's translation
-        const others = wordList.filter(x => x.en !== w.en);
-        if (others.length === 0) {
-          cards.push({ word: w, shownText: primaryLang === 'cs' ? w.en : w.cz, isCorrect: true });
-        } else {
-          const decoy = others[Math.floor(Math.random() * others.length)];
-          cards.push({
-            word: w,
-            shownText: primaryLang === 'cs' ? decoy.en : decoy.cz,
-            isCorrect: false,
-          });
-        }
-      }
-    }
-
-    return cards;
-  }
-
-  $effect(() => {
-    queue = buildQueue(words);
-    idx = 0;
-    correct = 0;
-    wrong = 0;
-    answered = false;
-    lastResult = null;
+  onMount(() => timer.start());
+  onDestroy(() => {
+    cancelSpeech();
+    timer.hide();
   });
 
-  async function speakCard(card: Card) {
-    const gen = ++speakGen;
+  function buildQueue(wordList: Word[]): TrueFalseCard[] {
+    const round = pickRound(wordList, maxWords);
+    return trueFalseCards(round, wordList, primaryLang);
+  }
+
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  queue = buildQueue(words);
+
+  async function speakCard(card: TrueFalseCard) {
+    const signal = reading.start();
     speaking = true;
-    await speakWord(card.word, primaryLang);
-    if (gen !== speakGen) return;
-    await delay(200);
-    if (gen !== speakGen) return;
-    // Speak the shown translation in target language
-    const tLang = primaryLang === 'cs' ? 'en' as const : 'cs' as const;
-    if (card.isCorrect) {
-      await speakWord(card.word, tLang);
-    } else {
-      const decoyWord = words.find(w =>
-        tLang === 'en' ? w.en === card.shownText : w.cz === card.shownText
-      );
-      if (decoyWord) {
-        await speakWord(decoyWord, tLang);
-      }
+    const tLang = primaryLang === 'cs' ? ('en' as const) : ('cs' as const);
+    // The word, then the shown translation in the target language; stops when interrupted.
+    if ((await speakWord(card.word, primaryLang, signal)) !== 'cancelled') {
+      if ((await delay(200, signal)) === 'done')
+        await speakWord(card.decoy ?? card.word, tLang, signal);
     }
-    if (gen === speakGen) speaking = false;
+    if (!signal.aborted) speaking = false;
   }
 
   onMount(() => {
@@ -112,38 +74,36 @@
     }
   });
 
-  function questionWord(card: Card): string {
+  function questionWord(card: TrueFalseCard): string {
     return primaryLang === 'cs' ? card.word.cz : card.word.en;
   }
 
+  /** The answer always runs to the next card; only leaving the game (destroyed) stops it. */
   async function answer(userSaidTrue: boolean) {
     if (locked || !current) return;
+    const card = current;
     answered = true;
     locked = true;
-    speakGen++;
+    reading.stop();
     speaking = false;
-    cancelSpeech();
 
-    const isRight = userSaidTrue === current.isCorrect;
-
+    const isRight = userSaidTrue === card.isCorrect;
     if (isRight) {
       correct++;
       lastResult = 'good';
-      await delay(200);
-      await speak(sounds.correct);
     } else {
       wrong++;
       lastResult = 'bad';
-      await delay(200);
-      await speak(sounds.correct_answer_is);
     }
-
-    // Speak the correct translation
-    await delay(300);
-    await speakWord(current.word, primaryLang === 'cs' ? 'en' : 'cs');
-
-    await delay(600);
-    advanceToNext();
+    const finished = await runSteps(destroyed, [
+      () => delay(200, destroyed),
+      () => playEffect(isRight ? 'correct' : 'wrong', destroyed),
+      // The correct translation
+      () => delay(300, destroyed),
+      () => speakWord(card.word, primaryLang === 'cs' ? 'en' : 'cs', destroyed),
+      () => delay(600, destroyed),
+    ]);
+    if (finished) advanceToNext();
   }
 
   function advanceToNext() {
@@ -154,8 +114,8 @@
     lastResult = null;
 
     if (nextIdx >= queue.length) {
-      stopTimer();
-      goto(appUrl(categoryId, `results?correct=${correct}&total=${queue.length}`));
+      timer.stop();
+      onfinish({ correct, total: queue.length, mode: 'score' });
     } else {
       speakCard(queue[nextIdx]);
     }
@@ -165,13 +125,24 @@
 <ScoreBar>
   <div class="score-item"><span class="emoji">✅</span> {correct}</div>
   <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item"><span class="emoji">📝</span> {idx + 1}/{queue.length}</div>
+  <div class="score-item" data-testid="score-progress">
+    <span class="emoji">📝</span>
+    {idx + 1}/{queue.length}
+  </div>
 </ScoreBar>
 
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} class:speaking onclick={() => !locked && !speaking && speakCard(current)}>
+  <button
+    class="card"
+    data-testid="truefalse-card"
+    data-correct={current.isCorrect}
+    class:good={lastResult === 'good'}
+    class:bad={lastResult === 'bad'}
+    class:speaking
+    onclick={() => !locked && !speaking && speakCard(current)}
+  >
     <div class="card-question">{questionWord(current)}</div>
     <div class="card-answer">{current.shownText}</div>
     <div class="card-hint">
@@ -180,17 +151,29 @@
   </button>
 
   <div class="buttons">
-    <button class="tf-btn true" onclick={() => answer(true)} disabled={answered}>
+    <button
+      class="tf-btn true"
+      data-testid="truefalse-true"
+      onclick={() => answer(true)}
+      disabled={answered}
+    >
       ✅ Pravda
     </button>
-    <button class="tf-btn false" onclick={() => answer(false)} disabled={answered}>
+    <button
+      class="tf-btn false"
+      data-testid="truefalse-false"
+      onclick={() => answer(false)}
+      disabled={answered}
+    >
       ❌ Lež
     </button>
   </div>
 
   {#if lastResult}
     <div class="feedback" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'}>
-      {lastResult === 'good' ? '🎉 Správně!' : `😕 Špatně! Správně: ${primaryLang === 'cs' ? current.word.en : current.word.cz}`}
+      {lastResult === 'good'
+        ? '🎉 Správně!'
+        : `😕 Špatně! Správně: ${primaryLang === 'cs' ? current.word.en : current.word.cz}`}
     </div>
   {/if}
 {/if}
@@ -205,12 +188,17 @@
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
-    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s;
     cursor: pointer;
     font-family: inherit;
   }
 
-  .card:hover { border-color: var(--blue); }
+  .card:hover {
+    border-color: var(--blue);
+  }
 
   .card.speaking {
     border-color: var(--purple);
@@ -218,8 +206,14 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .card.good { border-color: var(--green); background: var(--correct-bg); }
-  .card.bad  { border-color: var(--primary); background: var(--wrong-bg); }
+  .card.good {
+    border-color: var(--green);
+    background: var(--correct-bg);
+  }
+  .card.bad {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   .card-question {
     font-family: 'Baloo 2', sans-serif;
@@ -266,14 +260,32 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
   }
 
-  .tf-btn:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
-  .tf-btn:active:not(:disabled) { transform: scale(0.96); }
-  .tf-btn:disabled { opacity: 0.5; cursor: default; }
+  .tf-btn:hover:not(:disabled) {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+  .tf-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .tf-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
-  .tf-btn.true  { color: var(--green); }
-  .tf-btn.true:hover:not(:disabled)  { border-color: var(--green); background: var(--correct-bg); }
-  .tf-btn.false { color: var(--primary); }
-  .tf-btn.false:hover:not(:disabled) { border-color: var(--primary); background: var(--wrong-bg); }
+  .tf-btn.true {
+    color: var(--green);
+  }
+  .tf-btn.true:hover:not(:disabled) {
+    border-color: var(--green);
+    background: var(--correct-bg);
+  }
+  .tf-btn.false {
+    color: var(--primary);
+  }
+  .tf-btn.false:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   .feedback {
     font-family: 'Baloo 2', sans-serif;
@@ -282,12 +294,23 @@
     text-align: center;
     animation: fadeIn 0.3s;
   }
-  .feedback.good { color: var(--green); }
-  .feedback.bad  { color: var(--primary); }
+  .feedback.good {
+    color: var(--green);
+  }
+  .feedback.bad {
+    color: var(--primary);
+  }
 
   @media (max-width: 500px) {
-    .card-question { font-size: 1.4rem; }
-    .card-answer { font-size: 1.1rem; }
-    .tf-btn { padding: 16px; font-size: 1.1rem; }
+    .card-question {
+      font-size: 1.4rem;
+    }
+    .card-answer {
+      font-size: 1.1rem;
+    }
+    .tf-btn {
+      padding: 16px;
+      font-size: 1.1rem;
+    }
   }
 </style>

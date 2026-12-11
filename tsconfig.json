@@ -1,20 +1,13 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
-	"compilerOptions": {
-		"rewriteRelativeImportExtensions": true,
-		"allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true,
-		"sourceMap": true,
-		"strict": true,
-		"moduleResolution": "bundler"
-	}
-	// Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
-	// except $lib which is handled by https://svelte.dev/docs/kit/configuration#files
-	//
-	// To make changes to top-level options such as include and exclude, we recommend extending
-	// the generated config; see https://svelte.dev/docs/kit/configuration#typescript
+  // SvelteKit 3 writes the base config to node_modules/$app/tsconfig.json.
+  "extends": "$app/tsconfig",
+  "compilerOptions": {
+    "strict": true,
+    // A child "types" replaces the parent's, so $app/types is repeated here.
+    // Node types: unit tests use node:fs and import.meta.dirname (TypeScript 6 defaults to none).
+    "types": ["$app/types", "node"]
+  },
+  // App and unit tests plus root config files. e2e/ and scripts/ have their own tsconfig.
+  "include": ["src", "tests", "*"],
+  "exclude": ["src/service-worker"]
 }

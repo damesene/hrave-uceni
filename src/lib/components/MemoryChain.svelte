@@ -1,28 +1,35 @@
 <script lang="ts">
-  import type { Word } from '$lib/data/words';
-  import { speakWord, cancelSpeech } from '$lib/speech/tts';
-  import { shuffle } from '$lib/utils';
-  import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxChain } from '$lib/stores/game';
+  import type { GameResult } from '#lib/results.js';
+  import { pickRound } from '#lib/games/english/rounds.js';
+  import type { Word } from '#lib/content/types.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { shuffle } from '#lib/utils.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { get } from 'svelte/store';
-  import { startTimer, stopTimer, hideTimer, timerSeconds } from '$lib/stores/timer';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
 
   interface Props {
+    /** Cards in the chain (setting `max-chain`). */
+    cards: number;
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish, cards }: Props = $props();
 
-  const primaryLang = $derived($primaryLanguage);
-  const targetLang = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
+  const primaryLang = $derived(primaryLanguage.value);
+  const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
   type Phase = 'memorize' | 'sort' | 'done';
 
   let phase = $state<Phase>('memorize');
-  let original = $state<Word[]>([]);
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  let original = $state<Word[]>(pickRound(words, cards));
   let sortCards = $state<Word[]>([]);
   let allCorrect = $state(false);
 
@@ -34,30 +41,31 @@
   let touchDragEl = $state<HTMLElement | null>(null);
   let touchStartIdx = $state<number | null>(null);
 
-  function primaryText(w: Word): string { return primaryLang === 'cs' ? w.cz : w.en; }
-  function targetText(w: Word): string  { return targetLang === 'cs' ? w.cz : w.en; }
+  function primaryText(w: Word): string {
+    return primaryLang === 'cs' ? w.cz : w.en;
+  }
+  function targetText(w: Word): string {
+    return targetLang === 'cs' ? w.cz : w.en;
+  }
 
   let speakingKey = $state<string | null>(null);
+  const destroyed = destroySignal();
+  /** Reading a card: another card stops the older reading. */
+  const reading = sequence(destroyed);
 
   async function speakCardWord(w: Word, lang: 'en' | 'cs', key: string) {
     if (speakingKey === key) return;
+    const signal = reading.start();
     speakingKey = key;
-    await speakWord(w, lang);
-    if (speakingKey === key) speakingKey = null;
+    await speakWord(w, lang, signal);
+    if (!signal.aborted) speakingKey = null;
   }
 
-  function initGame() {
-    const picked = shuffle(words).slice(0, $englishMaxChain);
-    original = picked;
-    sortCards = [];
-    phase = 'memorize';
-    allCorrect = false;
-  }
-
-  $effect(() => { words; initGame(); });
-
-  onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); });
+  onMount(() => timer.start());
+  onDestroy(() => {
+    cancelSpeech();
+    timer.hide();
+  });
 
   function startSorting() {
     sortCards = shuffle([...original]);
@@ -67,18 +75,20 @@
   let finalTime = $state(0);
 
   function confirm() {
-    stopTimer();
-    allCorrect = sortCards.every((w, i) => w.en === original[i].en);
-    finalTime = get(timerSeconds);
+    timer.stop();
+    allCorrect = sortCards.every((w, i) => w.id === original[i].id);
+    finalTime = timer.seconds;
     phase = 'done';
+    void playEffect(allCorrect ? 'correct' : 'wrong', destroyed);
   }
 
   function goToResults() {
+    const total = original.length;
     if (allCorrect) {
-      goto(appUrl(categoryId, `results?correct=3&total=3&time=${finalTime}&mode=chain`));
+      onfinish({ correct: total, total, time: finalTime, mode: 'chain' });
     } else {
-      const correct = sortCards.filter((w, i) => w.en === original[i].en).length;
-      goto(appUrl(categoryId, `results?correct=${correct}&total=3`));
+      const correct = sortCards.filter((w, i) => w.id === original[i].id).length;
+      onfinish({ correct, total, mode: 'chain' });
     }
   }
 
@@ -114,18 +124,19 @@
 
   function onTouchStart(idx: number, e: TouchEvent) {
     touchStartIdx = idx;
-    const el = (e.currentTarget as HTMLElement);
+    const el = e.currentTarget as HTMLElement;
     touchDragEl = el;
     el.classList.add('dragging');
   }
 
   function onTouchMove(e: TouchEvent) {
-    e.preventDefault();
+    // No preventDefault: Svelte's touch listeners are passive (Chrome logs an error);
+    // scrolling during the drag is blocked by `touch-action: none` on the cards.
     if (touchDragEl === null) return;
 
     const touch = e.touches[0];
     const elements = document.elementsFromPoint(touch.clientX, touch.clientY);
-    const card = elements.find(el => el.hasAttribute('data-sort-idx'));
+    const card = elements.find((el) => el.hasAttribute('data-sort-idx'));
     if (card) {
       const overIdx = Number(card.getAttribute('data-sort-idx'));
       dragOverIdx = overIdx;
@@ -153,9 +164,15 @@
 {#if phase === 'memorize'}
   <div class="instruction">Zapamatuj si pořadí:</div>
 
-  <div class="card-row">
-    {#each original as w, i (w.en)}
-      <button class="chain-card memorize" class:speaking={speakingKey === `m${i}`} onclick={() => speakCardWord(w, primaryLang, `m${i}`)}>
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+    {#each original as w, i (w.id)}
+      <button
+        class="chain-card memorize"
+        data-testid="chain-memorize-card"
+        data-word={w.id}
+        class:speaking={speakingKey === `m:${w.id}`}
+        onclick={() => speakCardWord(w, primaryLang, `m:${w.id}`)}
+      >
         <div class="card-number">{i + 1}</div>
         {#if primaryLang === 'cs'}
           <div class="card-emoji">{w.emoji}</div>
@@ -168,19 +185,18 @@
     {/each}
   </div>
 
-  <button class="start-btn" onclick={startSorting}>
-    ▶ Jdu na to!
-  </button>
-
+  <button class="start-btn" data-testid="chain-start" onclick={startSorting}> ▶ Jdu na to! </button>
 {:else if phase === 'sort'}
   <div class="instruction">Seřaď ve správném pořadí:</div>
 
-  <div class="card-row">
-    {#each sortCards as w, i (w.en)}
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+    {#each sortCards as w, i (w.id)}
       <button
         class="chain-card sort"
+        data-testid="chain-sort-card"
+        data-word={w.id}
         class:drag-over={dragOverIdx === i}
-        class:speaking={speakingKey === `s${i}`}
+        class:speaking={speakingKey === `s:${w.id}`}
         data-sort-idx={i}
         draggable="true"
         ondragstart={(e) => onDragStart(i, e)}
@@ -190,7 +206,7 @@
         ontouchstart={(e) => onTouchStart(i, e)}
         ontouchmove={(e) => onTouchMove(e)}
         ontouchend={onTouchEnd}
-        onclick={() => speakCardWord(w, targetLang, `s${i}`)}
+        onclick={() => speakCardWord(w, targetLang, `s:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>
         <div class="card-text">{targetText(w)}</div>
@@ -199,17 +215,20 @@
     {/each}
   </div>
 
-  <button class="confirm-btn" onclick={confirm}>
-    ✅ Hotovo
-  </button>
-
+  <button class="confirm-btn" data-testid="chain-confirm" onclick={confirm}> ✅ Hotovo </button>
 {:else if phase === 'done'}
   <div class="instruction">Tvoje pořadí:</div>
 
-  <div class="card-row">
-    {#each sortCards as w, i (w.en)}
-      {@const isRight = w.en === original[i].en}
-      <button class="chain-card result" class:correct={isRight} class:wrong={!isRight} class:speaking={speakingKey === `r${i}`} onclick={() => speakCardWord(w, targetLang, `r${i}`)}>
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+    {#each sortCards as w, i (w.id)}
+      {@const isRight = w.id === original[i].id}
+      <button
+        class="chain-card result"
+        class:correct={isRight}
+        class:wrong={!isRight}
+        class:speaking={speakingKey === `r:${w.id}`}
+        onclick={() => speakCardWord(w, targetLang, `r:${w.id}`)}
+      >
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>
         <div class="card-text">{targetText(w)}</div>
@@ -219,9 +238,13 @@
 
   <div class="instruction">Správné pořadí:</div>
 
-  <div class="card-row">
-    {#each original as w, i (w.en)}
-      <button class="chain-card original-reveal" class:speaking={speakingKey === `o${i}`} onclick={() => speakCardWord(w, primaryLang, `o${i}`)}>
+  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+    {#each original as w, i (w.id)}
+      <button
+        class="chain-card original-reveal"
+        class:speaking={speakingKey === `o:${w.id}`}
+        onclick={() => speakCardWord(w, primaryLang, `o:${w.id}`)}
+      >
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>
         <div class="card-primary">{primaryText(w)}</div>
@@ -230,7 +253,7 @@
     {/each}
   </div>
 
-  <button class="confirm-btn" onclick={goToResults}>
+  <button class="confirm-btn" data-testid="chain-results" onclick={goToResults}>
     ▶ Výsledky
   </button>
 {/if}
@@ -246,6 +269,8 @@
 
   .card-row {
     display: flex;
+    /* Up to 6 cards: a narrow screen puts them on two lines instead of cutting them off. */
+    flex-wrap: wrap;
     gap: 12px;
     justify-content: center;
     width: 100%;
@@ -253,7 +278,7 @@
   }
 
   .chain-card {
-    flex: 1;
+    flex: 1 1 64px;
     max-width: 160px;
     background: var(--card);
     border: 3px solid var(--border);
@@ -261,40 +286,63 @@
     padding: 16px 10px;
     text-align: center;
     cursor: pointer;
-    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.2s;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s,
+      transform 0.2s;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
     font-family: inherit;
     position: relative;
     touch-action: none;
   }
 
-  .chain-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+  .chain-card:hover {
+    border-color: var(--blue);
+    transform: translateY(-2px);
+  }
 
   .chain-card.speaking {
     border-color: var(--purple) !important;
     background: var(--speaking-bg) !important;
     box-shadow: 0 6px 20px var(--speaking-shadow-strong) !important;
   }
-  .chain-card:active { transform: scale(0.96); }
+  .chain-card:active {
+    transform: scale(0.96);
+  }
 
   .chain-card.memorize {
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
-  .chain-card.memorize:nth-child(1) { animation-delay: 0s; }
-  .chain-card.memorize:nth-child(2) { animation-delay: 0.1s; }
-  .chain-card.memorize:nth-child(3) { animation-delay: 0.2s; }
+  .chain-card.memorize:nth-child(1) {
+    animation-delay: 0s;
+  }
+  .chain-card.memorize:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .chain-card.memorize:nth-child(3) {
+    animation-delay: 0.2s;
+  }
 
   .chain-card.sort {
     cursor: grab;
     animation: fadeIn 0.3s ease both;
   }
 
-  .chain-card.sort:nth-child(1) { animation-delay: 0s; }
-  .chain-card.sort:nth-child(2) { animation-delay: 0.1s; }
-  .chain-card.sort:nth-child(3) { animation-delay: 0.2s; }
+  .chain-card.sort:nth-child(1) {
+    animation-delay: 0s;
+  }
+  .chain-card.sort:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .chain-card.sort:nth-child(3) {
+    animation-delay: 0.2s;
+  }
 
-  .chain-card.sort:active { cursor: grabbing; }
+  .chain-card.sort:active {
+    cursor: grabbing;
+  }
 
   .chain-card.drag-over {
     border-color: var(--purple);
@@ -323,9 +371,15 @@
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
-  .chain-card.original-reveal:nth-child(1) { animation-delay: 0s; }
-  .chain-card.original-reveal:nth-child(2) { animation-delay: 0.1s; }
-  .chain-card.original-reveal:nth-child(3) { animation-delay: 0.2s; }
+  .chain-card.original-reveal:nth-child(1) {
+    animation-delay: 0s;
+  }
+  .chain-card.original-reveal:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .chain-card.original-reveal:nth-child(3) {
+    animation-delay: 0.2s;
+  }
 
   .card-primary {
     font-family: 'Nunito', sans-serif;
@@ -356,7 +410,10 @@
     justify-content: center;
   }
 
-  .card-emoji { font-size: 2.2rem; margin-bottom: 4px; }
+  .card-emoji {
+    font-size: 2.2rem;
+    margin-bottom: 4px;
+  }
 
   .card-text {
     font-family: 'Baloo 2', sans-serif;
@@ -378,7 +435,8 @@
     margin-top: 4px;
   }
 
-  .start-btn, .confirm-btn {
+  .start-btn,
+  .confirm-btn {
     display: block;
     margin: 0 auto;
     padding: 14px 36px;
@@ -394,23 +452,38 @@
   }
 
   .start-btn {
-    background: linear-gradient(135deg, var(--orange), #FDBA74);
+    background: linear-gradient(135deg, var(--orange), #fdba74);
   }
 
   .confirm-btn {
-    background: linear-gradient(135deg, var(--green), #6EE7B7);
+    background: linear-gradient(135deg, var(--green), #6ee7b7);
   }
 
-  .start-btn:hover, .confirm-btn:hover {
+  .start-btn:hover,
+  .confirm-btn:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
   }
 
-  .start-btn:active, .confirm-btn:active { transform: scale(0.96); }
+  .start-btn:active,
+  .confirm-btn:active {
+    transform: scale(0.96);
+  }
 
   @media (max-width: 500px) {
-    .card-emoji { font-size: 1.8rem; }
-    .card-text { font-size: 0.95rem; }
-    .chain-card { padding: 12px 6px; }
+    /* Up to 3 cards per line, in reading order (6 cards: 3 + 3). */
+    .card-row {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    }
+    .card-emoji {
+      font-size: 1.8rem;
+    }
+    .card-text {
+      font-size: 0.95rem;
+    }
+    .chain-card {
+      padding: 12px 6px;
+    }
   }
 </style>

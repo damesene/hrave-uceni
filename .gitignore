@@ -25,3 +25,17 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Audio generation leftovers (scripts/generate-audio.py)
+static/audio/**/*.part
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Python bytecode (scripts/)
+__pycache__/

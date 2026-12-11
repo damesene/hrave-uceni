@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { themePreference, timeOfDay, type ThemePreference } from '$lib/stores/timeOfDay';
+  import { theme, type ThemePreference } from '#lib/state/theme.svelte.js';
 
   let open = $state(false);
 
@@ -11,11 +11,11 @@
   };
 
   const options: { value: ThemePreference; label: string; icon: string }[] = [
-    { value: 'auto',      label: 'Automatické', icon: '🔄' },
-    { value: 'morning',   label: 'Ráno',        icon: '🌅' },
-    { value: 'afternoon', label: 'Odpoledne',   icon: '☀️' },
-    { value: 'evening',   label: 'Večer',        icon: '🌄' },
-    { value: 'night',     label: 'Noc',          icon: '🌙' },
+    { value: 'auto', label: 'Automatické', icon: '🔄' },
+    { value: 'morning', label: 'Ráno', icon: '🌅' },
+    { value: 'afternoon', label: 'Odpoledne', icon: '☀️' },
+    { value: 'evening', label: 'Večer', icon: '🌄' },
+    { value: 'night', label: 'Noc', icon: '🌙' },
   ];
 
   function handleBackdrop(e: MouseEvent) {
@@ -29,19 +29,30 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<button class="theme-btn" onclick={() => open = !open} aria-label="Téma">
-  {ICONS[$timeOfDay]}
+<button
+  class="theme-btn"
+  data-testid="theme-button"
+  onclick={() => (open = !open)}
+  aria-label="Téma"
+>
+  {ICONS[theme.timeOfDay]}
 </button>
 
 {#if open}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="backdrop" onclick={handleBackdrop} onkeydown={handleKeydown}></div>
+  <!-- Backdrop closes the menu on click; keyboard users close it with Escape (handled on window). -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="backdrop" onclick={handleBackdrop}></div>
   <div class="dropdown" role="menu">
-    {#each options as opt}
+    {#each options as opt (opt.value)}
       <button
         class="option"
-        class:active={$themePreference === opt.value}
-        onclick={() => { themePreference.set(opt.value); open = false; }}
+        data-testid="theme-option"
+        data-value={opt.value}
+        class:active={theme.preference === opt.value}
+        onclick={() => {
+          theme.preference = opt.value;
+          open = false;
+        }}
         role="menuitem"
       >
         <span class="option-icon">{opt.icon}</span>

@@ -1,0 +1,70 @@
+import type {
+  SettingDefs,
+  SettingValue,
+  SettingValues,
+  SubjectSettingsDef,
+  WidenedDefs,
+} from './types.js';
+
+const englishSettings = {
+  /** Words in Quiz, True/False and Speech. */
+  'max-game': { kind: 'number', min: 3, max: 20, default: 10 },
+  /** Pairs in Pexeso. */
+  'max-pexeso': { kind: 'number', min: 3, max: 12, default: 6 },
+  /** Cards in Memory Chain. */
+  'max-chain': { kind: 'number', min: 2, max: 6, default: 3 },
+} as const satisfies SettingDefs;
+
+const mathSettings = {
+  'pyramid-max': { kind: 'number', min: 10, max: 100, default: 20 },
+  'pyramid-difficulty': { kind: 'number', min: 0, max: 5, default: 0 },
+  'pyramid-no-duplicates': { kind: 'boolean', default: true },
+  'learn-max': { kind: 'number', min: 5, max: 20, default: 10 },
+  'learn-count': { kind: 'number', min: 3, max: 20, default: 10 },
+  'cauldron-max': { kind: 'number', min: 5, max: 100, default: 20 },
+  'cauldron-count': { kind: 'number', min: 1, max: 10, default: 5 },
+  /** Ingredients per recipe; 0 = any. */
+  'cauldron-ings': { kind: 'enum', options: [0, 2, 3, 4], default: 0 },
+  'train-min': { kind: 'number', min: 2, max: 20, default: 5 },
+  'train-max': { kind: 'number', min: 5, max: 20, default: 20 },
+  'train-count': { kind: 'number', min: 3, max: 15, default: 5 },
+} as const satisfies SettingDefs;
+
+export type EnglishSettings = typeof englishSettings;
+export type MathSettings = typeof mathSettings;
+export type CauldronIngredientCount = SettingValue<MathSettings['cauldron-ings']>;
+
+/**
+ * Train: min ≤ max. The value just changed wins; the other follows it (min
+ * raised above max lifts max, max lowered below min lowers min). When only
+ * reading stored values, min follows max.
+ */
+export function normalizeTrain(
+  values: SettingValues<MathSettings>,
+  changed: keyof MathSettings | undefined,
+  defs: WidenedDefs<MathSettings>,
+): SettingValues<MathSettings> {
+  const min = values['train-min'];
+  const max = values['train-max'];
+  if (min <= max) return values;
+  const { min: lowest } = defs['train-min'];
+  const { max: highest } = defs['train-max'];
+  if (changed === 'train-min') {
+    const lifted = Math.min(min, highest);
+    return { ...values, 'train-max': lifted, 'train-min': Math.min(min, lifted) };
+  }
+  const lowered = Math.max(max, lowest);
+  return { ...values, 'train-min': lowered, 'train-max': Math.max(max, lowered) };
+}
+
+export const SUBJECT_SETTINGS = {
+  english: { keyPrefix: 'en', settings: englishSettings },
+  math: {
+    keyPrefix: 'math',
+    settings: mathSettings,
+    groups: [{ keys: ['train-min', 'train-max'], normalize: normalizeTrain }],
+  },
+} as const satisfies {
+  english: SubjectSettingsDef<EnglishSettings>;
+  math: SubjectSettingsDef<MathSettings>;
+};

@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { timerSeconds } from '$lib/stores/timer';
-  import { getTimerIcon, type ScoringMode } from '$lib/data/scoring';
-  import { setTimerIcon } from '$lib/stores/timer';
+  import { getTimerIcon, type ScoringMode } from '#lib/data/scoring.js';
+  import { timer } from '#lib/state/timer.svelte.js';
 
   interface Props {
     mode: ScoringMode;
@@ -11,7 +10,7 @@
   let { mode, total }: Props = $props();
 
   $effect(() => {
-    setTimerIcon(getTimerIcon(mode, $timerSeconds, total));
-    return () => setTimerIcon('');
+    timer.icon = getTimerIcon(mode, timer.seconds, total);
+    return () => (timer.icon = '');
   });
 </script>
