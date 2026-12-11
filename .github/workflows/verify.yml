@@ -153,3 +153,32 @@ jobs:
         run: |
           echo "checks: $CHECKS, e2e: $E2E"
           [ "$CHECKS" = success ] && [ "$E2E" = success ]
+
+  # Production deploy only after everything above is green. Cloudflare Pages' own
+  # automatic deploys of main are off; its deploy hook builds the branch head.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the Cloudflare Pages build
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$HOOK" ]; then
+            echo "::error::secret CLOUDFLARE_DEPLOY_HOOK is not set"
+            exit 1
+          fi
+          # The hook builds whatever main is now: a newer commit deploys from its own run.
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "main moved on to $head; its own run deploys it"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Cloudflare Pages build started for $SHA"
