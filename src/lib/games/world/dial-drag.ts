@@ -14,7 +14,6 @@ export interface Drag {
 /** What a pointer event tells about its pointer. */
 export interface PointerLike {
   pointerId: number;
-  pointerType: string;
   button: number;
   isPrimary: boolean;
 }

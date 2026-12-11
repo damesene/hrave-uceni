@@ -16,6 +16,8 @@ import {
   isAnalogAnswer,
   isComplete,
   isDigitalAnswer,
+  isField,
+  isSchoolAnswer,
   isWordsAnswer,
   MINUTE_FORMS,
   minuteAngle,
@@ -23,6 +25,11 @@ import {
   polar,
   roundHours,
   roundMinutes,
+  SCHOOL_FORM_INFO,
+  SCHOOL_FORMS,
+  schoolForm,
+  schoolHour,
+  schoolMistakes,
   snapHour,
   snapMinutes,
   spokenTime,
@@ -31,6 +38,7 @@ import {
   timeInWords,
   twelveHour,
   typeDigit,
+  usesSchoolForm,
   wordsMistakes,
   type ClockPrecision,
 } from './clock.js';
@@ -138,6 +146,206 @@ describe('Czech words', () => {
 
   it('say hours 1 to 12', () => {
     expect([0, 1, 11, 12, 13, 23].map(twelveHour)).toEqual([12, 1, 11, 12, 1, 11]);
+  });
+});
+
+describe('school forms (čtvrt, půl, tři čtvrtě)', () => {
+  // Written out here, not taken from the app, so a wrong form fails the test.
+  const ACC = [
+    'jednu',
+    'dvě',
+    'tři',
+    'čtyři',
+    'pět',
+    'šest',
+    'sedm',
+    'osm',
+    'devět',
+    'deset',
+    'jedenáct',
+    'dvanáct',
+  ];
+  const ORD = [
+    'jedné',
+    'druhé',
+    'třetí',
+    'čtvrté',
+    'páté',
+    'šesté',
+    'sedmé',
+    'osmé',
+    'deváté',
+    'desáté',
+    'jedenácté',
+    'dvanácté',
+  ];
+  const NUM = [
+    'jedna',
+    'dvě',
+    'tři',
+    'čtyři',
+    'pět',
+    'šest',
+    'sedm',
+    'osm',
+    'devět',
+    'deset',
+    'jedenáct',
+    'dvanáct',
+  ];
+  const noun = (h: number) => (h === 1 ? 'hodina' : h <= 4 ? 'hodiny' : 'hodin');
+
+  it('write and say all 12 hours in all four forms, the next hour after čtvrt, půl, tři čtvrtě', () => {
+    for (let h = 1; h <= 12; h++) {
+      const next = (h % 12) + 1;
+      const shown = (m: number) => timeInWords(at(h, m), 'analog', 'quarters');
+      const said = (m: number) => spokenTime(at(h, m), 'analog', 'quarters');
+      expect(shown(0)).toBe(`${h} ${noun(h)}`);
+      expect(shown(15)).toBe(`čtvrt na ${next}`);
+      expect(shown(30)).toBe(`půl ${next}`);
+      expect(shown(45)).toBe(`tři čtvrtě na ${next}`);
+      expect(said(0)).toBe(`${NUM[h - 1]} ${noun(h)}`);
+      expect(said(15)).toBe(`čtvrt na ${ACC[next - 1]}`);
+      expect(said(30)).toBe(`půl ${ORD[next - 1]}`);
+      expect(said(45)).toBe(`tři čtvrtě na ${ACC[next - 1]}`);
+    }
+  });
+
+  it('the examples: 7:15, 7:30, 7:45, the next hour of 12 is 1, 11:30 is půl 12', () => {
+    const shown = (h: number, m: number) => timeInWords(at(h, m), 'analog', 'quarters');
+    const said = (h: number, m: number) => spokenTime(at(h, m), 'analog', 'quarters');
+    expect(shown(7, 15)).toBe('čtvrt na 8');
+    expect(said(7, 15)).toBe('čtvrt na osm');
+    expect(shown(7, 30)).toBe('půl 8');
+    expect(said(7, 30)).toBe('půl osmé');
+    expect(shown(7, 45)).toBe('tři čtvrtě na 8');
+    expect(said(7, 45)).toBe('tři čtvrtě na osm');
+    expect(shown(5, 0)).toBe('5 hodin');
+    expect(said(5, 0)).toBe('pět hodin');
+    expect(shown(12, 15)).toBe('čtvrt na 1');
+    expect(said(12, 15)).toBe('čtvrt na jednu');
+    expect(said(12, 30)).toBe('půl jedné');
+    expect(shown(11, 30)).toBe('půl 12');
+    expect(said(11, 30)).toBe('půl dvanácté');
+  });
+
+  it('keep hours and minutes off the quarters, at every precision', () => {
+    expect(timeInWords(at(7, 20), 'analog', 'quarters')).toBe('7 hodin 20 minut');
+    expect(timeInWords(at(7, 5), 'digital', 'quarters')).toBe('7 hodin 5 minut ráno');
+    expect(spokenTime(at(7, 50), 'analog', 'quarters')).toBe('sedm hodin padesát minut');
+    for (const m of roundMinutes(5))
+      expect(usesSchoolForm(at(7, m), 'quarters')).toBe([0, 15, 30, 45].includes(m));
+    // Hours and minutes everywhere without school forms.
+    expect(timeInWords(at(7, 15), 'analog', 'minutes')).toBe('7 hodin 15 minut');
+    expect(timeInWords(at(7, 15), 'analog')).toBe('7 hodin 15 minut');
+    expect(usesSchoolForm(at(7, 15), 'minutes')).toBe(false);
+  });
+
+  it('name the part of the day of the time itself, not of the hour said', () => {
+    const shown = (h: number, m: number) => timeInWords(at(h, m), 'digital', 'quarters');
+    expect(shown(7, 45)).toBe('tři čtvrtě na 8 ráno');
+    expect(shown(11, 45)).toBe('tři čtvrtě na 12 dopoledne');
+    expect(shown(23, 30)).toBe('půl 12 v noci');
+    expect(shown(0, 15)).toBe('čtvrt na 1 v noci');
+    expect(shown(0, 0)).toBe('12 hodin v noci');
+    // 4:45 is still night, 8:45 still morning, 17:45 afternoon, 21:30 evening.
+    expect(shown(4, 45)).toBe('tři čtvrtě na 5 v noci');
+    expect(shown(8, 45)).toBe('tři čtvrtě na 9 ráno');
+    expect(shown(17, 45)).toBe('tři čtvrtě na 6 odpoledne');
+    expect(shown(21, 30)).toBe('půl 10 večer');
+    expect(shown(21, 45)).toBe('tři čtvrtě na 10 večer');
+    expect(shown(12, 15)).toBe('čtvrt na 1 odpoledne');
+    expect(shown(11, 30)).toBe('půl 12 dopoledne');
+    expect(spokenTime(at(23, 45), 'digital', 'quarters')).toBe('tři čtvrtě na dvanáct v noci');
+  });
+
+  it('know the form of the minutes and the hour each form names', () => {
+    expect([0, 15, 30, 45, 20, 5].map(schoolForm)).toEqual([
+      'whole',
+      'quarter',
+      'half',
+      'three-quarters',
+      null,
+      null,
+    ]);
+    expect(schoolHour(7, 'whole')).toBe(7);
+    expect(schoolHour(19, 'half')).toBe(8);
+    expect(schoolHour(12, 'quarter')).toBe(1);
+    expect(schoolHour(23, 'three-quarters')).toBe(12);
+    expect(schoolHour(0, 'whole')).toBe(12);
+    expect(schoolHour(0, 'quarter')).toBe(1);
+    // Keys: none of a part of the day (R, D, O, V, N), all different.
+    const keys = SCHOOL_FORMS.map((f) => SCHOOL_FORM_INFO[f].key);
+    expect(keys).toEqual(['c', 't', 'p', 'h']);
+    for (const p of DAY_PARTS) expect(keys).not.toContain(DAY_PART_INFO[p].key);
+  });
+
+  it('take the form and the hour said; mark the wrong ones without the right values', () => {
+    const am = at(7, 30);
+    expect(schoolMistakes(am, 'analog', { form: 'half', hours: '8', part: null })).toEqual([]);
+    expect(isSchoolAnswer(am, 'analog', { form: 'half', hours: '8', part: null })).toBe(true);
+    expect(isSchoolAnswer(am, 'analog', { form: 'half', hours: '08', part: null })).toBe(true);
+    // The hour on the clock, not the hour said.
+    expect(schoolMistakes(am, 'analog', { form: 'half', hours: '7', part: null })).toEqual([
+      'hours',
+    ]);
+    expect(schoolMistakes(am, 'analog', { form: 'quarter', hours: '8', part: null })).toEqual([
+      'form',
+    ]);
+    expect(schoolMistakes(am, 'analog', { form: 'whole', hours: '7', part: null })).toEqual([
+      'form',
+      'hours',
+    ]);
+    expect(schoolMistakes(am, 'analog', { form: null, hours: '', part: null })).toEqual([
+      'form',
+      'hours',
+    ]);
+    // Digital: the part of the day of the time itself (7:30 is ráno).
+    expect(schoolMistakes(am, 'digital', { form: 'half', hours: '8', part: 'morning' })).toEqual(
+      [],
+    );
+    expect(schoolMistakes(am, 'digital', { form: 'half', hours: '8', part: 'evening' })).toEqual([
+      'part',
+    ]);
+    expect(
+      schoolMistakes(at(19, 30), 'digital', { form: 'half', hours: '8', part: 'evening' }),
+    ).toEqual([]);
+    expect(
+      schoolMistakes(at(19, 30), 'digital', { form: 'half', hours: '20', part: 'evening' }),
+    ).toEqual(['hours']);
+    // 4:45 is night, the hour said 5; 11:45 dopoledne, the hour said 12; 0:15 night, 1.
+    expect(
+      isSchoolAnswer(at(4, 45), 'digital', { form: 'three-quarters', hours: '5', part: 'night' }),
+    ).toBe(true);
+    expect(
+      schoolMistakes(at(4, 45), 'digital', { form: 'three-quarters', hours: '5', part: 'morning' }),
+    ).toEqual(['part']);
+    expect(
+      isSchoolAnswer(at(11, 45), 'digital', {
+        form: 'three-quarters',
+        hours: '12',
+        part: 'forenoon',
+      }),
+    ).toBe(true);
+    expect(
+      isSchoolAnswer(at(0, 15), 'digital', { form: 'quarter', hours: '1', part: 'night' }),
+    ).toBe(true);
+    expect(isSchoolAnswer(at(0, 0), 'digital', { form: 'whole', hours: '12', part: 'night' })).toBe(
+      true,
+    );
+    expect(isSchoolAnswer(at(12, 0), 'analog', { form: 'whole', hours: '12', part: null })).toBe(
+      true,
+    );
+    // Off the quarters there is no school form to check.
+    expect(() =>
+      schoolMistakes(at(7, 20), 'analog', { form: 'whole', hours: '7', part: null }),
+    ).toThrow();
+    expect(['hours', 'minutes', 'part', 'form'].map((p) => isField(p as never))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });
 
@@ -328,13 +536,37 @@ describe('answers', () => {
 });
 
 describe('dial geometry', () => {
-  it('turns the hour hand with the minutes, like a real clock', () => {
-    expect(hourAngle(at(3))).toBe(90);
-    expect(hourAngle(at(3, 30))).toBe(105);
-    expect(hourAngle(at(15, 30))).toBe(105);
-    expect(hourAngle(at(12, 45))).toBe(22.5);
+  it('turns the hour hand with the minutes, like a real clock, when it follows them', () => {
+    expect(hourAngle(at(3), true)).toBe(90);
+    expect(hourAngle(at(3, 30), true)).toBe(105);
+    expect(hourAngle(at(15, 30), true)).toBe(105);
+    expect(hourAngle(at(12, 45), true)).toBe(22.5);
     expect(minuteAngle(15)).toBe(90);
     expect(minuteAngle(45)).toBe(270);
+  });
+
+  it('points the hour hand exactly at the numeral when it does not follow the minutes', () => {
+    for (let h = 0; h < 24; h++)
+      for (const m of [0, 5, 15, 30, 45, 55])
+        expect(hourAngle(at(h, m), false)).toBe((h % 12) * 30);
+    expect(hourAngle(at(12, 45), false)).toBe(0);
+    expect(hourAngle(at(3, 30), false)).toBe(90);
+  });
+
+  it('snaps the hour to the nearest numeral when the hand does not follow, whatever the minutes', () => {
+    for (const minutes of [0, 15, 30, 45, 55])
+      for (let h = 1; h <= 12; h++) {
+        expect(snapHour(h * 30, minutes, false)).toBe(h);
+        // Up to just under half way to the next numeral, either side.
+        expect(snapHour(h * 30 + 14, minutes, false)).toBe(h);
+        expect(snapHour(h * 30 - 14, minutes, false)).toBe(h);
+      }
+    // Where a following hand of 3:45 would be drawn (112.5°), a pinned one is nearer 4.
+    expect(snapHour(112.5, 45, false)).toBe(4);
+    expect(snapHour(112.5, 45, true)).toBe(3);
+    expect(snapHour(20, 55, false)).toBe(1);
+    expect(snapHour(20, 55, true)).toBe(12);
+    expect(snapHour(359, 50, false)).toBe(12);
   });
 
   it('measures angles clockwise from 12 with y pointing down', () => {
@@ -353,35 +585,35 @@ describe('dial geometry', () => {
   });
 
   it('snaps the hour to the hour whose drawn hand is nearest, minutes included', () => {
-    expect(snapHour(0, 0)).toBe(12);
-    expect(snapHour(14, 0)).toBe(12);
-    expect(snapHour(16, 0)).toBe(1);
-    expect(snapHour(90, 0)).toBe(3);
-    expect(snapHour(350, 0)).toBe(12);
+    expect(snapHour(0, 0, true)).toBe(12);
+    expect(snapHour(14, 0, true)).toBe(12);
+    expect(snapHour(16, 0, true)).toBe(1);
+    expect(snapHour(90, 0, true)).toBe(3);
+    expect(snapHour(350, 0, true)).toBe(12);
     // At :45 the hand of 3 is drawn from 90° to 112.5°: anywhere along it means 3.
-    expect(snapHour(112, 45)).toBe(3);
-    expect(snapHour(128, 45)).toBe(4);
+    expect(snapHour(112, 45, true)).toBe(3);
+    expect(snapHour(128, 45, true)).toBe(4);
     // 11:50 is drawn from 330° to 355°, 12:50 from 0° to 25°.
-    expect(snapHour(354, 50)).toBe(11);
-    expect(snapHour(359, 50)).toBe(12);
-    expect(snapHour(20, 50)).toBe(12);
+    expect(snapHour(354, 50, true)).toBe(11);
+    expect(snapHour(359, 50, true)).toBe(12);
+    expect(snapHour(20, 50, true)).toBe(12);
   });
 
   it('pointing the hour handle at a numeral gives that hour, whatever the minutes', () => {
     for (const minutes of [0, 30, 45, 55])
       for (let h = 1; h <= 12; h++) {
-        expect(snapHour(h * 30, minutes)).toBe(h);
+        expect(snapHour(h * 30, minutes, true)).toBe(h);
         // Along the drawn hand too, to its tip.
-        expect(snapHour(h * 30 + minutes * 0.5, minutes)).toBe(h);
+        expect(snapHour(h * 30 + minutes * 0.5, minutes, true)).toBe(h);
       }
     // The review case: the handle at the numeral 1 with 45 minutes set is 1:45, not 12:45.
-    expect(snapHour(30, 45)).toBe(1);
+    expect(snapHour(30, 45, true)).toBe(1);
     // Round 12: 12:55 is drawn from 0° to 27.5°, 11:55 from 330° to 357.5°.
-    expect(snapHour(0, 55)).toBe(12);
-    expect(snapHour(358, 55)).toBe(11);
-    expect(snapHour(359.5, 55)).toBe(12);
-    expect(snapHour(27, 55)).toBe(12);
-    expect(snapHour(29, 55)).toBe(1);
+    expect(snapHour(0, 55, true)).toBe(12);
+    expect(snapHour(358, 55, true)).toBe(11);
+    expect(snapHour(359.5, 55, true)).toBe(12);
+    expect(snapHour(27, 55, true)).toBe(12);
+    expect(snapHour(29, 55, true)).toBe(1);
   });
 
   it('snaps the minutes to 5 minutes, whatever the precision', () => {

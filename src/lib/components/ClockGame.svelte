@@ -13,18 +13,25 @@
     dayPart,
     digitalMistakes,
     isComplete,
+    isField,
+    SCHOOL_FORM_INFO,
+    SCHOOL_FORMS,
+    schoolMistakes,
     spokenTime,
     stepHour,
     stepMinutes,
     timeInWords,
     typeDigit,
+    usesSchoolForm,
     wordsMistakes,
     type ClockDirection,
     type ClockKind,
     type ClockPart,
     type ClockPrecision,
+    type ClockWording,
     type DayPart,
     type Field,
+    type SchoolForm,
   } from '#lib/games/world/clock.js';
   import type { Hand } from '#lib/games/world/dial-drag.js';
   import ClockDial from './ClockDial.svelte';
@@ -42,9 +49,13 @@
     direction: ClockDirection;
     precision: ClockPrecision;
     count: number;
+    /** The hour hand moves on with the minutes (a real clock), or points exactly at the hour. */
+    follows: boolean;
+    /** Times on a quarter in hours and minutes, or in school forms ("čtvrt na 8"). */
+    wording: ClockWording;
   }
 
-  let { kind, direction, precision, count, onexit }: Props = $props();
+  let { kind, direction, precision, count, follows, wording, onexit }: Props = $props();
 
   /**
    * A round is `playing` until answered right, then shows "Správně" for a moment.
@@ -67,9 +78,11 @@
   let hours = $state('');
   let minutes = $state('');
   let active = $state<Field>('hours');
-  /** The next digit replaces the field: it was just selected. */
-  let fresh = false;
+  /** The next digit replaces the field: it was just selected (the whole value blinks). */
+  let fresh = $state(false);
   let part = $state<DayPart | null>(null);
+  /** The school form chosen (to-words on a quarter with school forms). */
+  let form = $state<SchoolForm | null>(null);
 
   // The dial to set, from 12:00.
   let dialHours = $state(12);
@@ -85,23 +98,27 @@
   const current = $derived(rounds[Math.min(round, rounds.length - 1)]);
   const time = $derived(current.time);
   const task = $derived(current.task);
-  const words = $derived(timeInWords(time, kind));
+  const words = $derived(timeInWords(time, kind, wording));
+  /** to-words on a quarter with school forms: a form and the hour said, no minutes. */
+  const school = $derived(task === 'to-words' && usesSchoolForm(time, wording));
   /** The analog clock to set takes its hands, everything else the keypad. */
   const keypad = $derived(!(task === 'to-clock' && kind === 'analog'));
   /** The highest hour of the field: 23 on a digital clock, 12 in words. */
   const hourMax = $derived(task === 'to-clock' ? 23 : 12);
-  const wrongFields = $derived(mistakes.filter((p): p is Field => p !== 'part'));
+  const wrongFields = $derived(mistakes.filter(isField));
 
   const ready = $derived.by(() => {
     if (!keypad) return true;
     if (task === 'to-clock') return hours !== '' && minutes.length === 2;
+    if (school && form === null) return false;
     return hours !== '' && (kind === 'analog' || part !== null);
   });
-  /** ✓ on the hours moves on to the minutes; on the minutes it answers. */
-  const canConfirm = $derived(active === 'hours' ? hours !== '' : ready);
+  /** ✓ on the hours moves on to the minutes; on the minutes (or the only field, the school hour) it answers. */
+  const canConfirm = $derived(active === 'hours' && !school ? hours !== '' : ready);
   /** A lone 1 or 2 in the hours may still become 12 or 23: the game waits for ✓ or a tap. */
   const waitsForHour = $derived(
     keypad &&
+      !school &&
       phase === 'playing' &&
       active === 'hours' &&
       hours !== '' &&
@@ -125,7 +142,7 @@
     if (speaking) return;
     const signal = reading.start();
     speaking = true;
-    await speakText(spokenTime(time, kind), 'cs', signal);
+    await speakText(spokenTime(time, kind, wording), 'cs', signal);
     if (!signal.aborted) speaking = false;
   }
 
@@ -147,6 +164,7 @@
     active = 'hours';
     fresh = false;
     part = null;
+    form = null;
     dialHours = 12;
     dialMinutes = 0;
     mistakes = [];
@@ -163,6 +181,8 @@
   }
 
   function setField(field: Field, value: string) {
+    // A digit that does not fit changes nothing: the marks and "Zkus to znovu" stay.
+    if (value === (field === 'hours' ? hours : minutes)) return;
     if (field === 'hours') hours = value;
     else minutes = value;
     edited(field);
@@ -174,13 +194,13 @@
     const value = fresh ? String(n) : typeDigit(field === 'hours' ? hours : minutes, n);
     fresh = false;
     setField(field, value);
-    if (field === 'hours' && isComplete(value, hourMax)) select('minutes');
+    if (field === 'hours' && !school && isComplete(value, hourMax)) select('minutes');
   }
 
   function pressBack() {
     if (phase !== 'playing' || !keypad) return;
     fresh = false;
-    if (active === 'minutes' && minutes === '') {
+    if (active === 'minutes' && minutes === '' && !school) {
       active = 'hours';
       setField('hours', hours.slice(0, -1));
     } else setField(active, (active === 'hours' ? hours : minutes).slice(0, -1));
@@ -190,6 +210,12 @@
     if (phase !== 'playing') return;
     part = p;
     edited('part');
+  }
+
+  function chooseForm(f: SchoolForm) {
+    if (phase !== 'playing') return;
+    form = f;
+    edited('form');
   }
 
   function setDial(h: number, m: number) {
@@ -209,6 +235,7 @@
   }
 
   function wrongParts(): ClockPart[] {
+    if (school) return schoolMistakes(time, kind, { form, hours, part });
     if (task === 'to-words') return wordsMistakes(time, kind, { hours, minutes, part });
     return kind === 'digital'
       ? digitalMistakes(time, hours, minutes)
@@ -217,7 +244,7 @@
 
   function confirm() {
     if (phase !== 'playing') return;
-    if (keypad && active === 'hours') {
+    if (keypad && active === 'hours' && !school) {
       if (hours !== '') select('minutes');
       return;
     }
@@ -240,7 +267,7 @@
     wrongFlash = true;
     after(700, () => (wrongFlash = false), feedback.start());
     // The keypad goes to the first wrong number; the next digit replaces it.
-    const field = wrong.find((p): p is Field => p !== 'part');
+    const field = wrong.find(isField);
     if (keypad && field) select(field);
   }
 
@@ -272,17 +299,22 @@
     if (e.key === 'Enter') {
       // A focused button (a digit, +, a part of the day) keeps its Enter: only with nothing
       // in the game focused does Enter answer.
-      if (e.target !== document.body && e.target !== gameEl) return;
+      if (e.target !== document.body) return;
       if (keypad && !canConfirm) return;
       confirm();
     } else if (keypad) {
+      const letter = e.ctrlKey || e.metaKey || e.altKey ? '' : e.key.toLowerCase();
       const byKey =
         task === 'to-words' && kind === 'digital'
-          ? DAY_PARTS.find((p) => DAY_PART_INFO[p].key === e.key.toLowerCase())
+          ? DAY_PARTS.find((p) => DAY_PART_INFO[p].key === letter)
           : undefined;
+      const formByKey = school
+        ? SCHOOL_FORMS.find((f) => SCHOOL_FORM_INFO[f].key === letter)
+        : undefined;
       if (e.key >= '0' && e.key <= '9') pressDigit(+e.key);
       else if (e.key === 'Backspace') pressBack();
-      else if (byKey && !e.ctrlKey && !e.metaKey && !e.altKey) choosePart(byKey);
+      else if (byKey) choosePart(byKey);
+      else if (formByKey) chooseForm(formByKey);
       else return;
     } else if (e.key === 'ArrowUp') stepHand('hour', 1);
     else if (e.key === 'ArrowDown') stepHand('hour', -1);
@@ -304,6 +336,7 @@
   data-testid="clock-game"
   data-task={task}
   data-time="{time.hours}:{time.minutes}"
+  data-school={school}
 >
   {#if phase !== 'done'}
     <GameProgress {round} {count} colors={['#6a96cc', '#8fb3db']} />
@@ -350,6 +383,7 @@
           {hours}
           {minutes}
           active={phase === 'playing' ? active : null}
+          {fresh}
           onselect={select}
           wrong={wrongFields}
           {status}
@@ -363,6 +397,7 @@
           testid="clock-dial"
           hours={dialHours}
           minutes={dialMinutes}
+          {follows}
           onchange={setDial}
           locked={phase !== 'playing'}
           wrong={wrongFields}
@@ -376,7 +411,7 @@
         </div>
       </div>
     {:else}
-      <ClockDial testid="clock-dial" hours={time.hours} minutes={time.minutes} />
+      <ClockDial testid="clock-dial" hours={time.hours} minutes={time.minutes} {follows} />
     {/if}
 
     {#if task === 'to-words'}
@@ -387,6 +422,8 @@
         onselect={select}
         {part}
         onpart={kind === 'digital' ? choosePart : undefined}
+        {form}
+        onform={school ? chooseForm : undefined}
         wrong={mistakes}
         disabled={phase !== 'playing'}
       />

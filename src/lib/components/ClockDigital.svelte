@@ -12,6 +12,8 @@
     minutes: string;
     /** The field the keypad types into (settable clock only). */
     active?: Field | null;
+    /** The next digit replaces the active field: its whole value blinks instead of the next "_". */
+    fresh?: boolean;
     /** Makes the parts fields; called with the tapped one. */
     onselect?: (field: Field) => void;
     /** Parts marked red after a wrong answer (the right value is not shown). */
@@ -24,6 +26,7 @@
     hours,
     minutes,
     active = null,
+    fresh = false,
     onselect,
     wrong = [],
     status = 'playing',
@@ -36,6 +39,7 @@
 {#snippet part(field: Field, value: string)}
   {#if onselect}
     {@const chars = value.padEnd(2, '_').split('')}
+    {@const replacing = active === field && fresh && value !== ''}
     <span class="slot">
       <button
         class="part"
@@ -49,7 +53,7 @@
       >
         {#each chars as char, i (i)}<span
             class="char"
-            class:caret={active === field && i === value.length}
+            class:caret={replacing ? i < value.length : active === field && i === value.length}
           >
             {char}
           </span>{/each}

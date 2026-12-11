@@ -7,7 +7,10 @@ import {
   DIAL_HALF,
   clockTask,
   dragHandle,
+  handAngle,
   pressDigits,
+  schoolHour,
+  SCHOOL_FORMS,
   ringPoint,
   setDialByButtons,
   setDialByDragging,
@@ -19,10 +22,15 @@ import {
 
 /** Prvouka, "Kolik je hodin?" (docs/plans/clock.md): grade 2 only. */
 
+// Tests pin hours and minutes unless they set the school forms (the default) themselves.
 const clockStorage = (settings: Record<string, string>) => ({
   ...MINIMAL_SETTINGS,
   'hrave-uceni:grade': '2',
-  ...gradeStorage('2', { 'world:clock-count': '3', ...settings }),
+  ...gradeStorage('2', {
+    'world:clock-count': '3',
+    'world:clock-wording': 'minutes',
+    ...settings,
+  }),
 });
 
 test.use({ storage: clockStorage({}) });
@@ -121,6 +129,10 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
   await expect(page.getByTestId('clock-game')).not.toContainText(right);
   // The hours are selected: the next digits replace them; the mark and the message go.
   await expect(page.getByTestId('clock-digital-hours')).toHaveAttribute('aria-pressed', 'true');
+  // The whole value blinks: the next digit replaces it (a full field has no "_" to blink).
+  await expect(page.getByTestId('clock-digital-hours').locator('.caret')).toHaveCount(
+    String(wrongHour).length,
+  );
   await pressDigits(page, String(first.hours));
   await expect(page.getByTestId('clock-digital-hours')).toHaveAttribute('data-wrong', 'false');
   await expect(feedback).toHaveCount(0);
@@ -269,6 +281,10 @@ test("to-clock, analog: a wrong time keeps the child's hands and marks the wrong
   await expect(page.getByTestId('clock-hour-handle')).toHaveAttribute('data-wrong', 'true');
   await expect(page.getByTestId('clock-minute-handle')).toHaveAttribute('data-wrong', 'false');
   await expect(page.getByTestId('clock-hour-control')).toContainText('✗');
+  // Screen readers hear "špatně", not a bare ✗.
+  const control = await page.getByTestId('clock-hour-control').ariaSnapshot();
+  expect(control).toContain('špatně');
+  expect(control).not.toContain('✗');
   await expect(page.getByTestId('clock-minute-control')).not.toContainText('✗');
   // The settable dial keeps its size and its handles all round.
   expect((await dial.boundingBox())!.width).toBeCloseTo(before.width, 0);
@@ -353,6 +369,28 @@ test.describe('to-words', () => {
     await expect(page.getByTestId('clock-parts')).toHaveAttribute('data-wrong', 'false');
     await page.getByTestId('numpad-confirm').click();
     await expect(feedback).toHaveText('✓ Správně!');
+  });
+
+  test('a digit that changes nothing keeps "Zkus to znovu" and the marks', async ({ page }) => {
+    await page.goto('/2/world/clock/digital');
+    const t = await clockTask(page);
+    const right = dayPartOf(t.hours).id;
+    const wrong = right === 'evening' ? 'morning' : 'evening';
+    await pressDigits(page, String(twelve(t.hours)));
+    await page.getByTestId('clock-words-minutes').click();
+    // Two digits: the minutes field is full.
+    await pressDigits(page, String(t.minutes).padStart(2, '0'));
+    await page.getByTestId(`clock-part-${wrong}`).click();
+    await page.getByTestId('numpad-confirm').click();
+    const feedback = page.getByTestId('clock-feedback');
+    await expect(feedback).toHaveText('✗ Zkus to znovu');
+    // Only the part was wrong: the full minutes stay selected; one more digit does not fit.
+    await pressDigits(page, '7');
+    await expect(page.getByTestId('clock-words-minutes')).toHaveText(
+      String(t.minutes).padStart(2, '0'),
+    );
+    await expect(feedback).toHaveText('✗ Zkus to znovu');
+    await expect(page.getByTestId('clock-parts')).toHaveAttribute('data-wrong', 'true');
   });
 
   test('digital: a chosen part of the day has no focus ring after a click', async ({ page }) => {
@@ -464,6 +502,16 @@ test.describe('mixed', () => {
   });
 });
 
+test.describe('with nothing stored', () => {
+  test.use({ storage: { ...MINIMAL_SETTINGS, 'hrave-uceni:grade': '2' } });
+
+  test('the school forms are the default way of writing the time', async ({ page }) => {
+    await page.goto('/2/world/clock');
+    await page.getByTestId('settings-toggle').click();
+    await expect(page.getByTestId('setting-world-clock-wording-quarters')).toHaveClass(/active/);
+  });
+});
+
 test('settings are kept and used by the game', async ({ page }) => {
   await page.goto('/2/world/clock');
   await page.getByTestId('settings-toggle').click();
@@ -471,14 +519,31 @@ test('settings are kept and used by the game', async ({ page }) => {
   await page.getByTestId('setting-world-clock-precision-30').click();
   await expect(page.getByText('Celé hodiny a půlhodiny')).toBeVisible();
   await page.getByTestId('setting-world-clock-count-inc').click();
+  // Hours and minutes, the hour hand moving with the minutes, until changed.
+  await expect(page.getByTestId('setting-world-clock-wording-minutes')).toHaveClass(/active/);
+  await expect(page.getByTestId('setting-world-clock-hour-follows')).toBeChecked();
+  await expect(page.getByText('Jako na opravdových hodinách')).toBeVisible();
+  await page.getByTestId('setting-world-clock-wording-quarters').click();
+  await expect(page.getByText('čtvrt na 8, půl 8, tři čtvrtě na 8')).toBeVisible();
+  // The real checkbox is hidden; the child taps the styled switch around it.
+  await page.getByTestId('setting-world-clock-hour-follows').locator('..').click();
+  await expect(page.getByText('Ukazuje přesně na celou hodinu')).toBeVisible();
   await page.reload();
   await page.getByTestId('settings-toggle').click();
   await expect(page.getByTestId('setting-world-clock-direction-to-words')).toHaveClass(/active/);
   await expect(page.getByTestId('setting-world-clock-precision-30')).toHaveClass(/active/);
   await expect(page.getByTestId('setting-world-clock-count-value')).toHaveValue('4');
+  await expect(page.getByTestId('setting-world-clock-wording-quarters')).toHaveClass(/active/);
+  await expect(page.getByTestId('setting-world-clock-hour-follows')).not.toBeChecked();
   expect(
     await page.evaluate(() => localStorage.getItem('hrave-uceni:grade-2:world:clock-direction')),
   ).toBe('to-words');
+  expect(
+    await page.evaluate(() => localStorage.getItem('hrave-uceni:grade-2:world:clock-wording')),
+  ).toBe('quarters');
+  expect(
+    await page.evaluate(() => localStorage.getItem('hrave-uceni:grade-2:world:clock-hour-follows')),
+  ).toBe('false');
 
   await page.getByTestId('menu-analog').click();
   await expect(page.getByTestId('game-round')).toHaveText('1 / 4');
@@ -486,6 +551,9 @@ test('settings are kept and used by the game', async ({ page }) => {
     page,
     async (t) => {
       expect([0, 30]).toContain(t.minutes);
+      // School forms: every time at half-hour precision is on a quarter; the hour hand is pinned.
+      expect(t.school).toBe(true);
+      expect(await handAngle(page, 'hour')).toBe((t.hours % 12) * 30);
       await writeClockWords(page, t, false);
     },
     { rounds: 4, expectTask: 'to-words' },
@@ -534,6 +602,60 @@ test.describe('reading the time aloud', () => {
     await prompt.click();
     expect(await synthLog(page)).toHaveLength(2);
   });
+
+  test.describe('in school forms', () => {
+    test.use({
+      storage: clockStorage({ 'world:clock-wording': 'quarters', 'world:clock-precision': '15' }),
+    });
+
+    test('a quarter is said with proper words: čtvrt na osm, půl osmé', async ({ page }) => {
+      // A round on :15, :30 or :45 (a whole hour is said in hours, checked elsewhere).
+      let t = { hours: 0, minutes: 0 };
+      for (let i = 0; i < 20 && t.minutes === 0; i++) {
+        await page.goto('/2/world/clock/digital');
+        t = await clockTask(page);
+      }
+      expect(t.minutes).not.toBe(0);
+      await page.getByTestId('clock-prompt').click();
+      const said = (await synthLog(page))[0];
+      const next = [
+        'jednu',
+        'dvě',
+        'tři',
+        'čtyři',
+        'pět',
+        'šest',
+        'sedm',
+        'osm',
+        'devět',
+        'deset',
+        'jedenáct',
+        'dvanáct',
+      ];
+      const half = [
+        'jedné',
+        'druhé',
+        'třetí',
+        'čtvrté',
+        'páté',
+        'šesté',
+        'sedmé',
+        'osmé',
+        'deváté',
+        'desáté',
+        'jedenácté',
+        'dvanácté',
+      ];
+      const h = schoolHour(t) - 1;
+      const start = {
+        15: `čtvrt na ${next[h]}`,
+        30: `půl ${half[h]}`,
+        45: `tři čtvrtě na ${next[h]}`,
+      }[t.minutes];
+      expect(said).toBe(`${start} ${dayPartOf(t.hours).word}`);
+      expect(said).not.toMatch(/\d|minut/);
+    });
+  });
 });
 
 test.describe('a 360px phone', () => {
@@ -557,8 +679,16 @@ test.describe('a 360px phone', () => {
     await page.getByTestId('settings-toggle').click();
     await noSideScroll(page);
     // The long toggles stay inside the settings panel.
-    for (const id of ['setting-world-clock-direction-mixed', 'setting-world-clock-precision-5']) {
-      const box = (await page.getByTestId(id).boundingBox())!;
+    for (const id of [
+      'setting-world-clock-direction-mixed',
+      'setting-world-clock-precision-5',
+      'setting-world-clock-wording-quarters',
+      'setting-world-clock-hour-follows',
+    ]) {
+      // The switch's checkbox is hidden (0x0): measure the visible switch around it.
+      const control = page.getByTestId(id);
+      const visible = id.endsWith('hour-follows') ? control.locator('..') : control;
+      const box = (await visible.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(360 - 16);
     }
     for (const direction of ['to-clock', 'to-words']) {
@@ -702,5 +832,256 @@ test.describe('at night', () => {
       .first()
       .evaluate((el) => Number(getComputedStyle(el).opacity));
     expect(opacity).toBeGreaterThanOrEqual(0.8);
+  });
+});
+
+test.describe('the hour hand', () => {
+  test('moves on with the minutes by default, like a real clock', async ({ page }) => {
+    await page.goto('/2/world/clock/analog');
+    const dial = page.getByTestId('clock-dial');
+    await expect(dial).toHaveAttribute('data-follows', 'true');
+    // 3:30: half way from 3 to 4.
+    for (let i = 0; i < 3; i++) await page.getByTestId('clock-hour-inc').click();
+    for (let i = 0; i < 6; i++) await page.getByTestId('clock-minute-inc').click();
+    await expect(dial).toHaveAttribute('data-minutes', '30');
+    expect(await handAngle(page, 'hour')).toBe(105);
+  });
+
+  test.describe('switched off', () => {
+    test.use({ storage: clockStorage({ 'world:clock-hour-follows': 'false' }) });
+
+    test('points exactly at the hour; pointing at a numeral gives that hour', async ({ page }) => {
+      await page.goto('/2/world/clock/analog');
+      const dial = page.getByTestId('clock-dial');
+      await expect(dial).toHaveAttribute('data-follows', 'false');
+      await dragHandle(page, 'minute', 270);
+      await expect(dial).toHaveAttribute('data-minutes', '45');
+      await dragHandle(page, 'hour', 90);
+      await expect(dial).toHaveAttribute('data-hours', '3');
+      // At :45 the hand of 3 stays on the 3, the handle too.
+      expect(await handAngle(page, 'hour')).toBe(90);
+      const handle = await centre(page, 'clock-hour-handle');
+      const at3 = await ringPoint(page, 'hour', 90);
+      expect(Math.abs(handle.x - at3.x)).toBeLessThan(2);
+      expect(Math.abs(handle.y - at3.y)).toBeLessThan(2);
+      // Where a following hand of 3:45 would be (112.5°), the nearest numeral is 4.
+      await dragHandle(page, 'hour', 112.5);
+      await expect(dial).toHaveAttribute('data-hours', '4');
+      await dragHandle(page, 'hour', 30);
+      await expect(dial).toHaveAttribute('data-hours', '1');
+      expect(await handAngle(page, 'hour')).toBe(30);
+
+      await playAll(page, async (t) => {
+        await setDialByDragging(page, t, false);
+        expect(await handAngle(page, 'hour')).toBe((t.hours % 12) * 30);
+        await page.getByTestId('clock-confirm').click();
+      });
+    });
+
+    test.describe('to-words', () => {
+      test.use({
+        storage: clockStorage({
+          'world:clock-hour-follows': 'false',
+          'world:clock-direction': 'to-words',
+        }),
+      });
+
+      test('the clock shown points its hour hand at the hour too', async ({ page }) => {
+        await page.goto('/2/world/clock/analog');
+        await playAll(page, async (t) => {
+          expect(await handAngle(page, 'hour')).toBe((t.hours % 12) * 30);
+          expect(await handAngle(page, 'minute')).toBe(t.minutes * 6);
+          await writeClockWords(page, t, false);
+        });
+      });
+    });
+  });
+
+  test.describe('on, to-words', () => {
+    test.use({ storage: clockStorage({ 'world:clock-direction': 'to-words' }) });
+
+    test('the clock shown leans its hour hand with the minutes', async ({ page }) => {
+      await page.goto('/2/world/clock/analog');
+      await playAll(page, async (t) => {
+        expect(await handAngle(page, 'hour')).toBe((t.hours % 12) * 30 + t.minutes * 0.5);
+        await writeClockWords(page, t, false);
+      });
+    });
+  });
+});
+
+test.describe('school forms', () => {
+  const school = (settings: Record<string, string> = {}) =>
+    clockStorage({ 'world:clock-wording': 'quarters', 'world:clock-count': '4', ...settings });
+
+  test.describe('to-clock', () => {
+    test.use({ storage: school() });
+
+    test('digital: the words say čtvrt, půl, tři čtvrtě with the part of the day', async ({
+      page,
+    }) => {
+      await page.goto('/2/world/clock/digital');
+      await playAll(
+        page,
+        async (t) => {
+          await expect(page.getByTestId('clock-prompt-text')).toHaveText(clockWords(t, true, true));
+          await setDigitalClock(page, t);
+        },
+        { rounds: 4, expectTask: 'to-clock' },
+      );
+    });
+
+    test('analog: the words say čtvrt, půl, tři čtvrtě, the clock is set as usual', async ({
+      page,
+    }) => {
+      await page.goto('/2/world/clock/analog');
+      await playAll(
+        page,
+        async (t) => {
+          await expect(page.getByTestId('clock-prompt-text')).toHaveText(
+            clockWords(t, false, true),
+          );
+          await setDialByButtons(page, t);
+          await page.getByTestId('clock-confirm').click();
+        },
+        { rounds: 4, expectTask: 'to-clock' },
+      );
+    });
+  });
+
+  test.describe('to-words', () => {
+    test.use({ storage: school({ 'world:clock-direction': 'to-words' }) });
+
+    test('digital: pick the form, type the hour said, pick the part of the day', async ({
+      page,
+    }) => {
+      await page.goto('/2/world/clock/digital');
+      await playAll(
+        page,
+        async (t) => {
+          expect(t.school).toBe(true);
+          // Four forms, one hour field, no minutes.
+          await expect(page.getByTestId('clock-forms').getByRole('button')).toHaveText([
+            'celá',
+            'čtvrt na',
+            'půl',
+            'tři čtvrtě na',
+          ]);
+          await expect(page.getByTestId('clock-words-minutes')).toHaveCount(0);
+          await writeClockWords(page, t, true);
+        },
+        { rounds: 4, expectTask: 'to-words' },
+      );
+    });
+
+    test('analog: the sentence follows the form; a wrong form and hour are marked, never told', async ({
+      page,
+    }) => {
+      await page.goto('/2/world/clock/analog');
+      const t = await clockTask(page);
+      expect(t.school).toBe(true);
+      const form = SCHOOL_FORMS[t.minutes];
+      const said = schoolHour(t);
+      const confirm = page.getByTestId('numpad-confirm');
+      // ✓ waits for a form.
+      await pressDigits(page, String(said));
+      await expect(confirm).toBeDisabled();
+      // Keys C, T, P, H choose a form; the words before the field follow it.
+      await page.keyboard.press('p');
+      await expect(page.getByTestId('clock-form-half')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('clock-form-words')).toHaveText('půl');
+      await page.keyboard.press('H');
+      await expect(page.getByTestId('clock-form-words')).toHaveText('tři čtvrtě na');
+      await page.keyboard.press('c');
+      await expect(page.getByTestId('clock-form-words')).toHaveCount(0);
+      await expect(page.getByTestId('clock-words-hours-noun')).toBeVisible();
+      await page.keyboard.press('t');
+      await expect(page.getByTestId('clock-form-words')).toHaveText('čtvrt na');
+
+      // A wrong form and a wrong hour: both red, the child's answer stays.
+      const wrongForm = form.id === 'half' ? 'quarter' : 'half';
+      const wrongHour = said === 12 ? 11 : said + 1;
+      await page.getByTestId(`clock-form-${wrongForm}`).click();
+      await page.getByTestId('clock-words-hours').click();
+      await pressDigits(page, String(wrongHour));
+      await confirm.click();
+      const feedback = page.getByTestId('clock-feedback');
+      await expect(feedback).toHaveText('✗ Zkus to znovu');
+      await expect(page.getByTestId('clock-forms')).toHaveAttribute('data-wrong', 'true');
+      await expect(page.getByTestId('clock-words-hours')).toHaveAttribute('data-wrong', 'true');
+      await expect(page.getByTestId(`clock-form-${wrongForm}`)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('clock-words-hours')).toHaveText(String(wrongHour));
+      await page.waitForTimeout(1500);
+      await expect(page.getByTestId(`clock-form-${form.id}`)).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      // The right form by its key: its mark goes, the hour stays red until changed.
+      await page.keyboard.press(form.key);
+      await expect(page.getByTestId('clock-forms')).toHaveAttribute('data-wrong', 'false');
+      await expect(page.getByTestId('clock-words-hours')).toHaveAttribute('data-wrong', 'true');
+      await confirm.click();
+      await expect(feedback).toHaveText('✗ Zkus to znovu');
+      await expect(page.getByTestId('clock-forms')).toHaveAttribute('data-wrong', 'false');
+      // The hours are selected after the mistake: the next digits replace them.
+      await pressDigits(page, String(said));
+      await expect(page.getByTestId('clock-words-hours')).toHaveAttribute('data-wrong', 'false');
+      await confirm.click();
+      await expect(feedback).toHaveText('✓ Správně!');
+    });
+  });
+
+  test.describe('5 minutes', () => {
+    test.use({
+      storage: school({
+        'world:clock-direction': 'mixed',
+        'world:clock-precision': '5',
+        'world:clock-count': '16',
+      }),
+    });
+
+    // A fixed random source: the draw has quarters and other times, both tasks.
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        let a = 7;
+        Math.random = () => {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      });
+    });
+
+    test('a quarter in its school form, any other time in hours and minutes', async ({ page }) => {
+      // 16 rounds.
+      test.slow();
+      await page.goto('/2/world/clock/digital');
+      const seen = await playAll(
+        page,
+        async (t) => {
+          const quarter = t.minutes % 15 === 0;
+          if (t.task === 'to-clock') {
+            await expect(page.getByTestId('clock-prompt-text')).toHaveText(
+              clockWords(t, true, true),
+            );
+            return setDigitalClock(page, t);
+          }
+          expect(t.school).toBe(quarter);
+          await expect(page.getByTestId('clock-forms')).toHaveCount(quarter ? 1 : 0);
+          await expect(page.getByTestId('clock-words-minutes')).toHaveCount(quarter ? 0 : 1);
+          await writeClockWords(page, t, true);
+        },
+        { rounds: 16 },
+      );
+      const kinds = new Set(seen.map((t) => `${t.task} ${t.minutes % 15 === 0}`));
+      expect(kinds).toEqual(
+        new Set(['to-clock true', 'to-clock false', 'to-words true', 'to-words false']),
+      );
+    });
   });
 });

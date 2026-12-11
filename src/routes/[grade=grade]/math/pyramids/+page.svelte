@@ -6,6 +6,7 @@
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
+  import Switch from '#lib/components/Switch.svelte';
 
   let { data }: PageProps = $props();
   const settings = $derived(subjectSettings(data.grade, 'math'));
@@ -47,16 +48,12 @@
       />
     </SettingRow>
     <SettingRow label="Bez opakování 0 a 1:" description="0 a 1 se v základně neopakují">
-      <label class="switch">
-        <input
-          type="checkbox"
-          data-testid="setting-math-pyramid-no-duplicates"
-          checked={settings.get('pyramid-no-duplicates')}
-          onchange={() =>
-            settings.set('pyramid-no-duplicates', !settings.get('pyramid-no-duplicates'))}
-        />
-        <span class="slider"></span>
-      </label>
+      <Switch
+        testid="setting-math-pyramid-no-duplicates"
+        label="Bez opakování 0 a 1"
+        checked={settings.get('pyramid-no-duplicates')}
+        onchange={(v) => settings.set('pyramid-no-duplicates', v)}
+      />
     </SettingRow>
   </SettingsPanel>
 
@@ -103,49 +100,6 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-  }
-
-  .switch {
-    position: relative;
-    display: inline-block;
-    width: 52px;
-    height: 28px;
-    flex-shrink: 0;
-  }
-
-  .switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-  }
-
-  .slider {
-    position: absolute;
-    inset: 0;
-    background: var(--border);
-    border-radius: 28px;
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-
-  .slider::before {
-    content: '';
-    position: absolute;
-    width: 20px;
-    height: 20px;
-    left: 4px;
-    top: 4px;
-    background: white;
-    border-radius: 50%;
-    transition: transform 0.2s;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-  }
-
-  .switch input:checked + .slider {
-    background: var(--green);
-  }
-  .switch input:checked + .slider::before {
-    transform: translateX(24px);
   }
 
   .type-grid {

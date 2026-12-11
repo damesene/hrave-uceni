@@ -40,6 +40,10 @@ const worldSettings = {
   /** Minutes between the times asked: whole hours, half hours, quarters, five minutes. */
   'clock-precision': { kind: 'enum', options: [60, 30, 15, 5], default: 15 },
   'clock-count': { kind: 'number', min: 3, max: 20, default: 10 },
+  /** The hour hand moves on with the minutes like a real clock; off, it points exactly at the hour. */
+  'clock-hour-follows': { kind: 'boolean', default: true },
+  /** "Zápis času": hours and minutes, or čtvrt, půl, tři čtvrtě on the quarters. */
+  'clock-wording': { kind: 'enum', options: ['minutes', 'quarters'], default: 'quarters' },
 } as const satisfies SettingDefs;
 
 export type EnglishSettings = typeof englishSettings;

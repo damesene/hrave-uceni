@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  /** Hand colours, also used by the +/- buttons of each hand (ClockHands). */
+  /** Hand colours, also used by the +/- buttons of each hand (ClockHand). */
   export const HOUR_COLOR = '#e11d48';
   export const MINUTE_COLOR = '#2563eb';
 </script>
@@ -29,9 +29,14 @@
    * never cover each other. The hands themselves are not dragged.
    */
   interface Props {
-    /** 0–23 or 1–12; the hour hand also moves with the minutes, like a real clock. */
+    /** 0–23 or 1–12. */
     hours: number;
     minutes: number;
+    /**
+     * The hour hand moves on with the minutes like a real clock; false points it
+     * exactly at the hour's numeral (the setting `clock-hour-follows`).
+     */
+    follows: boolean;
     /** Makes the clock settable: the new hour (1–12) and minutes after a drag (5-minute steps). */
     onchange?: (hours: number, minutes: number) => void;
     /** A settable clock that takes no drags for now (an answer shows); its layout stays. */
@@ -46,6 +51,7 @@
   let {
     hours,
     minutes,
+    follows,
     onchange,
     locked = false,
     wrong = [],
@@ -82,7 +88,7 @@
   /** The settable clock leaves room for the rings; a shown one is just the face. */
   const half = $derived(settable ? MINUTE_RING + HANDLE_ACTIVE + 4 : FACE + 6);
 
-  const hAngle = $derived(hourAngle({ hours, minutes }));
+  const hAngle = $derived(hourAngle({ hours, minutes }, follows));
   const mAngle = $derived(minuteAngle(minutes));
   const hourTip = $derived(polar(hAngle, HOUR_HAND));
   const minuteTip = $derived(polar(mAngle, MINUTE_HAND));
@@ -119,7 +125,7 @@
 
   function move(hand: Hand, p: { x: number; y: number }) {
     const angle = pointAngle(p.x, p.y);
-    if (hand === 'hour') onchange?.(snapHour(angle, minutes), minutes);
+    if (hand === 'hour') onchange?.(snapHour(angle, minutes, follows), minutes);
     else onchange?.(hours, snapMinutes(angle));
   }
 
@@ -184,6 +190,7 @@
   data-testid={testid}
   data-hours={hours}
   data-minutes={minutes}
+  data-follows={follows}
   onpointerdown={down}
   onpointermove={dragMove}
   onpointerup={up}

@@ -5,10 +5,13 @@
     DAY_PARTS,
     HOUR_FORMS,
     MINUTE_FORMS,
+    SCHOOL_FORM_INFO,
+    SCHOOL_FORMS,
     type ClockPart,
     type DayPart,
     type Field,
     type NounForms,
+    type SchoolForm,
   } from '#lib/games/world/clock.js';
 
   /**
@@ -16,6 +19,10 @@
    * fields filled with the keypad (tapping one selects it); the words after
    * them follow the number typed (1 hodina, 2 hodiny, 5 hodin). A digital
    * clock also asks the part of the day (ráno ... v noci), five buttons.
+   *
+   * With `onform` (school forms on a quarter) the child picks the form, four
+   * buttons (celá, čtvrt na, půl, tři čtvrtě na), and types only the hour said:
+   * "čtvrt na __", "půl __", "__ hodin" for a whole hour.
    */
 
   interface Props {
@@ -26,6 +33,9 @@
     /** Shown (and chosen) only when `onpart` is given. */
     part: DayPart | null;
     onpart?: (part: DayPart) => void;
+    /** Shown (and chosen) only when `onform` is given; then there are no minutes. */
+    form?: SchoolForm | null;
+    onform?: (form: SchoolForm) => void;
     /** Parts marked red after a wrong answer (the right value is not shown). */
     wrong?: readonly ClockPart[];
     /** No changes while an answer is shown. */
@@ -39,6 +49,8 @@
     onselect,
     part,
     onpart,
+    form = null,
+    onform,
     wrong = [],
     disabled = false,
   }: Props = $props();
@@ -48,7 +60,7 @@
     czechPlural(value === '' ? 5 : Number(value), forms);
 </script>
 
-{#snippet field(name: Field, value: string, forms: NounForms)}
+{#snippet field(name: Field, value: string, forms: NounForms | null)}
   <span class="pair">
     <button
       class="field"
@@ -63,18 +75,54 @@
     >
       {value || '__'}
     </button>
-    <span class="noun" data-testid="clock-words-{name}-noun">{noun(value, forms)}</span>
+    {#if forms}
+      <span class="noun" data-testid="clock-words-{name}-noun">{noun(value, forms)}</span>
+    {/if}
   </span>
 {/snippet}
 
-<div class="words">
-  <div class="fields">
-    {@render field('hours', hours, HOUR_FORMS)}
-    {@render field('minutes', minutes, MINUTE_FORMS)}
-  </div>
+<div class="words" class:school={!!onform}>
+  {#if onform}
+    <div
+      class="choices forms"
+      class:wrong={wrong.includes('form')}
+      role="group"
+      aria-label="Zápis času"
+      data-testid="clock-forms"
+      data-wrong={wrong.includes('form')}
+    >
+      {#each SCHOOL_FORMS as f (f)}
+        <button
+          class="choice"
+          class:chosen={form === f}
+          data-testid="clock-form-{f}"
+          aria-pressed={form === f}
+          aria-keyshortcuts={SCHOOL_FORM_INFO[f].key.toUpperCase()}
+          {disabled}
+          onclick={() => onform(f)}
+        >
+          {SCHOOL_FORM_INFO[f].label}
+        </button>
+      {/each}
+    </div>
+    <!-- The sentence the child builds: "čtvrt na __", "půl __", "__ hodin"; the hour alone before a form is chosen. -->
+    <div class="fields sentence" data-testid="clock-school-words">
+      <span class="line">
+        {#if form && form !== 'whole'}
+          <span class="lead" data-testid="clock-form-words">{SCHOOL_FORM_INFO[form].words}</span>
+        {/if}
+        {@render field('hours', hours, form === 'whole' ? HOUR_FORMS : null)}
+      </span>
+    </div>
+  {:else}
+    <div class="fields">
+      {@render field('hours', hours, HOUR_FORMS)}
+      {@render field('minutes', minutes, MINUTE_FORMS)}
+    </div>
+  {/if}
   {#if onpart}
     <div
-      class="parts"
+      class="choices parts"
       class:wrong={wrong.includes('part')}
       role="group"
       aria-label="Část dne"
@@ -83,7 +131,7 @@
     >
       {#each DAY_PARTS as p (p)}
         <button
-          class="part"
+          class="choice part"
           class:chosen={part === p}
           data-testid="clock-part-{p}"
           aria-pressed={part === p}
@@ -115,7 +163,8 @@
     gap: 8px 16px;
   }
 
-  .pair {
+  .pair,
+  .line {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -161,8 +210,17 @@
     background: var(--wrong-bg);
   }
 
-  /* Five big buttons: one row on wide screens, 3 + 2 on phones. */
-  .parts {
+  /* The words before the hour: "čtvrt na", "půl", "tři čtvrtě na". */
+  .lead {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* Big buttons: the five parts of the day (one row on wide screens, 3 + 2 on
+     phones) and the four school forms (one row, 2 + 2 on phones). */
+  .choices {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -171,7 +229,7 @@
     max-width: 640px;
   }
 
-  .part {
+  .choice {
     flex: 1 1 96px;
     max-width: 150px;
     display: flex;
@@ -193,28 +251,28 @@
   }
 
   /* Chosen: filled, with a light edge (no dark frame that reads like focus). */
-  .part.chosen {
+  .choice.chosen {
     border-color: #c4b5fd;
     background: linear-gradient(135deg, #a78bfa, #7c3aed);
     color: white;
   }
 
-  /* The wrong part of the day: the child's choice framed in red. */
-  .parts.wrong .part.chosen {
+  /* The wrong part of the day or form: the child's choice framed in red. */
+  .choices.wrong .choice.chosen {
     border-color: #dc2626;
     box-shadow: 0 0 0 3px #fecaca;
   }
 
   /* A focus ring for the keyboard only, never after a click or a tap. */
-  .part:focus {
+  .choice:focus {
     outline: none;
   }
-  .part:focus-visible {
+  .choice:focus-visible {
     outline: 3px solid var(--blue);
     outline-offset: 2px;
   }
 
-  .part:disabled {
+  .choice:disabled {
     cursor: default;
   }
 
@@ -234,10 +292,45 @@
     line-height: 1.1;
   }
 
+  /* The four forms in one row, 2 + 2 on narrow phones; each label on one line. */
+  .forms .choice {
+    flex: 1 1 0;
+    max-width: 140px;
+    min-height: 52px;
+    padding: 4px;
+    white-space: nowrap;
+  }
+
+  /* Wide screens: the sentence ("půl __") beside the forms, so the keypad stays on the screen
+     under a shown dial; it keeps its width, so the forms do not move when it changes. */
+  @media (min-width: 720px) {
+    .words.school {
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 16px;
+    }
+    .words.school .forms {
+      width: 450px;
+    }
+    .words.school .sentence {
+      width: 190px;
+      justify-content: flex-start;
+    }
+    .words.school .parts {
+      flex-basis: 100%;
+    }
+  }
+
   @media (max-width: 400px) {
-    .part {
+    .choice {
       flex-basis: 90px;
       font-size: 1rem;
+    }
+    .forms .choice {
+      flex-basis: 40%;
+      max-width: none;
+      min-height: 46px;
     }
   }
 </style>

@@ -3,7 +3,6 @@ import { anyTouchOn, canStartDrag, isDragPointer, type Drag } from './dial-drag.
 
 const press = (over: Partial<Parameters<typeof canStartDrag>[1]> = {}) => ({
   pointerId: 1,
-  pointerType: 'mouse',
   button: 0,
   isPrimary: true,
   ...over,
@@ -11,14 +10,13 @@ const press = (over: Partial<Parameters<typeof canStartDrag>[1]> = {}) => ({
 
 describe('dragging a handle of the dial', () => {
   it('starts from the primary pointer with the main button, one drag at a time', () => {
+    // A mouse's main button; touch and pen report button 0 too.
     expect(canStartDrag(null, press())).toBe(true);
-    expect(canStartDrag(null, press({ pointerType: 'touch' }))).toBe(true);
-    expect(canStartDrag(null, press({ pointerType: 'pen' }))).toBe(true);
     // The right and the middle mouse button do not drag.
     expect(canStartDrag(null, press({ button: 2 }))).toBe(false);
     expect(canStartDrag(null, press({ button: 1 }))).toBe(false);
     // A second finger neither starts a drag nor takes over the one going.
-    expect(canStartDrag(null, press({ pointerType: 'touch', isPrimary: false }))).toBe(false);
+    expect(canStartDrag(null, press({ isPrimary: false }))).toBe(false);
     const going: Drag = { hand: 'hour', pointerId: 1 };
     expect(canStartDrag(going, press({ pointerId: 2 }))).toBe(false);
     expect(canStartDrag(going, press())).toBe(false);

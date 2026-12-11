@@ -40,13 +40,27 @@
     </button>
   </div>
   <span class="hand-label">
-    {#if wrong}<span class="mark" aria-label="špatně">✗</span>{:else}<span class="swatch"
-      ></span>{/if}
+    {#if wrong}<span class="mark" aria-hidden="true">✗</span><span class="sr-only">
+        špatně
+      </span>{:else}<span class="swatch"></span>{/if}
     {look.label}
   </span>
 </div>
 
 <style>
+  /* Read by screen readers, not shown. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .hand-control {
     display: flex;
     flex-direction: column;

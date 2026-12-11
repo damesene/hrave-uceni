@@ -23,8 +23,11 @@ export interface ClockTime {
 
 /** The two parts of a typed time: the hours and the minutes. */
 export type Field = 'hours' | 'minutes';
-/** A part of an answer that can be wrong: hours, minutes, or the part of the day (digital). */
-export type ClockPart = Field | 'part';
+/** A part of an answer that can be wrong: hours, minutes, the part of the day (digital) or the school form. */
+export type ClockPart = Field | 'part' | 'form';
+
+/** The numbers among the wrong parts (the fields a keypad types). */
+export const isField = (p: ClockPart): p is Field => p === 'hours' || p === 'minutes';
 
 export interface ClockRound {
   time: ClockTime;
@@ -83,22 +86,124 @@ export function dayPart(hours: number): DayPart {
   return 'night';
 }
 
-function wordsOf(time: ClockTime, kind: ClockKind, num: (n: number) => string): string {
-  const h = twelveHour(time.hours);
-  const parts = [`${num(h)} ${czechPlural(h, HOUR_FORMS)}`];
-  if (time.minutes > 0)
-    parts.push(`${num(time.minutes)} ${czechPlural(time.minutes, MINUTE_FORMS)}`);
+// --- School forms: čtvrt, půl, tři čtvrtě ---
+
+/**
+ * The setting "Zápis času": `minutes` says every time in hours and minutes
+ * ("7 hodin 15 minut"); `quarters` says a time on a quarter the way school
+ * does ("čtvrt na 8", "půl 8", "tři čtvrtě na 8"), any other time still in
+ * hours and minutes.
+ */
+export type ClockWording = 'minutes' | 'quarters';
+
+/** The school forms of a time on a quarter, in the order of the hour (and of the buttons). */
+export const SCHOOL_FORMS = ['whole', 'quarter', 'half', 'three-quarters'] as const;
+export type SchoolForm = (typeof SCHOOL_FORMS)[number];
+
+/**
+ * Each form's words before the hour (none for a whole hour, "5 hodin"), its
+ * button label and key: C celá, T čtvrt na, P půl, H tři čtvrtě na. No letter
+ * of the parts of the day (R, D, O, V, N), which show beside them on a digital clock.
+ */
+export const SCHOOL_FORM_INFO: Record<
+  SchoolForm,
+  { minutes: number; words: string; label: string; key: string }
+> = {
+  whole: { minutes: 0, words: '', label: 'celá', key: 'c' },
+  quarter: { minutes: 15, words: 'čtvrt na', label: 'čtvrt na', key: 't' },
+  half: { minutes: 30, words: 'půl', label: 'půl', key: 'p' },
+  'three-quarters': { minutes: 45, words: 'tři čtvrtě na', label: 'tři čtvrtě na', key: 'h' },
+};
+
+/** The school form of these minutes, or null off the quarters (7:20 has none). */
+export const schoolForm = (minutes: number): SchoolForm | null =>
+  SCHOOL_FORMS.find((f) => SCHOOL_FORM_INFO[f].minutes === minutes) ?? null;
+
+/** Whether this time is said in a school form with this wording (a quarter with `quarters`). */
+export const usesSchoolForm = (time: ClockTime, wording: ClockWording): boolean =>
+  wording === 'quarters' && schoolForm(time.minutes) !== null;
+
+/**
+ * The hour a school form names, 1–12: a whole hour names its own, the others
+ * the next one ("půl 8" is 7:30; the next hour of 12 is 1: 12:15 is "čtvrt na 1").
+ */
+export const schoolHour = (hours: number, form: SchoolForm): number =>
+  twelveHour(form === 'whole' ? hours : hours + 1);
+
+/** 1–12 after "na" (accusative, as with "hodinu"): "čtvrt na jednu", "tři čtvrtě na dvě". */
+const ACCUSATIVE = [
+  '',
+  'jednu',
+  'dvě',
+  'tři',
+  'čtyři',
+  'pět',
+  'šest',
+  'sedm',
+  'osm',
+  'devět',
+  'deset',
+  'jedenáct',
+  'dvanáct',
+];
+/** 1–12 after "půl" (ordinal, genitive feminine): "půl jedné", "půl osmé". */
+const ORDINAL_GENITIVE = [
+  '',
+  'jedné',
+  'druhé',
+  'třetí',
+  'čtvrté',
+  'páté',
+  'šesté',
+  'sedmé',
+  'osmé',
+  'deváté',
+  'desáté',
+  'jedenácté',
+  'dvanácté',
+];
+
+/** How a number is written: digits on screen, words for the voice. */
+interface Numbers {
+  /** A count of hours or minutes, feminine: "jedna", "dvě". */
+  count: (n: number) => string;
+  /** An hour after "na": "jednu". */
+  afterNa: (n: number) => string;
+  /** An hour after "půl": "jedné". */
+  afterHalf: (n: number) => string;
+}
+
+const DIGITS: Numbers = { count: String, afterNa: String, afterHalf: String };
+
+function wordsOf(time: ClockTime, kind: ClockKind, wording: ClockWording, num: Numbers): string {
+  const form = wording === 'quarters' ? schoolForm(time.minutes) : null;
+  const parts: string[] = [];
+  if (form && form !== 'whole') {
+    const h = schoolHour(time.hours, form);
+    const said = form === 'half' ? num.afterHalf(h) : num.afterNa(h);
+    parts.push(`${SCHOOL_FORM_INFO[form].words} ${said}`);
+  } else {
+    const h = twelveHour(time.hours);
+    parts.push(`${num.count(h)} ${czechPlural(h, HOUR_FORMS)}`);
+    if (time.minutes > 0)
+      parts.push(`${num.count(time.minutes)} ${czechPlural(time.minutes, MINUTE_FORMS)}`);
+  }
+  // The part of the day follows the time itself: 11:45 is "tři čtvrtě na 12 dopoledne".
   if (kind === 'digital') parts.push(DAY_PART_INFO[dayPart(time.hours)].word);
   return parts.join(' ');
 }
 
 /**
  * The time in words with digits: "1 hodina 30 minut odpoledne", "3 hodiny"
- * (never "0 minut"). Only digital times name the part of the day; its icon is
- * shown after the words by the game, never spoken.
+ * (never "0 minut"); with school forms "půl 2 odpoledne". Only digital times
+ * name the part of the day; its icon is shown after the words by the game,
+ * never spoken.
  */
-export const timeInWords = (time: ClockTime, kind: ClockKind): string =>
-  wordsOf(time, kind, String);
+export const timeInWords = (
+  time: ClockTime,
+  kind: ClockKind,
+  wording: ClockWording = 'minutes',
+): string => wordsOf(time, kind, wording, DIGITS);
 
 const UNITS = [
   'nula',
@@ -131,9 +236,20 @@ export function czechNumber(n: number): string {
   return unit ? `${TENS[Math.floor(n / 10)]} ${UNITS[unit]}` : TENS[n / 10];
 }
 
-/** What the voice says: the time in words with the numbers spelled out ("jedna hodina třicet minut"). */
-export const spokenTime = (time: ClockTime, kind: ClockKind): string =>
-  wordsOf(time, kind, czechNumber);
+/**
+ * What the voice says: the time in words with the numbers spelled out
+ * ("jedna hodina třicet minut"; "čtvrt na jednu", "půl osmé", "tři čtvrtě na dvě").
+ */
+export const spokenTime = (
+  time: ClockTime,
+  kind: ClockKind,
+  wording: ClockWording = 'minutes',
+): string =>
+  wordsOf(time, kind, wording, {
+    count: czechNumber,
+    afterNa: (n) => ACCUSATIVE[n],
+    afterHalf: (n) => ORDINAL_GENITIVE[n],
+  });
 
 /** A digital clock's text: "13:05", "9:30". */
 export const formatDigital = (time: ClockTime): string =>
@@ -230,6 +346,38 @@ export function wordsMistakes(time: ClockTime, kind: ClockKind, answer: WordsAns
 export const isWordsAnswer = (time: ClockTime, kind: ClockKind, answer: WordsAnswer): boolean =>
   wordsMistakes(time, kind, answer).length === 0;
 
+export interface SchoolAnswer {
+  form: SchoolForm | null;
+  /** The hour said: the next one for čtvrt, půl and tři čtvrtě. */
+  hours: string;
+  /** Digital only; analog ignores it. */
+  part: DayPart | null;
+}
+
+/**
+ * The wrong parts of a time on a quarter written in a school form: the form,
+ * the hour it names (checked against the right form's hour, so "celá 7" for
+ * 7:30 is wrong twice: 7:30 is "půl 8") and on a digital clock the part of
+ * the day of the time itself.
+ */
+export function schoolMistakes(
+  time: ClockTime,
+  kind: ClockKind,
+  answer: SchoolAnswer,
+): ClockPart[] {
+  const form = schoolForm(time.minutes);
+  if (!form) throw new Error(`${formatDigital(time)} has no school form`);
+  const wrong: ClockPart[] = [];
+  if (answer.form !== form) wrong.push('form');
+  if (answer.hours === '' || Number(answer.hours) !== schoolHour(time.hours, form))
+    wrong.push('hours');
+  if (kind === 'digital' && answer.part !== dayPart(time.hours)) wrong.push('part');
+  return wrong;
+}
+
+export const isSchoolAnswer = (time: ClockTime, kind: ClockKind, answer: SchoolAnswer): boolean =>
+  schoolMistakes(time, kind, answer).length === 0;
+
 /** A typed field after one more digit; at most `maxLength` digits. */
 export const typeDigit = (value: string, digit: number, maxLength = 2): string =>
   value.length >= maxLength ? value : value + String(digit);
@@ -240,8 +388,14 @@ export const isComplete = (value: string, max: number): boolean =>
 
 // --- Dial geometry ---
 
-/** Where the hour hand points, in degrees clockwise from 12: between hours as the minutes pass. */
-export const hourAngle = (time: ClockTime): number => mod(time.hours, 12) * 30 + time.minutes * 0.5;
+/**
+ * Where the hour hand points, in degrees clockwise from 12. With `follows`
+ * (the setting "Hodinová ručička se posouvá s minutovou") it moves on between
+ * the hours as the minutes pass, like a real clock (the default); without, it
+ * points exactly at the hour's numeral whatever the minutes (easier for beginners).
+ */
+export const hourAngle = (time: ClockTime, follows: boolean): number =>
+  mod(time.hours, 12) * 30 + (follows ? time.minutes * 0.5 : 0);
 
 export const minuteAngle = (minutes: number): number => minutes * 6;
 
@@ -263,21 +417,20 @@ const angleGap = (a: number, b: number): number => {
 };
 
 /**
- * The whole hour (1–12) the hour handle points at. With these minutes the hand
- * of hour h is drawn between h·30 (the numeral) and h·30 + minutes·0.5; the hour
- * whose span is nearest `angle` wins, so pointing at a numeral always gives that
- * hour, whatever the minutes, and so does pointing anywhere along its hand.
+ * The whole hour (1–12) the hour handle points at. The hand of hour h is drawn
+ * between h·30 (the numeral) and h·30 + minutes·0.5 when it `follows` the
+ * minutes, exactly at h·30 when not; the hour whose span is nearest `angle`
+ * wins, so pointing at a numeral always gives that hour, whatever the minutes,
+ * and so does pointing anywhere along its hand.
  */
-export function snapHour(angle: number, minutes: number): number {
+export function snapHour(angle: number, minutes: number, follows: boolean): number {
+  const lean = follows ? minutes * 0.5 : 0;
   let best = 12;
   let bestGap = Infinity;
   for (let h = 1; h <= 12; h++) {
     const start = mod(h * 30, 360);
     const into = mod(angle - start, 360);
-    const gap =
-      into <= minutes * 0.5
-        ? 0
-        : Math.min(angleGap(angle, start), angleGap(angle, start + minutes * 0.5));
+    const gap = into <= lean ? 0 : Math.min(angleGap(angle, start), angleGap(angle, start + lean));
     if (gap < bestGap) {
       best = h;
       bestGap = gap;

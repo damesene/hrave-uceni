@@ -227,6 +227,9 @@ describe('choices with text options (Prvouka clock)', () => {
     expect(settings.get('clock-direction')).toBe('to-clock');
     expect(settings.get('clock-precision')).toBe(15);
     expect(settings.get('clock-count')).toBe(10);
+    // The hour hand moves with the minutes as on a real clock; quarters said the school way.
+    expect(settings.get('clock-hour-follows')).toBe(true);
+    expect(settings.get('clock-wording')).toBe('quarters');
     expect(SUBJECT_SETTINGS.world.settings['clock-direction'].options).toEqual([
       'to-clock',
       'to-words',
@@ -247,6 +250,22 @@ describe('choices with text options (Prvouka clock)', () => {
         'hrave-uceni:grade-2:world:clock-precision': '7',
       }).settings.all(),
     ).toMatchObject({ 'clock-direction': 'to-clock', 'clock-precision': 15 });
+  });
+
+  it('keep the hour hand and the school forms under the grade key', () => {
+    const { settings, storage } = world({
+      'hrave-uceni:grade-2:world:clock-hour-follows': 'false',
+      'hrave-uceni:grade-2:world:clock-wording': 'quarters',
+    });
+    expect(settings.get('clock-hour-follows')).toBe(false);
+    expect(settings.get('clock-wording')).toBe('quarters');
+    settings.set('clock-hour-follows', true);
+    settings.set('clock-wording', 'minutes');
+    expect(storage.get('hrave-uceni:grade-2:world:clock-hour-follows')).toBe('true');
+    expect(storage.get('hrave-uceni:grade-2:world:clock-wording')).toBe('minutes');
+    expect(
+      world({ 'hrave-uceni:grade-2:world:clock-wording': 'čtvrt' }).settings.get('clock-wording'),
+    ).toBe('quarters');
   });
 
   it('store a chosen option as its text, and an unknown one as the default', () => {

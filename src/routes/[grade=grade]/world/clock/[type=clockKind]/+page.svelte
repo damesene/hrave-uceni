@@ -17,6 +17,8 @@
     direction={settings.get('clock-direction')}
     precision={settings.get('clock-precision')}
     count={settings.get('clock-count')}
+    follows={settings.get('clock-hour-follows')}
+    wording={settings.get('clock-wording')}
     onexit={() => goto(routes.world.section(data.grade, 'clock'))}
   />
 {/key}

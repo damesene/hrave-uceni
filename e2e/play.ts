@@ -159,6 +159,8 @@ export interface ClockTask {
   task: 'to-clock' | 'to-words';
   hours: number;
   minutes: number;
+  /** to-words on a quarter with school forms: a form button and the hour said, no minutes. */
+  school: boolean;
 }
 
 /** The round being played, from the game's data attributes (waits for a new round to show). */
@@ -167,7 +169,8 @@ export async function clockTask(page: Page): Promise<ClockTask> {
   await expect(page.getByTestId('clock-feedback')).toHaveCount(0);
   const [hours, minutes] = ((await game.getAttribute('data-time')) ?? '').split(':').map(Number);
   const task = (await game.getAttribute('data-task')) as ClockTask['task'];
-  return { task, hours, minutes };
+  const school = (await game.getAttribute('data-school')) === 'true';
+  return { task, hours, minutes, school };
 }
 
 /** The hour as said in words (13 → 1). */
@@ -195,22 +198,49 @@ export function dayPartOf(hours: number): { id: string; word: string } {
   return { id: 'night', word: 'v noci' };
 }
 
-/** The time in words, written out here so a wrong noun form in the app fails the test. */
-export function clockWords(t: ClockTask, digital: boolean): string {
+/** The school form of a time on a quarter (docs/plans/clock.md): its button id and words before the hour. */
+export const SCHOOL_FORMS: Record<number, { id: string; words: string; key: string }> = {
+  0: { id: 'whole', words: '', key: 'c' },
+  15: { id: 'quarter', words: 'čtvrt na', key: 't' },
+  30: { id: 'half', words: 'půl', key: 'p' },
+  45: { id: 'three-quarters', words: 'tři čtvrtě na', key: 'h' },
+};
+
+/** The hour a school form names: the next one for čtvrt, půl, tři čtvrtě (12:15 is "čtvrt na 1"). */
+export const schoolHour = (t: { hours: number; minutes: number }): number =>
+  twelve(t.minutes ? t.hours + 1 : t.hours);
+
+/**
+ * The time in words, written out here so a wrong noun form in the app fails the test;
+ * with `school`, a quarter in its school form ("půl 8"), other times in hours and minutes.
+ */
+export function clockWords(t: ClockTask, digital: boolean, school = false): string {
   const form = (n: number, [one, few, many]: string[]) =>
     n === 1 ? one : n >= 2 && n <= 4 ? few : many;
   const h = twelve(t.hours);
-  const parts = [`${h} ${form(h, ['hodina', 'hodiny', 'hodin'])}`];
-  if (t.minutes) parts.push(`${t.minutes} ${form(t.minutes, ['minuta', 'minuty', 'minut'])}`);
+  const quarter = school && t.minutes > 0 ? SCHOOL_FORMS[t.minutes] : undefined;
+  const parts = quarter
+    ? [`${quarter.words} ${schoolHour(t)}`]
+    : [`${h} ${form(h, ['hodina', 'hodiny', 'hodin'])}`];
+  if (t.minutes && !quarter)
+    parts.push(`${t.minutes} ${form(t.minutes, ['minuta', 'minuty', 'minut'])}`);
   if (digital) parts.push(dayPartOf(t.hours).word);
   return parts.join(' ');
 }
 
-/** Writes the time in words: hours, a tap on the minutes, the minutes (none on a whole hour), the part of the day, ✓. */
+/**
+ * Writes the time in words: hours, a tap on the minutes, the minutes (none on a whole hour),
+ * the part of the day, ✓. A school round: the form, the hour said, the part of the day, ✓.
+ */
 export async function writeClockWords(page: Page, t: ClockTask, digital: boolean) {
-  await pressDigits(page, String(twelve(t.hours)));
-  await page.getByTestId('clock-words-minutes').click();
-  if (t.minutes) await pressDigits(page, String(t.minutes));
+  if (t.school) {
+    await page.getByTestId(`clock-form-${SCHOOL_FORMS[t.minutes].id}`).click();
+    await pressDigits(page, String(schoolHour(t)));
+  } else {
+    await pressDigits(page, String(twelve(t.hours)));
+    await page.getByTestId('clock-words-minutes').click();
+    if (t.minutes) await pressDigits(page, String(t.minutes));
+  }
   if (digital) await page.getByTestId(`clock-part-${dayPartOf(t.hours).id}`).click();
   await page.getByTestId('numpad-confirm').click();
 }
@@ -258,11 +288,22 @@ export async function dragHandle(page: Page, hand: 'hour' | 'minute', angle: num
   await page.mouse.up();
 }
 
-/** Sets the dial by dragging: the minute handle first, then the hour (its hand leans with the minutes). */
-export async function setDialByDragging(page: Page, t: ClockTask): Promise<void> {
+/**
+ * Sets the dial by dragging: the minute handle first, then the hour, to where its hand is
+ * drawn: leaning with the minutes when it `follows` them, else at the numeral.
+ */
+export async function setDialByDragging(page: Page, t: ClockTask, follows = true): Promise<void> {
   await dragHandle(page, 'minute', t.minutes * 6);
-  await dragHandle(page, 'hour', twelve(t.hours) * 30 + t.minutes * 0.5);
+  await dragHandle(page, 'hour', twelve(t.hours) * 30 + (follows ? t.minutes * 0.5 : 0));
   const dial = page.getByTestId('clock-dial');
   await expect(dial).toHaveAttribute('data-hours', String(twelve(t.hours)));
   await expect(dial).toHaveAttribute('data-minutes', String(t.minutes));
+}
+
+/** The angle of a hand of the dial, from its drawn line (degrees clockwise from 12). */
+export async function handAngle(page: Page, hand: 'hour' | 'minute'): Promise<number> {
+  const line = page.getByTestId(`clock-${hand}-hand`).first();
+  const [x, y] = await Promise.all([line.getAttribute('x2'), line.getAttribute('y2')]);
+  const deg = (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI;
+  return (Math.round((((deg % 360) + 360) % 360) * 10) / 10) % 360;
 }

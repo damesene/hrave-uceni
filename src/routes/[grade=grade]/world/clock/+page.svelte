@@ -10,6 +10,7 @@
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
+  import Switch from '#lib/components/Switch.svelte';
 
   let { data }: PageProps = $props();
   const settings = $derived(subjectSettings(data.grade, 'world'));
@@ -19,6 +20,7 @@
 
   type Direction = SettingValue<WorldSettings['clock-direction']>;
   type Precision = SettingValue<WorldSettings['clock-precision']>;
+  type Wording = SettingValue<WorldSettings['clock-wording']>;
 
   const DIRECTIONS: Record<Direction, { label: string; description: string }> = {
     'to-clock': { label: 'Nastavit', description: 'Přečti čas a nastav hodiny' },
@@ -33,6 +35,14 @@
     5: { label: '5 min', description: 'Po pěti minutách' },
   };
 
+  const WORDINGS: Record<Wording, { label: string; description: string }> = {
+    minutes: { label: 'hodiny a minuty', description: '7 hodin 15 minut' },
+    quarters: {
+      label: 'čtvrt, půl, tři čtvrtě',
+      description: 'čtvrt na 8, půl 8, tři čtvrtě na 8',
+    },
+  };
+
   const directionOptions = $derived(
     settings
       .def('clock-direction')
@@ -42,6 +52,9 @@
     settings
       .def('clock-precision')
       .options.map((value) => ({ value, label: PRECISIONS[value].label })),
+  );
+  const wordingOptions = $derived(
+    settings.def('clock-wording').options.map((value) => ({ value, label: WORDINGS[value].label })),
   );
 </script>
 
@@ -64,6 +77,30 @@
         options={precisionOptions}
         value={settings.get('clock-precision')}
         onchange={(v) => settings.set('clock-precision', v as Precision)}
+      />
+    </SettingRow>
+    <SettingRow
+      label="Zápis času:"
+      description={WORDINGS[settings.get('clock-wording')].description}
+    >
+      <MultiToggle
+        testid="setting-world-clock-wording"
+        options={wordingOptions}
+        value={settings.get('clock-wording')}
+        onchange={(v) => settings.set('clock-wording', v as Wording)}
+      />
+    </SettingRow>
+    <SettingRow
+      label="Hodinová ručička se posouvá s minutovou:"
+      description={settings.get('clock-hour-follows')
+        ? 'Jako na opravdových hodinách'
+        : 'Ukazuje přesně na celou hodinu'}
+    >
+      <Switch
+        testid="setting-world-clock-hour-follows"
+        label="Hodinová ručička se posouvá s minutovou"
+        checked={settings.get('clock-hour-follows')}
+        onchange={(v) => settings.set('clock-hour-follows', v)}
       />
     </SettingRow>
     <SettingRow label="Počet kol:">
