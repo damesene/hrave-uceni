@@ -1,41 +1,47 @@
 @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap');
 
 :root {
-  --bg: #FFF8E7;
-  --card: #FFFFFF;
-  --primary: #FF6B6B;
-  --secondary: #4ECDC4;
-  --purple: #A78BFA;
-  --blue: #60A5FA;
-  --green: #34D399;
-  --orange: #FB923C;
-  --text: #2D3436;
-  --text-light: #636E72;
-  --border: #E8E8E8;
+  --bg: #fff8e7;
+  --card: #ffffff;
+  --primary: #ff6b6b;
+  --secondary: #4ecdc4;
+  --purple: #a78bfa;
+  --blue: #60a5fa;
+  --green: #34d399;
+  --orange: #fb923c;
+  --text: #2d3436;
+  --text-light: #636e72;
+  --border: #e8e8e8;
   --shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   --radius: 20px;
   --header-bg: rgba(255, 248, 231, 0.92);
-  --speaking-bg: #F5F3FF;
-  --speaking-border: #A78BFA;
+  --speaking-bg: #f5f3ff;
+  --speaking-border: #a78bfa;
   --speaking-shadow: rgba(167, 139, 250, 0.2);
   --speaking-shadow-strong: rgba(167, 139, 250, 0.4);
-  --correct-bg: #ECFDF5;
-  --wrong-bg: #FFF1F1;
-  --hover-bg: #EFF6FF;
+  --correct-bg: #ecfdf5;
+  --wrong-bg: #fff1f1;
+  --hover-bg: #eff6ff;
   --notice-bg: linear-gradient(135deg, rgba(239, 246, 255, 0.7), rgba(240, 249, 255, 0.7));
   --notice-shadow: rgba(96, 165, 250, 0.15);
-  --card-front-from: #60A5FA;
-  --card-front-to: #A78BFA;
-  --recipe-bg: #FFFBEF;
-  --recipe-border: #D4A853;
+  --card-front-from: #60a5fa;
+  --card-front-to: #a78bfa;
+  --recipe-bg: #fffbef;
+  --recipe-border: #d4a853;
   --recipe-text: #92400e;
   --recipe-divider: rgba(212, 168, 83, 0.4);
   --recipe-row-border: rgba(212, 168, 83, 0.2);
 }
 
-* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
 
-html, body {
+html,
+body {
   min-height: 100%;
 }
 
@@ -45,7 +51,9 @@ body {
   color: var(--text);
   overflow-x: hidden;
   position: relative;
-  transition: background 1s ease, color 0.5s ease;
+  transition:
+    background 1s ease,
+    color 0.5s ease;
 }
 
 body::before {
@@ -64,15 +72,20 @@ body::before {
 }
 
 @keyframes bgFloat {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(-2%, -1%); }
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-2%, -1%);
+  }
 }
 
 /* Time of day themes */
 body.morning {
-  --bg: #E0F2FE;
+  --bg: #e0f2fe;
   --header-bg: rgba(224, 242, 254, 0.92);
-  background: linear-gradient(180deg, #E0F2FE 0%, #BAE6FD 50%, #7DD3FC 100%);
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 50%, #7dd3fc 100%);
   --wave-1: rgba(96, 165, 250, 0.25);
   --wave-2: rgba(56, 189, 248, 0.3);
   --wave-3: rgba(59, 130, 246, 0.2);
@@ -80,9 +93,9 @@ body.morning {
 }
 
 body.afternoon {
-  --bg: #FFF8E7;
+  --bg: #fff8e7;
   --header-bg: rgba(255, 248, 231, 0.92);
-  background: linear-gradient(180deg, #FFF8E7 0%, #FFECD2 50%, #FCE4B8 100%);
+  background: linear-gradient(180deg, #fff8e7 0%, #ffecd2 50%, #fce4b8 100%);
   --wave-1: rgba(251, 191, 36, 0.25);
   --wave-2: rgba(252, 211, 77, 0.3);
   --wave-3: rgba(245, 158, 11, 0.2);
@@ -90,24 +103,24 @@ body.afternoon {
 }
 
 body.evening {
-  --bg: #4A5586;
+  --bg: #4a5586;
   --header-bg: rgba(46, 58, 110, 0.92);
-  --recipe-bg: #4A2810;
-  --recipe-border: #7A5018;
-  --recipe-text: #D4A853;
+  --recipe-bg: #4a2810;
+  --recipe-border: #7a5018;
+  --recipe-text: #d4a853;
   --recipe-divider: rgba(212, 168, 83, 0.3);
   --recipe-row-border: rgba(212, 168, 83, 0.18);
-  --text: #CBD5E1;
-  --text-light: #93A3D1;
+  --text: #cbd5e1;
+  --text-light: #93a3d1;
   --card: rgba(46, 58, 110, 0.6);
   --border: rgba(99, 102, 178, 0.3);
-  --primary: #FCA5A5;
-  --blue: #93A3D1;
-  --green: #6EE7B7;
-  --orange: #FDBA74;
-  --purple: #C4B5FD;
+  --primary: #fca5a5;
+  --blue: #93a3d1;
+  --green: #6ee7b7;
+  --orange: #fdba74;
+  --purple: #c4b5fd;
   --speaking-bg: rgba(88, 80, 152, 0.5);
-  --speaking-border: #C4B5FD;
+  --speaking-border: #c4b5fd;
   --speaking-shadow: rgba(167, 139, 250, 0.3);
   --speaking-shadow-strong: rgba(167, 139, 250, 0.5);
   --correct-bg: rgba(16, 185, 129, 0.2);
@@ -115,9 +128,9 @@ body.evening {
   --hover-bg: rgba(99, 102, 178, 0.3);
   --notice-bg: rgba(46, 58, 110, 0.7);
   --notice-shadow: rgba(99, 102, 178, 0.2);
-  --card-front-from: #5B7AB5;
-  --card-front-to: #7B6BAF;
-  background: linear-gradient(180deg, #4A5586 0%, #2E3A6E 40%, #1E2A5E 70%, #162050 100%);
+  --card-front-from: #5b7ab5;
+  --card-front-to: #7b6baf;
+  background: linear-gradient(180deg, #4a5586 0%, #2e3a6e 40%, #1e2a5e 70%, #162050 100%);
   --wave-1: rgba(71, 85, 150, 0.35);
   --wave-2: rgba(99, 102, 178, 0.3);
   --wave-3: rgba(55, 65, 130, 0.3);
@@ -125,24 +138,24 @@ body.evening {
 }
 
 body.night {
-  --bg: #1E1B4B;
+  --bg: #1e1b4b;
   --header-bg: rgba(30, 27, 75, 0.92);
-  --recipe-bg: #3A1A08;
-  --recipe-border: #6B4414;
-  --recipe-text: #D4A853;
+  --recipe-bg: #3a1a08;
+  --recipe-border: #6b4414;
+  --recipe-text: #d4a853;
   --recipe-divider: rgba(212, 168, 83, 0.25);
   --recipe-row-border: rgba(212, 168, 83, 0.14);
-  --text: #E0E7FF;
-  --text-light: #A5B4FC;
+  --text: #e0e7ff;
+  --text-light: #a5b4fc;
   --card: rgba(49, 46, 129, 0.6);
   --border: rgba(129, 140, 248, 0.3);
-  --primary: #FCA5A5;
-  --blue: #A5B4FC;
-  --green: #6EE7B7;
-  --orange: #FDBA74;
-  --purple: #C4B5FD;
+  --primary: #fca5a5;
+  --blue: #a5b4fc;
+  --green: #6ee7b7;
+  --orange: #fdba74;
+  --purple: #c4b5fd;
   --speaking-bg: rgba(67, 56, 202, 0.4);
-  --speaking-border: #C4B5FD;
+  --speaking-border: #c4b5fd;
   --speaking-shadow: rgba(167, 139, 250, 0.3);
   --speaking-shadow-strong: rgba(167, 139, 250, 0.5);
   --correct-bg: rgba(16, 185, 129, 0.2);
@@ -150,9 +163,9 @@ body.night {
   --hover-bg: rgba(129, 140, 248, 0.2);
   --notice-bg: rgba(30, 27, 75, 0.7);
   --notice-shadow: rgba(99, 102, 241, 0.2);
-  --card-front-from: #4F46A8;
-  --card-front-to: #6D5CB8;
-  background: linear-gradient(180deg, #1E1B4B 0%, #312E81 50%, #3730A3 100%);
+  --card-front-from: #4f46a8;
+  --card-front-to: #6d5cb8;
+  background: linear-gradient(180deg, #1e1b4b 0%, #312e81 50%, #3730a3 100%);
   --wave-1: rgba(99, 102, 241, 0.3);
   --wave-2: rgba(129, 140, 248, 0.25);
   --wave-3: rgba(67, 56, 202, 0.3);
@@ -161,43 +174,88 @@ body.night {
 
 /* Shared animations */
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes popCorrect {
-  0%   { transform: scale(1); }
-  50%  { transform: scale(1.08); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25%      { transform: translateX(-6px); }
-  75%      { transform: translateX(6px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: scale(0.9); }
-  to   { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes bounce {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-8px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 @keyframes pulse {
-  0%, 100% { box-shadow: 0 4px 16px rgba(96, 165, 250, 0.35); }
-  50%      { box-shadow: 0 4px 24px rgba(96, 165, 250, 0.55); }
+  0%,
+  100% {
+    box-shadow: 0 4px 16px rgba(96, 165, 250, 0.35);
+  }
+  50% {
+    box-shadow: 0 4px 24px rgba(96, 165, 250, 0.55);
+  }
 }
 
 @keyframes speakPulse {
-  from { box-shadow: 0 4px 14px var(--speaking-shadow); }
-  to   { box-shadow: 0 8px 28px var(--speaking-shadow-strong); }
+  from {
+    box-shadow: 0 4px 14px var(--speaking-shadow);
+  }
+  to {
+    box-shadow: 0 8px 28px var(--speaking-shadow-strong);
+  }
 }
 
 @keyframes confettiFall {
-  0%   { opacity: 1; transform: translateY(0) rotate(0deg); }
-  100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100vh) rotate(720deg);
+  }
 }

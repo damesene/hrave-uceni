@@ -16,11 +16,9 @@
 <div class="toggle">
   {#each options as opt, i}
     {#if i > 0}<div class="sep"></div>{/if}
-    <button
-      class="seg"
-      class:active={opt.value === value}
-      onclick={() => onchange(opt.value)}
-    >{opt.label}</button>
+    <button class="seg" class:active={opt.value === value} onclick={() => onchange(opt.value)}>
+      {opt.label}
+    </button>
   {/each}
 </div>
 

@@ -10,15 +10,15 @@
 </script>
 
 <div class="settings-wrap">
-  <button class="settings-toggle" onclick={() => open = !open}>
+  <button class="settings-toggle" onclick={() => (open = !open)}>
     ⚙ Nastavení
     <span class="chevron" class:open>▾</span>
   </button>
 
   {#if open}
-  <div class="settings-panel">
-    {@render children()}
-  </div>
+    <div class="settings-panel">
+      {@render children()}
+    </div>
   {/if}
 </div>
 

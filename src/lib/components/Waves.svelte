@@ -1,9 +1,26 @@
 <div class="waves-container">
-  <svg class="waves" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
-    <path class="wave wave1" d="M0,192 C120,230 240,150 360,192 C480,234 600,150 720,192 C840,234 960,150 1080,192 C1200,234 1320,150 1440,192 L1440,320 L0,320 Z"/>
-    <path class="wave wave2" d="M0,224 C160,260 280,190 440,224 C600,258 720,190 880,224 C1040,258 1160,190 1320,224 C1380,240 1420,235 1440,230 L1440,320 L0,320 Z"/>
-    <path class="wave wave3" d="M0,256 C200,285 320,230 500,256 C680,282 800,230 980,256 C1160,282 1280,230 1440,256 L1440,320 L0,320 Z"/>
-    <path class="wave wave4" d="M0,280 C180,300 360,265 540,280 C720,295 900,265 1080,280 C1260,295 1380,270 1440,275 L1440,320 L0,320 Z"/>
+  <svg
+    class="waves"
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 1440 320"
+    preserveAspectRatio="none"
+  >
+    <path
+      class="wave wave1"
+      d="M0,192 C120,230 240,150 360,192 C480,234 600,150 720,192 C840,234 960,150 1080,192 C1200,234 1320,150 1440,192 L1440,320 L0,320 Z"
+    />
+    <path
+      class="wave wave2"
+      d="M0,224 C160,260 280,190 440,224 C600,258 720,190 880,224 C1040,258 1160,190 1320,224 C1380,240 1420,235 1440,230 L1440,320 L0,320 Z"
+    />
+    <path
+      class="wave wave3"
+      d="M0,256 C200,285 320,230 500,256 C680,282 800,230 980,256 C1160,282 1280,230 1440,256 L1440,320 L0,320 Z"
+    />
+    <path
+      class="wave wave4"
+      d="M0,280 C180,300 360,265 540,280 C720,295 900,265 1080,280 C1260,295 1380,270 1440,275 L1440,320 L0,320 Z"
+    />
   </svg>
 </div>
 
@@ -50,23 +67,43 @@
   }
 
   @keyframes waveMove1 {
-    0%, 100% { transform: translateX(0); }
-    50% { transform: translateX(-25%); }
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    50% {
+      transform: translateX(-25%);
+    }
   }
 
   @keyframes waveMove2 {
-    0%, 100% { transform: translateX(-10%); }
-    50% { transform: translateX(-35%); }
+    0%,
+    100% {
+      transform: translateX(-10%);
+    }
+    50% {
+      transform: translateX(-35%);
+    }
   }
 
   @keyframes waveMove3 {
-    0%, 100% { transform: translateX(-5%); }
-    50% { transform: translateX(-20%); }
+    0%,
+    100% {
+      transform: translateX(-5%);
+    }
+    50% {
+      transform: translateX(-20%);
+    }
   }
 
   @keyframes waveMove4 {
-    0%, 100% { transform: translateX(-15%); }
-    50% { transform: translateX(-30%); }
+    0%,
+    100% {
+      transform: translateX(-15%);
+    }
+    50% {
+      transform: translateX(-30%);
+    }
   }
 
   @media (max-width: 500px) {

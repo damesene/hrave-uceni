@@ -13,15 +13,17 @@
   };
 
   const TYPE_NAMES: Record<string, string> = {
-    addition:    'Sčítací',
+    addition: 'Sčítací',
     subtraction: 'Odčítací',
   };
 
   const pathSegments = $derived($page.url.pathname.replace(/\/$/, '').split('/').filter(Boolean));
   const isRoot = $derived(pathSegments.length <= 1);
 
-  const sectionName = $derived(pathSegments.length > 1 ? (SECTION_NAMES[pathSegments[1]] ?? '') : '');
-  const typeName    = $derived(pathSegments.length > 2 ? (TYPE_NAMES[pathSegments[2]] ?? '') : '');
+  const sectionName = $derived(
+    pathSegments.length > 1 ? (SECTION_NAMES[pathSegments[1]] ?? '') : '',
+  );
+  const typeName = $derived(pathSegments.length > 2 ? (TYPE_NAMES[pathSegments[2]] ?? '') : '');
 
   function goBack() {
     if (isRoot) goto('/');
@@ -79,7 +81,9 @@
     justify-content: center;
   }
 
-  .header-center { text-align: center; }
+  .header-center {
+    text-align: center;
+  }
 
   .header-center h1 {
     font-family: 'Baloo 2', sans-serif;
@@ -88,7 +92,9 @@
     line-height: 1.2;
   }
 
-  .header-center h1 span { color: var(--primary); }
+  .header-center h1 span {
+    color: var(--primary);
+  }
 
   .header-sub {
     font-family: 'Baloo 2', sans-serif;
@@ -99,7 +105,9 @@
     visibility: hidden;
   }
 
-  .header-sub.visible { visibility: visible; }
+  .header-sub.visible {
+    visibility: visible;
+  }
 
   .btn-back {
     position: absolute;
@@ -114,12 +122,17 @@
     cursor: pointer;
     transition: all 0.2s;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    background: linear-gradient(135deg, #94A3B8, #64748B);
+    background: linear-gradient(135deg, #94a3b8, #64748b);
     white-space: nowrap;
   }
 
-  .btn-back:hover  { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
-  .btn-back:active { transform: scale(0.96); }
+  .btn-back:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  }
+  .btn-back:active {
+    transform: scale(0.96);
+  }
 
   .content {
     width: 100%;
@@ -127,7 +140,13 @@
   }
 
   @media (max-width: 500px) {
-    .header-center h1 { font-size: 1.1rem; }
-    .btn-back { padding: 6px 12px; font-size: 0.8rem; left: 10px; }
+    .header-center h1 {
+      font-size: 1.1rem;
+    }
+    .btn-back {
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      left: 10px;
+    }
   }
 </style>

@@ -2,9 +2,12 @@
   import { goto } from '$app/navigation';
   import {
     mathUrl,
-    mathTrainMax, MATH_TRAIN_MAX_LIMITS,
-    mathTrainMin, MATH_TRAIN_MIN_LIMITS,
-    mathTrainCount, MATH_TRAIN_COUNT_LIMITS,
+    mathTrainMax,
+    MATH_TRAIN_MAX_LIMITS,
+    mathTrainMin,
+    MATH_TRAIN_MIN_LIMITS,
+    mathTrainCount,
+    MATH_TRAIN_COUNT_LIMITS,
   } from '$lib/stores/math';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import SettingRow from '$lib/components/SettingRow.svelte';
@@ -14,7 +17,10 @@
 <div class="selector">
   <div class="intro">
     <div class="intro-icon">🚂</div>
-    <p>Strojvůdce Lokotka veze zvířátka domů, ale na trati se dějí různé nehody. Spočítej, kolik vagónů zbylo, a pomoz vlaku dorazit do cíle!</p>
+    <p>
+      Strojvůdce Lokotka veze zvířátka domů, ale na trati se dějí různé nehody. Spočítej, kolik
+      vagónů zbylo, a pomoz vlaku dorazit do cíle!
+    </p>
   </div>
 
   <SettingsPanel>
@@ -73,7 +79,11 @@
     gap: 14px;
   }
 
-  .intro-icon { font-size: 2.4rem; flex-shrink: 0; line-height: 1; }
+  .intro-icon {
+    font-size: 2.4rem;
+    flex-shrink: 0;
+    line-height: 1;
+  }
 
   .intro p {
     font-size: 0.95rem;
@@ -88,7 +98,7 @@
     padding: 20px;
     border: none;
     border-radius: 18px;
-    background: linear-gradient(135deg, #60A5FA, #2563eb);
+    background: linear-gradient(135deg, #60a5fa, #2563eb);
     color: white;
     font-family: 'Baloo 2', sans-serif;
     font-size: 1.3rem;
@@ -98,6 +108,11 @@
     box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
   }
 
-  .btn-start:hover  { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(37, 99, 235, 0.45); }
-  .btn-start:active { transform: scale(0.97); }
+  .btn-start:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.45);
+  }
+  .btn-start:active {
+    transform: scale(0.97);
+  }
 </style>

@@ -11,11 +11,11 @@
   };
 
   const options: { value: ThemePreference; label: string; icon: string }[] = [
-    { value: 'auto',      label: 'Automatické', icon: '🔄' },
-    { value: 'morning',   label: 'Ráno',        icon: '🌅' },
-    { value: 'afternoon', label: 'Odpoledne',   icon: '☀️' },
-    { value: 'evening',   label: 'Večer',        icon: '🌄' },
-    { value: 'night',     label: 'Noc',          icon: '🌙' },
+    { value: 'auto', label: 'Automatické', icon: '🔄' },
+    { value: 'morning', label: 'Ráno', icon: '🌅' },
+    { value: 'afternoon', label: 'Odpoledne', icon: '☀️' },
+    { value: 'evening', label: 'Večer', icon: '🌄' },
+    { value: 'night', label: 'Noc', icon: '🌙' },
   ];
 
   function handleBackdrop(e: MouseEvent) {
@@ -29,7 +29,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<button class="theme-btn" onclick={() => open = !open} aria-label="Téma">
+<button class="theme-btn" onclick={() => (open = !open)} aria-label="Téma">
   {ICONS[$timeOfDay]}
 </button>
 
@@ -42,7 +42,10 @@
       <button
         class="option"
         class:active={$themePreference === opt.value}
-        onclick={() => { themePreference.set(opt.value); open = false; }}
+        onclick={() => {
+          themePreference.set(opt.value);
+          open = false;
+        }}
         role="menuitem"
       >
         <span class="option-icon">{opt.icon}</span>

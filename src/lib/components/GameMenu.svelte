@@ -1,7 +1,16 @@
 <script lang="ts">
   import type { Category } from '$lib/data/words';
   import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxGame, englishMaxPexeso, englishMaxChain, ENGLISH_GAME_LIMITS, ENGLISH_PEXESO_LIMITS, ENGLISH_CHAIN_LIMITS } from '$lib/stores/game';
+  import {
+    appUrl,
+    primaryLanguage,
+    englishMaxGame,
+    englishMaxPexeso,
+    englishMaxChain,
+    ENGLISH_GAME_LIMITS,
+    ENGLISH_PEXESO_LIMITS,
+    ENGLISH_CHAIN_LIMITS,
+  } from '$lib/stores/game';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import SettingRow from '$lib/components/SettingRow.svelte';
   import Stepper from '$lib/components/Stepper.svelte';
@@ -17,7 +26,10 @@
 
 <SettingsPanel>
   <SettingRow label="Jazyk karet">
-    <button class="lang-toggle-btn" onclick={() => primaryLanguage.update(l => l === 'cs' ? 'en' : 'cs')}>
+    <button
+      class="lang-toggle-btn"
+      onclick={() => primaryLanguage.update((l) => (l === 'cs' ? 'en' : 'cs'))}
+    >
       {$primaryLanguage === 'cs' ? '🇨🇿 česky → 🇬🇧 anglicky' : '🇬🇧 anglicky → 🇨🇿 česky'}
     </button>
   </SettingRow>
@@ -63,7 +75,9 @@
     <button class="game-card quiz" onclick={() => goto(`${catBase}/quiz`)}>
       <div class="game-icon">🎯</div>
       <div class="game-name">Kvíz</div>
-      <small>{$primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo'}</small>
+      <small>
+        {$primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo'}
+      </small>
     </button>
     <button class="game-card truefalse" onclick={() => goto(`${catBase}/truefalse`)}>
       <div class="game-icon">✅❌</div>
@@ -112,10 +126,20 @@
     border-color: var(--blue);
   }
 
-  .learn-btn:active { transform: scale(0.96); }
+  .learn-btn:active {
+    transform: scale(0.96);
+  }
 
-  .learn-icon { font-size: 2.5rem; margin-bottom: 4px; }
-  .learn-name { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--text); }
+  .learn-icon {
+    font-size: 2.5rem;
+    margin-bottom: 4px;
+  }
+  .learn-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text);
+  }
 
   .learn-btn small {
     display: block;
@@ -151,16 +175,35 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   }
 
-  .game-card:active { transform: scale(0.96); }
+  .game-card:active {
+    transform: scale(0.96);
+  }
 
-  .game-card.pexeso    { background: linear-gradient(135deg, #5BA8A0, #7CBFB8); }
-  .game-card.quiz      { background: linear-gradient(135deg, #D4726B, #E09A95); }
-  .game-card.truefalse { background: linear-gradient(135deg, #8B7BBF, #A89AD4); }
-  .game-card.chain     { background: linear-gradient(135deg, #6A96CC, #8FB3DB); }
-  .game-card.speech    { background: linear-gradient(135deg, #5BA88A, #7FBFA6); }
+  .game-card.pexeso {
+    background: linear-gradient(135deg, #5ba8a0, #7cbfb8);
+  }
+  .game-card.quiz {
+    background: linear-gradient(135deg, #d4726b, #e09a95);
+  }
+  .game-card.truefalse {
+    background: linear-gradient(135deg, #8b7bbf, #a89ad4);
+  }
+  .game-card.chain {
+    background: linear-gradient(135deg, #6a96cc, #8fb3db);
+  }
+  .game-card.speech {
+    background: linear-gradient(135deg, #5ba88a, #7fbfa6);
+  }
 
-  .game-icon { font-size: 2.5rem; margin-bottom: 6px; }
-  .game-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; }
+  .game-icon {
+    font-size: 2.5rem;
+    margin-bottom: 6px;
+  }
+  .game-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
 
   .game-card small {
     display: block;
@@ -172,10 +215,18 @@
   }
 
   @media (max-width: 500px) {
-    .learn-btn { padding: 16px 12px; }
-    .learn-icon { font-size: 2rem; }
-    .game-card { padding: 14px 8px; }
-    .game-icon { font-size: 2rem; }
+    .learn-btn {
+      padding: 16px 12px;
+    }
+    .learn-icon {
+      font-size: 2rem;
+    }
+    .game-card {
+      padding: 14px 8px;
+    }
+    .game-icon {
+      font-size: 2rem;
+    }
   }
 
   .lang-toggle-btn {
@@ -193,5 +244,7 @@
     flex-shrink: 0;
   }
 
-  .lang-toggle-btn:hover { border-color: var(--blue); }
+  .lang-toggle-btn:hover {
+    border-color: var(--blue);
+  }
 </style>

@@ -23,15 +23,15 @@
     isCorrect: boolean;
   }
 
-  let queue    = $state<Card[]>([]);
-  let idx      = $state(0);
-  let correct  = $state(0);
-  let wrong    = $state(0);
+  let queue = $state<Card[]>([]);
+  let idx = $state(0);
+  let correct = $state(0);
+  let wrong = $state(0);
   let answered = $state(false);
-  let locked   = $state(false);
+  let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
 
-  const current  = $derived<Card | null>(idx < queue.length ? queue[idx] : null);
+  const current = $derived<Card | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
   const primaryLang = $derived($primaryLanguage);
@@ -40,8 +40,10 @@
   let speakGen = 0;
 
   onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); });
-
+  onDestroy(() => {
+    cancelSpeech();
+    hideTimer();
+  });
 
   function buildQueue(wordList: Word[]): Card[] {
     const picked = shuffle(wordList).slice(0, $englishMaxGame);
@@ -58,7 +60,7 @@
         });
       } else {
         // Wrong pairing — pick a random different word's translation
-        const others = wordList.filter(x => x.en !== w.en);
+        const others = wordList.filter((x) => x.en !== w.en);
         if (others.length === 0) {
           cards.push({ word: w, shownText: primaryLang === 'cs' ? w.en : w.cz, isCorrect: true });
         } else {
@@ -92,12 +94,12 @@
     await delay(200);
     if (gen !== speakGen) return;
     // Speak the shown translation in target language
-    const tLang = primaryLang === 'cs' ? 'en' as const : 'cs' as const;
+    const tLang = primaryLang === 'cs' ? ('en' as const) : ('cs' as const);
     if (card.isCorrect) {
       await speakWord(card.word, tLang);
     } else {
-      const decoyWord = words.find(w =>
-        tLang === 'en' ? w.en === card.shownText : w.cz === card.shownText
+      const decoyWord = words.find((w) =>
+        tLang === 'en' ? w.en === card.shownText : w.cz === card.shownText,
       );
       if (decoyWord) {
         await speakWord(decoyWord, tLang);
@@ -171,7 +173,13 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="card" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'} class:speaking onclick={() => !locked && !speaking && speakCard(current)}>
+  <button
+    class="card"
+    class:good={lastResult === 'good'}
+    class:bad={lastResult === 'bad'}
+    class:speaking
+    onclick={() => !locked && !speaking && speakCard(current)}
+  >
     <div class="card-question">{questionWord(current)}</div>
     <div class="card-answer">{current.shownText}</div>
     <div class="card-hint">
@@ -183,14 +191,14 @@
     <button class="tf-btn true" onclick={() => answer(true)} disabled={answered}>
       ✅ Pravda
     </button>
-    <button class="tf-btn false" onclick={() => answer(false)} disabled={answered}>
-      ❌ Lež
-    </button>
+    <button class="tf-btn false" onclick={() => answer(false)} disabled={answered}> ❌ Lež </button>
   </div>
 
   {#if lastResult}
     <div class="feedback" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'}>
-      {lastResult === 'good' ? '🎉 Správně!' : `😕 Špatně! Správně: ${primaryLang === 'cs' ? current.word.en : current.word.cz}`}
+      {lastResult === 'good'
+        ? '🎉 Správně!'
+        : `😕 Špatně! Správně: ${primaryLang === 'cs' ? current.word.en : current.word.cz}`}
     </div>
   {/if}
 {/if}
@@ -205,12 +213,17 @@
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
-    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s;
     cursor: pointer;
     font-family: inherit;
   }
 
-  .card:hover { border-color: var(--blue); }
+  .card:hover {
+    border-color: var(--blue);
+  }
 
   .card.speaking {
     border-color: var(--purple);
@@ -218,8 +231,14 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .card.good { border-color: var(--green); background: var(--correct-bg); }
-  .card.bad  { border-color: var(--primary); background: var(--wrong-bg); }
+  .card.good {
+    border-color: var(--green);
+    background: var(--correct-bg);
+  }
+  .card.bad {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   .card-question {
     font-family: 'Baloo 2', sans-serif;
@@ -266,14 +285,32 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
   }
 
-  .tf-btn:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
-  .tf-btn:active:not(:disabled) { transform: scale(0.96); }
-  .tf-btn:disabled { opacity: 0.5; cursor: default; }
+  .tf-btn:hover:not(:disabled) {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+  .tf-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .tf-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
-  .tf-btn.true  { color: var(--green); }
-  .tf-btn.true:hover:not(:disabled)  { border-color: var(--green); background: var(--correct-bg); }
-  .tf-btn.false { color: var(--primary); }
-  .tf-btn.false:hover:not(:disabled) { border-color: var(--primary); background: var(--wrong-bg); }
+  .tf-btn.true {
+    color: var(--green);
+  }
+  .tf-btn.true:hover:not(:disabled) {
+    border-color: var(--green);
+    background: var(--correct-bg);
+  }
+  .tf-btn.false {
+    color: var(--primary);
+  }
+  .tf-btn.false:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   .feedback {
     font-family: 'Baloo 2', sans-serif;
@@ -282,12 +319,23 @@
     text-align: center;
     animation: fadeIn 0.3s;
   }
-  .feedback.good { color: var(--green); }
-  .feedback.bad  { color: var(--primary); }
+  .feedback.good {
+    color: var(--green);
+  }
+  .feedback.bad {
+    color: var(--primary);
+  }
 
   @media (max-width: 500px) {
-    .card-question { font-size: 1.4rem; }
-    .card-answer { font-size: 1.1rem; }
-    .tf-btn { padding: 16px; font-size: 1.1rem; }
+    .card-question {
+      font-size: 1.4rem;
+    }
+    .card-answer {
+      font-size: 1.1rem;
+    }
+    .tf-btn {
+      padding: 16px;
+      font-size: 1.1rem;
+    }
   }
 </style>

@@ -27,9 +27,27 @@ interface TimeConfig {
 export type ScoringConfig = ScoreConfig | TimeConfig;
 
 const scoreTiers: Tier[] = [
-  { emoji: '🥇', title: 'Skvělé!',      stars: '⭐⭐⭐', sound: sounds.great_champion, suffix: 'Jsi šampion!' },
-  { emoji: '🥈', title: 'Dobrá práce!',  stars: '⭐⭐',   sound: sounds.good_job,       suffix: 'Ještě trochu trénuj!' },
-  { emoji: '🥉', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
+  {
+    emoji: '🥇',
+    title: 'Skvělé!',
+    stars: '⭐⭐⭐',
+    sound: sounds.great_champion,
+    suffix: 'Jsi šampion!',
+  },
+  {
+    emoji: '🥈',
+    title: 'Dobrá práce!',
+    stars: '⭐⭐',
+    sound: sounds.good_job,
+    suffix: 'Ještě trochu trénuj!',
+  },
+  {
+    emoji: '🥉',
+    title: 'Nevzdávej to!',
+    stars: '⭐',
+    sound: sounds.dont_give_up,
+    suffix: 'Zkus to znovu!',
+  },
 ];
 
 /** Score-based tiers; also the fallback for time modes without a time. */
@@ -38,7 +56,7 @@ export const scoreScoring: ScoreConfig = {
   tiers: [
     { min: 0.9, tier: scoreTiers[0] },
     { min: 0.6, tier: scoreTiers[1] },
-    { min: 0,   tier: scoreTiers[2] },
+    { min: 0, tier: scoreTiers[2] },
   ],
 };
 
@@ -65,7 +83,7 @@ export function getTimeTier(config: TimeConfig, seconds: number, total = 1): Tie
 }
 
 export function getScoreTier(config: ScoreConfig, pct: number): Tier {
-  return config.tiers.find(t => pct >= t.min)!.tier;
+  return config.tiers.find((t) => pct >= t.min)!.tier;
 }
 
 export function getTimerIcon(mode: ScoringMode, seconds: number, total?: number): string {

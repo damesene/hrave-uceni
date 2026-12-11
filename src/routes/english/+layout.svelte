@@ -28,7 +28,9 @@
   const category = $derived(
     isCustom
       ? { icon: '✨', name: 'Vlastní výběr' }
-      : categoryId ? findCategory(categoryId, $categories) : undefined
+      : categoryId
+        ? findCategory(categoryId, $categories)
+        : undefined,
   );
 
   function goBack() {
@@ -109,7 +111,9 @@
     line-height: 1.2;
   }
 
-  .header-center h1 span { color: var(--primary); }
+  .header-center h1 span {
+    color: var(--primary);
+  }
 
   .header-category {
     font-family: 'Baloo 2', sans-serif;
@@ -120,7 +124,9 @@
     visibility: hidden;
   }
 
-  .header-category.visible { visibility: visible; }
+  .header-category.visible {
+    visibility: visible;
+  }
 
   .btn-back {
     position: absolute;
@@ -135,12 +141,17 @@
     cursor: pointer;
     transition: all 0.2s;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    background: linear-gradient(135deg, #94A3B8, #64748B);
+    background: linear-gradient(135deg, #94a3b8, #64748b);
     white-space: nowrap;
   }
 
-  .btn-back:hover  { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
-  .btn-back:active { transform: scale(0.96); }
+  .btn-back:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  }
+  .btn-back:active {
+    transform: scale(0.96);
+  }
 
   .timer {
     position: absolute;
@@ -155,8 +166,12 @@
     white-space: nowrap;
   }
 
-  .timer-icon { font-size: 1.1rem; }
-  .timer-display { font-variant-numeric: tabular-nums; }
+  .timer-icon {
+    font-size: 1.1rem;
+  }
+  .timer-display {
+    font-variant-numeric: tabular-nums;
+  }
 
   .content {
     width: 100%;
@@ -164,8 +179,17 @@
   }
 
   @media (max-width: 500px) {
-    .header-center h1 { font-size: 1.1rem; }
-    .btn-back { padding: 6px 12px; font-size: 0.8rem; left: 10px; }
-    .timer { font-size: 0.75rem; right: 52px; }
+    .header-center h1 {
+      font-size: 1.1rem;
+    }
+    .btn-back {
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      left: 10px;
+    }
+    .timer {
+      font-size: 0.75rem;
+      right: 52px;
+    }
   }
 </style>

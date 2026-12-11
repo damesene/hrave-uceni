@@ -55,21 +55,45 @@
     border-color: var(--blue);
   }
 
-  .cat-card:active { transform: scale(0.96); }
+  .cat-card:active {
+    transform: scale(0.96);
+  }
 
   .cat-card.special {
     grid-column: 1 / -1;
   }
 
-  .cat-icon { font-size: 2.5rem; margin-bottom: 6px; }
-  .cat-card:not(.special):not(.cauldron):not(.train) .cat-icon { color: #22c55e; }
-  .cat-card.cauldron .cat-icon { color: #a78bfa; }
-  .cat-card.train .cat-icon { color: #60A5FA; }
-  .cat-name { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--text); }
-  .cat-desc { font-size: 0.85rem; color: var(--text-light); margin-top: 4px; }
+  .cat-icon {
+    font-size: 2.5rem;
+    margin-bottom: 6px;
+  }
+  .cat-card:not(.special):not(.cauldron):not(.train) .cat-icon {
+    color: #22c55e;
+  }
+  .cat-card.cauldron .cat-icon {
+    color: #a78bfa;
+  }
+  .cat-card.train .cat-icon {
+    color: #60a5fa;
+  }
+  .cat-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .cat-desc {
+    font-size: 0.85rem;
+    color: var(--text-light);
+    margin-top: 4px;
+  }
 
   @media (max-width: 500px) {
-    .cat-card { padding: 14px 8px; }
-    .cat-icon { font-size: 2rem; }
+    .cat-card {
+      padding: 14px 8px;
+    }
+    .cat-icon {
+      font-size: 2rem;
+    }
   }
 </style>

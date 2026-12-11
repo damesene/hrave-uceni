@@ -14,7 +14,7 @@ export function startTimer() {
   timerVisible.set(true);
   interval = setInterval(() => {
     if (!get(timerStopped)) {
-      timerSeconds.update(s => Math.min(s + 1, 99 * 60 + 99));
+      timerSeconds.update((s) => Math.min(s + 1, 99 * 60 + 99));
     }
   }, 1000);
 }

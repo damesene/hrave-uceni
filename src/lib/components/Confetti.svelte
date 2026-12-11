@@ -1,7 +1,16 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
 
-  const COLORS = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#A78BFA', '#60A5FA', '#34D399', '#FB923C', '#F472B6'];
+  const COLORS = [
+    '#FF6B6B',
+    '#4ECDC4',
+    '#FFE66D',
+    '#A78BFA',
+    '#60A5FA',
+    '#34D399',
+    '#FB923C',
+    '#F472B6',
+  ];
   const PARTICLE_COUNT = 40;
 
   let pieces: HTMLDivElement[] = [];
@@ -21,7 +30,7 @@
   });
 
   onDestroy(() => {
-    pieces.forEach(el => el.remove());
+    pieces.forEach((el) => el.remove());
     pieces = [];
   });
 </script>

@@ -2,9 +2,12 @@
   import { goto } from '$app/navigation';
   import {
     mathUrl,
-    mathCauldronMax, MATH_CAULDRON_MAX_LIMITS,
-    mathCauldronCount, MATH_CAULDRON_COUNT_LIMITS,
-    mathCauldronIngFilter, type MathCauldronIngFilter,
+    mathCauldronMax,
+    MATH_CAULDRON_MAX_LIMITS,
+    mathCauldronCount,
+    MATH_CAULDRON_COUNT_LIMITS,
+    mathCauldronIngFilter,
+    type MathCauldronIngFilter,
   } from '$lib/stores/math';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import SettingRow from '$lib/components/SettingRow.svelte';
@@ -22,7 +25,10 @@
 <div class="selector">
   <div class="intro">
     <div class="intro-icon">🧙</div>
-    <p>Zákazníci přicházejí do tvé věže a chtějí uvařit kouzelné lektvary. Spočítej, kolik chybějící přísady musíš přidat do kotlíku!</p>
+    <p>
+      Zákazníci přicházejí do tvé věže a chtějí uvařit kouzelné lektvary. Spočítej, kolik chybějící
+      přísady musíš přidat do kotlíku!
+    </p>
   </div>
 
   <SettingsPanel>
@@ -74,7 +80,11 @@
     gap: 14px;
   }
 
-  .intro-icon { font-size: 2.4rem; flex-shrink: 0; line-height: 1; }
+  .intro-icon {
+    font-size: 2.4rem;
+    flex-shrink: 0;
+    line-height: 1;
+  }
 
   .intro p {
     font-size: 0.95rem;
@@ -99,6 +109,11 @@
     box-shadow: 0 6px 20px rgba(124, 58, 237, 0.35);
   }
 
-  .btn-start:hover  { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(124, 58, 237, 0.45); }
-  .btn-start:active { transform: scale(0.97); }
+  .btn-start:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 28px rgba(124, 58, 237, 0.45);
+  }
+  .btn-start:active {
+    transform: scale(0.97);
+  }
 </style>

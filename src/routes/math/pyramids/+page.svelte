@@ -2,8 +2,10 @@
   import { goto } from '$app/navigation';
   import {
     mathUrl,
-    mathPyramidMax, MATH_PYRAMID_LIMITS,
-    mathPyramidDifficulty, MATH_PYRAMID_DIFFICULTY_LIMITS,
+    mathPyramidMax,
+    MATH_PYRAMID_LIMITS,
+    mathPyramidDifficulty,
+    MATH_PYRAMID_DIFFICULTY_LIMITS,
     mathPyramidNoDuplicates,
   } from '$lib/stores/math';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
@@ -43,7 +45,7 @@
         <input
           type="checkbox"
           checked={$mathPyramidNoDuplicates}
-          onchange={() => mathPyramidNoDuplicates.update(v => !v)}
+          onchange={() => mathPyramidNoDuplicates.update((v) => !v)}
         />
         <span class="slider"></span>
       </label>
@@ -85,7 +87,11 @@
     flex-shrink: 0;
   }
 
-  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
 
   .slider {
     position: absolute;
@@ -109,8 +115,12 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   }
 
-  .switch input:checked + .slider { background: var(--green); }
-  .switch input:checked + .slider::before { transform: translateX(24px); }
+  .switch input:checked + .slider {
+    background: var(--green);
+  }
+  .switch input:checked + .slider::before {
+    transform: translateX(24px);
+  }
 
   .type-grid {
     display: grid;
@@ -130,15 +140,33 @@
     color: white;
   }
 
-  .type-card:hover  { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
-  .type-card:active { transform: scale(0.96); }
+  .type-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  }
+  .type-card:active {
+    transform: scale(0.96);
+  }
 
-  .type-card.addition    { background: linear-gradient(135deg, #5BA88A, #7FBFA6); }
-  .type-card.subtraction { background: linear-gradient(135deg, #D4726B, #E09A95); }
-  .type-card.mixed       { background: linear-gradient(135deg, #8B7BBF, #A89AD4); }
+  .type-card.addition {
+    background: linear-gradient(135deg, #5ba88a, #7fbfa6);
+  }
+  .type-card.subtraction {
+    background: linear-gradient(135deg, #d4726b, #e09a95);
+  }
+  .type-card.mixed {
+    background: linear-gradient(135deg, #8b7bbf, #a89ad4);
+  }
 
-  .type-icon { font-size: 2.5rem; margin-bottom: 8px; }
-  .type-name { font-family: 'Baloo 2', sans-serif; font-size: 1.2rem; font-weight: 700; }
+  .type-icon {
+    font-size: 2.5rem;
+    margin-bottom: 8px;
+  }
+  .type-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
 
   .type-card small {
     display: block;
@@ -148,7 +176,11 @@
   }
 
   @media (max-width: 500px) {
-    .type-card { padding: 20px 8px; }
-    .type-icon { font-size: 2rem; }
+    .type-card {
+      padding: 20px 8px;
+    }
+    .type-icon {
+      font-size: 2rem;
+    }
   }
 </style>

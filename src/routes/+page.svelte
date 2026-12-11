@@ -60,7 +60,9 @@
     margin-top: -10px;
   }
 
-  h1 span { color: var(--primary); }
+  h1 span {
+    color: var(--primary);
+  }
 
   .subtitle {
     font-size: 1.1rem;
@@ -96,14 +98,34 @@
     border-color: var(--blue);
   }
 
-  .app-card:active { transform: scale(0.96); }
-  .app-card-icon { font-size: 3.5rem; margin-bottom: 10px; }
-  .app-card-name { font-family: 'Baloo 2', sans-serif; font-size: 1.4rem; font-weight: 700; color: var(--text); }
-  .app-card-desc { font-size: 0.9rem; color: var(--text-light); margin-top: 4px; }
+  .app-card:active {
+    transform: scale(0.96);
+  }
+  .app-card-icon {
+    font-size: 3.5rem;
+    margin-bottom: 10px;
+  }
+  .app-card-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .app-card-desc {
+    font-size: 0.9rem;
+    color: var(--text-light);
+    margin-top: 4px;
+  }
 
   @media (max-width: 500px) {
-    h1 { font-size: 1.8rem; }
-    .app-card { padding: 24px 14px; }
-    .app-card-icon { font-size: 2.8rem; }
+    h1 {
+      font-size: 1.8rem;
+    }
+    .app-card {
+      padding: 24px 14px;
+    }
+    .app-card-icon {
+      font-size: 2.8rem;
+    }
   }
 </style>

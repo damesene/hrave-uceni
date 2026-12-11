@@ -2,23 +2,42 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { mathUrl } from '$lib/stores/math';
-  import type { CauldronIngredient, CauldronRecipe as CauldronRecipeData, CauldronCustomer as CauldronCustomerData } from '$lib/data/cauldron';
+  import type {
+    CauldronIngredient,
+    CauldronRecipe as CauldronRecipeData,
+    CauldronCustomer as CauldronCustomerData,
+  } from '$lib/data/cauldron';
   import CauldronPot from './CauldronPot.svelte';
   import CauldronCustomer from './CauldronCustomer.svelte';
   import CauldronRecipe from './CauldronRecipe.svelte';
   import CauldronWeighing from './CauldronWeighing.svelte';
 
-  interface Props { maxNum: number; count: number; ingFilter: 0 | 2 | 3 | 4; }
+  interface Props {
+    maxNum: number;
+    count: number;
+    ingFilter: 0 | 2 | 3 | 4;
+  }
   let { maxNum, count, ingFilter }: Props = $props();
 
-  let ingredients: CauldronIngredient[]   = [];
-  let recipes:     CauldronRecipeData[]   = [];
-  let customers:   CauldronCustomerData[] = [];
+  let ingredients: CauldronIngredient[] = [];
+  let recipes: CauldronRecipeData[] = [];
+  let customers: CauldronCustomerData[] = [];
 
-  interface IngRow { name: string; emoji: string; color: string; amount: number | null; }
+  interface IngRow {
+    name: string;
+    emoji: string;
+    color: string;
+    amount: number | null;
+  }
   interface Round {
-    recipeName: string; customerName: string; customerLine: string; customerEmoji: string;
-    total: number; ingredients: IngRow[]; correctAnswer: number; unknownIdx: number;
+    recipeName: string;
+    customerName: string;
+    customerLine: string;
+    customerEmoji: string;
+    total: number;
+    ingredients: IngRow[];
+    correctAnswer: number;
+    unknownIdx: number;
   }
 
   let round = $state(0);
@@ -74,12 +93,10 @@
   }
 
   function genRound(): Round {
-    const available = recipes.filter(r =>
-      ingFilter === 0 || r.ings.length === ingFilter
-    );
+    const available = recipes.filter((r) => ingFilter === 0 || r.ings.length === ingFilter);
     const recipe = available[Math.floor(Math.random() * available.length)];
     const ingCount = recipe.ings.length;
-    const picked = recipe.ings.map(id => ingredients.find(i => i.id === id)!);
+    const picked = recipe.ings.map((id) => ingredients.find((i) => i.id === id)!);
 
     const minTotal = ingCount + 1;
     const total = minTotal + Math.floor(Math.random() * (maxNum - minTotal));
@@ -100,16 +117,17 @@
 
     const unknownIdx = Math.floor(Math.random() * ingCount);
     const ingRows: IngRow[] = picked.map((ing, i) => ({
-      ...ing, amount: i === unknownIdx ? null : amounts[i],
+      ...ing,
+      amount: i === unknownIdx ? null : amounts[i],
     }));
 
-    const availableCustomers = customers.filter(c =>
-      c.templates.some(t => !usedTemplates.has(t))
+    const availableCustomers = customers.filter((c) =>
+      c.templates.some((t) => !usedTemplates.has(t)),
     );
     const customerPool = availableCustomers.length > 0 ? availableCustomers : customers;
     const cust = customerPool[Math.floor(Math.random() * customerPool.length)];
 
-    const unused = cust.templates.filter(t => !usedTemplates.has(t));
+    const unused = cust.templates.filter((t) => !usedTemplates.has(t));
     const templatePool = unused.length > 0 ? unused : cust.templates;
     const template = templatePool[Math.floor(Math.random() * templatePool.length)];
     usedTemplates.add(template);
@@ -119,7 +137,8 @@
       customerName: cust.name,
       customerLine: template.replace('{potion}', recipe.name),
       customerEmoji: cust.emoji,
-      total, ingredients: ingRows,
+      total,
+      ingredients: ingRows,
       correctAnswer: amounts[unknownIdx],
       unknownIdx,
     };
@@ -152,7 +171,10 @@
         if (!attemptedWrong) score++;
         setTimeout(() => {
           round++;
-          if (round >= count) { phase = 'done'; return; }
+          if (round >= count) {
+            phase = 'done';
+            return;
+          }
           cur = genRound();
           startIntro();
         }, 1600);
@@ -170,7 +192,9 @@
   }
 
   function restart() {
-    round = 0; score = 0; measuredAmount = 0;
+    round = 0;
+    score = 0;
+    measuredAmount = 0;
     usedTemplates.clear();
     cur = genRound();
     startIntro();
@@ -184,8 +208,8 @@
     const res = await fetch('/cauldron.json');
     const data = await res.json();
     ingredients = data.ingredients;
-    recipes     = data.recipes;
-    customers   = data.customers;
+    recipes = data.recipes;
+    customers = data.customers;
     cur = genRound();
     startIntro();
   });
@@ -207,20 +231,18 @@
     const rgbs = hexColors.map(hexToRgb);
     const sum = rgbs.reduce(
       (acc, [r, g, b]) => [acc[0] + r, acc[1] + g, acc[2] + b] as [number, number, number],
-      [0, 0, 0] as [number, number, number]
+      [0, 0, 0] as [number, number, number],
     );
-    const avg = sum.map(v => Math.round(v / rgbs.length)) as [number, number, number];
-    return '#' + avg.map(v => v.toString(16).padStart(2, '0')).join('');
+    const avg = sum.map((v) => Math.round(v / rgbs.length)) as [number, number, number];
+    return '#' + avg.map((v) => v.toString(16).padStart(2, '0')).join('');
   }
 
   const liquidColor = $derived.by(() => {
     if (!cur) return WATER_COLOR;
     const c = cur;
     const knownIngs = c.ingredients.filter((_, i) => i !== c.unknownIdx);
-    const activeKnown = phase === 'intro'
-      ? knownIngs.slice(0, introDropsCompleted)
-      : knownIngs;
-    const colors = [WATER_COLOR, ...activeKnown.map(ing => ing.color)];
+    const activeKnown = phase === 'intro' ? knownIngs.slice(0, introDropsCompleted) : knownIngs;
+    const colors = [WATER_COLOR, ...activeKnown.map((ing) => ing.color)];
     if (phase === 'brewing' || phase === 'feedback') {
       colors.push(c.ingredients[c.unknownIdx].color);
     }
@@ -234,7 +256,7 @@
 
   const feedbackMsg = $derived.by(() => {
     if (kind === 'perfect') return '✨ Lektvar zazářil! Výborně!';
-    if (kind === 'weak')    return '💧 Skoro! Zkus znovu.';
+    if (kind === 'weak') return '💧 Skoro! Zkus znovu.';
     return '💥 PUF! Zkus to znovu!';
   });
 </script>
@@ -242,61 +264,70 @@
 <svelte:window onkeydown={handleKey} />
 
 {#if cur}
-<div class="game">
-
-  {#if phase !== 'done'}
-    <div class="progress-wrap">
-      <div class="progress-bar" style="width: {progressPct}%"></div>
-      <span class="progress-label">{round + 1} / {count}</span>
-    </div>
-
-    <CauldronCustomer name={cur.customerName} emoji={cur.customerEmoji} line={cur.customerLine} />
-
-    <CauldronRecipe
-      recipeName={cur.recipeName}
-      total={cur.total}
-      ingredients={cur.ingredients}
-      unknownIdx={cur.unknownIdx}
-      {measuredAmount}
-      {phase}
-      {kind}
-      correctAnswer={cur.correctAnswer}
-    />
-
-    <CauldronPot {liquidColor} {phase} {kind} dropEmoji={droppingEmoji} dropKey={dropAnimKey} {floatingEmojis} />
-
-    {#if phase === 'feedback'}
-      <div class="feedback-msg"
-           class:f-perfect={kind === 'perfect'}
-           class:f-weak={kind === 'weak'}
-           class:f-explode={kind === 'explosion'}>
-        {feedbackMsg}
+  <div class="game">
+    {#if phase !== 'done'}
+      <div class="progress-wrap">
+        <div class="progress-bar" style="width: {progressPct}%"></div>
+        <span class="progress-label">{round + 1} / {count}</span>
       </div>
-    {/if}
 
-    {#if (phase === 'intro' || phase === 'playing') && unknownIng}
-      <CauldronWeighing
-        unknownIng={unknownIng}
+      <CauldronCustomer name={cur.customerName} emoji={cur.customerEmoji} line={cur.customerLine} />
+
+      <CauldronRecipe
+        recipeName={cur.recipeName}
+        total={cur.total}
+        ingredients={cur.ingredients}
+        unknownIdx={cur.unknownIdx}
         {measuredAmount}
-        {spoonSizes}
-        onAdd={addAmount}
-        onClear={clearAmount}
-        onBrew={brew}
+        {phase}
+        {kind}
+        correctAnswer={cur.correctAnswer}
       />
-    {/if}
 
-  {:else}
-    <div class="done">
-      <div class="done-medal">{medal}</div>
-      <div class="done-score">{score} / {count}</div>
-      <div class="done-label">správných lektvarů</div>
-      <div class="done-btns">
-        <button class="btn-action restart" onclick={restart}>🔄 Znovu</button>
-        <button class="btn-action home" onclick={() => goto(mathUrl('cauldron'))}>📋 Nastavení</button>
+      <CauldronPot
+        {liquidColor}
+        {phase}
+        {kind}
+        dropEmoji={droppingEmoji}
+        dropKey={dropAnimKey}
+        {floatingEmojis}
+      />
+
+      {#if phase === 'feedback'}
+        <div
+          class="feedback-msg"
+          class:f-perfect={kind === 'perfect'}
+          class:f-weak={kind === 'weak'}
+          class:f-explode={kind === 'explosion'}
+        >
+          {feedbackMsg}
+        </div>
+      {/if}
+
+      {#if (phase === 'intro' || phase === 'playing') && unknownIng}
+        <CauldronWeighing
+          {unknownIng}
+          {measuredAmount}
+          {spoonSizes}
+          onAdd={addAmount}
+          onClear={clearAmount}
+          onBrew={brew}
+        />
+      {/if}
+    {:else}
+      <div class="done">
+        <div class="done-medal">{medal}</div>
+        <div class="done-score">{score} / {count}</div>
+        <div class="done-label">správných lektvarů</div>
+        <div class="done-btns">
+          <button class="btn-action restart" onclick={restart}>🔄 Znovu</button>
+          <button class="btn-action home" onclick={() => goto(mathUrl('cauldron'))}>
+            📋 Nastavení
+          </button>
+        </div>
       </div>
-    </div>
-  {/if}
-</div>
+    {/if}
+  </div>
 {/if}
 
 <style>
@@ -342,12 +373,27 @@
     animation: fadeUp 0.3s ease-out;
   }
   @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(6px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
-  .f-perfect { color: var(--green); background: var(--correct-bg); }
-  .f-weak    { color: var(--orange); background: var(--hover-bg); }
-  .f-explode { color: var(--primary); background: var(--wrong-bg); }
+  .f-perfect {
+    color: var(--green);
+    background: var(--correct-bg);
+  }
+  .f-weak {
+    color: var(--orange);
+    background: var(--hover-bg);
+  }
+  .f-explode {
+    color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   .done {
     display: flex;
@@ -357,10 +403,27 @@
     padding: 32px 16px;
     text-align: center;
   }
-  .done-medal { font-size: 5rem; }
-  .done-score { font-family: 'Baloo 2', sans-serif; font-size: 3rem; font-weight: 800; color: var(--text); }
-  .done-label { font-size: 1rem; color: var(--text-light); font-weight: 600; }
-  .done-btns  { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+  .done-medal {
+    font-size: 5rem;
+  }
+  .done-score {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 3rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .done-label {
+    font-size: 1rem;
+    color: var(--text-light);
+    font-weight: 600;
+  }
+  .done-btns {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
   .btn-action {
     padding: 14px 28px;
     border-radius: 50px;
@@ -370,10 +433,21 @@
     font-weight: 700;
     cursor: pointer;
     transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
   }
-  .btn-action:hover  { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
-  .btn-action:active { transform: scale(0.96); }
-  .btn-action.restart { background: linear-gradient(135deg, #a78bfa, #7c3aed); color: white; }
-  .btn-action.home    { background: linear-gradient(135deg, #94A3B8, #64748B); color: white; }
+  .btn-action:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  }
+  .btn-action:active {
+    transform: scale(0.96);
+  }
+  .btn-action.restart {
+    background: linear-gradient(135deg, #a78bfa, #7c3aed);
+    color: white;
+  }
+  .btn-action.home {
+    background: linear-gradient(135deg, #94a3b8, #64748b);
+    color: white;
+  }
 </style>

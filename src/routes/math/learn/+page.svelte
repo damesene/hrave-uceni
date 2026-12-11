@@ -2,8 +2,10 @@
   import { goto } from '$app/navigation';
   import {
     mathUrl,
-    mathLearnMax, MATH_LEARN_MAX_LIMITS,
-    mathLearnCount, MATH_LEARN_COUNT_LIMITS,
+    mathLearnMax,
+    MATH_LEARN_MAX_LIMITS,
+    mathLearnCount,
+    MATH_LEARN_COUNT_LIMITS,
   } from '$lib/stores/math';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import SettingRow from '$lib/components/SettingRow.svelte';
@@ -66,14 +68,30 @@
     width: 100%;
   }
 
-  .mode-btn:hover  { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
-  .mode-btn:active { transform: scale(0.96); }
+  .mode-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+  .mode-btn:active {
+    transform: scale(0.96);
+  }
 
-  .mode-btn.addition    { background: linear-gradient(135deg, #5BA88A, #7FBFA6); }
-  .mode-btn.subtraction { background: linear-gradient(135deg, #D4726B, #E09A95); }
+  .mode-btn.addition {
+    background: linear-gradient(135deg, #5ba88a, #7fbfa6);
+  }
+  .mode-btn.subtraction {
+    background: linear-gradient(135deg, #d4726b, #e09a95);
+  }
 
-  .mode-icon { font-size: 2.5rem; margin-bottom: 4px; }
-  .mode-name { font-family: 'Baloo 2', sans-serif; font-size: 1.3rem; font-weight: 700; }
+  .mode-icon {
+    font-size: 2.5rem;
+    margin-bottom: 4px;
+  }
+  .mode-name {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
 
   .mode-btn small {
     display: block;
@@ -91,7 +109,11 @@
   }
 
   @media (max-width: 500px) {
-    .mode-btn { padding: 16px 12px; }
-    .mode-icon { font-size: 2rem; }
+    .mode-btn {
+      padding: 16px 12px;
+    }
+    .mode-icon {
+      font-size: 2rem;
+    }
   }
 </style>

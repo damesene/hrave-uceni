@@ -17,17 +17,17 @@
 
   let { words, categoryId }: Props = $props();
 
-  let queue   = $state<Word[]>([]);
-  let idx     = $state(0);
+  let queue = $state<Word[]>([]);
+  let idx = $state(0);
   let correct = $state(0);
-  let wrong   = $state(0);
+  let wrong = $state(0);
   let options = $state<Word[]>([]);
 
-  let answered  = $state(false);
-  let selected  = $state('');
-  let feedback  = $state<{ type: 'good' | 'bad'; text: string } | null>(null);
+  let answered = $state(false);
+  let selected = $state('');
+  let feedback = $state<{ type: 'good' | 'bad'; text: string } | null>(null);
 
-  const current  = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
+  const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
   let speaking = $state(false);
@@ -42,7 +42,7 @@
 
   // Primary = question language, target = answer language
   const primaryLang = $derived($primaryLanguage);
-  const targetLang  = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
+  const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
   // Two-click/tap: first click previews + highlights blue, second confirms.
   // Reset after 10 seconds or when clicking a different option.
@@ -51,7 +51,10 @@
 
   function clearPreselection() {
     preselected = null;
-    if (preselectedTimeout) { clearTimeout(preselectedTimeout); preselectedTimeout = null; }
+    if (preselectedTimeout) {
+      clearTimeout(preselectedTimeout);
+      preselectedTimeout = null;
+    }
   }
 
   function handleOptionClick(word: Word) {
@@ -70,21 +73,32 @@
       speaking = false;
       speakWord(word, targetLang);
       // Auto-reset after 10 seconds
-      preselectedTimeout = setTimeout(() => { preselected = null; preselectedTimeout = null; }, 10000);
+      preselectedTimeout = setTimeout(() => {
+        preselected = null;
+        preselectedTimeout = null;
+      }, 10000);
     }
   }
 
-  function answerText(w: Word): string { return targetLang === 'cs' ? w.cz : w.en; }
-  function answerKey(w: Word): string    { return w.en; } // unique key is always en
+  function answerText(w: Word): string {
+    return targetLang === 'cs' ? w.cz : w.en;
+  }
+  function answerKey(w: Word): string {
+    return w.en;
+  } // unique key is always en
 
   onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); clearPreselection(); });
+  onDestroy(() => {
+    cancelSpeech();
+    hideTimer();
+    clearPreselection();
+  });
 
   /** Prepare data for a question at given index. Does NOT trigger speech. */
   function prepareQuestion(index: number, q: Word[]) {
     if (!q.length || index >= q.length) return;
     const w = q[index];
-    const others = words.filter(x => x.en !== w.en);
+    const others = words.filter((x) => x.en !== w.en);
     options = shuffle([w, ...shuffle(others).slice(0, 3)]);
     answered = false;
     selected = '';
@@ -159,16 +173,29 @@
 <ProgressBar value={progress} />
 
 {#if current}
-  <button class="question-card" class:speaking onclick={() => { if (current && !speaking) { clearPreselection(); speakQuestion(current); } }}>
+  <button
+    class="question-card"
+    class:speaking
+    onclick={() => {
+      if (current && !speaking) {
+        clearPreselection();
+        speakQuestion(current);
+      }
+    }}
+  >
     <div class="question-emoji">
       {#if primaryLang === 'cs' || answered}
-        <span class="emoji-reveal" class:animate={primaryLang === 'en' && answered}>{current.emoji}</span>
+        <span class="emoji-reveal" class:animate={primaryLang === 'en' && answered}>
+          {current.emoji}
+        </span>
       {:else}
         <span class="emoji-hidden">❓</span>
       {/if}
     </div>
     <div class="question-text">
-      {primaryLang === 'cs' ? `Jak se řekne anglicky „${current.cz}"?` : `Jak se řekne česky „${current.en}"?`}
+      {primaryLang === 'cs'
+        ? `Jak se řekne anglicky „${current.cz}"?`
+        : `Jak se řekne česky „${current.en}"?`}
     </div>
   </button>
 
@@ -182,7 +209,8 @@
         class:preselected={!answered && preselected === answerKey(o)}
         onclick={() => handleOptionClick(o)}
       >
-        <span class="mini-sound">🔊</span> {answerText(o).toUpperCase()}
+        <span class="mini-sound">🔊</span>
+        {answerText(o).toUpperCase()}
       </button>
     {/each}
   </div>
@@ -198,11 +226,24 @@
 
 <style>
   .question-card {
-    background: var(--card); border: 3px solid var(--border); border-radius: var(--radius); padding: 30px;
-    box-shadow: var(--shadow); text-align: center; width: 100%; margin-bottom: 20px;
-    cursor: pointer; font-family: inherit; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    background: var(--card);
+    border: 3px solid var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+    text-align: center;
+    width: 100%;
+    margin-bottom: 20px;
+    cursor: pointer;
+    font-family: inherit;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s;
   }
-  .question-card:hover { border-color: var(--blue); }
+  .question-card:hover {
+    border-color: var(--blue);
+  }
 
   .question-card.speaking {
     border-color: var(--purple);
@@ -210,47 +251,135 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .question-emoji { font-size: 5rem; margin-bottom: 10px; }
-  .question-emoji .emoji-hidden { display: inline-block; animation: bounce 2s ease-in-out infinite; }
-  .question-emoji .emoji-reveal { display: inline-block; }
-  .question-emoji .emoji-reveal.animate { animation: emojiFlip 0.5s ease; }
+  .question-emoji {
+    font-size: 5rem;
+    margin-bottom: 10px;
+  }
+  .question-emoji .emoji-hidden {
+    display: inline-block;
+    animation: bounce 2s ease-in-out infinite;
+  }
+  .question-emoji .emoji-reveal {
+    display: inline-block;
+  }
+  .question-emoji .emoji-reveal.animate {
+    animation: emojiFlip 0.5s ease;
+  }
 
   @keyframes emojiFlip {
-    0%   { transform: scale(0) rotateY(180deg); opacity: 0; }
-    60%  { transform: scale(1.2) rotateY(0deg); opacity: 1; }
-    100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+    0% {
+      transform: scale(0) rotateY(180deg);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.2) rotateY(0deg);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1) rotateY(0deg);
+      opacity: 1;
+    }
   }
-  .question-text  { font-family: 'Baloo 2', sans-serif; font-size: 1.4rem; color: var(--text); margin-bottom: 6px; }
+  .question-text {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.4rem;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
 
-  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-bottom: 16px; }
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    margin-bottom: 16px;
+  }
 
   .option-btn {
-    padding: 18px 12px; border: 3px solid var(--border); border-radius: 16px;
-    background: var(--card); font-family: 'Baloo 2', sans-serif; font-size: 1.25rem;
-    font-weight: 600; color: var(--text); cursor: pointer; transition: all 0.2s;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.04); display: flex; align-items: center;
-    justify-content: center; gap: 8px;
+    padding: 18px 12px;
+    border: 3px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
   }
-  .option-btn:hover    { border-color: var(--blue); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
-  .option-btn .mini-sound { font-size: 1rem; opacity: 0.45; }
-  .option-btn.preselected { border-color: var(--blue); background: var(--hover-bg); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.15); }
-  .option-btn.correct  { border-color: var(--green); background: var(--correct-bg); animation: popCorrect 0.4s ease; }
-  .option-btn.wrong    { border-color: var(--primary); background: var(--wrong-bg); animation: shake 0.4s ease; }
-  .option-btn.disabled { pointer-events: none; opacity: 0.6; }
+  .option-btn:hover {
+    border-color: var(--blue);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  }
+  .option-btn .mini-sound {
+    font-size: 1rem;
+    opacity: 0.45;
+  }
+  .option-btn.preselected {
+    border-color: var(--blue);
+    background: var(--hover-bg);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(59, 130, 246, 0.15);
+  }
+  .option-btn.correct {
+    border-color: var(--green);
+    background: var(--correct-bg);
+    animation: popCorrect 0.4s ease;
+  }
+  .option-btn.wrong {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+    animation: shake 0.4s ease;
+  }
+  .option-btn.disabled {
+    pointer-events: none;
+    opacity: 0.6;
+  }
 
-  .hover-hint { font-family: 'Nunito', sans-serif; font-size: 0.85rem; color: var(--text-light); text-align: center; margin-bottom: 8px; opacity: 0.8; }
+  .hover-hint {
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.85rem;
+    color: var(--text-light);
+    text-align: center;
+    margin-bottom: 8px;
+    opacity: 0.8;
+  }
 
   .feedback {
-    font-family: 'Baloo 2', sans-serif; font-size: 1.5rem; font-weight: 700;
-    min-height: 44px; display: flex; align-items: center; justify-content: center;
-    gap: 8px; margin-bottom: 10px; animation: fadeIn 0.3s;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    animation: fadeIn 0.3s;
   }
-  .feedback.good { color: var(--green); }
-  .feedback.bad  { color: var(--primary); }
+  .feedback.good {
+    color: var(--green);
+  }
+  .feedback.bad {
+    color: var(--primary);
+  }
 
   @media (max-width: 500px) {
-    .question-emoji { font-size: 3.5rem; }
-    .options-grid   { gap: 8px; }
-    .option-btn     { font-size: 1.05rem; padding: 14px 8px; }
+    .question-emoji {
+      font-size: 3.5rem;
+    }
+    .options-grid {
+      gap: 8px;
+    }
+    .option-btn {
+      font-size: 1.05rem;
+      padding: 14px 8px;
+    }
   }
 </style>

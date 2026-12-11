@@ -2,7 +2,7 @@
   import { primaryLanguage } from '$lib/stores/game';
 
   function toggle() {
-    primaryLanguage.update(l => l === 'cs' ? 'en' : 'cs');
+    primaryLanguage.update((l) => (l === 'cs' ? 'en' : 'cs'));
   }
 </script>
 
@@ -37,5 +37,8 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
 
-  .lang-btn:hover { border-color: var(--blue); transform: translateY(-1px); }
+  .lang-btn:hover {
+    border-color: var(--blue);
+    transform: translateY(-1px);
+  }
 </style>

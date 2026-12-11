@@ -17,12 +17,14 @@ function createCustomWords() {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) initial = JSON.parse(stored);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   const store = writable<Word[]>(initial);
 
-  store.subscribe(words => {
+  store.subscribe((words) => {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
     }
@@ -42,7 +44,7 @@ function createPrimaryLanguage() {
     if (stored === 'en' || stored === 'cs') initial = stored;
   }
   const store = writable<Language>(initial);
-  store.subscribe(lang => {
+  store.subscribe((lang) => {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, lang);
     }
@@ -62,26 +64,35 @@ function createPersistedNumber(key: string, defaultValue: number) {
     }
   }
   const store = writable<number>(initial);
-  store.subscribe(v => {
+  store.subscribe((v) => {
     if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(v));
   });
   return store;
 }
 
-export const ENGLISH_GAME_LIMITS   = { min: 3,  max: 20, default: 10 };
-export const ENGLISH_PEXESO_LIMITS = { min: 3,  max: 12, default: 6  };
-export const ENGLISH_CHAIN_LIMITS  = { min: 2,  max: 6,  default: 3  };
+export const ENGLISH_GAME_LIMITS = { min: 3, max: 20, default: 10 };
+export const ENGLISH_PEXESO_LIMITS = { min: 3, max: 12, default: 6 };
+export const ENGLISH_CHAIN_LIMITS = { min: 2, max: 6, default: 3 };
 
 /** Max words for Quiz, True/False, Speech — shared setting. */
-export const englishMaxGame   = createPersistedNumber('hrave-uceni:en:max-game',   ENGLISH_GAME_LIMITS.default);
+export const englishMaxGame = createPersistedNumber(
+  'hrave-uceni:en:max-game',
+  ENGLISH_GAME_LIMITS.default,
+);
 /** Max pairs for Pexeso. */
-export const englishMaxPexeso = createPersistedNumber('hrave-uceni:en:max-pexeso', ENGLISH_PEXESO_LIMITS.default);
+export const englishMaxPexeso = createPersistedNumber(
+  'hrave-uceni:en:max-pexeso',
+  ENGLISH_PEXESO_LIMITS.default,
+);
 /** Max cards for Memory Chain. */
-export const englishMaxChain  = createPersistedNumber('hrave-uceni:en:max-chain',  ENGLISH_CHAIN_LIMITS.default);
+export const englishMaxChain = createPersistedNumber(
+  'hrave-uceni:en:max-chain',
+  ENGLISH_CHAIN_LIMITS.default,
+);
 
 /** Find a category by ID from the loaded list. */
 export function findCategory(id: string, cats: Category[]): Category | undefined {
-  return cats.find(c => c.id === id);
+  return cats.find((c) => c.id === id);
 }
 
 /** Build a URL path within the english app. */

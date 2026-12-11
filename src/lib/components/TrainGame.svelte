@@ -4,7 +4,11 @@
   import { mathUrl } from '$lib/stores/math';
   import { fade, fly } from 'svelte/transition';
 
-  interface Props { minNum: number; maxNum: number; count: number; }
+  interface Props {
+    minNum: number;
+    maxNum: number;
+    count: number;
+  }
   let { minNum, maxNum, count }: Props = $props();
 
   interface IncidentDef {
@@ -33,7 +37,13 @@
   let incidents: IncidentDef[] = [];
   let usedTemplates = new Set<string>();
 
-  interface Round { total: number; shown: number; answer: number; incident: IncidentDef; template: string; }
+  interface Round {
+    total: number;
+    shown: number;
+    answer: number;
+    incident: IncidentDef;
+    template: string;
+  }
 
   let round = $state(0);
   let score = $state(0);
@@ -53,13 +63,13 @@
     const shown = rand(1, total - 1);
     const answer = total - shown;
 
-    const availableIncidents = incidents.filter(c =>
-      c.templates.some(t => !usedTemplates.has(t))
+    const availableIncidents = incidents.filter((c) =>
+      c.templates.some((t) => !usedTemplates.has(t)),
     );
     const incidentPool = availableIncidents.length > 0 ? availableIncidents : incidents;
     const incident = incidentPool[Math.floor(Math.random() * incidentPool.length)];
 
-    const unused = incident.templates.filter(t => !usedTemplates.has(t));
+    const unused = incident.templates.filter((t) => !usedTemplates.has(t));
     const templatePool = unused.length > 0 ? unused : incident.templates;
     const template = templatePool[Math.floor(Math.random() * templatePool.length)];
     usedTemplates.add(template);
@@ -84,7 +94,10 @@
   function nextRound() {
     if (phase !== 'correct') return;
     round++;
-    if (round >= count) { phase = 'done'; return; }
+    if (round >= count) {
+      phase = 'done';
+      return;
+    }
     cur = genRound();
     if (cur) slideVal = cur.total;
     attempts = 0;
@@ -142,137 +155,142 @@
     return rows;
   }
   const trainRows = $derived(chunkRange(trainCount, chunkSize));
-  const lostRows  = $derived(cur ? chunkRange(cur.shown, chunkSize) : []);
+  const lostRows = $derived(cur ? chunkRange(cur.shown, chunkSize) : []);
 </script>
 
 <svelte:window onkeydown={handleKey} bind:innerWidth={vpWidth} />
 
 {#if cur}
-<div class="game">
+  <div class="game">
+    {#if phase !== 'done'}
+      <div class="progress-wrap">
+        <div class="progress-bar" style="width: {progressPct}%"></div>
+        <span class="progress-label">{round + 1} / {count}</span>
+      </div>
 
-  {#if phase !== 'done'}
-    <div class="progress-wrap">
-      <div class="progress-bar" style="width: {progressPct}%"></div>
-      <span class="progress-label">{round + 1} / {count}</span>
-    </div>
-
-    <!-- Scene with train -->
-    {#key cur.incident.name + '-' + round}
-      <div class="scene" style="background: {cur.incident.bg};">
-        <div class="track-area">
-          <div class="train" style="--ws: {wagonSize}px">
-            {#each trainRows as row, rowIdx (rowIdx)}
-              <div class="train-row" out:fade={{ duration: 250 }}>
-                {#if rowIdx === 0}
-                  <span class="loco">🚂</span>
-                {:else}
-                  <span class="loco-spacer" aria-hidden="true"></span>
-                {/if}
-                {#each row as gIdx, lIdx (gIdx)}
-                  <span
-                    class="wagon-wrap"
-                    class:gap-before={lIdx === 5}
-                    class:faded={phase !== 'correct' && gIdx >= slideVal}
-                    in:fly={{ x: 30, duration: 280, delay: gIdx * 25 }}
-                    out:fade={{ duration: 220 }}
-                  >
-                    <span class="num-badge">{gIdx + 1}</span>
-                    <span class="wagon">🚃</span>
-                  </span>
-                {/each}
-              </div>
-            {/each}
-          </div>
-
-          <!-- Lost wagons cluster -->
-          {#if phase === 'correct'}
-            <div class="lost" in:fly={{ y: -20, duration: 400 }}>
-              <div class="thief">{cur.incident.thief}</div>
-              <div class="lost-wagons" style="--ws: {wagonSize}px">
-                {#each lostRows as row, rowIdx (rowIdx)}
-                  <div class="lost-row">
-                    {#each row as gIdx, lIdx (gIdx)}
-                      <span class="wagon-wrap" class:gap-before={lIdx === 5}>
-                        <span class="num-badge">{cur.answer + gIdx + 1}</span>
-                        <span class="wagon">🚃</span>
-                      </span>
-                    {/each}
-                  </div>
-                {/each}
-              </div>
+      <!-- Scene with train -->
+      {#key cur.incident.name + '-' + round}
+        <div class="scene" style="background: {cur.incident.bg};">
+          <div class="track-area">
+            <div class="train" style="--ws: {wagonSize}px">
+              {#each trainRows as row, rowIdx (rowIdx)}
+                <div class="train-row" out:fade={{ duration: 250 }}>
+                  {#if rowIdx === 0}
+                    <span class="loco">🚂</span>
+                  {:else}
+                    <span class="loco-spacer" aria-hidden="true"></span>
+                  {/if}
+                  {#each row as gIdx, lIdx (gIdx)}
+                    <span
+                      class="wagon-wrap"
+                      class:gap-before={lIdx === 5}
+                      class:faded={phase !== 'correct' && gIdx >= slideVal}
+                      in:fly={{ x: 30, duration: 280, delay: gIdx * 25 }}
+                      out:fade={{ duration: 220 }}
+                    >
+                      <span class="num-badge">{gIdx + 1}</span>
+                      <span class="wagon">🚃</span>
+                    </span>
+                  {/each}
+                </div>
+              {/each}
             </div>
+
+            <!-- Lost wagons cluster -->
+            {#if phase === 'correct'}
+              <div class="lost" in:fly={{ y: -20, duration: 400 }}>
+                <div class="thief">{cur.incident.thief}</div>
+                <div class="lost-wagons" style="--ws: {wagonSize}px">
+                  {#each lostRows as row, rowIdx (rowIdx)}
+                    <div class="lost-row">
+                      {#each row as gIdx, lIdx (gIdx)}
+                        <span class="wagon-wrap" class:gap-before={lIdx === 5}>
+                          <span class="num-badge">{cur.answer + gIdx + 1}</span>
+                          <span class="wagon">🚃</span>
+                        </span>
+                      {/each}
+                    </div>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+          </div>
+        </div>
+      {/key}
+
+      <!-- Event bubble -->
+      <div class="bubble-wrap">
+        <div class="bubble-icon">{cur.incident.thief}</div>
+        <div class="bubble">
+          <div class="line">{renderTemplate(cur.template, cur.shown)}</div>
+          <div class="question">
+            Vlak měl <strong>{cur.total}</strong>
+            {pl(cur.total)}. Kolik mu jich zbývá?
+          </div>
+        </div>
+      </div>
+
+      <!-- Slider answer input -->
+      <div class="answer-area">
+        <div class="axis">
+          {#each { length: cur.total + 1 }, i (i)}
+            <span
+              class="tick"
+              class:major={i % 5 === 0 || i === cur.total}
+              class:active={i === slideVal}
+              style="left: calc({i / cur.total} * (100% - var(--thumb-w)) + var(--thumb-w) / 2);"
+            >
+              {i}
+            </span>
+          {/each}
+        </div>
+        <input
+          type="range"
+          min="0"
+          max={cur.total}
+          step="1"
+          bind:value={slideVal}
+          disabled={phase !== 'playing'}
+          class="train-slider"
+        />
+        <button
+          class="btn-submit"
+          class:tried-wrong={phase === 'wrong'}
+          class:tried-correct={phase === 'correct'}
+          disabled={phase === 'wrong'}
+          onclick={() => (phase === 'correct' ? nextRound() : submit(slideVal))}
+        >
+          {#if phase === 'wrong'}
+            Hmm, zkus to znovu!
+          {:else if phase === 'correct'}
+            ▶ Pokračovat
+          {:else}
+            ✓ Potvrdit zbývá {slideVal} {pl(slideVal)}
           {/if}
-        </div>
-      </div>
-    {/key}
+        </button>
 
-    <!-- Event bubble -->
-    <div class="bubble-wrap">
-      <div class="bubble-icon">{cur.incident.thief}</div>
-      <div class="bubble">
-        <div class="line">{renderTemplate(cur.template, cur.shown)}</div>
-        <div class="question">
-          Vlak měl <strong>{cur.total}</strong> {pl(cur.total)}. Kolik mu jich zbývá?
-        </div>
-      </div>
-    </div>
-
-    <!-- Slider answer input -->
-    <div class="answer-area">
-      <div class="axis">
-        {#each { length: cur.total + 1 }, i (i)}
-          <span
-            class="tick"
-            class:major={i % 5 === 0 || i === cur.total}
-            class:active={i === slideVal}
-            style="left: calc({i / cur.total} * (100% - var(--thumb-w)) + var(--thumb-w) / 2);"
-          >{i}</span>
-        {/each}
-      </div>
-      <input
-        type="range"
-        min="0"
-        max={cur.total}
-        step="1"
-        bind:value={slideVal}
-        disabled={phase !== 'playing'}
-        class="train-slider"
-      />
-      <button
-        class="btn-submit"
-        class:tried-wrong={phase === 'wrong'}
-        class:tried-correct={phase === 'correct'}
-        disabled={phase === 'wrong'}
-        onclick={() => phase === 'correct' ? nextRound() : submit(slideVal)}
-      >
-        {#if phase === 'wrong'}
-          Hmm, zkus to znovu!
-        {:else if phase === 'correct'}
-          ▶ Pokračovat
-        {:else}
-          ✓ Potvrdit zbývá {slideVal} {pl(slideVal)}
+        {#if phase === 'correct'}
+          <div class="cheer-msg" in:fade={{ duration: 200 }}>
+            ✨ Bravo, vlaku {plRest(cur.answer)}
+            {cur.answer}
+            {pl(cur.answer)}.
+          </div>
         {/if}
-      </button>
-
-      {#if phase === 'correct'}
-        <div class="cheer-msg" in:fade={{ duration: 200 }}>
-          ✨ Bravo, vlaku {plRest(cur.answer)} {cur.answer} {pl(cur.answer)}.
-        </div>
-      {/if}
-    </div>
-
-  {:else}
-    <div class="done">
-      <div class="done-medal">{medal}</div>
-      <div class="done-score">{score} / {count}</div>
-      <div class="done-label">Vlak úspěšně dorazil do cíle!</div>
-      <div class="done-btns">
-        <button class="btn-action restart" onclick={restart}>🔄 Znovu</button>
-        <button class="btn-action home" onclick={() => goto(mathUrl('train'))}>📋 Nastavení</button>
       </div>
-    </div>
-  {/if}
-</div>
+    {:else}
+      <div class="done">
+        <div class="done-medal">{medal}</div>
+        <div class="done-score">{score} / {count}</div>
+        <div class="done-label">Vlak úspěšně dorazil do cíle!</div>
+        <div class="done-btns">
+          <button class="btn-action restart" onclick={restart}>🔄 Znovu</button>
+          <button class="btn-action home" onclick={() => goto(mathUrl('train'))}>
+            📋 Nastavení
+          </button>
+        </div>
+      </div>
+    {/if}
+  </div>
 {/if}
 
 <style>
@@ -296,7 +314,7 @@
   }
   .progress-bar {
     height: 100%;
-    background: linear-gradient(90deg, #60A5FA, #2563eb);
+    background: linear-gradient(90deg, #60a5fa, #2563eb);
     border-radius: 10px;
     transition: width 0.4s ease;
   }
@@ -357,7 +375,7 @@
     height: calc(var(--ws) * 1.4);
     line-height: calc(var(--ws) * 1.4);
     text-align: center;
-    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
     flex-shrink: 0;
     margin-right: calc(var(--ws) * 0.25);
   }
@@ -418,13 +436,17 @@
 
   .thief {
     font-size: 1.6rem;
-    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4));
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
     animation: bob 0.6s ease-in-out infinite alternate;
   }
 
   @keyframes bob {
-    from { transform: translateY(0) rotate(-3deg); }
-    to   { transform: translateY(-3px) rotate(3deg); }
+    from {
+      transform: translateY(0) rotate(-3deg);
+    }
+    to {
+      transform: translateY(-3px) rotate(3deg);
+    }
   }
 
   .lost-wagons {
@@ -471,7 +493,8 @@
     position: absolute;
     left: -10px;
     top: 16px;
-    width: 0; height: 0;
+    width: 0;
+    height: 0;
     border-top: 8px solid transparent;
     border-bottom: 8px solid transparent;
     border-right: 10px solid var(--border);
@@ -481,7 +504,8 @@
     position: absolute;
     left: -7px;
     top: 16px;
-    width: 0; height: 0;
+    width: 0;
+    height: 0;
     border-top: 8px solid transparent;
     border-bottom: 8px solid transparent;
     border-right: 10px solid var(--card);
@@ -519,8 +543,12 @@
   }
 
   /* Faded wagons (during slider drag) */
-  .wagon-wrap.faded { transition: opacity 0.15s; }
-  .wagon-wrap.faded .wagon { opacity: 0.35; }
+  .wagon-wrap.faded {
+    transition: opacity 0.15s;
+  }
+  .wagon-wrap.faded .wagon {
+    opacity: 0.35;
+  }
   .wagon-wrap.faded .num-badge {
     opacity: 0.5;
     text-decoration: line-through;
@@ -541,7 +569,10 @@
     text-shadow: 0 0 4px rgba(255, 255, 255, 0.7);
     pointer-events: none;
   }
-  .wagon-wrap .wagon { position: relative; display: inline-block; }
+  .wagon-wrap .wagon {
+    position: relative;
+    display: inline-block;
+  }
 
   /* Slider answer area */
   .answer-area {
@@ -597,7 +628,10 @@
     cursor: pointer;
     transition: opacity 0.2s;
   }
-  .train-slider:disabled { opacity: 0.5; cursor: not-allowed; }
+  .train-slider:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 
   .train-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -611,7 +645,10 @@
     box-shadow: 0 4px 14px rgba(96, 165, 250, 0.5);
     transition: transform 0.1s;
   }
-  .train-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.12); }
+  .train-slider::-webkit-slider-thumb:active {
+    cursor: grabbing;
+    transform: scale(1.12);
+  }
 
   .train-slider::-moz-range-thumb {
     width: var(--thumb-w);
@@ -628,7 +665,7 @@
     padding: 14px 24px;
     border: none;
     border-radius: 50px;
-    background: linear-gradient(135deg, #34D399, #059669);
+    background: linear-gradient(135deg, #34d399, #059669);
     color: white;
     font-family: 'Baloo 2', sans-serif;
     font-size: 1.1rem;
@@ -637,9 +674,17 @@
     transition: all 0.18s;
     box-shadow: 0 4px 16px rgba(5, 150, 105, 0.35);
   }
-  .btn-submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(5, 150, 105, 0.45); }
-  .btn-submit:active:not(:disabled) { transform: scale(0.97); }
-  .btn-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-submit:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(5, 150, 105, 0.45);
+  }
+  .btn-submit:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn-submit:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 
   .btn-submit.tried-wrong {
     background: linear-gradient(135deg, #ef4444, #b91c1c);
@@ -661,15 +706,27 @@
     padding: 32px 16px;
     text-align: center;
   }
-  .done-medal { font-size: 5rem; }
+  .done-medal {
+    font-size: 5rem;
+  }
   .done-score {
     font-family: 'Baloo 2', sans-serif;
     font-size: 3rem;
     font-weight: 800;
     color: var(--text);
   }
-  .done-label { font-size: 1rem; color: var(--text-light); font-weight: 600; }
-  .done-btns { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+  .done-label {
+    font-size: 1rem;
+    color: var(--text-light);
+    font-weight: 600;
+  }
+  .done-btns {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
   .btn-action {
     padding: 14px 28px;
     border-radius: 50px;
@@ -679,21 +736,49 @@
     font-weight: 700;
     cursor: pointer;
     transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
   }
-  .btn-action:hover  { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
-  .btn-action:active { transform: scale(0.96); }
-  .btn-action.restart { background: linear-gradient(135deg, #60A5FA, #2563eb); color: white; }
-  .btn-action.home    { background: linear-gradient(135deg, #94A3B8, #64748B); color: white; }
+  .btn-action:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  }
+  .btn-action:active {
+    transform: scale(0.96);
+  }
+  .btn-action.restart {
+    background: linear-gradient(135deg, #60a5fa, #2563eb);
+    color: white;
+  }
+  .btn-action.home {
+    background: linear-gradient(135deg, #94a3b8, #64748b);
+    color: white;
+  }
 
   @media (max-width: 500px) {
-    .scene { min-height: 150px; }
-    .bubble { padding: 10px 12px; }
-    .line { font-size: 0.95rem; }
-    .question { font-size: 0.85rem; }
-    .tick { font-size: 0.65rem; }
-    .tick.major { font-size: 0.75rem; }
-    .tick.active { font-size: 0.85rem; }
-    .btn-submit { font-size: 1rem; padding: 12px 20px; }
+    .scene {
+      min-height: 150px;
+    }
+    .bubble {
+      padding: 10px 12px;
+    }
+    .line {
+      font-size: 0.95rem;
+    }
+    .question {
+      font-size: 0.85rem;
+    }
+    .tick {
+      font-size: 0.65rem;
+    }
+    .tick.major {
+      font-size: 0.75rem;
+    }
+    .tick.active {
+      font-size: 0.85rem;
+    }
+    .btn-submit {
+      font-size: 1rem;
+      padding: 12px 20px;
+    }
   }
 </style>

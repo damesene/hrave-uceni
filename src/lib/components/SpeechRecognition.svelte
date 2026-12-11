@@ -18,17 +18,17 @@
 
   let { words, categoryId }: Props = $props();
 
-  let queue   = $state<Word[]>([]);
-  let idx     = $state(0);
+  let queue = $state<Word[]>([]);
+  let idx = $state(0);
   let correct = $state(0);
-  let wrong   = $state(0);
-  let locked   = $state(false);
+  let wrong = $state(0);
+  let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
   let feedback = $state<string>('');
   let canRetry = $state(false);
   let scored = $state(false);
 
-  const current  = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
+  const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
   const primaryLang = $derived($primaryLanguage);
@@ -128,7 +128,11 @@
   });
 
   function normalize(s: string): string {
-    return s.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+    return s
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   // IPA lookup: maps english word → IPA from vocabulary + dictionary.json
@@ -150,7 +154,9 @@
           map.set(normalize(entry.en), entry.ipa);
         }
       }
-    } catch { /* dictionary not available, vocab-only matching */ }
+    } catch {
+      /* dictionary not available, vocab-only matching */
+    }
     wordToIpa = map;
   }
 
@@ -183,10 +189,13 @@
     if (locked || !current) return;
     locked = true;
 
-    const isCorrect = alternatives.some(alt => matchesWord(alt, current));
+    const isCorrect = alternatives.some((alt) => matchesWord(alt, current));
 
     if (isCorrect) {
-      if (!scored) { correct++; scored = true; }
+      if (!scored) {
+        correct++;
+        scored = true;
+      }
       lastResult = 'good';
       feedback = `🎉 Správně! "${current.en}"`;
       await delay(300);
@@ -194,7 +203,10 @@
       await delay(1000);
       advanceToNext();
     } else {
-      if (!scored) { wrong++; scored = true; }
+      if (!scored) {
+        wrong++;
+        scored = true;
+      }
       lastResult = 'bad';
       feedback = `😕 Slyšel jsem: "${transcript}" — správně je: "${current.en}"`;
       await delay(300);
@@ -273,7 +285,7 @@
   <div class="unsupported">
     <div class="unsupported-icon">🎤</div>
     <div class="unsupported-text">
-      Tvůj prohlížeč nepodporuje rozpoznávání řeči.<br>
+      Tvůj prohlížeč nepodporuje rozpoznávání řeči.<br />
       Zkus Chrome nebo Edge.
     </div>
   </div>
@@ -292,15 +304,8 @@
 
   <div class="actions">
     {#if canRetry}
-      <button class="retry-btn" onclick={retryWord}>
-        🔄 Zkus znovu
-      </button>
-      <button
-        class="skip-btn"
-        onclick={continueToNext}
-      >
-        ➡️ Pokračuj
-      </button>
+      <button class="retry-btn" onclick={retryWord}> 🔄 Zkus znovu </button>
+      <button class="skip-btn" onclick={continueToNext}> ➡️ Pokračuj </button>
     {:else}
       <button
         class="mic-btn"
@@ -315,13 +320,7 @@
         {/if}
       </button>
 
-      <button
-        class="skip-btn"
-        onclick={skipWord}
-        disabled={locked}
-      >
-        ⏭️ Přeskoč
-      </button>
+      <button class="skip-btn" onclick={skipWord} disabled={locked}> ⏭️ Přeskoč </button>
     {/if}
   </div>
 
@@ -342,12 +341,17 @@
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
-    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s;
     cursor: pointer;
     font-family: inherit;
   }
 
-  .card:hover { border-color: var(--blue); }
+  .card:hover {
+    border-color: var(--blue);
+  }
 
   .card.speaking {
     border-color: var(--purple);
@@ -355,8 +359,14 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .card.good { border-color: var(--green); background: var(--correct-bg); }
-  .card.bad  { border-color: var(--primary); background: var(--wrong-bg); }
+  .card.good {
+    border-color: var(--green);
+    background: var(--correct-bg);
+  }
+  .card.bad {
+    border-color: var(--primary);
+    background: var(--wrong-bg);
+  }
 
   .card-emoji {
     font-size: 5rem;
@@ -412,8 +422,13 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     background: var(--correct-bg);
   }
-  .mic-btn:active:not(:disabled) { transform: scale(0.96); }
-  .mic-btn:disabled { opacity: 0.5; cursor: default; }
+  .mic-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .mic-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
   .mic-btn.listening {
     border-color: var(--primary);
@@ -422,8 +437,12 @@
     animation: listenPulse 1s ease-in-out infinite;
   }
 
-  .mic-icon { font-size: 1.5rem; }
-  .mic-icon.pulse { animation: bounce 0.6s ease-in-out infinite; }
+  .mic-icon {
+    font-size: 1.5rem;
+  }
+  .mic-icon.pulse {
+    animation: bounce 0.6s ease-in-out infinite;
+  }
 
   .retry-btn {
     flex: 1;
@@ -445,7 +464,9 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     background: var(--hover-bg);
   }
-  .retry-btn:active { transform: scale(0.96); }
+  .retry-btn:active {
+    transform: scale(0.96);
+  }
 
   .skip-btn {
     padding: 20px;
@@ -466,12 +487,22 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     border-color: var(--text-light);
   }
-  .skip-btn:active:not(:disabled) { transform: scale(0.96); }
-  .skip-btn:disabled { opacity: 0.5; cursor: default; }
+  .skip-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .skip-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
   @keyframes listenPulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3); }
-    50%      { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3);
+    }
+    50% {
+      box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
+    }
   }
 
   .feedback {
@@ -481,14 +512,21 @@
     text-align: center;
     animation: fadeIn 0.3s;
   }
-  .feedback.good { color: var(--green); }
-  .feedback.bad  { color: var(--primary); }
+  .feedback.good {
+    color: var(--green);
+  }
+  .feedback.bad {
+    color: var(--primary);
+  }
 
   .unsupported {
     text-align: center;
     padding: 40px 20px;
   }
-  .unsupported-icon { font-size: 4rem; margin-bottom: 16px; }
+  .unsupported-icon {
+    font-size: 4rem;
+    margin-bottom: 16px;
+  }
   .unsupported-text {
     font-family: 'Nunito', sans-serif;
     font-size: 1.1rem;
@@ -497,9 +535,19 @@
   }
 
   @media (max-width: 500px) {
-    .card-emoji { font-size: 3.5rem; }
-    .card-question { font-size: 1.4rem; }
-    .mic-btn { font-size: 1.1rem; padding: 16px; }
-    .skip-btn { font-size: 0.95rem; padding: 16px; }
+    .card-emoji {
+      font-size: 3.5rem;
+    }
+    .card-question {
+      font-size: 1.4rem;
+    }
+    .mic-btn {
+      font-size: 1.1rem;
+      padding: 16px;
+    }
+    .skip-btn {
+      font-size: 0.95rem;
+      padding: 16px;
+    }
   }
 </style>

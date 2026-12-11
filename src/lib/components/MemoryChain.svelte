@@ -17,7 +17,7 @@
   let { words, categoryId }: Props = $props();
 
   const primaryLang = $derived($primaryLanguage);
-  const targetLang = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
+  const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
   type Phase = 'memorize' | 'sort' | 'done';
 
@@ -34,8 +34,12 @@
   let touchDragEl = $state<HTMLElement | null>(null);
   let touchStartIdx = $state<number | null>(null);
 
-  function primaryText(w: Word): string { return primaryLang === 'cs' ? w.cz : w.en; }
-  function targetText(w: Word): string  { return targetLang === 'cs' ? w.cz : w.en; }
+  function primaryText(w: Word): string {
+    return primaryLang === 'cs' ? w.cz : w.en;
+  }
+  function targetText(w: Word): string {
+    return targetLang === 'cs' ? w.cz : w.en;
+  }
 
   let speakingKey = $state<string | null>(null);
 
@@ -56,11 +60,17 @@
 
   // Re-initialise when the words change (replaced by synchronous init in plan step 1.6).
   /* eslint-disable @typescript-eslint/no-unused-expressions -- reads are dependency tracking */
-  $effect(() => { words; initGame(); });
+  $effect(() => {
+    words;
+    initGame();
+  });
   /* eslint-enable @typescript-eslint/no-unused-expressions */
 
   onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); });
+  onDestroy(() => {
+    cancelSpeech();
+    hideTimer();
+  });
 
   function startSorting() {
     sortCards = shuffle([...original]);
@@ -117,7 +127,7 @@
 
   function onTouchStart(idx: number, e: TouchEvent) {
     touchStartIdx = idx;
-    const el = (e.currentTarget as HTMLElement);
+    const el = e.currentTarget as HTMLElement;
     touchDragEl = el;
     el.classList.add('dragging');
   }
@@ -128,7 +138,7 @@
 
     const touch = e.touches[0];
     const elements = document.elementsFromPoint(touch.clientX, touch.clientY);
-    const card = elements.find(el => el.hasAttribute('data-sort-idx'));
+    const card = elements.find((el) => el.hasAttribute('data-sort-idx'));
     if (card) {
       const overIdx = Number(card.getAttribute('data-sort-idx'));
       dragOverIdx = overIdx;
@@ -158,7 +168,11 @@
 
   <div class="card-row">
     {#each original as w, i (w.en)}
-      <button class="chain-card memorize" class:speaking={speakingKey === `m${i}`} onclick={() => speakCardWord(w, primaryLang, `m${i}`)}>
+      <button
+        class="chain-card memorize"
+        class:speaking={speakingKey === `m${i}`}
+        onclick={() => speakCardWord(w, primaryLang, `m${i}`)}
+      >
         <div class="card-number">{i + 1}</div>
         {#if primaryLang === 'cs'}
           <div class="card-emoji">{w.emoji}</div>
@@ -171,10 +185,7 @@
     {/each}
   </div>
 
-  <button class="start-btn" onclick={startSorting}>
-    ▶ Jdu na to!
-  </button>
-
+  <button class="start-btn" onclick={startSorting}> ▶ Jdu na to! </button>
 {:else if phase === 'sort'}
   <div class="instruction">Seřaď ve správném pořadí:</div>
 
@@ -202,17 +213,20 @@
     {/each}
   </div>
 
-  <button class="confirm-btn" onclick={confirm}>
-    ✅ Hotovo
-  </button>
-
+  <button class="confirm-btn" onclick={confirm}> ✅ Hotovo </button>
 {:else if phase === 'done'}
   <div class="instruction">Tvoje pořadí:</div>
 
   <div class="card-row">
     {#each sortCards as w, i (w.en)}
       {@const isRight = w.en === original[i].en}
-      <button class="chain-card result" class:correct={isRight} class:wrong={!isRight} class:speaking={speakingKey === `r${i}`} onclick={() => speakCardWord(w, targetLang, `r${i}`)}>
+      <button
+        class="chain-card result"
+        class:correct={isRight}
+        class:wrong={!isRight}
+        class:speaking={speakingKey === `r${i}`}
+        onclick={() => speakCardWord(w, targetLang, `r${i}`)}
+      >
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>
         <div class="card-text">{targetText(w)}</div>
@@ -224,7 +238,11 @@
 
   <div class="card-row">
     {#each original as w, i (w.en)}
-      <button class="chain-card original-reveal" class:speaking={speakingKey === `o${i}`} onclick={() => speakCardWord(w, primaryLang, `o${i}`)}>
+      <button
+        class="chain-card original-reveal"
+        class:speaking={speakingKey === `o${i}`}
+        onclick={() => speakCardWord(w, primaryLang, `o${i}`)}
+      >
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>
         <div class="card-primary">{primaryText(w)}</div>
@@ -233,9 +251,7 @@
     {/each}
   </div>
 
-  <button class="confirm-btn" onclick={goToResults}>
-    ▶ Výsledky
-  </button>
+  <button class="confirm-btn" onclick={goToResults}> ▶ Výsledky </button>
 {/if}
 
 <style>
@@ -264,40 +280,63 @@
     padding: 16px 10px;
     text-align: center;
     cursor: pointer;
-    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.2s;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      box-shadow 0.2s,
+      transform 0.2s;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
     font-family: inherit;
     position: relative;
     touch-action: none;
   }
 
-  .chain-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+  .chain-card:hover {
+    border-color: var(--blue);
+    transform: translateY(-2px);
+  }
 
   .chain-card.speaking {
     border-color: var(--purple) !important;
     background: var(--speaking-bg) !important;
     box-shadow: 0 6px 20px var(--speaking-shadow-strong) !important;
   }
-  .chain-card:active { transform: scale(0.96); }
+  .chain-card:active {
+    transform: scale(0.96);
+  }
 
   .chain-card.memorize {
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
-  .chain-card.memorize:nth-child(1) { animation-delay: 0s; }
-  .chain-card.memorize:nth-child(2) { animation-delay: 0.1s; }
-  .chain-card.memorize:nth-child(3) { animation-delay: 0.2s; }
+  .chain-card.memorize:nth-child(1) {
+    animation-delay: 0s;
+  }
+  .chain-card.memorize:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .chain-card.memorize:nth-child(3) {
+    animation-delay: 0.2s;
+  }
 
   .chain-card.sort {
     cursor: grab;
     animation: fadeIn 0.3s ease both;
   }
 
-  .chain-card.sort:nth-child(1) { animation-delay: 0s; }
-  .chain-card.sort:nth-child(2) { animation-delay: 0.1s; }
-  .chain-card.sort:nth-child(3) { animation-delay: 0.2s; }
+  .chain-card.sort:nth-child(1) {
+    animation-delay: 0s;
+  }
+  .chain-card.sort:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .chain-card.sort:nth-child(3) {
+    animation-delay: 0.2s;
+  }
 
-  .chain-card.sort:active { cursor: grabbing; }
+  .chain-card.sort:active {
+    cursor: grabbing;
+  }
 
   .chain-card.drag-over {
     border-color: var(--purple);
@@ -326,9 +365,15 @@
     animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
-  .chain-card.original-reveal:nth-child(1) { animation-delay: 0s; }
-  .chain-card.original-reveal:nth-child(2) { animation-delay: 0.1s; }
-  .chain-card.original-reveal:nth-child(3) { animation-delay: 0.2s; }
+  .chain-card.original-reveal:nth-child(1) {
+    animation-delay: 0s;
+  }
+  .chain-card.original-reveal:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .chain-card.original-reveal:nth-child(3) {
+    animation-delay: 0.2s;
+  }
 
   .card-primary {
     font-family: 'Nunito', sans-serif;
@@ -359,7 +404,10 @@
     justify-content: center;
   }
 
-  .card-emoji { font-size: 2.2rem; margin-bottom: 4px; }
+  .card-emoji {
+    font-size: 2.2rem;
+    margin-bottom: 4px;
+  }
 
   .card-text {
     font-family: 'Baloo 2', sans-serif;
@@ -381,7 +429,8 @@
     margin-top: 4px;
   }
 
-  .start-btn, .confirm-btn {
+  .start-btn,
+  .confirm-btn {
     display: block;
     margin: 0 auto;
     padding: 14px 36px;
@@ -397,23 +446,33 @@
   }
 
   .start-btn {
-    background: linear-gradient(135deg, var(--orange), #FDBA74);
+    background: linear-gradient(135deg, var(--orange), #fdba74);
   }
 
   .confirm-btn {
-    background: linear-gradient(135deg, var(--green), #6EE7B7);
+    background: linear-gradient(135deg, var(--green), #6ee7b7);
   }
 
-  .start-btn:hover, .confirm-btn:hover {
+  .start-btn:hover,
+  .confirm-btn:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
   }
 
-  .start-btn:active, .confirm-btn:active { transform: scale(0.96); }
+  .start-btn:active,
+  .confirm-btn:active {
+    transform: scale(0.96);
+  }
 
   @media (max-width: 500px) {
-    .card-emoji { font-size: 1.8rem; }
-    .card-text { font-size: 0.95rem; }
-    .chain-card { padding: 12px 6px; }
+    .card-emoji {
+      font-size: 1.8rem;
+    }
+    .card-text {
+      font-size: 0.95rem;
+    }
+    .chain-card {
+      padding: 12px 6px;
+    }
   }
 </style>

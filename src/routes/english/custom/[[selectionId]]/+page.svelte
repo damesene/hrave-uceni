@@ -10,7 +10,9 @@
 
   // --- Picker state ---
 
-  function wordKey(w: Word) { return `${w.en}::${w.cz}`; }
+  function wordKey(w: Word) {
+    return `${w.en}::${w.cz}`;
+  }
 
   let selected = $state(new Set<string>($customWords.map(wordKey)));
 
@@ -22,31 +24,33 @@
   }
 
   function toggleCategory(catId: string) {
-    const cat = $categories.find(c => c.id === catId);
+    const cat = $categories.find((c) => c.id === catId);
     if (!cat) return;
     const keys = cat.words.map(wordKey);
-    const allSel = keys.every(k => selected.has(k));
-    if (allSel) keys.forEach(k => selected.delete(k));
-    else keys.forEach(k => selected.add(k));
+    const allSel = keys.every((k) => selected.has(k));
+    if (allSel) keys.forEach((k) => selected.delete(k));
+    else keys.forEach((k) => selected.add(k));
     selected = new Set(selected);
   }
 
   function isCatSelected(catId: string): boolean {
-    const cat = $categories.find(c => c.id === catId);
+    const cat = $categories.find((c) => c.id === catId);
     if (!cat) return false;
-    return cat.words.every(w => selected.has(wordKey(w)));
+    return cat.words.every((w) => selected.has(wordKey(w)));
   }
 
   function isCatPartial(catId: string): boolean {
-    const cat = $categories.find(c => c.id === catId);
+    const cat = $categories.find((c) => c.id === catId);
     if (!cat) return false;
-    const count = cat.words.filter(w => selected.has(wordKey(w))).length;
+    const count = cat.words.filter((w) => selected.has(wordKey(w))).length;
     return count > 0 && count < cat.words.length;
   }
 
-  const allWords = $derived($categories.flatMap(c => c.words));
-  const everySelected = $derived(allWords.length > 0 && allWords.every(w => selected.has(wordKey(w))));
-  const someSelected = $derived(!everySelected && allWords.some(w => selected.has(wordKey(w))));
+  const allWords = $derived($categories.flatMap((c) => c.words));
+  const everySelected = $derived(
+    allWords.length > 0 && allWords.every((w) => selected.has(wordKey(w))),
+  );
+  const someSelected = $derived(!everySelected && allWords.some((w) => selected.has(wordKey(w))));
 
   function toggleAll() {
     if (everySelected) selected = new Set();
@@ -54,7 +58,7 @@
   }
 
   function confirm() {
-    const words = allWords.filter(w => selected.has(wordKey(w)));
+    const words = allWords.filter((w) => selected.has(wordKey(w)));
     customWords.set(words);
     goto(appUrl('custom', 'latest'));
   }
@@ -129,15 +133,25 @@
 
   {#if selected.size > 0}
     <button class="confirm-btn" onclick={confirm}>
-      ▶ Hrát ({selected.size} {selected.size === 1 ? 'slovíčko' : selected.size < 5 ? 'slovíčka' : 'slovíček'})
+      ▶ Hrát ({selected.size}
+      {selected.size === 1 ? 'slovíčko' : selected.size < 5 ? 'slovíčka' : 'slovíček'})
     </button>
   {/if}
 {:else if $customWords.length > 0}
-  <GameMenu category={{ id: `custom/${selectionId}`, name: `Vlastní výběr (${$customWords.length})`, icon: '✨', words: $customWords }} />
+  <GameMenu
+    category={{
+      id: `custom/${selectionId}`,
+      name: `Vlastní výběr (${$customWords.length})`,
+      icon: '✨',
+      words: $customWords,
+    }}
+  />
 {/if}
 
 <style>
-  .picker { width: 100%; }
+  .picker {
+    width: 100%;
+  }
 
   .picker-title {
     font-family: 'Baloo 2', sans-serif;
@@ -170,18 +184,32 @@
     text-align: left;
   }
 
-  .cat-header:hover { background: rgba(128, 128, 128, 0.1); }
+  .cat-header:hover {
+    background: rgba(128, 128, 128, 0.1);
+  }
 
-  .cat-check { width: 20px; height: 20px; cursor: pointer; accent-color: var(--purple); }
-  .cat-icon { font-size: 1.3rem; }
-  .cat-name { flex: 1; font-weight: 600; }
+  .cat-check {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: var(--purple);
+  }
+  .cat-icon {
+    font-size: 1.3rem;
+  }
+  .cat-name {
+    flex: 1;
+    font-weight: 600;
+  }
 
   .expand-arrow {
     font-size: 0.75rem;
     color: var(--text-light);
     transition: transform 0.2s;
   }
-  .expand-arrow.open { transform: rotate(90deg); }
+  .expand-arrow.open {
+    transform: rotate(90deg);
+  }
 
   .words-list {
     display: grid;
@@ -201,12 +229,26 @@
     transition: background 0.15s;
   }
 
-  .word-item:hover { background: rgba(128, 128, 128, 0.12); }
-  .word-item.checked { background: rgba(167, 139, 250, 0.1); }
+  .word-item:hover {
+    background: rgba(128, 128, 128, 0.12);
+  }
+  .word-item.checked {
+    background: rgba(167, 139, 250, 0.1);
+  }
 
-  .word-item input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--purple); }
-  .word-emoji { font-size: 1.1rem; }
-  .word-text { font-family: 'Nunito', sans-serif; color: var(--text); }
+  .word-item input {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--purple);
+  }
+  .word-emoji {
+    font-size: 1.1rem;
+  }
+  .word-text {
+    font-family: 'Nunito', sans-serif;
+    color: var(--text);
+  }
 
   .confirm-btn {
     position: sticky;
@@ -223,15 +265,22 @@
     font-weight: 700;
     color: white;
     cursor: pointer;
-    background: linear-gradient(135deg, var(--purple), #8B5CF6);
+    background: linear-gradient(135deg, var(--purple), #8b5cf6);
     box-shadow: 0 6px 24px rgba(167, 139, 250, 0.4);
     transition: all 0.2s;
   }
 
-  .confirm-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(167, 139, 250, 0.5); }
-  .confirm-btn:active { transform: scale(0.97); }
+  .confirm-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(167, 139, 250, 0.5);
+  }
+  .confirm-btn:active {
+    transform: scale(0.97);
+  }
 
   @media (max-width: 500px) {
-    .words-list { grid-template-columns: 1fr; }
+    .words-list {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

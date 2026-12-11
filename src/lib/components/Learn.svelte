@@ -14,13 +14,20 @@
   let speakingIdx = $state<number | null>(null);
 
   const primaryLang = $derived($primaryLanguage);
-  const targetLang = $derived(primaryLang === 'cs' ? 'en' as const : 'cs' as const);
+  const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
-  function primaryText(w: Word): string { return primaryLang === 'cs' ? w.cz : w.en; }
-  function targetText(w: Word): string  { return targetLang === 'cs' ? w.cz : w.en; }
+  function primaryText(w: Word): string {
+    return primaryLang === 'cs' ? w.cz : w.en;
+  }
+  function targetText(w: Word): string {
+    return targetLang === 'cs' ? w.cz : w.en;
+  }
 
   onMount(startTimer);
-  onDestroy(() => { cancelSpeech(); hideTimer(); });
+  onDestroy(() => {
+    cancelSpeech();
+    hideTimer();
+  });
 
   let playGeneration = 0;
 
@@ -94,7 +101,9 @@
     border-color: var(--blue);
   }
 
-  .learn-card:active { transform: scale(0.96); }
+  .learn-card:active {
+    transform: scale(0.96);
+  }
 
   .learn-card.speaking {
     border-color: var(--purple);
@@ -102,14 +111,43 @@
     animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
-  .learn-card-emoji  { font-size: 2.2rem; line-height: 1; flex-shrink: 0; }
-  .learn-card-body   { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .learn-card-primary   { font-family: 'Baloo 2', sans-serif; font-size: 1.1rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; }
-  .learn-card-secondary { font-family: 'Baloo 2', sans-serif; font-size: 0.95rem; font-weight: 600; color: var(--text); }
-  .learn-card-sound     { font-size: 0.75rem; color: var(--text-light); opacity: 0.6; }
+  .learn-card-emoji {
+    font-size: 2.2rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .learn-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .learn-card-primary {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .learn-card-secondary {
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .learn-card-sound {
+    font-size: 0.75rem;
+    color: var(--text-light);
+    opacity: 0.6;
+  }
 
   @media (max-width: 500px) {
-    .learn-card-emoji  { font-size: 1.9rem; }
-    .learn-grid        { gap: 8px; }
+    .learn-card-emoji {
+      font-size: 1.9rem;
+    }
+    .learn-grid {
+      gap: 8px;
+    }
   }
 </style>
