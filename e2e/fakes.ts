@@ -182,11 +182,4 @@ export function installFakes(): void {
     },
     configurable: true,
   });
-
-  // No animations or transitions: tests assert on end states, not on motion.
-  const style = document.createElement('style');
-  style.textContent =
-    '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;' +
-    'transition-duration:0s!important;transition-delay:0s!important}';
-  document.addEventListener('DOMContentLoaded', () => document.head.append(style));
 }

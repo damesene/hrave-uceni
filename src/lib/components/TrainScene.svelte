@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TrainIncident } from '#lib/content/types.js';
   import { wagonRows } from '#lib/games/math/train.js';
+  import { motion } from '#lib/motion.js';
   import { fade, fly } from 'svelte/transition';
 
   interface Props {
@@ -34,7 +35,7 @@
   <div class="track-area">
     <div class="train" style="--ws: {size}px">
       {#each trainRows as row, rowIdx (rowIdx)}
-        <div class="train-row" out:fade={{ duration: 250 }}>
+        <div class="train-row" out:fade={motion({ duration: 250 })}>
           {#if rowIdx === 0}
             <span class="loco">🚂</span>
           {:else}
@@ -45,8 +46,8 @@
               class="wagon-wrap"
               class:gap-before={lIdx === 5}
               class:faded={!solved && gIdx >= kept}
-              in:fly={{ x: 30, duration: 280, delay: gIdx * 25 }}
-              out:fade={{ duration: 220 }}
+              in:fly={motion({ x: 30, duration: 280, delay: gIdx * 25 })}
+              out:fade={motion({ duration: 220 })}
             >
               {@render car(gIdx + 1)}
             </span>
@@ -57,7 +58,7 @@
 
     <!-- The thief with the taken wagons, numbered on from the ones left -->
     {#if solved}
-      <div class="lost" in:fly={{ y: -20, duration: 400 }}>
+      <div class="lost" in:fly={motion({ y: -20, duration: 400 })}>
         <div class="thief">{incident.thief}</div>
         <div class="lost-wagons" style="--ws: {size}px">
           {#each lostRows as row, rowIdx (rowIdx)}

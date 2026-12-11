@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, synthLog, test } from '../fixtures';
 import {
-  centre,
+  handleCentre,
   clockWords,
   dayPartOf,
   DIAL_HALF,
@@ -15,6 +15,7 @@ import {
   setDialByButtons,
   setDialByDragging,
   setDigitalClock,
+  skipPause,
   twelve,
   writeClockWords,
   type ClockTask,
@@ -49,57 +50,63 @@ async function playAll(
     seen.push(t);
     await answer(t);
     await expect(page.getByTestId('clock-feedback')).toHaveText('✓ Správně!');
+    await skipPause(page);
   }
   await expect(page.getByTestId('done-score')).toHaveText(`${rounds} / ${rounds}`);
   return seen;
 }
 
-test('the Prvouka menu leads to the clock and its two faces', async ({ page }) => {
-  await page.goto('/2');
-  await page.getByTestId('subject-world').click();
-  await expect(page).toHaveURL('/2/world');
-  await expect(page.getByTestId('header-title')).toContainText('Prvouka');
-  await page.getByTestId('menu-clock').click();
-  await expect(page).toHaveURL('/2/world/clock');
-  await page.getByTestId('menu-digital').click();
-  await expect(page).toHaveURL('/2/world/clock/digital');
-  await page.getByTestId('header-back').click();
-  await page.getByTestId('menu-analog').click();
-  await expect(page).toHaveURL('/2/world/clock/analog');
-});
+test(
+  'the Prvouka menu leads to the clock and its two faces',
+  { tag: '@touch' },
+  async ({ page }) => {
+    await page.goto('/2');
+    await page.getByTestId('subject-world').click();
+    await expect(page).toHaveURL('/2/world');
+    await expect(page.getByTestId('header-title')).toContainText('Prvouka');
+    await page.getByTestId('menu-clock').click();
+    await expect(page).toHaveURL('/2/world/clock');
+    await page.getByTestId('menu-digital').click();
+    await expect(page).toHaveURL('/2/world/clock/digital');
+    await page.getByTestId('header-back').click();
+    await page.getByTestId('menu-analog').click();
+    await expect(page).toHaveURL('/2/world/clock/analog');
+  },
+);
 
-test('to-clock, digital: set every time with the keypad; effects and the timer', async ({
-  page,
-}) => {
-  // The page's clock is under the test's control: the timer is checked without waiting.
-  await page.clock.install();
-  await page.goto('/2/world/clock/digital');
-  const timerEl = page.getByTestId('header-timer');
-  await expect(timerEl).toBeVisible();
-  await page.clock.runFor(3000);
-  await expect(timerEl).toContainText('00:03');
-  await expect(page.getByTestId('clock-instruction')).toHaveText('Napiš čas:');
-  const seen = await playAll(
-    page,
-    async (t) => {
-      // The exact words (noun forms included) and the part of the day; its icon after them.
-      await expect(page.getByTestId('clock-prompt-text')).toHaveText(clockWords(t, true));
-      await expect(page.getByTestId('clock-prompt-icon')).toBeVisible();
-      await setDigitalClock(page, t);
-    },
-    { expectTask: 'to-clock' },
-  );
-  for (const t of seen) {
-    expect(t.hours).toBeGreaterThanOrEqual(0);
-    expect(t.hours).toBeLessThanOrEqual(23);
-    expect(t.minutes % 15).toBe(0);
-  }
-  await expect.poll(() => effectLog(page)).toEqual(['correct', 'correct', 'correct', 'finish']);
-  // The timer stops on the done screen: time passes, the timer does not.
-  const time = await timerEl.textContent();
-  await page.clock.runFor(5000);
-  await expect(timerEl).toHaveText(time ?? '');
-});
+test(
+  'to-clock, digital: set every time with the keypad; effects and the timer',
+  { tag: '@touch' },
+  async ({ page }) => {
+    // The fixture's page clock: the timer is checked without waiting.
+    await page.goto('/2/world/clock/digital');
+    const timerEl = page.getByTestId('header-timer');
+    await expect(timerEl).toBeVisible();
+    await page.clock.runFor(3000);
+    await expect(timerEl).toContainText('00:03');
+    await expect(page.getByTestId('clock-instruction')).toHaveText('Napiš čas:');
+    const seen = await playAll(
+      page,
+      async (t) => {
+        // The exact words (noun forms included) and the part of the day; its icon after them.
+        await expect(page.getByTestId('clock-prompt-text')).toHaveText(clockWords(t, true));
+        await expect(page.getByTestId('clock-prompt-icon')).toBeVisible();
+        await setDigitalClock(page, t);
+      },
+      { expectTask: 'to-clock' },
+    );
+    for (const t of seen) {
+      expect(t.hours).toBeGreaterThanOrEqual(0);
+      expect(t.hours).toBeLessThanOrEqual(23);
+      expect(t.minutes % 15).toBe(0);
+    }
+    await expect.poll(() => effectLog(page)).toEqual(['correct', 'correct', 'correct', 'finish']);
+    // The timer stops on the done screen: time passes, the timer does not.
+    const time = await timerEl.textContent();
+    await page.clock.runFor(5000);
+    await expect(timerEl).toHaveText(time ?? '');
+  },
+);
 
 test('to-clock, digital: a leading zero is optional; a wrong time is marked, never told', async ({
   page,
@@ -121,7 +128,8 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
   await expect(page.getByTestId('clock-digital-hours')).toHaveAttribute('data-wrong', 'true');
   await expect(page.getByTestId('clock-digital-minutes')).toHaveAttribute('data-wrong', 'false');
   await expect(page.getByTestId('clock-game')).not.toContainText(right);
-  await page.waitForTimeout(1500);
+  // Past the pause after the answer: nothing changes by itself.
+  await skipPause(page);
   await expect(digital).toHaveAttribute(
     'data-time',
     `${wrongHour}:${String(first.minutes).padStart(2, '0')}`,
@@ -141,12 +149,14 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
     await page.getByTestId('numpad-confirm').click();
   await page.getByTestId('numpad-confirm').click();
   await expect(feedback).toHaveText('✓ Správně!');
+  await skipPause(page);
   // Rounds 2 and 3, a one-digit hour typed with a leading zero.
   for (let i = 2; i <= 3; i++) {
     await expect(page.getByTestId('game-round')).toHaveText(`${i} / 3`);
     const t = await clockTask(page);
     await setDigitalClock(page, t, String(t.hours).padStart(2, '0'));
     await expect(feedback).toHaveText('✓ Správně!');
+    await skipPause(page);
   }
   // Only first tries score.
   await expect(page.getByTestId('done-score')).toHaveText('2 / 3');
@@ -178,6 +188,23 @@ test('to-clock, digital: ✓ moves from the hours to the minutes, ⌫ goes back'
   await pressDigits(page, '715');
   await expect(digital).toHaveAttribute('data-time', '7:15');
 });
+
+// A phone has no keys: the same rounds with the +/- buttons alone.
+test(
+  'to-clock, analog: set every time with the +/- buttons',
+  { tag: '@touch' },
+  async ({ page }) => {
+    await page.goto('/2/world/clock/analog');
+    await playAll(
+      page,
+      async (t) => {
+        await setDialByButtons(page, t);
+        await page.getByTestId('clock-confirm').click();
+      },
+      { expectTask: 'to-clock' },
+    );
+  },
+);
 
 test('to-clock, analog: set every time with the +/- buttons and the keyboard', async ({ page }) => {
   await page.goto('/2/world/clock/analog');
@@ -228,39 +255,43 @@ test('Enter on a focused button presses that button, it does not answer', async 
   expect(await effectLog(page)).toEqual([]);
 });
 
-test('to-clock, analog: set every time by dragging the handles', async ({ page }) => {
-  await page.goto('/2/world/clock/analog');
-  const dial = page.getByTestId('clock-dial');
-  // Dragging the minute handle all round leaves the hour alone.
-  await dragHandle(page, 'minute', 270);
-  await expect(dial).toHaveAttribute('data-minutes', '45');
-  await expect(dial).toHaveAttribute('data-hours', '12');
-  // The hour hand leans with the minutes: at :45 a drag along the hand of 3 means 3.
-  await dragHandle(page, 'hour', 108);
-  await expect(dial).toHaveAttribute('data-hours', '3');
-  // Pointing at a numeral gives that hour, whatever the minutes: 1 at :45 is 1:45.
-  await dragHandle(page, 'hour', 30);
-  await expect(dial).toHaveAttribute('data-hours', '1');
-  await dragHandle(page, 'hour', 90);
-  await expect(dial).toHaveAttribute('data-hours', '3');
-  // The right mouse button does not drag.
-  const from = await centre(page, 'clock-hour-handle');
-  const to = await ringPoint(page, 'hour', 200);
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.move(to.x, to.y, { steps: 6 });
-  await page.mouse.up({ button: 'right' });
-  await expect(dial).toHaveAttribute('data-hours', '3');
-  // A press away from both handles does nothing.
-  const off = await ringPoint(page, 'minute', 200);
-  await page.mouse.click(off.x, off.y - 40);
-  await expect(dial).toHaveAttribute('data-hours', '3');
+test(
+  'to-clock, analog: set every time by dragging the handles',
+  { tag: '@touch' },
+  async ({ page }) => {
+    await page.goto('/2/world/clock/analog');
+    const dial = page.getByTestId('clock-dial');
+    // Dragging the minute handle all round leaves the hour alone.
+    await dragHandle(page, 'minute', 270);
+    await expect(dial).toHaveAttribute('data-minutes', '45');
+    await expect(dial).toHaveAttribute('data-hours', '12');
+    // The hour hand leans with the minutes: at :45 a drag along the hand of 3 means 3.
+    await dragHandle(page, 'hour', 108);
+    await expect(dial).toHaveAttribute('data-hours', '3');
+    // Pointing at a numeral gives that hour, whatever the minutes: 1 at :45 is 1:45.
+    await dragHandle(page, 'hour', 30);
+    await expect(dial).toHaveAttribute('data-hours', '1');
+    await dragHandle(page, 'hour', 90);
+    await expect(dial).toHaveAttribute('data-hours', '3');
+    // The right mouse button does not drag.
+    const from = await handleCentre(page, 'hour');
+    const to = await ringPoint(page, 'hour', 200);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up({ button: 'right' });
+    await expect(dial).toHaveAttribute('data-hours', '3');
+    // A press away from both handles does nothing.
+    const off = await ringPoint(page, 'minute', 200);
+    await page.mouse.click(off.x, off.y - 40);
+    await expect(dial).toHaveAttribute('data-hours', '3');
 
-  await playAll(page, async (t) => {
-    await setDialByDragging(page, t);
-    await page.getByTestId('clock-confirm').click();
-  });
-});
+    await playAll(page, async (t) => {
+      await setDialByDragging(page, t);
+      await page.getByTestId('clock-confirm').click();
+    });
+  },
+);
 
 test("to-clock, analog: a wrong time keeps the child's hands and marks the wrong one", async ({
   page,
@@ -288,7 +319,8 @@ test("to-clock, analog: a wrong time keeps the child's hands and marks the wrong
   await expect(page.getByTestId('clock-minute-control')).not.toContainText('✗');
   // The settable dial keeps its size and its handles all round.
   expect((await dial.boundingBox())!.width).toBeCloseTo(before.width, 0);
-  await page.waitForTimeout(1500);
+  // Past the pause after the answer: nothing changes by itself.
+  await skipPause(page);
   await expect(dial).toHaveAttribute('data-hours', childHour);
   // The child corrects the hour: its mark goes.
   await page.getByTestId('clock-hour-dec').click();
@@ -300,42 +332,48 @@ test("to-clock, analog: a wrong time keeps the child's hands and marks the wrong
   await expect(page.getByTestId('clock-hour-handle')).toBeAttached();
 });
 
-test('nothing jumps when a round is answered: the clock and the buttons keep their place', async ({
-  page,
-}) => {
-  await page.goto('/2/world/clock/analog');
-  const t = await clockTask(page);
-  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-  const [dial, confirm] = [await box('clock-dial'), await box('clock-confirm')];
-  await setDialByButtons(page, t);
-  await page.getByTestId('clock-confirm').click();
-  await expect(page.getByTestId('clock-feedback')).toHaveText('✓ Správně!');
-  // While "Správně" shows, the clock keeps its size and place, the button area its place.
-  const dialNow = await box('clock-dial');
-  expect(dialNow.width).toBeCloseTo(dial.width, 0);
-  expect(dialNow.y).toBeCloseTo(dial.y, 0);
-  expect((await box('clock-confirm')).y).toBeCloseTo(confirm.y, 0);
-});
+test(
+  'nothing jumps when a round is answered: the clock and the buttons keep their place',
+  { tag: '@touch' },
+  async ({ page }) => {
+    await page.goto('/2/world/clock/analog');
+    const t = await clockTask(page);
+    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+    const [dial, confirm] = [await box('clock-dial'), await box('clock-confirm')];
+    await setDialByButtons(page, t);
+    await page.getByTestId('clock-confirm').click();
+    await expect(page.getByTestId('clock-feedback')).toHaveText('✓ Správně!');
+    // While "Správně" shows, the clock keeps its size and place, the button area its place.
+    const dialNow = await box('clock-dial');
+    expect(dialNow.width).toBeCloseTo(dial.width, 0);
+    expect(dialNow.y).toBeCloseTo(dial.y, 0);
+    expect((await box('clock-confirm')).y).toBeCloseTo(confirm.y, 0);
+  },
+);
 
 test.describe('to-words', () => {
   test.use({ storage: clockStorage({ 'world:clock-direction': 'to-words' }) });
 
-  test('digital: write every time, with the part of the day', async ({ page }) => {
-    await page.goto('/2/world/clock/digital');
-    await playAll(
-      page,
-      async (t) => {
-        await expect(page.getByTestId('clock-prompt')).toHaveCount(0);
-        await expect(page.getByTestId('clock-digital')).toHaveAttribute(
-          'data-time',
-          `${t.hours}:${String(t.minutes).padStart(2, '0')}`,
-        );
-        await writeClockWords(page, t, true);
-      },
-      { expectTask: 'to-words' },
-    );
-    await expect.poll(() => effectLog(page)).toEqual(['correct', 'correct', 'correct', 'finish']);
-  });
+  test(
+    'digital: write every time, with the part of the day',
+    { tag: '@touch' },
+    async ({ page }) => {
+      await page.goto('/2/world/clock/digital');
+      await playAll(
+        page,
+        async (t) => {
+          await expect(page.getByTestId('clock-prompt')).toHaveCount(0);
+          await expect(page.getByTestId('clock-digital')).toHaveAttribute(
+            'data-time',
+            `${t.hours}:${String(t.minutes).padStart(2, '0')}`,
+          );
+          await writeClockWords(page, t, true);
+        },
+        { expectTask: 'to-words' },
+      );
+      await expect.poll(() => effectLog(page)).toEqual(['correct', 'correct', 'correct', 'finish']);
+    },
+  );
 
   test('digital: the wrong part of the day is marked, never told; letters choose a part', async ({
     page,
@@ -406,36 +444,40 @@ test.describe('to-words', () => {
     expect(look.border).not.toBe('rgb(124, 58, 237)');
   });
 
-  test('analog: write every time; the words follow the numbers', async ({ page }) => {
-    await page.goto('/2/world/clock/analog');
-    const hoursNoun = page.getByTestId('clock-words-hours-noun');
-    const minutesNoun = page.getByTestId('clock-words-minutes-noun');
-    await expect(hoursNoun).toHaveText('hodin');
-    await expect(minutesNoun).toHaveText('minut');
-    await pressDigits(page, '1');
-    await expect(hoursNoun).toHaveText('hodina');
-    await page.getByTestId('numpad-back').click();
-    await pressDigits(page, '3');
-    await expect(hoursNoun).toHaveText('hodiny');
-    // 3 completes the hour: the minutes are next.
-    await pressDigits(page, '1');
-    await expect(minutesNoun).toHaveText('minuta');
-    await pressDigits(page, '5');
-    await expect(minutesNoun).toHaveText('minut');
-    // Tapping the hours selects them: the next digit replaces them.
-    await page.getByTestId('clock-words-hours').click();
-    await pressDigits(page, '5');
-    await expect(hoursNoun).toHaveText('hodin');
-    await expect(page.getByTestId('clock-part-morning')).toHaveCount(0);
-    await page.getByTestId('clock-words-hours').click();
-    await page.getByTestId('numpad-back').click();
-    await page.getByTestId('clock-words-minutes').click();
-    await page.getByTestId('numpad-back').click();
-    await page.getByTestId('numpad-back').click();
-    await page.getByTestId('numpad-back').click();
+  test(
+    'analog: write every time; the words follow the numbers',
+    { tag: '@touch' },
+    async ({ page }) => {
+      await page.goto('/2/world/clock/analog');
+      const hoursNoun = page.getByTestId('clock-words-hours-noun');
+      const minutesNoun = page.getByTestId('clock-words-minutes-noun');
+      await expect(hoursNoun).toHaveText('hodin');
+      await expect(minutesNoun).toHaveText('minut');
+      await pressDigits(page, '1');
+      await expect(hoursNoun).toHaveText('hodina');
+      await page.getByTestId('numpad-back').click();
+      await pressDigits(page, '3');
+      await expect(hoursNoun).toHaveText('hodiny');
+      // 3 completes the hour: the minutes are next.
+      await pressDigits(page, '1');
+      await expect(minutesNoun).toHaveText('minuta');
+      await pressDigits(page, '5');
+      await expect(minutesNoun).toHaveText('minut');
+      // Tapping the hours selects them: the next digit replaces them.
+      await page.getByTestId('clock-words-hours').click();
+      await pressDigits(page, '5');
+      await expect(hoursNoun).toHaveText('hodin');
+      await expect(page.getByTestId('clock-part-morning')).toHaveCount(0);
+      await page.getByTestId('clock-words-hours').click();
+      await page.getByTestId('numpad-back').click();
+      await page.getByTestId('clock-words-minutes').click();
+      await page.getByTestId('numpad-back').click();
+      await page.getByTestId('numpad-back').click();
+      await page.getByTestId('numpad-back').click();
 
-    await playAll(page, (t) => writeClockWords(page, t, false), { expectTask: 'to-words' });
-  });
+      await playAll(page, (t) => writeClockWords(page, t, false), { expectTask: 'to-words' });
+    },
+  );
 });
 
 test.describe('whole hours', () => {
@@ -658,7 +700,7 @@ test.describe('reading the time aloud', () => {
   });
 });
 
-test.describe('a 360px phone', () => {
+test.describe('a 360px phone', { tag: '@touch' }, () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
   const noSideScroll = async (page: Page) =>
@@ -775,7 +817,7 @@ test.describe('a 360px phone', () => {
         touchPoints: p ? [{ x: p.x, y: p.y }] : [],
       });
     const drag = async (hand: 'hour' | 'minute', angle: number) => {
-      const from = await centre(page, `clock-${hand}-handle`);
+      const from = await handleCentre(page, hand);
       const to = await ringPoint(page, hand, angle);
       await touch('touchStart', from);
       for (let i = 1; i <= 6; i++)
@@ -860,10 +902,16 @@ test.describe('the hour hand', () => {
       await expect(dial).toHaveAttribute('data-hours', '3');
       // At :45 the hand of 3 stays on the 3, the handle too.
       expect(await handAngle(page, 'hour')).toBe(90);
-      const handle = await centre(page, 'clock-hour-handle');
+      // Where the handle is drawn (its box), not only where the dial puts it.
       const at3 = await ringPoint(page, 'hour', 90);
-      expect(Math.abs(handle.x - at3.x)).toBeLessThan(2);
-      expect(Math.abs(handle.y - at3.y)).toBeLessThan(2);
+      await expect
+        .poll(async () => {
+          const box = (await page.getByTestId('clock-hour-handle').boundingBox())!;
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          return Math.hypot(x - at3.x, y - at3.y);
+        })
+        .toBeLessThan(2);
       // Where a following hand of 3:45 would be (112.5°), the nearest numeral is 4.
       await dragHandle(page, 'hour', 112.5);
       await expect(dial).toHaveAttribute('data-hours', '4');
@@ -1014,7 +1062,8 @@ test.describe('school forms', () => {
         'true',
       );
       await expect(page.getByTestId('clock-words-hours')).toHaveText(String(wrongHour));
-      await page.waitForTimeout(1500);
+      // Past the pause after the answer: nothing changes by itself.
+      await skipPause(page);
       await expect(page.getByTestId(`clock-form-${form.id}`)).toHaveAttribute(
         'aria-pressed',
         'false',

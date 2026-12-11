@@ -260,7 +260,20 @@ The `id` field is used in URLs; keep it URL-safe (lowercase, no spaces).
 
 ### E2E tests
 
-Playwright specs live in one folder per domain: `e2e/english/`, `e2e/math/`, `e2e/world/` (a subject each) and `e2e/app/` (grades, landing smoke test, legacy URLs, not-found and broken content, stored state, theme, scroll). Helpers stay in `e2e/` (`fixtures.ts`, `fakes.ts`, `play.ts`, `data.ts`, `routes.ts`); a spec left in `e2e/` itself fails CI. CI (`.github/workflows/verify.yml`) runs one e2e job per folder with spec files; a folder too slow for one runner gets a file `shards` holding N and runs as N jobs (`e2e/world/shards`). The required check is the final `verify` job.
+Playwright specs live in one folder per domain: `e2e/english/`, `e2e/math/`, `e2e/world/` (a subject each) and `e2e/app/` (grades, landing smoke test, legacy URLs, not-found and broken content, stored state, theme, scroll). Helpers stay in `e2e/` (`fixtures.ts`, `fakes.ts`, `play.ts`, `data.ts`, `routes.ts`); a spec left in `e2e/` itself fails CI. CI (`.github/workflows/verify.yml`) runs one e2e job per folder with spec files; a folder too slow for one runner gets a file `shards` holding N and runs as N jobs (`e2e/world/shards`). The e2e jobs run in Playwright's Docker image of the lockfile's version (Chromium and its libraries included). The required check is the final `verify` job. Production deploys only after it: on a push to main the `deploy` job calls the Cloudflare Pages deploy hook (secret `CLOUDFLARE_DEPLOY_HOOK`); Cloudflare's own automatic deploys of main are off.
+
+Two projects: `desktop` runs every test; `android` (Pixel 7, touch) runs only the tests tagged `@touch` (`test('...', { tag: '@touch' }, ...)`): one play-through of each game by touch, dragging, and layouts on narrow screens. Tag a new game's main play-through and any test of touch or a phone layout; keyboard tests and variants of the same logic stay desktop only.
+
+The tests run with reduced motion (`reducedMotion: 'reduce'` in `playwright.config.ts`), which the app honours anyway (see Conventions), so nothing waits for an animation.
+
+Time: the fixture installs Playwright's page clock before the app starts (`context.clock.install()` in `e2e/fixtures.ts`). Time still flows as usual, so a test can also install it again with a start time (`page.clock.install({ time })`). Tests never sleep (`waitForTimeout`): after an action that starts a pause (an answer, a found pair, a brew), call `skipPause(page, ms?)` from `e2e/play.ts`. It runs the clock ahead with `runFor` (default `LONGEST_PAUSE`, longer than any pause), which fires every timer due, also timers started on the way, with promise continuations in between: a whole answer flow (wait, effect, word, wait) and what follows (next question, results) happens in one call. Writing a play-through:
+
+- Assert the state the pause shows (the answer marked, "✓ Správně!") before `skipPause`, then the state after it.
+- The pause must have started: skip after the screen that starts it is shown (`expect(game).toBeVisible()` before skipping the Cauldron's intro).
+- Where the next state is only a step of the flow (a Pexeso pair before the results, the Cauldron's effect before the done screen), skip just that step (`PEXESO_MATCH_PAUSE`, `CAULDRON_BREW_PAUSE` in `play.ts`).
+- "Nothing changes by itself": `skipPause`, then assert it is unchanged.
+- Skipping moves the game timer on too; a time-based medal from a real play-through is not asserted (results pages test medals by URL).
+- A missed skip only makes a test slower (it waits in real time), never wrong, as long as every pause stays shorter than the 5 s expect timeout (the longest flow is about 3 s today).
 
 ## Checklists
 
@@ -279,7 +292,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 1. Add its id to `SubjectId` (`src/lib/curriculum/types.ts`), an entry to `SUBJECTS` and its game registry in `src/lib/curriculum/games.ts`.
 2. Add its settings to `SUBJECT_SETTINGS` (`src/lib/curriculum/settings.ts`), its grade entry type to `GradeSubject` (`grades.ts`), and its entries in the per-subject maps: `SubjectTypes` and `REGISTRY` (`src/lib/curriculum/index.ts`, plus a `gradeContent` overload), `REGISTRIES` and `NEEDS` (`grades.test.ts`), `subjectHome` (`src/lib/routes.ts`). Type checking fails until each map has it.
 3. Create `src/routes/[grade=grade]/<subject>/`: `+layout.ts` (`requireSubject`, `back`, `subtitle`), `+layout.svelte` (`SubjectShell`, `{#key data.grade}` around the children), the menu `+page.svelte`, game pages, and param matchers if its URLs take values.
-4. Add its URLs to `routes`; enable it in the grades that have it; add its e2e tests in a new folder `e2e/<subject>/` (route table rows with `checkRoute` from `e2e/routes.ts`, play-throughs). CI runs every folder of `e2e/` with spec files as its own job, so the new folder needs no workflow change (a `shards` file splits a slow one, see E2E tests); add it to the android project's `testMatch` in `playwright.config.ts` if its games matter on a phone.
+4. Add its URLs to `routes`; enable it in the grades that have it; add its e2e tests in a new folder `e2e/<subject>/` (route table rows with `checkRoute` from `e2e/routes.ts`, play-throughs). CI runs every folder of `e2e/` with spec files as its own job, so the new folder needs no workflow change (a `shards` file splits a slow one, see E2E tests); tag one play-through of each new game `@touch` (see E2E tests).
 
 ### Add a game
 
@@ -290,7 +303,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
    - Prvouka: add the slug to `WORLD_GAMES`, a section folder `src/routes/[grade=grade]/world/<game>/` whose `+layout.ts` calls `requireGame(grade, 'world', <game>)` and sets `back` and `subtitle` (like `world/clock`), play pages (`requireVariant` when it has variants) and a builder in `routes.world`.
 3. A new scoring mode: add it to `SCORING_MODES` (`src/lib/data/scoring.ts`); the results URL accepts it from there.
 4. If it needs content, add the kind to `NEEDS` in `grades.test.ts` and a validator in `src/lib/content/validate.ts`.
-5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through in `e2e/<subject>/`.
+5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through in `e2e/<subject>/`, the play-through tagged `@touch`.
 
 ### Add a variant
 
@@ -316,6 +329,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 - Navigation via `routes` (`src/lib/routes.ts`) in route pages only; never hardcode paths
 - Audio file naming: word id, underscore before the language suffix (`pencil-case_en.mp3`)
 - **Cards being read aloud must be highlighted** (purple border + background + pulse/transition). Consistent across all games.
+- **Reduced motion**: with "reduce motion" in the system settings every CSS animation and transition ends at once (`global.css`), and Svelte transitions take their parameters through `motion()` (`src/lib/motion.ts`): `in:fly={motion({ x: 30, duration: 280 })}`. A state must not depend on motion: a card being read keeps its highlight, only its pulse stops. `motion.reduced.test.ts` fails on a transition or `animate:` directive in any `.svelte` file under `src/` without `motion()`.
 - **Don't use slideUp/entry animations on game cards** that re-render between questions: it causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead.
 - **Same card click-to-speak must be blocked while speaking**, but clicking a different card is allowed (interrupts previous)
 

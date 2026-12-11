@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 /** Plan step 1.1: storage, migrations, timer and theme. */
 
 test('the game timer stops at 99:59', async ({ page }) => {
-  await page.clock.install();
+  // The fixture's page clock: the timer is checked without waiting.
   await page.goto('/1/english/unit1/learn');
   const timer = page.getByTestId('header-timer');
   await expect(timer).toContainText('00:00');

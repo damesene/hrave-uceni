@@ -81,6 +81,10 @@ export const test = base.extend<Options & { context: BrowserContext }>({
       route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
     );
     await context.addInitScript(installFakes);
+    // Before any page loads. A test may install it again with a start time (Date.now()).
+    // The page clock, before the app starts: time flows as usual, and a test skips the
+    // app's pauses with `skipPause` (play.ts) instead of waiting them out.
+    await context.clock.install();
     await context.addInitScript(
       ({ entries, marker }) => {
         // Runs in every frame, including about:blank where storage is denied.

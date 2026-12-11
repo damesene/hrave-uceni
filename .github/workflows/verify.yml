@@ -45,8 +45,20 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.domains.outputs.matrix }}
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Playwright version
+        id: playwright
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^  playwright@([0-9][^:]*):$/\1/p' pnpm-lock.yaml | head -n 1)
+          if [ -z "$version" ]; then
+            echo "::error file=pnpm-lock.yaml::no playwright version in the lockfile"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Find e2e domains
         id: domains
@@ -95,6 +107,10 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # Playwright's own image has Chromium and its system libraries: no apt step,
+    # which took from seconds to minutes on the runner. Same version as the lockfile.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
     strategy:
       # Every domain reports its failures, not only the first one.
       fail-fast: false
@@ -110,25 +126,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        id: browsers
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Chromium
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Install Chromium system dependencies
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
 
       - run: pnpm test:e2e ${{ matrix.args }}
 
@@ -156,3 +153,36 @@ jobs:
         run: |
           echo "checks: $CHECKS, e2e: $E2E"
           [ "$CHECKS" = success ] && [ "$E2E" = success ]
+
+  # Production deploy only after everything above is green. Cloudflare Pages' own
+  # automatic deploys of main are off; its deploy hook builds the branch head when the
+  # build starts. Accepted gap: a commit pushed between this check and Cloudflare's
+  # clone is built before its own run finishes (main only takes pull requests that
+  # passed CI). When a newer run fails, nothing is deployed for it; production keeps
+  # the last build (which, in the gap above, may be that commit).
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the Cloudflare Pages build
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$HOOK" ]; then
+            echo "::error::secret CLOUDFLARE_DEPLOY_HOOK is not set"
+            exit 1
+          fi
+          # The hook builds whatever main is now: a newer commit deploys from its own run.
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "main moved on to $head; its own run deploys it"
+            exit 0
+          fi
+          curl -fsS --max-time 30 --retry 3 --retry-all-errors -X POST "$HOOK" > /dev/null
+          echo "Cloudflare Pages build started for $SHA"

@@ -267,3 +267,23 @@ body.night {
   gap: 12px;
   width: 100%;
 }
+
+/*
+ * "Reduce motion" in the system settings: every CSS animation and transition
+ * jumps to its end state (no movement, no blinking, no pulsing), and scrolling
+ * is instant. States stay visible: a card being read keeps its purple border
+ * and background, only its pulse stops. Svelte transitions follow the same
+ * setting through motion() (src/lib/motion.ts). e2e runs with it (playwright.config.ts).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

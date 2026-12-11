@@ -1,17 +1,19 @@
 import { customSelection, category } from '../data';
 import { audioLog, effectLog, expect, say, test, failRecognition } from '../fixtures';
-import { answerQuiz, answerTrueFalse, matchPexeso, sortChain } from '../play';
+import { answerQuiz, answerTrueFalse, matchPexeso, skipPause, sortChain } from '../play';
 
 /**
  * One play-through per finishing English game (plan step 0.8), with the minimal
  * game sizes seeded by the fixture: 3 words, 3 pairs, chain of 2.
  */
 
-test('Learn speaks Czech, then English', async ({ page }) => {
+test('Learn speaks Czech, then English', { tag: '@touch' }, async ({ page }) => {
   const word = category('unit1').words[0];
   await page.goto('/1/english/unit1/learn');
   const card = page.locator(`[data-testid="learn-card"][data-word="${word.id}"]`);
   await card.click();
+  // The pause between the two languages.
+  await skipPause(page);
   await expect(card).not.toHaveClass(/speaking/);
   const played = await audioLog(page);
   expect(played.slice(-2)).toEqual([
@@ -20,7 +22,7 @@ test('Learn speaks Czech, then English', async ({ page }) => {
   ]);
 });
 
-test('Quiz: all answers right', async ({ page }) => {
+test('Quiz: all answers right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/quiz');
   await answerQuiz(page, 3);
   await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
@@ -41,13 +43,13 @@ test('True/False: one wrong answer', async ({ page }) => {
   await expect(page.getByTestId('results-medal')).toHaveText('🥈');
 });
 
-test('True/False: all answers right', async ({ page }) => {
+test('True/False: all answers right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/truefalse');
   await answerTrueFalse(page, 3);
   await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
 });
 
-test('Pexeso: all pairs found', async ({ page }) => {
+test('Pexeso: all pairs found', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/pexeso');
   await expect(page.getByTestId('pexeso-card')).toHaveCount(8);
   await matchPexeso(page);
@@ -57,7 +59,7 @@ test('Pexeso: all pairs found', async ({ page }) => {
   await expect(page.getByTestId('results-text')).toContainText('Všech 4 párů');
 });
 
-test('Memory Chain: sorted by drag and drop', async ({ page }) => {
+test('Memory Chain: sorted by drag and drop', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/chain');
   await expect(page.getByTestId('chain-memorize-card')).toHaveCount(2);
   await sortChain(page);
@@ -86,7 +88,7 @@ test('Memory Chain results count the cards actually played', async ({ page }) =>
   expect(new URL(page.url()).searchParams.get('total')).toBe('2');
 });
 
-test('Speech: every word said right', async ({ page }) => {
+test('Speech: every word said right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/english/unit1/speech');
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByTestId('score-progress')).toContainText(`${i}/3`);
@@ -95,6 +97,7 @@ test('Speech: every word said right', async ({ page }) => {
     await page.getByTestId('speech-mic').click();
     await say(page, 'something else', word ?? '');
     await expect(page.getByTestId('speech-mic')).toBeDisabled();
+    await skipPause(page);
   }
   await expect(page).toHaveURL('/1/english/unit1/results?correct=3&total=3');
 });
@@ -105,6 +108,7 @@ test('Speech: a wrong word can be retried', async ({ page }) => {
   const word = await page.getByTestId('speech-card').getAttribute('data-answer');
   await page.getByTestId('speech-mic').click();
   await say(page, 'definitely not it');
+  await skipPause(page);
   // The wrong effect, then the word itself (no spoken phrase in between).
   await expect(page.getByTestId('speech-retry')).toBeVisible();
   expect(await effectLog(page)).toEqual(['wrong']);
@@ -114,6 +118,7 @@ test('Speech: a wrong word can be retried', async ({ page }) => {
   await page.getByTestId('speech-retry').click();
   await expect(page.getByTestId('speech-mic')).toBeDisabled();
   await say(page, word ?? '');
+  await skipPause(page);
   await expect.poll(() => effectLog(page)).toEqual(['wrong', 'correct']);
   await expect(page.getByTestId('score-progress')).toContainText('2/3');
 });

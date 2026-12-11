@@ -1,5 +1,5 @@
 import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, test } from '../fixtures';
-import { setRange, typeNumber, weigh } from '../play';
+import { CAULDRON_BREW_PAUSE, setRange, skipPause, typeNumber, weigh } from '../play';
 
 /**
  * One play-through per finishing math game (plan step 0.8), with the minimal
@@ -7,19 +7,24 @@ import { setRange, typeNumber, weigh } from '../play';
  */
 
 for (const kind of ['addition', 'subtraction', 'mixed']) {
-  test(`Pyramid ${kind}: every cell right`, async ({ page }) => {
-    await page.goto(`/1/math/pyramids/${kind}`);
-    const cells = page.getByTestId('pyramid-cell');
-    await expect(cells.first()).toBeVisible();
-    const count = await cells.count();
-    expect(count).toBeGreaterThan(0);
-    for (let i = 0; i < count; i++) {
-      await cells.nth(i).click();
-      await typeNumber(page, (await cells.nth(i).getAttribute('data-answer')) ?? '');
-    }
-    await page.getByTestId('pyramid-check').click();
-    await expect(page.getByTestId('done-screen')).toBeVisible();
-  });
+  // One kind on a phone (@touch): the others differ only in the numbers.
+  test(
+    `Pyramid ${kind}: every cell right`,
+    { tag: kind === 'addition' ? '@touch' : [] },
+    async ({ page }) => {
+      await page.goto(`/1/math/pyramids/${kind}`);
+      const cells = page.getByTestId('pyramid-cell');
+      await expect(cells.first()).toBeVisible();
+      const count = await cells.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        await cells.nth(i).click();
+        await typeNumber(page, (await cells.nth(i).getAttribute('data-answer')) ?? '');
+      }
+      await page.getByTestId('pyramid-check').click();
+      await expect(page.getByTestId('done-screen')).toBeVisible();
+    },
+  );
 }
 
 // With every cell filled no cell is selected: Enter on the focused check button checks.
@@ -36,7 +41,7 @@ test('Pyramids: Enter on the focused check button checks the pyramid', async ({ 
   await expect(page.getByTestId('done-screen')).toBeVisible();
 });
 
-test.describe('Pyramid up to 100', () => {
+test.describe('Pyramid up to 100', { tag: '@touch' }, () => {
   test.use({
     storage: { ...MINIMAL_SETTINGS, ...gradeStorage('1', { 'math:pyramid-max': '100' }) },
   });
@@ -58,28 +63,39 @@ test.describe('Math Learn', () => {
   });
 
   for (const kind of ['addition', 'subtraction']) {
-    test(`${kind}: every answer right`, async ({ page }) => {
-      await page.goto(`/1/math/learn/${kind}`);
-      for (let i = 0; i < 3; i++) {
-        await expect(page.getByTestId('numpad-confirm')).toBeVisible();
-        await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
-        const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
-        await typeNumber(page, answer ?? '');
-        await expect(page.getByTestId('numpad-confirm')).toBeHidden();
-      }
-      await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
-    });
+    test(
+      `${kind}: every answer right`,
+      { tag: kind === 'addition' ? '@touch' : [] },
+      async ({ page }) => {
+        await page.goto(`/1/math/learn/${kind}`);
+        for (let i = 0; i < 3; i++) {
+          await expect(page.getByTestId('numpad-confirm')).toBeVisible();
+          await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
+          const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
+          await typeNumber(page, answer ?? '');
+          await expect(page.getByTestId('numpad-confirm')).toBeHidden();
+          await skipPause(page);
+        }
+        await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
+      },
+    );
   }
 });
 
-test('Cauldron: the right amount', async ({ page }) => {
+test('Cauldron: the right amount', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/math/cauldron');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('cauldron');
+  // The known ingredients drop in first (once the game is there).
+  await expect(game).toBeVisible();
+  await skipPause(page);
   await expect(game).toHaveAttribute('data-phase', 'playing');
   await weigh(page, Number(await game.getAttribute('data-answer')));
   await page.getByTestId('cauldron-brew').click();
+  // Only up to the brew's effect: the done screen would add its fanfare.
+  await skipPause(page, CAULDRON_BREW_PAUSE);
   await expect.poll(() => effectLog(page)).toEqual(['correct']);
+  await skipPause(page);
   await expect(page.getByTestId('done-score')).toHaveText('1 / 1');
   await expect.poll(() => effectLog(page)).toEqual(['correct', 'finish']);
 });
@@ -90,13 +106,15 @@ test('Cauldron: Enter on a focused spoon with nothing weighed adds to the scale'
 }) => {
   await page.goto('/1/math/cauldron');
   await page.getByTestId('menu-play').click();
+  await expect(page.getByTestId('cauldron')).toBeVisible();
+  await skipPause(page);
   await expect(page.getByTestId('cauldron')).toHaveAttribute('data-phase', 'playing');
   await page.getByTestId('spoon-1').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('cauldron-measured')).toHaveText('1');
 });
 
-test('Train: every stop right', async ({ page }) => {
+test('Train: every stop right', { tag: '@touch' }, async ({ page }) => {
   await page.goto('/1/math/train');
   await page.getByTestId('menu-play').click();
   const game = page.getByTestId('train');

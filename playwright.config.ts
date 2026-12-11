@@ -10,8 +10,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // Playwright defaults to half the cores; the tests mostly wait on game delays, so
-  // every core, in CI too (each e2e shard has its own runner).
+  // Playwright defaults to half the cores; every core, in CI too (each e2e job has
+  // its own runner).
   workers: '100%',
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -22,16 +22,12 @@ export default defineConfig({
   // The app is used in Chromium-based browsers only: desktop and Android.
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    // Touch and the small viewport matter for playing; routes and flows are covered on desktop.
+    // A phone runs only the tests tagged @touch: one play-through of each game by
+    // touch, dragging, and layouts on narrow screens. The logic is covered on desktop.
     {
       name: 'android',
       use: { ...devices['Pixel 7'] },
-      testMatch: [
-        'app/smoke.spec.ts',
-        '{english,math}/games.spec.ts',
-        '{english,math}/grade2.spec.ts',
-        'world/clock.spec.ts',
-      ],
+      grep: /@touch/,
     },
   ],
   // The real static output with the SPA fallback, as on the hosting.

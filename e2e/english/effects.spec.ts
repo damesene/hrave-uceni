@@ -1,5 +1,5 @@
 import { audioLog, effectLog, expect, synthLog, test } from '../fixtures';
-import { matchPexeso } from '../play';
+import { matchPexeso, skipPause } from '../play';
 import type { Page } from '@playwright/test';
 
 /**
@@ -30,11 +30,13 @@ test('Quiz: right and wrong answers play their effects; a wrong one still says t
   await page.goto('/1/english/unit1/quiz');
   await expect(page.getByTestId('score-progress')).toContainText('1/3');
   await answerQuestion(page, true);
+  await skipPause(page);
   await expect.poll(() => effectLog(page)).toEqual(['correct']);
 
   await expect(page.getByTestId('score-progress')).toContainText('2/3');
   const asked = await answerQuestion(page, false);
   const before = (await audioLog(page)).length;
+  await skipPause(page);
   await expect.poll(() => effectLog(page)).toEqual(['correct', 'wrong']);
   // Czech is the primary language, so the right answer is said in English after the effect,
   // before the next question is read.
