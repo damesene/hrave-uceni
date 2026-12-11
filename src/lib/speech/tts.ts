@@ -77,8 +77,9 @@ interface Playback {
 /** The phrase playing now. Event handlers of older phrases see they are stale and do nothing. */
 let current: Playback | null = null;
 
+/** Plays the file at `src`, or with Web Speech when it fails; `src` null goes to Web Speech at once. */
 function play(
-  src: string,
+  src: string | null,
   text: string,
   lang: Language,
   signal?: AbortSignal,
@@ -134,6 +135,10 @@ function play(
     signal?.addEventListener('abort', onAbort, { once: true });
     current = playback;
 
+    if (src === null) {
+      fallback();
+      return;
+    }
     let audio: HTMLAudioElement;
     try {
       audio = new Audio(src);
@@ -166,6 +171,19 @@ function play(
  */
 export function speakWord(word: Word, lang: Language, signal?: AbortSignal): Promise<SpeakStatus> {
   return play(wordAudioPath(word, lang), spokenText(word, lang), lang, signal);
+}
+
+/**
+ * Speak any text with Web Speech only (no audio file), for phrases put together
+ * at run time such as a time in words. Same rules as `speakWord`: earlier speech
+ * is cancelled, the signal stops it; `failed` without Web Speech.
+ */
+export function speakText(
+  text: string,
+  lang: Language,
+  signal?: AbortSignal,
+): Promise<SpeakStatus> {
+  return play(null, text, lang, signal);
 }
 
 /** Stops whatever is playing; its promise resolves as `cancelled`. */
