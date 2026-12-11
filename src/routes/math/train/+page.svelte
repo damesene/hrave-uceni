@@ -1,17 +1,12 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import {
-    mathUrl,
-    mathTrainMax,
-    MATH_TRAIN_MAX_LIMITS,
-    mathTrainMin,
-    MATH_TRAIN_MIN_LIMITS,
-    mathTrainCount,
-    MATH_TRAIN_COUNT_LIMITS,
-  } from '#lib/stores/math.js';
+  import { GRADE, routes } from '#lib/routes.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
+
+  const settings = subjectSettings('math');
 </script>
 
 <div class="selector">
@@ -27,39 +22,37 @@
     <SettingRow label="Minimální počet vagónů:">
       <Stepper
         testid="setting-math-train-min"
-        value={$mathTrainMin}
-        min={MATH_TRAIN_MIN_LIMITS.min}
-        max={MATH_TRAIN_MIN_LIMITS.max}
+        value={settings.get('train-min')}
+        min={settings.def('train-min').min}
+        max={settings.def('train-min').max}
         onchange={(v) => {
-          mathTrainMin.set(v);
-          if (v > $mathTrainMax) mathTrainMax.set(Math.min(MATH_TRAIN_MAX_LIMITS.max, v));
+          settings.set('train-min', v);
         }}
       />
     </SettingRow>
     <SettingRow label="Maximální počet vagónů:">
       <Stepper
         testid="setting-math-train-max"
-        value={$mathTrainMax}
-        min={MATH_TRAIN_MAX_LIMITS.min}
-        max={MATH_TRAIN_MAX_LIMITS.max}
+        value={settings.get('train-max')}
+        min={settings.def('train-max').min}
+        max={settings.def('train-max').max}
         onchange={(v) => {
-          mathTrainMax.set(v);
-          if (v < $mathTrainMin) mathTrainMin.set(Math.max(MATH_TRAIN_MIN_LIMITS.min, v));
+          settings.set('train-max', v);
         }}
       />
     </SettingRow>
     <SettingRow label="Počet zastávek:">
       <Stepper
         testid="setting-math-train-count"
-        value={$mathTrainCount}
-        min={MATH_TRAIN_COUNT_LIMITS.min}
-        max={MATH_TRAIN_COUNT_LIMITS.max}
-        onchange={(v) => mathTrainCount.set(v)}
+        value={settings.get('train-count')}
+        min={settings.def('train-count').min}
+        max={settings.def('train-count').max}
+        onchange={(v) => settings.set('train-count', v)}
       />
     </SettingRow>
   </SettingsPanel>
 
-  <button class="btn-start" data-testid="menu-play" onclick={() => goto(mathUrl('train', 'play'))}>
+  <button class="btn-start" data-testid="menu-play" onclick={() => goto(routes.math.train(GRADE))}>
     🚂 Vyrazit na trať!
   </button>
 </div>

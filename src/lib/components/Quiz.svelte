@@ -1,21 +1,25 @@
 <script lang="ts">
-  import type { Word } from '#lib/data/words.js';
+  import type { GameResult } from '#lib/results.js';
+  import { pickRound, quizOptions } from '#lib/games/english/rounds.js';
+  import type { Word } from '#lib/content/types.js';
   import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
   import { sounds } from '#lib/data/sounds.js';
-  import { shuffle, delay } from '#lib/utils.js';
-  import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxGame } from '#lib/stores/game.js';
+  import { delay, after } from '#lib/utils.js';
+  import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
+  import { primaryLanguage } from '#lib/stores/game.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { startTimer, stopTimer, hideTimer } from '#lib/stores/timer.js';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
   interface Props {
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish }: Props = $props();
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
@@ -30,14 +34,19 @@
   const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
+  const destroyed = destroySignal();
+  /** Reading the question or previewing an option: a newer one stops the older. */
+  const reading = sequence(destroyed);
+  /** The 10 s preselection reset. */
+  const preselection = sequence(destroyed);
+
   let speaking = $state(false);
-  let speakGen = 0;
 
   async function speakQuestion(word: Word) {
-    const gen = ++speakGen;
+    const signal = reading.start();
     speaking = true;
-    await speakWord(word, primaryLang);
-    if (gen === speakGen) speaking = false;
+    await speakWord(word, primaryLang, signal);
+    if (!signal.aborted) speaking = false;
   }
 
   // Primary = question language, target = answer language
@@ -47,14 +56,10 @@
   // Two-click/tap: first click previews + highlights blue, second confirms.
   // Reset after 10 seconds or when clicking a different option.
   let preselected = $state<string | null>(null);
-  let preselectedTimeout: ReturnType<typeof setTimeout> | null = null;
 
   function clearPreselection() {
     preselected = null;
-    if (preselectedTimeout) {
-      clearTimeout(preselectedTimeout);
-      preselectedTimeout = null;
-    }
+    preselection.stop();
   }
 
   function handleOptionClick(word: Word) {
@@ -69,14 +74,9 @@
       // First click/tap or different option → preselect + preview
       clearPreselection();
       preselected = key;
-      speakGen++;
       speaking = false;
-      speakWord(word, targetLang);
-      // Auto-reset after 10 seconds
-      preselectedTimeout = setTimeout(() => {
-        preselected = null;
-        preselectedTimeout = null;
-      }, 10000);
+      void speakWord(word, targetLang, reading.start());
+      after(10000, () => (preselected = null), preselection.start());
     }
   }
 
@@ -84,37 +84,30 @@
     return targetLang === 'cs' ? w.cz : w.en;
   }
   function answerKey(w: Word): string {
-    return w.en;
-  } // unique key is always en
+    return w.id;
+  }
 
-  onMount(startTimer);
+  onMount(() => timer.start());
   onDestroy(() => {
     cancelSpeech();
-    hideTimer();
-    clearPreselection();
+    timer.hide();
   });
 
   /** Prepare data for a question at given index. Does NOT trigger speech. */
-  function prepareQuestion(index: number, q: Word[]) {
-    if (!q.length || index >= q.length) return;
-    const w = q[index];
-    const others = words.filter((x) => x.en !== w.en);
-    options = shuffle([w, ...shuffle(others).slice(0, 3)]);
+  function prepareQuestion(index: number) {
+    if (index >= queue.length) return;
+    const w = queue[index];
+    options = quizOptions(w, words);
     answered = false;
     selected = '';
     feedback = null;
     clearPreselection();
   }
 
-  /** Initialize game data when words change. */
-  $effect(() => {
-    const q = shuffle(words).slice(0, $englishMaxGame);
-    queue = q;
-    idx = 0;
-    correct = 0;
-    wrong = 0;
-    prepareQuestion(0, q);
-  });
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  queue = pickRound(words, subjectSettings('english').get('max-game'));
+  prepareQuestion(0);
 
   /** Speak the first question after component is mounted and rendered. */
   onMount(() => {
@@ -124,8 +117,8 @@
   });
 
   function goToResults(c: number, t: number) {
-    stopTimer();
-    goto(appUrl(categoryId, `results?correct=${c}&total=${t}`));
+    timer.stop();
+    onfinish({ correct: c, total: t, mode: 'score' });
   }
 
   function advanceToNext() {
@@ -134,33 +127,38 @@
     if (nextIdx >= queue.length) {
       goToResults(correct, queue.length);
     } else {
-      prepareQuestion(nextIdx, queue);
+      prepareQuestion(nextIdx);
       speakQuestion(queue[nextIdx]);
     }
   }
 
+  /**
+   * The answer always runs to the next question, whatever happens to its
+   * speech; only leaving the game (destroyed) stops it.
+   */
   async function submitAnswer(word: Word) {
     if (answered || !current) return;
+    const question = current;
     answered = true;
+    reading.stop();
     speaking = false;
     selected = answerKey(word);
 
-    if (word.en === current.en) {
+    if (word.id === question.id) {
       correct++;
       feedback = { type: 'good', text: '🎉 Správně!' };
-      await delay(300);
-      await speak(sounds.correct);
     } else {
       wrong++;
-      feedback = { type: 'bad', text: `😕 Správně je: ${answerText(current).toUpperCase()}` };
-      await delay(300);
-      await speak(sounds.correct_answer_is);
+      feedback = { type: 'bad', text: `😕 Správně je: ${answerText(question).toUpperCase()}` };
     }
-
-    await delay(500);
-    await speakWord(current, targetLang);
-    await delay(800);
-    advanceToNext();
+    const finished = await runSteps(destroyed, [
+      () => delay(300, destroyed),
+      () => speak(word.id === question.id ? sounds.correct : sounds.correct_answer_is, destroyed),
+      () => delay(500, destroyed),
+      () => speakWord(question, targetLang, destroyed),
+      () => delay(800, destroyed),
+    ]);
+    if (finished) advanceToNext();
   }
 </script>
 
@@ -179,10 +177,10 @@
   <button
     class="question-card"
     data-testid="quiz-question"
-    data-word={current.en}
+    data-word={current.id}
     class:speaking
     onclick={() => {
-      if (current && !speaking) {
+      if (current && !speaking && !answered) {
         clearPreselection();
         speakQuestion(current);
       }
@@ -205,13 +203,13 @@
   </button>
 
   <div class="options-grid" role="group">
-    {#each options as o (o.en)}
+    {#each options as o (o.id)}
       <button
         class="option-btn"
         data-testid="quiz-option"
-        data-word={o.en}
-        class:correct={answered && o.en === current.en}
-        class:wrong={answered && answerKey(o) === selected && o.en !== current.en}
+        data-word={o.id}
+        class:correct={answered && o.id === current.id}
+        class:wrong={answered && answerKey(o) === selected && o.id !== current.id}
         class:disabled={answered}
         class:preselected={!answered && preselected === answerKey(o)}
         onclick={() => handleOptionClick(o)}

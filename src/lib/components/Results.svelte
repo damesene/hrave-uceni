@@ -1,26 +1,18 @@
 <script lang="ts">
   import { speak, cancelSpeech } from '#lib/speech/tts.js';
-  import { goto } from '$app/navigation';
-  import { appUrl } from '#lib/stores/game.js';
-  import {
-    scoring,
-    scoreScoring,
-    getTimeTier,
-    getScoreTier,
-    type ScoringMode,
-  } from '#lib/data/scoring.js';
+  import type { GameResult } from '#lib/results.js';
+  import { scoring, scoreScoring, getTimeTier, getScoreTier } from '#lib/data/scoring.js';
   import Confetti from './Confetti.svelte';
   import { onMount, onDestroy } from 'svelte';
 
   interface Props {
-    correct: number;
-    total: number;
-    categoryId: string;
-    time?: number;
-    mode?: ScoringMode;
+    /** A valid result (the route's load checked it). */
+    result: GameResult;
+    onmenu: () => void;
   }
 
-  let { correct, total, categoryId, time, mode = 'score' }: Props = $props();
+  let { result, onmenu }: Props = $props();
+  const { correct, total, time, mode } = $derived(result);
 
   onDestroy(cancelSpeech);
 
@@ -59,9 +51,7 @@
   <div class="stars-display">{tier.stars}</div>
   <p data-testid="results-text">{text}</p>
   <div class="btn-row">
-    <button class="btn-primary" data-testid="results-menu" onclick={() => goto(appUrl(categoryId))}>
-      🏠 Menu
-    </button>
+    <button class="btn-primary" data-testid="results-menu" onclick={onmenu}> 🏠 Menu </button>
   </div>
 </div>
 

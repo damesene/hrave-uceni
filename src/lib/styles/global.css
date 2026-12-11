@@ -259,3 +259,11 @@ body.night {
     transform: translateY(100vh) rotate(720deg);
   }
 }
+
+/* Menus of MenuCard links: two columns, wide cards span both. */
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  width: 100%;
+}

@@ -16,7 +16,7 @@
 </script>
 
 <div class="toggle">
-  {#each options as opt, i}
+  {#each options as opt, i (opt.value)}
     {#if i > 0}<div class="sep"></div>{/if}
     <button
       class="seg"

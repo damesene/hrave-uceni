@@ -1,94 +1,59 @@
 <script lang="ts">
-  import type { Word } from '#lib/data/words.js';
+  import type { GameResult } from '#lib/results.js';
+  import { pexesoBoard, type PexesoCard } from '#lib/games/english/rounds.js';
+  import type { Word } from '#lib/content/types.js';
   import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
   import { sounds } from '#lib/data/sounds.js';
-  import { shuffle, delay } from '#lib/utils.js';
-  import { goto } from '$app/navigation';
-  import { appUrl, englishMaxPexeso } from '#lib/stores/game.js';
+  import { delay } from '#lib/utils.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { get } from 'svelte/store';
-  import { startTimer, stopTimer, hideTimer, timerSeconds } from '#lib/stores/timer.js';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
   import ScoreBar from './ScoreBar.svelte';
 
   interface Props {
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish }: Props = $props();
 
-  interface PexCard {
-    id: number;
-    type: 'cz' | 'en';
-    word: string;
-    en: string;
-    cz: string;
-    emoji: string;
-    flipped: boolean;
-    matched: boolean;
-    wrong: boolean;
-    matchedEmoji: string | null;
-  }
-
-  let cards = $state<PexCard[]>([]);
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  let cards = $state<PexesoCard[]>(
+    pexesoBoard(words, subjectSettings('english').get('max-pexeso')),
+  );
   let flipped = $state<number[]>([]);
   let matched = $state(0);
-  let total = $state(0);
+  const total = cards.length / 2;
   let locked = $state(false);
 
-  onMount(startTimer);
+  onMount(() => timer.start());
   onDestroy(() => {
     cancelSpeech();
-    hideTimer();
+    timer.hide();
   });
-
-  function initGame() {
-    const pick = shuffle(words).slice(0, $englishMaxPexeso);
-    total = pick.length;
-    matched = 0;
-    flipped = [];
-    locked = false;
-
-    let id = 0;
-    const raw: PexCard[] = [];
-    for (const w of pick) {
-      const shared = {
-        en: w.en,
-        cz: w.cz,
-        emoji: w.emoji,
-        flipped: false,
-        matched: false,
-        wrong: false,
-        matchedEmoji: null,
-      };
-      raw.push({ ...shared, id: id++, type: 'cz', word: w.cz });
-      raw.push({ ...shared, id: id++, type: 'en', word: w.en });
-    }
-    cards = shuffle(raw);
-  }
-
-  // Re-initialise when the words change (replaced by synchronous init in plan step 1.6).
-  /* eslint-disable @typescript-eslint/no-unused-expressions -- reads are dependency tracking */
-  $effect(() => {
-    words;
-    initGame();
-  });
-  /* eslint-enable @typescript-eslint/no-unused-expressions */
 
   let speakingCardId = $state<number | null>(null);
 
-  async function speakCard(c: PexCard) {
+  const destroyed = destroySignal();
+  /** Reading a card: another card stops the older reading. */
+  const reading = sequence(destroyed);
+
+  async function speakCard(c: PexesoCard) {
+    const signal = reading.start();
     speakingCardId = c.id;
-    await speakWord({ en: c.en, cz: c.cz, emoji: c.emoji }, c.type === 'en' ? 'en' : 'cs');
-    if (speakingCardId === c.id) speakingCardId = null;
+    await speakWord(c.word, c.type === 'en' ? 'en' : 'cs', signal);
+    if (!signal.aborted) speakingCardId = null;
   }
 
-  function findCard(id: number): PexCard {
+  function findCard(id: number): PexesoCard {
     return cards.find((c) => c.id === id)!;
   }
 
-  async function handleClick(card: PexCard) {
+  async function handleClick(card: PexesoCard) {
     if (card.flipped || card.matched) {
       if (speakingCardId !== card.id) speakCard(card);
       return;
@@ -105,30 +70,33 @@
     locked = true;
     const first = findCard(flipped[0]);
     const second = findCard(flipped[1]);
-    const isMatch = first.en === second.en && first.type !== second.type;
+    const isMatch = first.word.id === second.word.id && first.type !== second.type;
 
+    // The pair is evaluated to the end; only leaving the game (destroyed) stops it.
+    // Written out instead of runSteps because state changes sit between the waits.
     if (isMatch) {
-      await delay(600);
+      if ((await delay(600, destroyed)) === 'cancelled') return;
       first.matched = true;
       second.matched = true;
-      first.matchedEmoji = first.emoji;
-      second.matchedEmoji = first.emoji;
+      first.matchedEmoji = first.word.emoji;
+      second.matchedEmoji = first.word.emoji;
       matched++;
-      await speak(sounds.correct);
+      reading.stop();
+      speakingCardId = null;
+      await speak(sounds.correct, destroyed);
+      if (destroyed.aborted) return;
 
       if (matched === total) {
-        stopTimer();
-        const secs = get(timerSeconds);
-        await delay(400);
-        goto(
-          appUrl(categoryId, `results?correct=${total}&total=${total}&time=${secs}&mode=pexeso`),
-        );
+        timer.stop();
+        const secs = timer.seconds;
+        if ((await delay(400, destroyed)) === 'cancelled') return;
+        onfinish({ correct: total, total, time: secs, mode: 'pexeso' });
       }
     } else {
-      await delay(1000);
+      if ((await delay(1000, destroyed)) === 'cancelled') return;
       first.wrong = true;
       second.wrong = true;
-      await delay(400);
+      if ((await delay(400, destroyed)) === 'cancelled') return;
       first.flipped = false;
       first.wrong = false;
       second.flipped = false;
@@ -151,7 +119,7 @@
     <button
       class="pexeso-card"
       data-testid="pexeso-card"
-      data-pair={card.en}
+      data-pair={card.word.id}
       class:flipped={card.flipped}
       class:matched={card.matched}
       class:wrong={card.wrong}
@@ -165,7 +133,7 @@
             <div class="pex-emoji">{card.matchedEmoji}</div>
           {/if}
           <div class="pex-flag">{card.type === 'en' ? '🇬🇧' : '🇨🇿'}</div>
-          <div class="pex-word">{card.word}</div>
+          <div class="pex-word">{card.text}</div>
         </div>
       </div>
     </button>

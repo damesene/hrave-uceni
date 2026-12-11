@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { Word } from '#lib/data/words.js';
+  import type { Word } from '#lib/content/types.js';
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { delay } from '#lib/utils.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { onDestroy, onMount } from 'svelte';
-  import { startTimer, hideTimer } from '#lib/stores/timer.js';
+  import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/stores/game.js';
 
   interface Props {
@@ -23,35 +24,33 @@
     return targetLang === 'cs' ? w.cz : w.en;
   }
 
-  onMount(startTimer);
+  onMount(() => timer.start());
   onDestroy(() => {
     cancelSpeech();
-    hideTimer();
+    timer.hide();
   });
 
-  let playGeneration = 0;
+  /** Reading a card: clicking another card stops the older reading. */
+  const reading = sequence(destroySignal());
 
   async function playCard(idx: number, w: Word) {
-    const gen = ++playGeneration;
+    const signal = reading.start();
     speakingIdx = idx;
-    await speakWord(w, primaryLang);
-    if (gen !== playGeneration) return;
-    await delay(500);
-    if (gen !== playGeneration) return;
-    await speakWord(w, targetLang);
-    if (gen !== playGeneration) return;
-    speakingIdx = null;
+    if ((await speakWord(w, primaryLang, signal)) !== 'cancelled') {
+      if ((await delay(500, signal)) === 'done') await speakWord(w, targetLang, signal);
+    }
+    if (!signal.aborted) speakingIdx = null;
   }
 </script>
 
 <div class="learn-title">📖 Klikni na kartičku — uslyšíš slovíčko</div>
 
 <div class="learn-grid">
-  {#each words as w, i (w.en)}
+  {#each words as w, i (w.id)}
     <button
       class="learn-card"
       data-testid="learn-card"
-      data-word={w.en}
+      data-word={w.id}
       class:speaking={speakingIdx === i}
       onclick={() => speakingIdx !== i && playCard(i, w)}
     >

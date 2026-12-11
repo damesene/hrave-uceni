@@ -1,22 +1,29 @@
 <script lang="ts">
-  import type { Word } from '#lib/data/words.js';
+  import type { GameResult } from '#lib/results.js';
+  import { ipaLookup, matchesSpoken } from '#lib/games/english/speech.js';
+  import { pickRound } from '#lib/games/english/rounds.js';
+  import type { DictionaryEntry, Word } from '#lib/content/types.js';
   import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
   import { sounds } from '#lib/data/sounds.js';
-  import { shuffle, delay } from '#lib/utils.js';
+  import { delay } from '#lib/utils.js';
+  import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
   import { getRecognitionConstructor, type Recognition } from '#lib/speech/recognition.js';
-  import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxGame } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/stores/game.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { startTimer, stopTimer, hideTimer } from '#lib/stores/timer.js';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
   interface Props {
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
+    /** Extra words the child may say, for homophone matching (loaded by the page). */
+    dictionary: DictionaryEntry[];
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish, dictionary }: Props = $props();
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
@@ -34,7 +41,10 @@
   const primaryLang = $derived($primaryLanguage);
 
   let speaking = $state(false);
-  let speakGen = 0;
+
+  const destroyed = destroySignal();
+  /** Reading the card: listening or an answer stops it. */
+  const reading = sequence(destroyed);
 
   // Speech recognition state
   let listening = $state(false);
@@ -86,13 +96,12 @@
 
   onMount(() => {
     initRecognition();
-    loadDictionary();
-    startTimer();
+    timer.start();
   });
 
   onDestroy(() => {
     cancelSpeech();
-    hideTimer();
+    timer.hide();
     if (recognition) {
       recognition.abort();
       recognition = null;
@@ -100,25 +109,15 @@
   });
 
   async function speakCard(word: Word) {
-    const gen = ++speakGen;
+    const signal = reading.start();
     speaking = true;
-    await speakWord(word, primaryLang);
-    if (gen === speakGen) speaking = false;
+    await speakWord(word, primaryLang, signal);
+    if (!signal.aborted) speaking = false;
   }
 
-  $effect(() => {
-    const q = shuffle(words).slice(0, $englishMaxGame);
-    queue = q;
-    idx = 0;
-    correct = 0;
-    wrong = 0;
-    locked = false;
-    lastResult = null;
-    feedback = '';
-    transcript = '';
-    canRetry = false;
-    scored = false;
-  });
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  queue = pickRound(words, subjectSettings('english').get('max-game'));
 
   onMount(() => {
     if (queue.length > 0) {
@@ -126,52 +125,12 @@
     }
   });
 
-  function normalize(s: string): string {
-    return s
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  // IPA lookup: maps english word → IPA from vocabulary + dictionary.json
-  // Used to check if speech recognition returned a homophone (e.g. "I" for "eye")
-  let wordToIpa = $state(new Map<string, string>());
-
-  async function loadDictionary() {
-    const map = new Map<string, string>();
-    // Add vocabulary words
-    for (const w of words) {
-      if (w.ipa) map.set(normalize(w.en), w.ipa);
-    }
-    // Add dictionary words
-    try {
-      const resp = await fetch('/dictionary.json');
-      if (resp.ok) {
-        const data: { en: string; ipa: string }[] = await resp.json();
-        for (const entry of data) {
-          map.set(normalize(entry.en), entry.ipa);
-        }
-      }
-    } catch {
-      /* dictionary not available, vocab-only matching */
-    }
-    wordToIpa = map;
-  }
-
-  function matchesWord(transcript: string, word: Word): boolean {
-    const t = normalize(transcript);
-    const e = normalize(word.en);
-    if (t === e) return true;
-    if (!word.ipa) return false;
-    const transcriptIpa = wordToIpa.get(t);
-    return transcriptIpa === word.ipa;
-  }
+  // English text → IPA, to accept a homophone the recognition returned (e.g. "I" for "eye").
+  const lookup = $derived(ipaLookup(words, dictionary));
 
   function startListening() {
     if (!recognition || listening || locked) return;
-    cancelSpeech();
-    speakGen++;
+    reading.stop();
     speaking = false;
     transcript = '';
     feedback = '';
@@ -184,11 +143,13 @@
     }
   }
 
+  /** Runs to its end (next word, or retry offered); only leaving the game stops it. */
   async function checkAnswer(alternatives: string[]) {
     if (locked || !current) return;
+    const word = current;
     locked = true;
 
-    const isCorrect = alternatives.some((alt) => matchesWord(alt, current));
+    const isCorrect = alternatives.some((alt) => matchesSpoken(alt, word, lookup));
 
     if (isCorrect) {
       if (!scored) {
@@ -196,22 +157,27 @@
         scored = true;
       }
       lastResult = 'good';
-      feedback = `🎉 Správně! "${current.en}"`;
-      await delay(300);
-      await speak(sounds.correct);
-      await delay(1000);
-      advanceToNext();
+      feedback = `🎉 Správně! "${word.en}"`;
+      const finished = await runSteps(destroyed, [
+        () => delay(300, destroyed),
+        () => speak(sounds.correct, destroyed),
+        () => delay(1000, destroyed),
+      ]);
+      if (finished) advanceToNext();
     } else {
       if (!scored) {
         wrong++;
         scored = true;
       }
       lastResult = 'bad';
-      feedback = `😕 Slyšel jsem: "${transcript}" — správně je: "${current.en}"`;
-      await delay(300);
-      await speak(sounds.correct_answer_is);
-      await delay(300);
-      await speakWord(current, 'en');
+      feedback = `😕 Slyšel jsem: "${transcript}" — správně je: "${word.en}"`;
+      const finished = await runSteps(destroyed, [
+        () => delay(300, destroyed),
+        () => speak(sounds.correct_answer_is, destroyed),
+        () => delay(300, destroyed),
+        () => speakWord(word, 'en', destroyed),
+      ]);
+      if (!finished) return;
       canRetry = true;
       locked = false;
     }
@@ -231,7 +197,10 @@
 
   function skipWord() {
     if (locked || !current) return;
+    const word = current;
     locked = true;
+    reading.stop();
+    speaking = false;
     if (recognition && listening) {
       recognition.abort();
       listening = false;
@@ -239,14 +208,15 @@
 
     wrong++;
     lastResult = 'bad';
-    feedback = `⏭️ Přeskočeno — správně je: "${current.en}"`;
+    feedback = `⏭️ Přeskočeno — správně je: "${word.en}"`;
 
-    (async () => {
-      await delay(300);
-      await speakWord(current!, 'en');
-      await delay(1000);
-      advanceToNext();
-    })();
+    void runSteps(destroyed, [
+      () => delay(300, destroyed),
+      () => speakWord(word, 'en', destroyed),
+      () => delay(1000, destroyed),
+    ]).then((finished) => {
+      if (finished) advanceToNext();
+    });
   }
 
   function advanceToNext() {
@@ -260,8 +230,8 @@
     scored = false;
 
     if (nextIdx >= queue.length) {
-      stopTimer();
-      goto(appUrl(categoryId, `results?correct=${correct}&total=${queue.length}`));
+      timer.stop();
+      onfinish({ correct, total: queue.length, mode: 'score' });
     } else {
       speakCard(queue[nextIdx]);
     }
@@ -295,7 +265,8 @@
   <button
     class="card"
     data-testid="speech-card"
-    data-word={current.en}
+    data-word={current.id}
+    data-answer={current.en}
     class:good={lastResult === 'good'}
     class:bad={lastResult === 'bad'}
     class:speaking

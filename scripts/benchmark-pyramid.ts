@@ -10,13 +10,20 @@
 import {
   generatePyramid,
   hasDuplicateLow,
+  isValidPyramid,
   type PyrType,
   type PyramidResult,
   type Op,
-} from '../src/lib/pyramid.ts';
+} from '../src/lib/games/math/pyramid.ts';
 
 const N = 500;
-const MAX_NUM = 20;
+/** Maxima benchmarked: the default and the largest the settings allow. Override: `pnpm benchmark 50`. */
+const MAX_VALUES = process.argv
+  .slice(2)
+  .map(Number)
+  .filter((n) => n >= 10);
+if (MAX_VALUES.length === 0) MAX_VALUES.push(20, 100);
+let MAX_NUM = MAX_VALUES[0];
 const NO_DUPES = true;
 
 // ── ANSI helpers ──────────────────────────────────────────────────────────────
@@ -72,6 +79,14 @@ const COMMON_RULES: Rule[] = [
 ];
 
 function rulesFor(kind: PyrType): Rule[] {
+  const appRules: Rule = {
+    name: 'isValidPyramid (the rules the app enforces)',
+    fn: (r) => isValidPyramid(r, kind, MAX_NUM, NO_DUPES),
+  };
+  return [appRules, ...kindRules(kind)];
+}
+
+function kindRules(kind: PyrType): Rule[] {
   if (kind === 'addition')
     return [...COMMON_RULES, { name: 'all ops are +', fn: (r) => r.ops.every((o) => o === '+') }];
   if (kind === 'subtraction')
@@ -280,11 +295,16 @@ function runMode(kind: PyrType): number {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-const scores = [runMode('addition'), runMode('subtraction'), runMode('mixed')];
-const grand = scores.reduce((a, b) => a + b, 0);
-const maxPossible = (5 + 4 + 4) * 100; // metrics per mode × 100
+for (const maxNum of MAX_VALUES) {
+  MAX_NUM = maxNum;
+  const scores = [runMode('addition'), runMode('subtraction'), runMode('mixed')];
+  const grand = scores.reduce((a, b) => a + b, 0);
+  const maxPossible = (5 + 4 + 4) * 100; // metrics per mode × 100
 
-console.log(`\n${B}═══ TOTAL QUALITY SCORE: ${grand.toFixed(1)} / ${maxPossible} ═══${RST}`);
-console.log(
-  `    addition: ${scores[0].toFixed(1)}   subtraction: ${scores[1].toFixed(1)}   mixed: ${scores[2].toFixed(1)}`,
-);
+  console.log(
+    `\n${B}═══ TOTAL QUALITY SCORE (maxNum ${maxNum}): ${grand.toFixed(1)} / ${maxPossible} ═══${RST}`,
+  );
+  console.log(
+    `    addition: ${scores[0].toFixed(1)}   subtraction: ${scores[1].toFixed(1)}   mixed: ${scores[2].toFixed(1)}`,
+  );
+}

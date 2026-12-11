@@ -1,25 +1,18 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import {
-    mathUrl,
-    mathCauldronMax,
-    MATH_CAULDRON_MAX_LIMITS,
-    mathCauldronCount,
-    MATH_CAULDRON_COUNT_LIMITS,
-    mathCauldronIngFilter,
-    type MathCauldronIngFilter,
-  } from '#lib/stores/math.js';
+  import { GRADE, routes } from '#lib/routes.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
+  import type { CauldronIngredientCount } from '#lib/curriculum/settings.js';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
   import MultiToggle from '#lib/components/MultiToggle.svelte';
 
-  const ING_OPTIONS: { value: MathCauldronIngFilter; label: string }[] = [
-    { value: 0, label: 'vše' },
-    { value: 2, label: '2' },
-    { value: 3, label: '3' },
-    { value: 4, label: '4' },
-  ];
+  const settings = subjectSettings('math');
+
+  const ING_OPTIONS = settings
+    .def('cauldron-ings')
+    .options.map((value) => ({ value, label: value === 0 ? 'vše' : String(value) }));
 </script>
 
 <div class="selector">
@@ -35,27 +28,27 @@
     <SettingRow label="Čísla do:">
       <Stepper
         testid="setting-math-cauldron-max"
-        value={$mathCauldronMax}
-        min={MATH_CAULDRON_MAX_LIMITS.min}
-        max={MATH_CAULDRON_MAX_LIMITS.max}
-        onchange={(v) => mathCauldronMax.set(v)}
+        value={settings.get('cauldron-max')}
+        min={settings.def('cauldron-max').min}
+        max={settings.def('cauldron-max').max}
+        onchange={(v) => settings.set('cauldron-max', v)}
       />
     </SettingRow>
     <SettingRow label="Počet kol:">
       <Stepper
         testid="setting-math-cauldron-count"
-        value={$mathCauldronCount}
-        min={MATH_CAULDRON_COUNT_LIMITS.min}
-        max={MATH_CAULDRON_COUNT_LIMITS.max}
-        onchange={(v) => mathCauldronCount.set(v)}
+        value={settings.get('cauldron-count')}
+        min={settings.def('cauldron-count').min}
+        max={settings.def('cauldron-count').max}
+        onchange={(v) => settings.set('cauldron-count', v)}
       />
     </SettingRow>
     <SettingRow label="Počet přísad v receptu:">
       <MultiToggle
         testid="setting-math-cauldron-ings"
         options={ING_OPTIONS}
-        value={$mathCauldronIngFilter}
-        onchange={(v) => mathCauldronIngFilter.set(v as MathCauldronIngFilter)}
+        value={settings.get('cauldron-ings')}
+        onchange={(v) => settings.set('cauldron-ings', v as CauldronIngredientCount)}
       />
     </SettingRow>
   </SettingsPanel>
@@ -63,7 +56,7 @@
   <button
     class="btn-start"
     data-testid="menu-play"
-    onclick={() => goto(mathUrl('cauldron', 'play'))}
+    onclick={() => goto(routes.math.cauldron(GRADE))}
   >
     🔮 Začít vařit!
   </button>

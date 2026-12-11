@@ -24,7 +24,7 @@ pnpm install
 pnpm dev
 ```
 
-Hra běží na `http://localhost:5173/anglictina`.
+Hra běží na `http://localhost:5173/english`.
 
 ## Build
 
@@ -37,25 +37,27 @@ Výstup je ve složce `build/`. Pro nasazení na server je potřeba směrovat v�
 
 ## Routy
 
-Aplikace je navržena tak, aby pod jedním projektem mohlo být více nezávislých aplikací. Angličtina žije pod `/anglictina/`.
+Pod jedním projektem žijí dva předměty: angličtina (`/english`) a matematika (`/math`). Cesty jsou anglicky, texty česky.
 
 | URL | Stránka |
 |---|---|
-| `/` | Rozcestník — výběr aplikace |
-| `/anglictina` | Výběr kategorie |
-| `/anglictina/[categoryId]` | Výběr herního režimu |
-| `/anglictina/[categoryId]/uceni` | Učení — kartičky |
-| `/anglictina/[categoryId]/kviz` | Kvíz |
-| `/anglictina/[categoryId]/pexeso` | Pexeso |
-| `/anglictina/[categoryId]/vysledky?correct=N&total=M` | Výsledky |
+| `/` | Rozcestník: výběr předmětu |
+| `/english` | Výběr kategorie |
+| `/english/[wordSet]` | Menu her kategorie (`custom` = poslední vlastní výběr) |
+| `/english/[wordSet]/learn`, `pexeso`, `quiz`, `truefalse`, `chain`, `speech` | Hry |
+| `/english/[wordSet]/results?correct=N&total=M` | Výsledky |
+| `/english/custom/select` | Výběr vlastních slovíček |
+| `/math`, `/math/learn/addition`, `/math/pyramids/mixed`, `/math/cauldron/play`, `/math/train/play` | Matematika |
+
+Neznámá adresa ukáže stránku 404. Staré adresy `/english/custom/latest/...` přesměrují na `/english/custom/...`.
 
 ## Slovíčka
 
-Slovíčka se načítají z `static/words.json`. Po buildu je soubor v `build/words.json` a lze ho editovat bez recompilace.
+Slovíčka se načítají z `static/content/grade-1/english/words.json`. Po buildu je soubor v `build/content/grade-1/english/words.json` a lze ho editovat bez recompilace. Aplikace ho při načtení zkontroluje; poškozený soubor ukáže chybovou stránku.
 
 ### Přidání nové kategorie
 
-Přidej objekt do pole v `words.json`:
+Přidej objekt do pole v `words.json` (každé slovo potřebuje `id`, `en`, `cz`, `emoji` a britskou `ipa`):
 
 ```json
 {
@@ -63,13 +65,13 @@ Přidej objekt do pole v `words.json`:
   "name": "Unit 9 – Oblečení",
   "icon": "👕",
   "words": [
-    { "en": "shirt", "cz": "košile", "emoji": "👕", "hint": "Nosíš ji na sobě" },
+    { "id": "shirt", "en": "shirt", "cz": "košile", "emoji": "👕", "ipa": "ʃɜːt" },
     ...
   ]
 }
 ```
 
-Pole `id` se použije v URL (`/anglictina/unit9`). Fallback data v `src/lib/data/words.ts` se použijí pouze pokud `words.json` nejde načíst.
+Pole `id` kategorie se použije v URL (`/english/unit9`).
 
 ## Struktura projektu
 
@@ -79,21 +81,27 @@ src/
     +layout.svelte          # Root layout — globální CSS (sdílený pro budoucí apps)
     +layout.ts              # SPA config (ssr: false)
     +page.svelte            # Rozcestník — výběr aplikace
-    anglictina/
-      +layout.svelte        # Angličtina layout — header, načtení kategorií
+    +error.svelte           # 404 a chyba načtení obsahu
+    english/
+      +layout.svelte        # Hlavička angličtiny
+      +layout.ts            # Načtení slovíček
       +page.svelte          # Výběr kategorie
-      [categoryId]/
-        +page.svelte        # Výběr herního režimu
-        uceni/+page.svelte  # Učení
-        kviz/+page.svelte   # Kvíz
-        pexeso/+page.svelte # Pexeso
-        vysledky/+page.svelte # Výsledky (score v query params)
+      [wordSet]/            # Menu her, [game=englishGame] (všechny hry), výsledky
+      custom/select/        # Výběr vlastních slovíček
+      custom/latest/        # Staré adresy, přesměrování
+    math/
+      +page.svelte          # Menu matematiky
+      learn/[type=arithmeticKind]/   # Učení: sčítání, odčítání
+      pyramids/[type=pyramidKind]/   # Pyramidy: sčítání, odčítání, mix
+      cauldron/, train/     # Kotlík a vlak (menu + play)
+  params.ts                 # Povolené hodnoty v URL (jiné → 404)
   lib/
     components/             # Svelte komponenty
       BackButton            # Tlačítko zpět
       CategoryGrid          # Výběr kategorie
       Confetti              # Konfety efekt při výhře
       GameMenu              # Výběr herního režimu
+      MenuCard              # Karta menu (odkaz, případně zakázaná)
       Learn                 # Režim učení — kartičky
       Pexeso                # Režim pexeso
       ProgressBar           # Sdílený progress bar
@@ -101,17 +109,32 @@ src/
       Results               # Obrazovka výsledků
       ScoreBar              # Sdílený score bar
       SoundButton           # Tlačítko přehrání zvuku
+    content/
+      types.ts              # Typy obsahu (slovo, kategorie, kotlík, vláček, slovník)
+      validate.ts           # Kontrola obsahu při načtení
+      load.ts               # loadContent() pro load funkce
+      paths.ts              # Cesty k obsahu ve static/
+    curriculum/
+      games.ts              # Registr her a předmětů (názvy, ikony, minWords)
+      settings.ts           # Nastavení her a jejich meze
     data/
-      words.ts              # Typy, fallback data, loadCategories()
+      scoring.ts, sounds.ts # Bodování, systémové zvuky
+    games/
+      english/              # Výběr slov do kola, možnosti kvízu, pexeso, porovnání řeči
+      math/                 # Pyramidy, příklady, kotlík, vláček
+    state/                  # Úložiště, migrace, nastavení, výběr slov, časovač, téma
+    lifecycle.ts            # Zrušení řeči a časovačů při odchodu ze hry
     speech/
-      tts.ts                # TTS — audio soubory + Web Speech API fallback
+      tts.ts                # TTS: audio soubory + Web Speech API fallback
     stores/
-      game.ts               # Svelte store — kategorie, appUrl() helper
+      game.ts               # Jazyk karet
     styles/
       global.css            # CSS proměnné, reset, sdílené animace
-    utils.ts                # shuffle(), delay()
+    routes.ts               # Všechny URL přes resolve()
+    results.ts              # Výsledek hry v URL
+    utils.ts                # shuffle(), pick(), delay(), after()
 static/
-  words.json                # Editovatelná slovíčka
+  content/                  # Editovatelný obsah (slovíčka, kotlík, vláček, slovník)
   audio/
     words/                  # TTS audio pro slovíčka ({word}-en.mp3, {word}-cs.mp3)
     system/                 # TTS audio pro UI fráze ({id}.mp3)
@@ -135,20 +158,18 @@ Hra používá dvoustupňový TTS systém:
 #### Generování audio souborů
 
 ```bash
-pip install edge-tts pydub audioop-lts   # + ffmpeg na PATH
+pip install edge-tts pydub audioop-lts   # + ffmpeg a ffprobe na PATH
 python scripts/generate-audio.py
 ```
 
-Skript přečte `static/words.json`, vygeneruje EN a CS mp3 pro každé slovíčko do `static/audio/words/` a systémové zvuky do `static/audio/system/`. Ořízne ticho na začátku/konci. Existující soubory přeskočí — pro přegenerování smaž konkrétní soubor.
+Skript najde všechny `words.json` ve `static/`, vygeneruje EN a CS mp3 pro každé slovíčko do `static/audio/words/` (název = id slovíčka, např. `pencil-case_en.mp3`) a systémové zvuky do `static/audio/system/`. Ořízne ticho na začátku/konci. `static/audio/manifest.json` si pamatuje, co který soubor říká: chybějící soubor nebo změněný text vygeneruje znovu, ostatní přeskočí, soubory odebraných slovíček smaže. `--dry-run` jen vypíše, co by udělal. Pro přegenerování smaž konkrétní soubor.
 
 ### 2. Web Speech API (fallback)
 
 Použije se když audio soubor neexistuje nebo přehrání selže. Kvalita závisí na prohlížeči — hra automaticky vybírá nejkvalitnější dostupný hlas.
 
-## Přidání další aplikace
+## Přidání dalšího předmětu
 
-Projekt je připravený na rozšíření o další aplikace (např. `/matematika`):
-
-1. Vytvoř `src/routes/matematika/+layout.svelte` s vlastním headerem
-2. Přidej stránky pod `src/routes/matematika/`
-3. Přidej kartu na root `src/routes/+page.svelte` (rozcestník)
+1. Přidej předmět do `SUBJECTS` a jeho hry do registru v `src/lib/curriculum/games.ts` (rozcestník se vykreslí sám)
+2. Vytvoř `src/routes/<predmet>/+layout.svelte` se `SubjectShell` a `+layout.ts` s `back` a `subtitle`
+3. Přidej stránky pod `src/routes/<predmet>/` a jejich URL do `src/lib/routes.ts`

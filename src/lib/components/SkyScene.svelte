@@ -1,16 +1,9 @@
 <script lang="ts">
-  import { timeOfDay } from '#lib/stores/timeOfDay.js';
+  import { theme } from '#lib/state/theme.svelte.js';
   import type { Snippet } from 'svelte';
 
   let { children }: { children: Snippet } = $props();
-  let tod = $state<string>('morning');
-
-  $effect(() => {
-    const unsub = timeOfDay.subscribe((v) => {
-      tod = v;
-    });
-    return unsub;
-  });
+  const tod = $derived(theme.timeOfDay);
 </script>
 
 <div class="sky-scene">
@@ -27,7 +20,7 @@
       <circle cx="40" cy="40" r="16" fill="#FBBF24" />
       <circle cx="40" cy="40" r="12" fill="#FCD34D" />
       <!-- Rays -->
-      {#each [0, 45, 90, 135, 180, 225, 270, 315] as angle}
+      {#each [0, 45, 90, 135, 180, 225, 270, 315] as angle (angle)}
         <line
           x1={40 + 20 * Math.cos((angle * Math.PI) / 180)}
           y1={40 + 20 * Math.sin((angle * Math.PI) / 180)}
@@ -56,7 +49,7 @@
       <circle cx="45" cy="45" r="15" fill="#FBBF24" />
       <circle cx="45" cy="45" r="10" fill="#FCD34D" />
       <!-- Rays -->
-      {#each [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330] as angle}
+      {#each [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330] as angle (angle)}
         <line
           x1={45 + 24 * Math.cos((angle * Math.PI) / 180)}
           y1={45 + 24 * Math.sin((angle * Math.PI) / 180)}

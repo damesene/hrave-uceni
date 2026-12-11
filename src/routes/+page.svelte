@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { describe, SUBJECTS } from '#lib/curriculum/games.js';
+  import { GRADE, routes } from '#lib/routes.js';
   import Owl from '#lib/components/Owl.svelte';
   import SkyScene from '#lib/components/SkyScene.svelte';
 
@@ -25,16 +27,17 @@
   <p class="subtitle">Vyber si, co chceš procvičovat:</p>
 
   <div class="app-grid">
-    <a class="app-card" href="/english" data-testid="subject-english">
-      <div class="app-card-icon">🌎</div>
-      <div class="app-card-name">Angličtina</div>
-      <div class="app-card-desc">Slovíčka</div>
-    </a>
-    <a class="app-card" href="/math" data-testid="subject-math">
-      <div class="app-card-icon">🔢</div>
-      <div class="app-card-name">Matematika</div>
-      <div class="app-card-desc">Počítání</div>
-    </a>
+    {#each SUBJECTS as subject (subject.id)}
+      <a
+        class="app-card"
+        href={routes.subjectHome(GRADE, subject.id)}
+        data-testid="subject-{subject.id}"
+      >
+        <div class="app-card-icon">{subject.icon}</div>
+        <div class="app-card-name">{subject.name}</div>
+        <div class="app-card-desc">{describe(subject, 'cs')}</div>
+      </a>
+    {/each}
   </div>
 </div>
 

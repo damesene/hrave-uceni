@@ -65,9 +65,14 @@ export const test = base.extend<Options & { context: BrowserContext }>({
       ({ entries, marker }) => {
         // Runs in every frame, including about:blank where storage is denied.
         if (!location.protocol.startsWith('http')) return;
-        if (localStorage.getItem(marker)) return;
-        localStorage.setItem(marker, '1');
-        for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+        // A test may block storage with its own init script; seeding then simply does nothing.
+        try {
+          if (localStorage.getItem(marker)) return;
+          localStorage.setItem(marker, '1');
+          for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+        } catch {
+          // storage blocked
+        }
       },
       { entries: storage, marker: SEEDED_KEY },
     );

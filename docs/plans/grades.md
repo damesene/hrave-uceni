@@ -119,9 +119,11 @@ type SettingDef =
 
 interface SettingGroup {                 // e.g. train: min ≤ max
   settings: Record<string, SettingDef>;
-  normalize?: (values: Record<string, unknown>) => Record<string, unknown>;
+  normalize?: (values: Record<string, unknown>, changed?: string) => Record<string, unknown>; // changed = id just set (it wins); undefined when reading
 }
 
+// As built in 1.8: `slug` (URL segment, also the menu test id) instead of `id`, and the
+// card look as `fill` (filled background), `iconColor`, `wide`, `large` instead of `accent`.
 interface GameDef {
   id: GameId; subject: SubjectId; name: string; icon: string; accent: string;
   description: string | ((ctx: { primaryLanguage: 'cs' | 'en' }) => string);
@@ -174,15 +176,16 @@ delay(ms, signal?): Promise<'done' | 'cancelled'>
 ```
 
 - Starting new speech or calling `cancelSpeech()` resolves the previous one with `'cancelled'`. Only `'failed'` (file missing or decode error) falls back to Web Speech; an AbortError from a paused `play()` is `'cancelled'`.
-- Audio event handlers act only if their audio is still `currentAudio`.
-- Chains continue only on `'done'`. This one rule covers "another card interrupts" and "component destroyed" and replaces all `speakGen` / `playGeneration` counters.
+- Audio and utterance event handlers act only if their phrase is still the current one (`current` playback in `tts.ts`).
+- A card reading is a `sequence` (`src/lib/lifecycle.ts`) and stops on `'cancelled'`: another card interrupts it, and the destroy signal ends it. This replaces all `speakGen` / `playGeneration` counters.
+- Game flow (answer, feedback, next question) runs with `runSteps(destroyed, steps)`: it stops only when the game is left, never on a cancelled or failed phrase, so a missing audio file or a stray click cannot stall the game. (Implemented in 1.3; refines the first draft, where every chain continued only on `'done'`.)
 - Each game has an `AbortController` aborted in `onDestroy`; its `signal` goes to `speak*`, `delay` and a small timeout helper used for every game `setTimeout`.
 
 ### 4.6 State and migrations
 
 - `src/lib/state/storage.ts`: safe wrapper around `localStorage` (every call in try/catch; storage disabled or quota → in-memory fallback).
 - `src/lib/state/persisted.svelte.ts`: `persisted<T>(key, parse, default)`, rune-backed, lazy read, validates (bad value → default).
-- `src/lib/state/settings.svelte.ts`: per-grade settings created on first use, cached in a plain `Map`, limits from registry + grade overrides, group `normalize` on write.
+- `src/lib/state/settings.svelte.ts`: per-grade settings created on first use, cached in a plain `Map`, limits from registry + grade overrides, group `normalize` on write. Built in 1.4 grade-independent: `SubjectSettings(def, storage)` with groups whose `normalize(values, changed, defs)` gets the definitions in force. For 2.3: cache keyed by (grade, subject), a grade argument at the `subjectSettings(...)` call sites, a merged def (registry + grade overrides) passed to the constructor, `keyPrefix` `grade-<id>:en` / `grade-<id>:math`, and `def()` typed as plain `SettingDef` (literal `as const` limits no longer hold once grades override them).
 - Key format: `hrave-uceni:<name>` (global) and `hrave-uceni:grade-<id>:<name>` (per grade, from 2.3). Global: `grade`, `theme`, `primary-language`, `storage-version`. Today's keys that become per grade: `hrave-uceni:en:max-game`, `hrave-uceni:en:max-pexeso`, `hrave-uceni:en:max-chain`, `hrave-uceni:math:pyramid-max`, `hrave-uceni:math:pyramid-difficulty`, `hrave-uceni:math:pyramid-no-duplicates`, `hrave-uceni:math:learn-max`, `hrave-uceni:math:learn-count`, `hrave-uceni:math:cauldron-max`, `hrave-uceni:math:cauldron-count`, `hrave-uceni:math:cauldron-ings`, `hrave-uceni:math:train-max`, `hrave-uceni:math:train-min`, `hrave-uceni:math:train-count`, `hrave-uceni:custom-words`.
 - `src/lib/state/migrations.ts`: ordered steps with a version key, called from `hooks.client.ts` `init`. Each step runs in try/catch, validates shapes and drops bad values; the version is always written; the app always starts.
   - v1 → v2 (step 1.2): custom selection `Word[]` → `id[]` by `slug(en)` (valid because grade-1 ids are exactly these slugs), deduplicated; no content fetch in `init`. Ids that no longer exist are dropped when the selection is read in the word-set `load`.
@@ -240,7 +243,7 @@ Exit: all dependencies on the latest compatible versions (D12), `pnpm verify` gr
 1.2 Word identity (D10), one step: `id` added to all 81 grade-1 words (one-off script, ids = current audio slugs), required in the type and validator; content test: valid format, same `id` ⇒ same `en` + `cz` across all files, same `en` + `cz` ⇒ same `id`, no `id` repeated in a category; `id` used in every game comparison and keyed block; Pexeso keeps the `Word` reference, TrueFalse keeps the decoy `Word`; picker keys by `id`, deduplicates and is a `SvelteSet`; custom selection stored as `id[]` with migration v1 → v2 (4.6); e2e with pre-seeded v1 storage. The duplicate-word `test.fail` turns green.
 1.3 Speech and timers (4.5), counters removed; unit tests incl. AbortError path, preemption, abort after destroy. Race `test.fail` turns green.
 1.4 Typed settings model (grade-independent for now); settings screens use it; train min ≤ max via `normalize`.
-1.5 Content module (4.3): English words loaded once in `english/+layout.ts` (store removed); cauldron and train incidents via their play pages' `load`; dictionary via the Speech pages' `load`; `+error.svelte`. `ipa` required in the validator; one IPA convention (British, matching the en-GB voice and the Shine Now 2 list): grade-1 IPA and `dictionary.json` normalized; test: the same `en` has the same `ipa` in the dictionary and in all grades (the Speech game matches homophones by IPA, `SpeechRecognition.svelte:143-165`).
+1.5 Content module (4.3): English words loaded once in `english/+layout.ts` (store removed); cauldron and train incidents via their play pages' `load`; dictionary via the Speech pages' `load`; `+error.svelte`. `ipa` required in the validator; one IPA convention (British, matching the en-GB voice and the Shine Now 2 list): grade-1 IPA and `dictionary.json` normalized; test: the same `en` has the same `ipa` in the dictionary and in all grades (the Speech game matches homophones by IPA, `SpeechRecognition.svelte:143-165`). The custom selection pages get their words from the same `load` (today a derived block repeated in the 6 game pages and the custom menu page), so a failed or invalid `words.json` shows the error page instead of a blank screen.
 1.6 Pure task generators in `src/lib/games/<game>/` (English queue / options / decoys, Pyramid, Math Learn, Cauldron, Train) with an injected `random`; unit tests per generator:
   - ambiguity rule: one round never contains two words with the same displayed text in either language (Quiz distractors, Pexeso board, MemoryChain set); a TrueFalse decoy is never a valid translation of the shown word;
   - Pyramid: property tests for every `maxNum` in the limits × each variant × `noDuplicates`; when tries run out, a defined valid fallback instead of returning the last invalid candidate (`pyramid.ts:68,83,116`); `scripts/benchmark-pyramid.ts` updated, also covering max 100;
@@ -250,7 +253,7 @@ Exit: all dependencies on the latest compatible versions (D12), `pnpm verify` gr
 1.7 `routes.ts` on top of `resolve()` from `$app/paths` with typed route ids (returns `ResolvedPathname`, so `svelte/no-navigation-without-resolve` passes and routes are type-checked; grade argument, constant `'1'`), `results.ts`; `onfinish` / `onexit` in all games incl. math exit buttons; navigation in route pages; ESLint import boundary rule; `svelte/no-navigation-without-resolve` back to `error`. MemoryChain reports the real count, results validated; their `test.fail`s turn green.
 1.8 Registry and matchers (before the route consolidation that needs them): `curriculum` game and subject registry (4.2 without grades); `src/params.ts` with `defineParams` for `englishGame`, `arithmeticKind`, `pyramidKind`; `load` errors replace the `$effect` guards; English game menu, math menu and root subject list rendered from the registry via `MenuCard` and `<a href>`; `minWords` (counted as distinct displayed texts) disables games for too-small selections; descriptions depend on `primaryLanguage`. **Behavior change:** unknown category / type / game → 404 page (D6), table updated.
 1.9 English route consolidation (one step): `english/[wordSet]/...`, `custom/select` (D5), one `[game=englishGame]` page with `{#key}`, unknown word set → `error(404)`, `AppHeader` for both subjects, `back` from `load` data, redirects `english/custom/latest/*` → `english/custom/*` through one legacy-mapping function with unit tests. Route table updated in the same commit.
-1.10 Audio: `audio/keys.ts` (file name = `id`); Python script names files by `id`, finds content by the same glob as the tests, ffmpeg from `PATH`, text manifest; content test for audio uses the same keys.
+1.10 Audio: `audio/keys.ts` (file name = `id`); Python script names files by `id`, finds content by the same glob as the tests, ffmpeg from `PATH`, text manifest; content test for audio uses the same keys. The content rule "one English word maps to one Czech translation" (needed while Czech audio is keyed by `en`) is dropped here; the id rules from 1.2 cover identity, and grade-2 homonyms (`chicken` / `chicken-meat`) need it gone.
 Exit: no component imports navigation or calls `fetch`; one storage and one speech-cancellation mechanism; all ESLint rules at `error`; no bug from section 2 left; all tests green; visible changes only D5, D6 and the bug fixes.
 
 ### Phase 2: grades

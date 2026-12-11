@@ -5,15 +5,19 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Category } from '#lib/data/words.js';
-import type { CauldronData } from '#lib/data/cauldron.js';
+import type { Category } from '#lib/content/types.js';
+import {
+  validateCategories,
+  validateCauldron,
+  validateDictionary,
+  validateTrainIncidents,
+} from '#lib/content/validate.js';
+import type { CauldronData } from '#lib/content/types.js';
 import { soundsList } from '#lib/data/sounds.js';
-import { soundAudioPath, wordAudioPath } from '#lib/speech/tts.js';
+import { soundAudioPath, wordAudioPath } from '#lib/audio/keys.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const STATIC = join(ROOT, 'static');
-const URL_SAFE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const RESERVED_CATEGORY_IDS = new Set(['custom']);
 
 function findFiles(dir: string, name: string): string[] {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
@@ -44,38 +48,8 @@ describe('vocabulary files', () => {
     describe(relative(ROOT, file), () => {
       const categories = readJson<Category[]>(file);
 
-      it('is a non-empty list of categories', () => {
-        expect(Array.isArray(categories)).toBe(true);
-        expect(categories.length).toBeGreaterThan(0);
-      });
-
-      it('has unique, URL-safe, non-reserved category ids', () => {
-        const ids = categories.map((c) => c.id);
-        expect(new Set(ids).size).toBe(ids.length);
-        for (const id of ids) {
-          expect(id).toMatch(URL_SAFE_ID);
-          expect(RESERVED_CATEGORY_IDS.has(id), id).toBe(false);
-        }
-      });
-
-      it('has a name, an icon and words in every category', () => {
-        for (const c of categories) {
-          expect(isNonEmptyString(c.name), c.id).toBe(true);
-          expect(isNonEmptyString(c.icon), c.id).toBe(true);
-          expect(c.words.length, c.id).toBeGreaterThan(0);
-        }
-      });
-
-      it('has en, cz, emoji and ipa on every word', () => {
-        for (const c of categories) {
-          for (const w of c.words) {
-            const label = `${c.id}: ${JSON.stringify(w)}`;
-            expect(isNonEmptyString(w.en), label).toBe(true);
-            expect(isNonEmptyString(w.cz), label).toBe(true);
-            expect(isNonEmptyString(w.emoji), label).toBe(true);
-            expect(isNonEmptyString(w.ipa), label).toBe(true);
-          }
-        }
+      it('passes the app validator', () => {
+        expect(() => validateCategories(categories)).not.toThrow();
       });
 
       it('repeats no English word within a category', () => {
@@ -97,20 +71,33 @@ describe('vocabulary files', () => {
 });
 
 describe('vocabulary across all files', () => {
-  // Czech audio is keyed by the English word, so one English word must have one Czech text.
-  it('maps each English word to a single Czech translation', () => {
-    const czByEn = new Map<string, Set<string>>();
-    for (const file of wordFiles) {
-      for (const c of readJson<Category[]>(file)) {
-        for (const w of c.words) {
-          const key = w.en.toLowerCase();
-          czByEn.set(key, (czByEn.get(key) ?? new Set()).add(w.cz));
-        }
-      }
+  const allWords = wordFiles.flatMap((file) =>
+    readJson<Category[]>(file).flatMap((c) =>
+      c.words.map((w) => ({ ...w, where: `${relative(ROOT, file)} ${c.id}` })),
+    ),
+  );
+
+  // A word is the same word wherever it appears (D10): selections and audio rely on it.
+  it('gives one id the same English and Czech text everywhere', () => {
+    const textById = new Map<string, Set<string>>();
+    for (const w of allWords) {
+      textById.set(w.id, (textById.get(w.id) ?? new Set()).add(`${w.en} | ${w.cz}`));
     }
-    const conflicts = [...czByEn]
-      .filter(([, cz]) => cz.size > 1)
-      .map(([en, cz]) => `${en}: ${[...cz].join(' / ')}`);
+    const conflicts = [...textById]
+      .filter(([, t]) => t.size > 1)
+      .map(([id, t]) => `${id}: ${[...t].join(' / ')}`);
+    expect(conflicts).toEqual([]);
+  });
+
+  it('gives the same English and Czech text the same id everywhere', () => {
+    const idsByText = new Map<string, Set<string>>();
+    for (const w of allWords) {
+      const text = `${w.en.toLowerCase()} | ${w.cz.toLowerCase()}`;
+      idsByText.set(text, (idsByText.get(text) ?? new Set()).add(w.id));
+    }
+    const conflicts = [...idsByText]
+      .filter(([, ids]) => ids.size > 1)
+      .map(([t, ids]) => `${t}: ${[...ids].join(', ')}`);
     expect(conflicts).toEqual([]);
   });
 });
@@ -131,45 +118,37 @@ describe('system sounds', () => {
   });
 });
 
+// scripts/generate-audio.py records what each file says; a changed text needs new audio.
+describe('audio manifest', () => {
+  const manifest = readJson<Record<string, string>>(join(STATIC, 'audio', 'manifest.json'));
+  const entry = (path: string) => path.replace(/^\/audio\//, '');
+
+  it('records the current text of every word and system sound', () => {
+    const expected: Record<string, string> = {};
+    for (const file of wordFiles) {
+      for (const w of readJson<Category[]>(file).flatMap((c) => c.words)) {
+        expected[entry(wordAudioPath(w, 'en'))] = w.en;
+        expected[entry(wordAudioPath(w, 'cs'))] = w.cz;
+      }
+    }
+    for (const s of soundsList) expected[entry(soundAudioPath(s))] = s.text;
+    // Same keys both ways: the script's key rule equals keys.ts, nothing stale is kept.
+    expect(Object.keys(manifest).sort()).toEqual(Object.keys(expected).sort());
+    const stale = Object.entries(expected)
+      .filter(([key, text]) => manifest[key] !== text)
+      .map(
+        ([key, text]) =>
+          `${key}: says ${JSON.stringify(manifest[key])}, should say ${JSON.stringify(text)}`,
+      );
+    expect(stale, 'run python scripts/generate-audio.py').toEqual([]);
+  });
+});
+
 describe('cauldron content', () => {
-  const data = readJson<CauldronData>(join(STATIC, 'cauldron.json'));
+  const data = readJson<CauldronData>(join(STATIC, 'content', 'shared', 'cauldron.json'));
 
-  it('has ingredients with unique ids, name, emoji and color', () => {
-    const ids = data.ingredients.map((i) => i.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const i of data.ingredients) {
-      expect(i.id).toMatch(URL_SAFE_ID);
-      expect(isNonEmptyString(i.name) && isNonEmptyString(i.emoji), i.id).toBe(true);
-      expect(i.color, i.id).toMatch(/^#[0-9a-f]{6}$/i);
-    }
-  });
-
-  it('has recipes of 2 to 4 known, distinct ingredients', () => {
-    const known = new Set(data.ingredients.map((i) => i.id));
-    for (const r of data.recipes) {
-      expect(isNonEmptyString(r.name)).toBe(true);
-      expect(r.ings.length, r.name).toBeGreaterThanOrEqual(2);
-      expect(r.ings.length, r.name).toBeLessThanOrEqual(4);
-      expect(new Set(r.ings).size, r.name).toBe(r.ings.length);
-      for (const id of r.ings) expect(known.has(id), `${r.name}: ${id}`).toBe(true);
-    }
-  });
-
-  it('has recipes for every ingredient-count filter (2, 3, 4)', () => {
-    for (const n of [2, 3, 4]) {
-      expect(
-        data.recipes.some((r) => r.ings.length === n),
-        `${n} ingredients`,
-      ).toBe(true);
-    }
-  });
-
-  it('has customers whose templates contain the {potion} placeholder', () => {
-    for (const c of data.customers) {
-      expect(isNonEmptyString(c.name) && isNonEmptyString(c.emoji), c.name).toBe(true);
-      expect(c.templates.length, c.name).toBeGreaterThan(0);
-      for (const t of c.templates) expect(t, c.name).toContain('{potion}');
-    }
+  it('passes the app validator', () => {
+    expect(() => validateCauldron(data)).not.toThrow();
   });
 });
 
@@ -180,29 +159,70 @@ describe('train incidents', () => {
     thief: string;
     templates: string[];
   }
-  const incidents = readJson<Incident[]>(join(STATIC, 'train-incidents.json'));
+  const incidents = readJson<Incident[]>(join(STATIC, 'content', 'shared', 'train-incidents.json'));
 
-  it('have a name, background, thief and templates with the {wagon} placeholder', () => {
-    expect(incidents.length).toBeGreaterThan(0);
-    for (const i of incidents) {
-      expect(isNonEmptyString(i.name) && isNonEmptyString(i.bg) && isNonEmptyString(i.thief)).toBe(
-        true,
-      );
-      expect(i.templates.length, i.name).toBeGreaterThan(0);
-      for (const t of i.templates) expect(t, i.name).toContain('{wagon}');
+  it('pass the app validator', () => {
+    expect(() => validateTrainIncidents(incidents)).not.toThrow();
+  });
+});
+
+/**
+ * One IPA convention everywhere: British (the en-GB voice, the Shine Now wordlists).
+ * The Speech game matches homophones by comparing IPA, so the dictionary and every
+ * grade must transcribe alike.
+ */
+function americanMarks(ipa: string): string[] {
+  const marks: string[] = [];
+  if (ipa.includes('oʊ')) marks.push('oʊ (British: əʊ)');
+  if (ipa.includes('ɛ')) marks.push('ɛ (British: e, eə)');
+  if (/[ɝɚ]/.test(ipa)) marks.push('r-coloured vowel');
+  if (/ɑ(?!ː)/.test(ipa)) marks.push('short ɑ (British: ɒ, ɑː)');
+  // Non-rhotic: r only before a vowel (stress marks and syllable dots may sit between).
+  if (/[aeiouæɑɒɔəɜɪʊʌː][rɹ](?![ˈˌ.]?[aeiouæɑɒɔəɛɜɪʊʌ])/.test(ipa)) marks.push('r after a vowel');
+  return marks;
+}
+
+describe('IPA', () => {
+  const dictionaryFile = join(STATIC, 'content', 'shared', 'dictionary.json');
+  const entries = [
+    ...wordFiles.flatMap((file) =>
+      readJson<Category[]>(file).flatMap((c) =>
+        c.words.map((w) => ({ en: w.en, ipa: w.ipa, where: `${relative(ROOT, file)} ${c.id}` })),
+      ),
+    ),
+    ...readJson<{ en: string; ipa: string }[]>(dictionaryFile).map((e) => ({
+      ...e,
+      where: 'dictionary.json',
+    })),
+  ];
+
+  it('uses the British convention', () => {
+    const wrong = entries
+      .map((e) => ({ ...e, marks: americanMarks(e.ipa) }))
+      .filter((e) => e.marks.length > 0)
+      .map((e) => `${e.where}: ${e.en} /${e.ipa}/ ${e.marks.join(', ')}`);
+    expect(wrong).toEqual([]);
+  });
+
+  it('gives the same English word the same IPA in the dictionary and every grade', () => {
+    const ipaByEn = new Map<string, Set<string>>();
+    for (const e of entries) {
+      const key = e.en.toLowerCase();
+      ipaByEn.set(key, (ipaByEn.get(key) ?? new Set()).add(e.ipa));
     }
+    const conflicts = [...ipaByEn]
+      .filter(([, ipa]) => ipa.size > 1)
+      .map(([en, ipa]) => `${en}: ${[...ipa].join(' / ')}`);
+    expect(conflicts).toEqual([]);
   });
 });
 
 describe('speech dictionary', () => {
   const dictionary = readJson<{ en: string; cz: string; ipa?: string }[]>(
-    join(STATIC, 'dictionary.json'),
+    join(STATIC, 'content', 'shared', 'dictionary.json'),
   );
 
-  it('has en and cz on every entry', () => {
-    expect(dictionary.length).toBeGreaterThan(0);
-    for (const e of dictionary) {
-      expect(isNonEmptyString(e.en) && isNonEmptyString(e.cz), JSON.stringify(e)).toBe(true);
-    }
+  it('passes the app validator', () => {
+    expect(() => validateDictionary(dictionary)).not.toThrow();
   });
 });

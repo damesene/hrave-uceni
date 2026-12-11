@@ -1,5 +1,5 @@
 import { customSelection, category } from './data';
-import { audioLog, expect, say, test } from './fixtures';
+import { audioLog, expect, MINIMAL_SETTINGS, say, test } from './fixtures';
 import {
   answerQuiz,
   answerTrueFalse,
@@ -19,7 +19,7 @@ import {
 test('Learn speaks Czech, then English', async ({ page }) => {
   const word = category('unit1').words[0];
   await page.goto('/english/unit1/learn');
-  const card = page.locator(`[data-testid="learn-card"][data-word="${word.en}"]`);
+  const card = page.locator(`[data-testid="learn-card"][data-word="${word.id}"]`);
   await card.click();
   await expect(card).not.toHaveClass(/speaking/);
   const played = await audioLog(page);
@@ -75,10 +75,23 @@ test('Memory Chain: sorted by drag and drop', async ({ page }) => {
   await expect(page).toHaveURL(
     /\/english\/unit1\/results\?correct=\d+&total=\d+&time=\d+&mode=chain$/,
   );
-  // A sorted chain is all correct (the exact total is a known bug, see known-bugs.spec.ts).
+  // A sorted chain is all correct, out of the cards actually played (2 in the minimal settings).
   const params = new URL(page.url()).searchParams;
-  expect(params.get('correct')).toBe(params.get('total'));
+  expect(params.get('correct')).toBe('2');
+  expect(params.get('total')).toBe('2');
   await expect(page.getByTestId('results-text')).toContainText('Správné pořadí');
+});
+
+// Fixed in 1.7: the total used to be hard-coded to 3.
+test('Memory Chain results count the cards actually played', async ({ page }) => {
+  // No sorting needed: the total is right whatever the order.
+  await page.goto('/english/unit1/chain');
+  await expect(page.getByTestId('chain-memorize-card')).toHaveCount(2);
+  await page.getByTestId('chain-start').click();
+  await page.getByTestId('chain-confirm').click();
+  await page.getByTestId('chain-results').click();
+  await expect(page).toHaveURL(/\/results\?/);
+  expect(new URL(page.url()).searchParams.get('total')).toBe('2');
 });
 
 test('Speech: every word said right', async ({ page }) => {
@@ -86,7 +99,7 @@ test('Speech: every word said right', async ({ page }) => {
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByTestId('score-progress')).toContainText(`${i}/3`);
     await expect(page.getByTestId('speech-mic')).toBeEnabled();
-    const word = await page.getByTestId('speech-card').getAttribute('data-word');
+    const word = await page.getByTestId('speech-card').getAttribute('data-answer');
     await page.getByTestId('speech-mic').click();
     await say(page, 'something else', word ?? '');
     await expect(page.getByTestId('speech-mic')).toBeDisabled();
@@ -97,7 +110,7 @@ test('Speech: every word said right', async ({ page }) => {
 test('Speech: a wrong word can be retried', async ({ page }) => {
   await page.goto('/english/unit1/speech');
   await expect(page.getByTestId('speech-mic')).toBeEnabled();
-  const word = await page.getByTestId('speech-card').getAttribute('data-word');
+  const word = await page.getByTestId('speech-card').getAttribute('data-answer');
   await page.getByTestId('speech-mic').click();
   await say(page, 'definitely not it');
   // Retrying starts listening right away.
@@ -111,10 +124,10 @@ test.describe('custom selection', () => {
   test.use({ storage: customSelection(category('unit2').words.slice(0, 3)) });
 
   test('Quiz results stay in the custom selection', async ({ page }) => {
-    await page.goto('/english/custom/latest/quiz');
+    await page.goto('/english/custom/quiz');
     // No minimal settings here: the default game size covers all 3 words.
     await answerQuiz(page, 3);
-    await expect(page).toHaveURL('/english/custom/latest/results?correct=3&total=3');
+    await expect(page).toHaveURL('/english/custom/results?correct=3&total=3');
   });
 });
 
@@ -134,11 +147,24 @@ for (const kind of ['addition', 'subtraction', 'mixed']) {
   });
 }
 
-/** Known bug (fixed in plan step 1.6): the first render draws the empty 0 + 0 problem. */
-const MATH_LEARN_NAN = '<rect> attribute';
+test.describe('Pyramid up to 100', () => {
+  test.use({ storage: { ...MINIMAL_SETTINGS, 'hrave-uceni:math:pyramid-max': '100' } });
+
+  test('accepts three-digit answers', async ({ page }) => {
+    await page.goto('/math/pyramids/addition');
+    const cell = page.getByTestId('pyramid-cell').first();
+    await cell.click();
+    for (const digit of '123') await page.getByTestId(`numpad-${digit}`).click();
+    await expect(cell).toContainText('123');
+  });
+});
 
 test.describe('Math Learn', () => {
-  test.use({ allowedErrors: [MATH_LEARN_NAN] });
+  // Fixed in 1.6 (synchronous init): the first render used to draw 0 + 0 and log SVG errors.
+  test('draws its first problem without SVG errors', async ({ page }) => {
+    await page.goto('/math/learn/addition');
+    await expect(page.getByTestId('numpad-confirm')).toBeVisible();
+  });
 
   for (const kind of ['addition', 'subtraction']) {
     test(`${kind}: every answer right`, async ({ page }) => {

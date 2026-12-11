@@ -1,6 +1,19 @@
 <script lang="ts">
+  import { GRADE, routes } from '#lib/routes.js';
+  import { goto } from '$app/navigation';
   import TrainGame from '#lib/components/TrainGame.svelte';
-  import { mathTrainMax, mathTrainMin, mathTrainCount } from '#lib/stores/math.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
+
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+  const settings = subjectSettings('math');
 </script>
 
-<TrainGame minNum={$mathTrainMin} maxNum={$mathTrainMax} count={$mathTrainCount} />
+<TrainGame
+  minNum={settings.get('train-min')}
+  maxNum={settings.get('train-max')}
+  count={settings.get('train-count')}
+  incidents={data.incidents}
+  onexit={() => goto(routes.math.section(GRADE, 'train'))}
+/>

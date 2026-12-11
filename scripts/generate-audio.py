@@ -1,112 +1,168 @@
-"""Generate TTS audio files for all vocabulary words and system sounds."""
+"""Generate TTS audio for every vocabulary word and system sound.
+
+File names follow src/lib/audio/keys.ts: words by id ({id}_en.mp3, {id}_cs.mp3),
+system sounds by id with hyphens ({key}_{lang}.mp3). Vocabulary files are found
+like tests/unit/content.test.ts finds them: every words.json under static/.
+
+static/audio/manifest.json records the text each file says. A file is generated
+when it is missing or its text changed; an existing file without a manifest entry
+is taken as correct and recorded. Files of words and sounds that are gone are
+deleted with their entries, so a word that comes back is generated anew.
+Each file is written to a temporary name and moved in place only when complete,
+and the manifest is saved after every file, so an interrupted run loses nothing
+and never leaves a broken file that a later run would take as correct.
+Delete a file to regenerate it anyway.
+
+Usage: python scripts/generate-audio.py [--dry-run]
+Needs (only when something is generated): pip install edge-tts pydub audioop-lts,
+and ffmpeg and ffprobe on PATH.
+"""
+import argparse
 import asyncio
 import json
 import os
+import shutil
 import sys
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-# Add ffmpeg to PATH
-FFMPEG_DIR = r'C:\Users\sliva\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1-full_build\bin'
-os.environ['PATH'] = FFMPEG_DIR + ';' + os.environ['PATH']
-
-import edge_tts
-from pydub import AudioSegment
-from pydub.silence import detect_leading_silence
-
-ROOT_DIR = os.path.join(os.path.dirname(__file__), '..')
-WORDS_DIR = os.path.join(ROOT_DIR, 'static', 'audio', 'words')
-SYSTEM_DIR = os.path.join(ROOT_DIR, 'static', 'audio', 'system')
-WORDS_JSON = os.path.join(ROOT_DIR, 'static', 'words.json')
+ROOT_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
+STATIC_DIR = os.path.join(ROOT_DIR, 'static')
+AUDIO_DIR = os.path.join(STATIC_DIR, 'audio')
+MANIFEST = os.path.join(AUDIO_DIR, 'manifest.json')
 SOUNDS_JSON = os.path.join(ROOT_DIR, 'src', 'lib', 'data', 'sounds.json')
 
-EN_VOICE = 'en-GB-SoniaNeural'
-CZ_VOICE = 'cs-CZ-VlastaNeural'
+VOICES = {'en': 'en-GB-SoniaNeural', 'cs': 'cs-CZ-VlastaNeural'}
+
+
+def word_files():
+    """Every words.json under static/, as the content tests find them."""
+    found = []
+    for dirpath, _dirs, files in os.walk(STATIC_DIR):
+        if 'words.json' in files:
+            found.append(os.path.join(dirpath, 'words.json'))
+    return sorted(found)
+
+
+def jobs():
+    """(manifest key, path, language, text) for every audio file the app plays."""
+    result = []
+    texts_by_id = {}
+    for path in word_files():
+        with open(path, encoding='utf-8') as f:
+            for category in json.load(f):
+                for w in category['words']:
+                    texts = (w['en'], w['cz'])
+                    seen = texts_by_id.setdefault(w['id'], texts)
+                    if seen != texts:
+                        sys.exit(f"id {w['id']} has two texts: {seen} and {texts} ({path})")
+    for word_id, (en, cz) in sorted(texts_by_id.items()):
+        for lang, text in (('en', en), ('cs', cz)):
+            key = f'words/{word_id}_{lang}.mp3'
+            result.append((key, lang, text))
+    with open(SOUNDS_JSON, encoding='utf-8') as f:
+        for s in json.load(f):
+            key = f"system/{s['id'].replace('_', '-')}_{s['language']}.mp3"
+            result.append((key, s['language'], s['text']))
+    return result
 
 
 def trim_silence(path, silence_thresh=-40, chunk_size=10):
+    from pydub import AudioSegment
+    from pydub.silence import detect_leading_silence
+
     audio = AudioSegment.from_mp3(path)
-    orig_len = len(audio)
-    start_trim = detect_leading_silence(audio, silence_threshold=silence_thresh, chunk_size=chunk_size)
-    end_trim = detect_leading_silence(audio.reverse(), silence_threshold=silence_thresh, chunk_size=chunk_size)
-    trimmed = audio[start_trim:len(audio) - end_trim]
-    trimmed.export(path, format='mp3')
-    return f'{orig_len}ms -> {len(trimmed)}ms'
+    start = detect_leading_silence(audio, silence_threshold=silence_thresh, chunk_size=chunk_size)
+    end = detect_leading_silence(audio.reverse(), silence_threshold=silence_thresh, chunk_size=chunk_size)
+    audio[start:len(audio) - end].export(path, format='mp3')
 
 
-async def generate_one(text, voice, output_path, retries=3):
-    for attempt in range(retries):
-        try:
-            communicate = edge_tts.Communicate(text, voice)
-            await communicate.save(output_path)
-            return
-        except Exception as e:
-            if attempt < retries - 1:
+async def generate(text, voice, path, retries=3):
+    import edge_tts
+
+    tmp = path + '.part'
+    try:
+        for attempt in range(retries):
+            try:
+                await edge_tts.Communicate(text, voice).save(tmp)
+                trim_silence(tmp)
+                os.replace(tmp, path)
+                return
+            except Exception as e:
+                if attempt == retries - 1:
+                    raise
                 wait = (attempt + 1) * 5
                 print(f'  retry in {wait}s ({e})')
                 await asyncio.sleep(wait)
-            else:
-                raise
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
-async def generate_file(text, voice, path):
-    """Returns (generated: bool, status: str)."""
-    name = os.path.basename(path)
-    if os.path.exists(path):
-        return False, f'{name} (exists)'
-    await generate_one(text, voice, path)
-    info = trim_silence(path)
-    return True, f'{name} ({info})'
+def save_manifest(manifest):
+    tmp = MANIFEST + '.part'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(dict(sorted(manifest.items())), f, ensure_ascii=False, indent=2)
+        f.write('\n')
+    os.replace(tmp, MANIFEST)
 
 
-async def main():
-    os.makedirs(WORDS_DIR, exist_ok=True)
-    os.makedirs(SYSTEM_DIR, exist_ok=True)
+async def main(dry_run):
+    manifest = {}
+    if os.path.exists(MANIFEST):
+        with open(MANIFEST, encoding='utf-8') as f:
+            manifest = json.load(f)
 
-    # --- Word audio ---
-    with open(WORDS_JSON, 'r', encoding='utf-8') as f:
-        categories = json.load(f)
+    todo = []
+    adopted = 0
+    all_jobs = jobs()
+    wanted = {key for key, _lang, _text in all_jobs}
+    dropped = [key for key in manifest if key not in wanted]
+    for key, lang, text in all_jobs:
+        path = os.path.join(AUDIO_DIR, *key.split('/'))
+        exists = os.path.exists(path)
+        if exists and key not in manifest:
+            manifest[key] = text
+            adopted += 1
+        elif not exists or manifest[key] != text:
+            todo.append((key, lang, text, path))
 
-    words = {}
-    for cat in categories:
-        for w in cat['words']:
-            key = w['en'].lower()
-            if key not in words:
-                words[key] = w
+    print(f'{len(todo)} to generate, {adopted} existing files recorded, {len(dropped)} removed')
+    for key, _lang, text, _path in todo:
+        print(f'  {key}: {text}')
+    for key in dropped:
+        print(f'  remove {key}')
+    if dry_run:
+        return
 
-    total = len(words)
-    print(f'=== Words ({total}) ===\n')
+    missing = [tool for tool in ('ffmpeg', 'ffprobe') if not shutil.which(tool)]
+    if todo and missing:
+        sys.exit(f"{' and '.join(missing)} not on PATH (pydub needs both)")
 
-    for i, (key, w) in enumerate(words.items(), 1):
-        file_key = key.replace(' ', '-')
+    # A file left by a killed run, or of a word that is gone, must not be adopted later.
+    for dirpath, _dirs, files in os.walk(AUDIO_DIR):
+        for name in files:
+            if name.endswith('.part'):
+                os.remove(os.path.join(dirpath, name))
+    for key in dropped:
+        path = os.path.join(AUDIO_DIR, *key.split('/'))
+        if os.path.exists(path):
+            os.remove(path)
+        del manifest[key]
 
-        gen_en, status_en = await generate_file(w['en'], EN_VOICE, os.path.join(WORDS_DIR, f'{file_key}_en.mp3'))
-        gen_cs, status_cs = await generate_file(w['cz'], CZ_VOICE, os.path.join(WORDS_DIR, f'{file_key}_cs.mp3'))
-
-        print(f'[{i}/{total}] {w["en"]} / {w["cz"]} | {status_en}, {status_cs}')
-
-        if gen_en or gen_cs:
-            await asyncio.sleep(1)
-
-    # --- System sounds ---
-    with open(SOUNDS_JSON, 'r', encoding='utf-8') as f:
-        system_sounds = json.load(f)
-
-    print(f'\n=== System sounds ({len(system_sounds)}) ===\n')
-
-    for s in system_sounds:
-        voice = EN_VOICE if s['language'] == 'en' else CZ_VOICE
-        file_key = s['id'].replace('_', '-')
-        path = os.path.join(SYSTEM_DIR, f'{file_key}_{s["language"]}.mp3')
-
-        generated, status = await generate_file(s['text'], voice, path)
-        print(f'{s["id"]} | {status}')
-
-        if generated:
-            await asyncio.sleep(1)
+    save_manifest(manifest)
+    for i, (key, lang, text, path) in enumerate(todo, 1):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        await generate(text, VOICES[lang], path)
+        manifest[key] = text
+        save_manifest(manifest)
+        print(f'[{i}/{len(todo)}] {key}')
+        await asyncio.sleep(1)
 
     print('Done!')
 
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description='Generate TTS audio for words and system sounds.')
+    parser.add_argument('--dry-run', action='store_true', help='list the work, write nothing')
+    asyncio.run(main(parser.parse_args().dry_run))

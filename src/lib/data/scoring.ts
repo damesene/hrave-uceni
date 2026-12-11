@@ -91,3 +91,8 @@ export function getTimerIcon(mode: ScoringMode, seconds: number, total?: number)
   if (config.type !== 'time') return '';
   return getTimeTier(config, seconds, total).emoji;
 }
+
+/** The medal for `correct` of `total` (score tiers); used by games with their own result screen. */
+export function scoreMedal(correct: number, total: number): string {
+  return getScoreTier(scoreScoring, total > 0 ? correct / total : 0).emoji;
+}

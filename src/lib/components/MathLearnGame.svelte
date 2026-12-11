@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { mathUrl } from '#lib/stores/math.js';
+  import { after } from '#lib/utils.js';
+  import { answerDigits, arithmeticProblem } from '#lib/games/math/arithmetic.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
 
   interface Props {
+    /** Leave the game; the route page navigates to the section menu. */
+    onexit: () => void;
     kind: 'addition' | 'subtraction';
     maxNum: number;
     count: number;
   }
 
-  let { kind, maxNum, count }: Props = $props();
+  let { kind, maxNum, count, onexit }: Props = $props();
 
   let round = $state(0);
   let score = $state(0);
@@ -21,21 +23,19 @@
   let correctAns = $state(0);
 
   function genProblem() {
-    if (kind === 'addition') {
-      a = Math.floor(Math.random() * (maxNum - 1)) + 1;
-      b = Math.floor(Math.random() * (maxNum - a)) + 1;
-      correctAns = a + b;
-    } else {
-      a = Math.floor(Math.random() * (maxNum - 1)) + 2;
-      b = Math.floor(Math.random() * (a - 1)) + 1;
-      correctAns = a - b;
-    }
+    const problem = arithmeticProblem(kind, maxNum);
+    a = problem.a;
+    b = problem.b;
+    correctAns = problem.answer;
     input = '';
   }
 
+  /** Addition answers reach maxNum, subtraction answers maxNum − 1. */
+  const digits = $derived(answerDigits(maxNum));
+
   function pressNum(n: number) {
     if (phase !== 'playing') return;
-    if ((input + String(n)).length <= 2) input += String(n);
+    if ((input + String(n)).length <= digits) input += String(n);
   }
 
   function pressBack() {
@@ -43,12 +43,16 @@
     input = '';
   }
 
+  /** The pause after an answer; leaving or restarting stops it. */
+  const feedback = sequence(destroySignal());
+
   function pressConfirm() {
     if (phase !== 'playing' || !input) return;
     lastCorrect = parseInt(input, 10) === correctAns;
     if (lastCorrect) score++;
     phase = 'feedback';
-    setTimeout(
+    after(
+      lastCorrect ? 1100 : 2200,
       () => {
         round++;
         if (round >= count) {
@@ -58,11 +62,12 @@
         genProblem();
         phase = 'playing';
       },
-      lastCorrect ? 1100 : 2200,
+      feedback.start(),
     );
   }
 
   function restart() {
+    feedback.stop();
     round = 0;
     score = 0;
     genProblem();
@@ -75,7 +80,8 @@
     else if (e.key === 'Enter') pressConfirm();
   }
 
-  onMount(genProblem);
+  // The first problem exists before the first render (no empty 0 + 0 frame).
+  genProblem();
 
   // ── SVG visualization ────────────────────────────────────────────────────────
 
@@ -256,7 +262,7 @@
     <!-- SVG visualization -->
     <svg class="viz-svg" viewBox="0 0 {S} {S}" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        {#each viz as rect, i}
+        {#each viz as rect, i (i)}
           <clipPath id="rc{i}">
             <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} rx="8" />
           </clipPath>
@@ -276,7 +282,7 @@
         stroke-width="2"
       />
 
-      {#each viz as rect, i}
+      {#each viz as rect, i (i)}
         <!-- Rectangle background -->
         <rect
           x={rect.x}
@@ -292,11 +298,11 @@
 
         <!-- Dots clipped to their rectangle -->
         <g clip-path="url(#rc{i})">
-          {#each rect.dots as dot}
+          {#each rect.dots as dot, d (d)}
             <circle cx={dot.cx} cy={dot.cy} r={dot.r} fill={rect.fill} />
           {/each}
           {#if rect.fadedDots}
-            {#each rect.fadedDots as dot}
+            {#each rect.fadedDots as dot, d (d)}
               <circle cx={dot.cx} cy={dot.cy} r={dot.r} fill={rect.fadedFill} />
               <line
                 x1={dot.cx - dot.r * 0.55}
@@ -330,7 +336,7 @@
 
     {#if phase === 'playing'}
       <div class="numpad">
-        {#each [7, 8, 9, 4, 5, 6, 1, 2, 3] as n}
+        {#each [7, 8, 9, 4, 5, 6, 1, 2, 3] as n (n)}
           <button class="npbtn" data-testid="numpad-{n}" onclick={() => pressNum(n)}>{n}</button>
         {/each}
         <button class="npbtn back" data-testid="numpad-back" onclick={pressBack}>⌫</button>
@@ -354,13 +360,7 @@
         <button class="btn-action restart" data-testid="done-restart" onclick={restart}>
           🔄 Znovu
         </button>
-        <button
-          class="btn-action home"
-          data-testid="done-home"
-          onclick={() => goto(mathUrl('learn'))}
-        >
-          📋 Výběr
-        </button>
+        <button class="btn-action home" data-testid="done-home" onclick={onexit}> 📋 Výběr </button>
       </div>
     </div>
   {/if}

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, MINIMAL_SETTINGS, test } from './fixtures';
 
 /**
- * Characterization of today's routes (plan step 0.8): what each URL renders,
+ * The route table (plan step 0.8, updated in 1.9): what each URL renders,
  * where the header's back button leads and whether the game timer shows.
  */
 interface RouteCase {
@@ -63,15 +63,15 @@ const ENGLISH: RouteCase[] = [
     timer: false,
   },
   {
-    path: '/english/custom/latest/results?correct=3&total=3',
+    path: '/english/custom/results?correct=3&total=3',
     key: 'results',
     title: 'Angličtina',
     subtitle: '✨ Vlastní výběr',
-    back: '/english/custom/latest',
+    back: '/english/custom',
     timer: false,
   },
   {
-    path: '/english/custom',
+    path: '/english/custom/select',
     key: 'picker-all',
     title: 'Angličtina',
     subtitle: '✨ Vlastní výběr',
@@ -79,19 +79,19 @@ const ENGLISH: RouteCase[] = [
     timer: false,
   },
   {
-    path: '/english/custom/latest',
+    path: '/english/custom',
     key: 'menu-learn',
     title: 'Angličtina',
     subtitle: '✨ Vlastní výběr',
-    back: '/english/custom',
+    back: '/english/custom/select',
     timer: false,
   },
   ...ENGLISH_GAMES.map(([game, key]) => ({
-    path: `/english/custom/latest/${game}`,
+    path: `/english/custom/${game}`,
     key,
     title: 'Angličtina',
     subtitle: '✨ Vlastní výběr',
-    back: '/english/custom/latest',
+    back: '/english/custom',
     timer: true,
   })),
 ];
@@ -110,7 +110,7 @@ const MATH: RouteCase[] = [
     path: '/math/learn/addition',
     key: 'mathlearn-problem',
     title: 'Matematika',
-    subtitle: '📖 Učení — Sčítací',
+    subtitle: '📖 Učení: Sčítací',
     back: '/math/learn',
     timer: false,
   },
@@ -118,7 +118,7 @@ const MATH: RouteCase[] = [
     path: '/math/learn/subtraction',
     key: 'mathlearn-problem',
     title: 'Matematika',
-    subtitle: '📖 Učení — Odčítací',
+    subtitle: '📖 Učení: Odčítací',
     back: '/math/learn',
     timer: false,
   },
@@ -134,8 +134,8 @@ const MATH: RouteCase[] = [
     path: `/math/pyramids/${kind}`,
     key: 'pyramid-cell',
     title: 'Matematika',
-    // Today the type name is only known for addition and subtraction.
-    subtitle: `▲ Pyramidy${kind === 'addition' ? ' — Sčítací' : kind === 'subtraction' ? ' — Odčítací' : ''}`,
+    // Mixed pyramids have no type name in the header.
+    subtitle: `▲ Pyramidy${kind === 'addition' ? ': Sčítací' : kind === 'subtraction' ? ': Odčítací' : ''}`,
     back: '/math/pyramids',
     timer: false,
   })),
@@ -200,19 +200,27 @@ async function checkRoute(page: Page, r: RouteCase): Promise<void> {
   await expect(page.getByTestId('header-timer')).toHaveCount(0);
 }
 
-const isMathLearnGame = (r: RouteCase) => /^\/math\/learn\/./.test(r.path);
-
-for (const r of [...ENGLISH, ...MATH].filter((r) => !isMathLearnGame(r))) {
+for (const r of [...ENGLISH, ...MATH]) {
   test(`route ${r.path}`, ({ page }) => checkRoute(page, r));
 }
 
-test.describe(() => {
-  // Known bug (plan step 1.6): Math Learn first draws the empty 0 + 0 problem.
-  test.use({ allowedErrors: ['<rect> attribute'] });
-  for (const r of MATH.filter(isMathLearnGame)) {
-    test(`route ${r.path}`, ({ page }) => checkRoute(page, r));
+// Fixed in 1.7 (results.ts): a results URL no game writes used to leave the page blank.
+for (const [results, menu] of [
+  ['/english/unit1/results', '/english/unit1'],
+  ['/english/custom/results', '/english/custom'],
+]) {
+  for (const query of [
+    'correct=0&total=0',
+    'correct=4&total=3',
+    'correct=1&total=3&mode=x',
+    'correct=1&total=3&time=abc',
+  ]) {
+    test(`results ${results}?${query} go back to the menu`, async ({ page }) => {
+      await page.goto(`${results}?${query}`);
+      await expect(page).toHaveURL(menu);
+    });
   }
-});
+}
 
 test('english home lists every category and the custom selection', async ({ page }) => {
   await page.goto('/english');
@@ -243,19 +251,32 @@ test('game menu leads to every game', async ({ page }) => {
   }
 });
 
-test.describe('unknown values redirect (today)', () => {
-  for (const [from, to] of [
-    ['/english/nope', '/english'],
-    ...['learn', 'pexeso', 'quiz', 'truefalse', 'chain', 'speech'].map((game) => [
-      `/english/nope/${game}`,
-      '/english',
-    ]),
-    ['/math/learn/nope', '/math/learn'],
-    ['/math/pyramids/nope', '/math/pyramids'],
+// D5 (1.9): the old custom selection URLs redirect in one hop, query kept.
+for (const [from, to] of [
+  ['/english/custom/latest', '/english/custom'],
+  ['/english/custom/latest/quiz', '/english/custom/quiz'],
+  ['/english/custom/latest/results?correct=3&total=3', '/english/custom/results?correct=3&total=3'],
+]) {
+  test(`legacy ${from} → ${to}`, async ({ page }) => {
+    await page.goto(from);
+    await expect(page).toHaveURL(to);
+  });
+}
+
+// D6 (1.8): unknown category, math type or game is the 404 page (they used to redirect).
+test.describe('unknown values are not found', () => {
+  for (const path of [
+    '/english/nope',
+    ...['learn', 'pexeso', 'quiz', 'truefalse', 'chain', 'speech'].map((g) => `/english/nope/${g}`),
+    '/english/unit1/nope',
+    '/math/learn/nope',
+    '/math/learn/mixed',
+    '/math/pyramids/nope',
   ]) {
-    test(`${from} → ${to}`, async ({ page }) => {
-      await page.goto(from);
-      await expect(page).toHaveURL(to);
+    test(path, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByTestId('error-page')).toHaveAttribute('data-status', '404');
+      await expect(page).toHaveURL(path);
     });
   }
 });

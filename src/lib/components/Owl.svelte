@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { after } from '#lib/utils.js';
+  import { destroySignal } from '#lib/lifecycle.js';
+
+  const destroyed = destroySignal();
   let { mouseX = 0, mouseY = 0 }: { mouseX?: number; mouseY?: number } = $props();
 
   let owlEl: SVGSVGElement | undefined = $state();
@@ -7,9 +11,7 @@
   function handleClick() {
     if (flying) return;
     flying = true;
-    setTimeout(() => {
-      flying = false;
-    }, 1500);
+    after(1500, () => (flying = false), destroyed);
   }
 
   function handleKeydown(e: KeyboardEvent) {

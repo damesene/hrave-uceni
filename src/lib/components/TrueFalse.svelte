@@ -1,29 +1,27 @@
 <script lang="ts">
-  import type { Word } from '#lib/data/words.js';
+  import type { GameResult } from '#lib/results.js';
+  import { pickRound, trueFalseCards, type TrueFalseCard } from '#lib/games/english/rounds.js';
+  import type { Word } from '#lib/content/types.js';
   import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
   import { sounds } from '#lib/data/sounds.js';
-  import { shuffle, delay } from '#lib/utils.js';
-  import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxGame } from '#lib/stores/game.js';
+  import { delay } from '#lib/utils.js';
+  import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
+  import { primaryLanguage } from '#lib/stores/game.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { startTimer, stopTimer, hideTimer } from '#lib/stores/timer.js';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
   interface Props {
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish }: Props = $props();
 
-  interface Card {
-    word: Word;
-    shownText: string;
-    isCorrect: boolean;
-  }
-
-  let queue = $state<Card[]>([]);
+  let queue = $state<TrueFalseCard[]>([]);
   let idx = $state(0);
   let correct = $state(0);
   let wrong = $state(0);
@@ -31,81 +29,42 @@
   let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
 
-  const current = $derived<Card | null>(idx < queue.length ? queue[idx] : null);
+  const current = $derived<TrueFalseCard | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
   const primaryLang = $derived($primaryLanguage);
 
   let speaking = $state(false);
-  let speakGen = 0;
 
-  onMount(startTimer);
+  const destroyed = destroySignal();
+  /** Reading a card: a newer reading (or an answer) stops the older. */
+  const reading = sequence(destroyed);
+
+  onMount(() => timer.start());
   onDestroy(() => {
     cancelSpeech();
-    hideTimer();
+    timer.hide();
   });
 
-  function buildQueue(wordList: Word[]): Card[] {
-    const picked = shuffle(wordList).slice(0, $englishMaxGame);
-    const cards: Card[] = [];
-
-    for (const w of picked) {
-      // ~50% chance to show correct pairing, ~50% wrong
-      if (Math.random() < 0.5) {
-        // Correct pairing
-        cards.push({
-          word: w,
-          shownText: primaryLang === 'cs' ? w.en : w.cz,
-          isCorrect: true,
-        });
-      } else {
-        // Wrong pairing — pick a random different word's translation
-        const others = wordList.filter((x) => x.en !== w.en);
-        if (others.length === 0) {
-          cards.push({ word: w, shownText: primaryLang === 'cs' ? w.en : w.cz, isCorrect: true });
-        } else {
-          const decoy = others[Math.floor(Math.random() * others.length)];
-          cards.push({
-            word: w,
-            shownText: primaryLang === 'cs' ? decoy.en : decoy.cz,
-            isCorrect: false,
-          });
-        }
-      }
-    }
-
-    return cards;
+  function buildQueue(wordList: Word[]): TrueFalseCard[] {
+    const round = pickRound(wordList, subjectSettings('english').get('max-game'));
+    return trueFalseCards(round, wordList, primaryLang);
   }
 
-  $effect(() => {
-    queue = buildQueue(words);
-    idx = 0;
-    correct = 0;
-    wrong = 0;
-    answered = false;
-    lastResult = null;
-  });
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  queue = buildQueue(words);
 
-  async function speakCard(card: Card) {
-    const gen = ++speakGen;
+  async function speakCard(card: TrueFalseCard) {
+    const signal = reading.start();
     speaking = true;
-    await speakWord(card.word, primaryLang);
-    if (gen !== speakGen) return;
-    await delay(200);
-    if (gen !== speakGen) return;
-    // Speak the shown translation in target language
     const tLang = primaryLang === 'cs' ? ('en' as const) : ('cs' as const);
-    if (card.isCorrect) {
-      await speakWord(card.word, tLang);
-    } else {
-      const decoyWord = words.find((w) =>
-        tLang === 'en' ? w.en === card.shownText : w.cz === card.shownText,
-      );
-      if (decoyWord) {
-        await speakWord(decoyWord, tLang);
-      }
+    // The word, then the shown translation in the target language; stops when interrupted.
+    if ((await speakWord(card.word, primaryLang, signal)) !== 'cancelled') {
+      if ((await delay(200, signal)) === 'done')
+        await speakWord(card.decoy ?? card.word, tLang, signal);
     }
-    if (gen === speakGen) speaking = false;
+    if (!signal.aborted) speaking = false;
   }
 
   onMount(() => {
@@ -114,38 +73,36 @@
     }
   });
 
-  function questionWord(card: Card): string {
+  function questionWord(card: TrueFalseCard): string {
     return primaryLang === 'cs' ? card.word.cz : card.word.en;
   }
 
+  /** The answer always runs to the next card; only leaving the game (destroyed) stops it. */
   async function answer(userSaidTrue: boolean) {
     if (locked || !current) return;
+    const card = current;
     answered = true;
     locked = true;
-    speakGen++;
+    reading.stop();
     speaking = false;
-    cancelSpeech();
 
-    const isRight = userSaidTrue === current.isCorrect;
-
+    const isRight = userSaidTrue === card.isCorrect;
     if (isRight) {
       correct++;
       lastResult = 'good';
-      await delay(200);
-      await speak(sounds.correct);
     } else {
       wrong++;
       lastResult = 'bad';
-      await delay(200);
-      await speak(sounds.correct_answer_is);
     }
-
-    // Speak the correct translation
-    await delay(300);
-    await speakWord(current.word, primaryLang === 'cs' ? 'en' : 'cs');
-
-    await delay(600);
-    advanceToNext();
+    const finished = await runSteps(destroyed, [
+      () => delay(200, destroyed),
+      () => speak(isRight ? sounds.correct : sounds.correct_answer_is, destroyed),
+      // The correct translation
+      () => delay(300, destroyed),
+      () => speakWord(card.word, primaryLang === 'cs' ? 'en' : 'cs', destroyed),
+      () => delay(600, destroyed),
+    ]);
+    if (finished) advanceToNext();
   }
 
   function advanceToNext() {
@@ -156,8 +113,8 @@
     lastResult = null;
 
     if (nextIdx >= queue.length) {
-      stopTimer();
-      goto(appUrl(categoryId, `results?correct=${correct}&total=${queue.length}`));
+      timer.stop();
+      onfinish({ correct, total: queue.length, mode: 'score' });
     } else {
       speakCard(queue[nextIdx]);
     }

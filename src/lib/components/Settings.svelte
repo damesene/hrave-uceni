@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { themePreference, timeOfDay, type ThemePreference } from '#lib/stores/timeOfDay.js';
+  import { theme, type ThemePreference } from '#lib/state/theme.svelte.js';
 
   let open = $state(false);
 
@@ -35,7 +35,7 @@
   onclick={() => (open = !open)}
   aria-label="Téma"
 >
-  {ICONS[$timeOfDay]}
+  {ICONS[theme.timeOfDay]}
 </button>
 
 {#if open}
@@ -43,14 +43,14 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="backdrop" onclick={handleBackdrop}></div>
   <div class="dropdown" role="menu">
-    {#each options as opt}
+    {#each options as opt (opt.value)}
       <button
         class="option"
         data-testid="theme-option"
         data-value={opt.value}
-        class:active={$themePreference === opt.value}
+        class:active={theme.preference === opt.value}
         onclick={() => {
-          themePreference.set(opt.value);
+          theme.preference = opt.value;
           open = false;
         }}
         role="menuitem"

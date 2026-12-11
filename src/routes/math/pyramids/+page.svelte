@@ -1,16 +1,12 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import {
-    mathUrl,
-    mathPyramidMax,
-    MATH_PYRAMID_LIMITS,
-    mathPyramidDifficulty,
-    MATH_PYRAMID_DIFFICULTY_LIMITS,
-    mathPyramidNoDuplicates,
-  } from '#lib/stores/math.js';
+  import { GRADE, routes } from '#lib/routes.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
+
+  const settings = subjectSettings('math');
 
   const DIFFICULTY_LABELS = [
     'Jen spodní patro',
@@ -27,19 +23,22 @@
     <SettingRow label="Maximální číslo:">
       <Stepper
         testid="setting-math-pyramid-max"
-        value={$mathPyramidMax}
-        min={MATH_PYRAMID_LIMITS.min}
-        max={MATH_PYRAMID_LIMITS.max}
-        onchange={(v) => mathPyramidMax.set(v)}
+        value={settings.get('pyramid-max')}
+        min={settings.def('pyramid-max').min}
+        max={settings.def('pyramid-max').max}
+        onchange={(v) => settings.set('pyramid-max', v)}
       />
     </SettingRow>
-    <SettingRow label="Obtížnost:" description={DIFFICULTY_LABELS[$mathPyramidDifficulty]}>
+    <SettingRow
+      label="Obtížnost:"
+      description={DIFFICULTY_LABELS[settings.get('pyramid-difficulty')]}
+    >
       <Stepper
         testid="setting-math-pyramid-difficulty"
-        value={$mathPyramidDifficulty}
-        min={MATH_PYRAMID_DIFFICULTY_LIMITS.min}
-        max={MATH_PYRAMID_DIFFICULTY_LIMITS.max}
-        onchange={(v) => mathPyramidDifficulty.set(v)}
+        value={settings.get('pyramid-difficulty')}
+        min={settings.def('pyramid-difficulty').min}
+        max={settings.def('pyramid-difficulty').max}
+        onchange={(v) => settings.set('pyramid-difficulty', v)}
       />
     </SettingRow>
     <SettingRow label="Bez opakování 0 a 1:" description="0 a 1 se v základně neopakují">
@@ -47,8 +46,9 @@
         <input
           type="checkbox"
           data-testid="setting-math-pyramid-no-duplicates"
-          checked={$mathPyramidNoDuplicates}
-          onchange={() => mathPyramidNoDuplicates.update((v) => !v)}
+          checked={settings.get('pyramid-no-duplicates')}
+          onchange={() =>
+            settings.set('pyramid-no-duplicates', !settings.get('pyramid-no-duplicates'))}
         />
         <span class="slider"></span>
       </label>
@@ -59,7 +59,7 @@
     <button
       class="type-card addition"
       data-testid="menu-addition"
-      onclick={() => goto(mathUrl('pyramids', 'addition'))}
+      onclick={() => goto(routes.math.pyramid(GRADE, 'addition'))}
     >
       <div class="type-icon">➕</div>
       <div class="type-name">Sčítací</div>
@@ -68,7 +68,7 @@
     <button
       class="type-card subtraction"
       data-testid="menu-subtraction"
-      onclick={() => goto(mathUrl('pyramids', 'subtraction'))}
+      onclick={() => goto(routes.math.pyramid(GRADE, 'subtraction'))}
     >
       <div class="type-icon">➖</div>
       <div class="type-name">Odečítací</div>
@@ -77,7 +77,7 @@
     <button
       class="type-card mixed"
       data-testid="menu-mixed"
-      onclick={() => goto(mathUrl('pyramids', 'mixed'))}
+      onclick={() => goto(routes.math.pyramid(GRADE, 'mixed'))}
     >
       <div class="type-icon">➕➖</div>
       <div class="type-name">Smíšená</div>

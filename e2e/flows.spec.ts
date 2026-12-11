@@ -9,18 +9,18 @@ const unit1 = category('unit1');
 test.describe('custom selection', () => {
   test('pick words, play every game, find them preselected on return', async ({ page }) => {
     const [first, second] = unit1.words;
-    await page.goto('/english/custom');
+    await page.goto('/english/custom/select');
     await expect(page.getByTestId('picker-confirm')).toHaveCount(0);
 
     await page.locator('[data-testid="picker-category"][data-category="unit1"]').click();
-    await page.locator(`[data-testid="picker-word"][data-word="${first.en}"]`).check();
-    await page.locator(`[data-testid="picker-word"][data-word="${second.en}"]`).check();
+    await page.locator(`[data-testid="picker-word"][data-word="${first.id}"]`).check();
+    await page.locator(`[data-testid="picker-word"][data-word="${second.id}"]`).check();
     await expect(page.getByTestId('picker-confirm')).toContainText('2 slovíčka');
     await page.getByTestId('picker-confirm').click();
 
-    await expect(page).toHaveURL('/english/custom/latest');
+    await expect(page).toHaveURL('/english/custom');
     await page.getByTestId('menu-learn').click();
-    await expect(page).toHaveURL('/english/custom/latest/learn');
+    await expect(page).toHaveURL('/english/custom/learn');
     await expect(page.getByTestId('learn-card')).toHaveCount(2);
     for (const [game, key] of [
       ['pexeso', 'pexeso-card'],
@@ -29,20 +29,20 @@ test.describe('custom selection', () => {
       ['chain', 'chain-memorize-card'],
       ['speech', 'speech-card'],
     ]) {
-      await page.goto('/english/custom/latest');
+      await page.goto('/english/custom');
       await page.getByTestId(`menu-${game}`).click();
-      await expect(page).toHaveURL(`/english/custom/latest/${game}`);
+      await expect(page).toHaveURL(`/english/custom/${game}`);
       await expect(page.getByTestId(key).first()).toBeVisible();
     }
 
-    await page.goto('/english/custom');
+    await page.goto('/english/custom/select');
     await page.locator('[data-testid="picker-category"][data-category="unit1"]').click();
     await expect(page.locator('[data-testid="picker-word"]:checked')).toHaveCount(2);
     await expect(page.getByTestId('picker-confirm')).toContainText('2 slovíčka');
   });
 
   test('select all and whole categories', async ({ page }) => {
-    await page.goto('/english/custom');
+    await page.goto('/english/custom/select');
     await page.getByTestId('picker-all').click();
     await expect(page.getByTestId('picker-confirm')).toContainText('81 slovíček');
     await page.getByTestId('picker-all').click();
@@ -56,12 +56,33 @@ test.describe('custom selection', () => {
     await expect(page.getByTestId('picker-confirm')).toContainText('11 slovíček');
   });
 
-  for (const path of ['/english/custom/latest', '/english/custom/latest/quiz']) {
+  for (const path of ['/english/custom', '/english/custom/quiz']) {
     test(`empty selection at ${path} goes to the picker`, async ({ page }) => {
       await page.goto(path);
-      await expect(page).toHaveURL('/english/custom');
+      await expect(page).toHaveURL('/english/custom/select');
     });
   }
+});
+
+test('train minimum above the maximum lifts the maximum, and the other way round', async ({
+  page,
+}) => {
+  await page.goto('/math/train');
+  await page.getByTestId('settings-toggle').click();
+  const min = page.getByTestId('setting-math-train-min-value');
+  const max = page.getByTestId('setting-math-train-max-value');
+  await max.fill('10');
+  await max.blur();
+  await min.fill('14');
+  await min.blur();
+  await expect(max).toHaveValue('14');
+  await max.fill('6');
+  await max.blur();
+  await expect(min).toHaveValue('6');
+  await page.reload();
+  await page.getByTestId('settings-toggle').click();
+  await expect(min).toHaveValue('6');
+  await expect(max).toHaveValue('6');
 });
 
 test.describe('settings survive a reload', () => {
@@ -216,9 +237,45 @@ test.describe('custom selection results', () => {
   test.use({ storage: { ...MINIMAL_SETTINGS, ...customSelection(unit1.words.slice(0, 3)) } });
 
   test('lead back to the custom menu', async ({ page }) => {
-    await page.goto('/english/custom/latest/results?correct=3&total=3');
+    await page.goto('/english/custom/results?correct=3&total=3');
     await expect(page.getByTestId('results-medal')).toHaveText('🥇');
     await page.getByTestId('results-menu').click();
-    await expect(page).toHaveURL('/english/custom/latest');
+    await expect(page).toHaveURL('/english/custom');
   });
+});
+
+// 1.8: a game needing more distinct words than the selection has is shown disabled.
+test.describe('custom selection of one word', () => {
+  test.use({ storage: { ...MINIMAL_SETTINGS, ...customSelection(unit1.words.slice(0, 1)) } });
+
+  test('offers only the games one word can play', async ({ page }) => {
+    await page.goto('/english/custom');
+    for (const game of ['learn', 'speech']) {
+      await expect(page.getByTestId(`menu-${game}`)).toHaveAttribute(
+        'href',
+        `/english/custom/${game}`,
+      );
+    }
+    for (const game of ['pexeso', 'quiz', 'truefalse', 'chain']) {
+      const card = page.getByTestId(`menu-${game}`);
+      await expect(card).toHaveAttribute('aria-disabled', 'true');
+      await expect(card).not.toHaveAttribute('href');
+      await expect(card).toContainText('Potřebuje aspoň 2 různá slovíčka');
+    }
+  });
+
+  for (const game of ['pexeso', 'quiz', 'truefalse', 'chain']) {
+    test(`a direct ${game} URL goes back to the menu`, async ({ page }) => {
+      await page.goto(`/english/custom/${game}`);
+      await expect(page).toHaveURL('/english/custom');
+    });
+  }
+});
+
+test('the quiz card description follows the card language', async ({ page }) => {
+  await page.goto('/english/unit1');
+  await expect(page.getByTestId('menu-quiz')).toContainText('Vyber správné anglické slovo');
+  await page.getByTestId('settings-toggle').click();
+  await page.getByTestId('setting-en-language').click();
+  await expect(page.getByTestId('menu-quiz')).toContainText('Vyber správné české slovo');
 });

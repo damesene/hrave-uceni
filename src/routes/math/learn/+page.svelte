@@ -1,15 +1,12 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import {
-    mathUrl,
-    mathLearnMax,
-    MATH_LEARN_MAX_LIMITS,
-    mathLearnCount,
-    MATH_LEARN_COUNT_LIMITS,
-  } from '#lib/stores/math.js';
+  import { GRADE, routes } from '#lib/routes.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
+
+  const settings = subjectSettings('math');
 </script>
 
 <div class="menu">
@@ -17,19 +14,19 @@
     <SettingRow label="Maximální číslo:">
       <Stepper
         testid="setting-math-learn-max"
-        value={$mathLearnMax}
-        min={MATH_LEARN_MAX_LIMITS.min}
-        max={MATH_LEARN_MAX_LIMITS.max}
-        onchange={(v) => mathLearnMax.set(v)}
+        value={settings.get('learn-max')}
+        min={settings.def('learn-max').min}
+        max={settings.def('learn-max').max}
+        onchange={(v) => settings.set('learn-max', v)}
       />
     </SettingRow>
     <SettingRow label="Počet příkladů:">
       <Stepper
         testid="setting-math-learn-count"
-        value={$mathLearnCount}
-        min={MATH_LEARN_COUNT_LIMITS.min}
-        max={MATH_LEARN_COUNT_LIMITS.max}
-        onchange={(v) => mathLearnCount.set(v)}
+        value={settings.get('learn-count')}
+        min={settings.def('learn-count').min}
+        max={settings.def('learn-count').max}
+        onchange={(v) => settings.set('learn-count', v)}
       />
     </SettingRow>
   </SettingsPanel>
@@ -38,7 +35,7 @@
     <button
       class="mode-btn addition"
       data-testid="menu-addition"
-      onclick={() => goto(mathUrl('learn', 'addition'))}
+      onclick={() => goto(routes.math.learn(GRADE, 'addition'))}
     >
       <div class="mode-icon">➕</div>
       <div class="mode-name">Sčítání</div>
@@ -47,7 +44,7 @@
     <button
       class="mode-btn subtraction"
       data-testid="menu-subtraction"
-      onclick={() => goto(mathUrl('learn', 'subtraction'))}
+      onclick={() => goto(routes.math.learn(GRADE, 'subtraction'))}
     >
       <div class="mode-icon">➖</div>
       <div class="mode-name">Odčítání</div>

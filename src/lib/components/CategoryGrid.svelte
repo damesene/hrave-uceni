@@ -1,17 +1,18 @@
 <script lang="ts">
-  import type { Category } from '#lib/data/words.js';
-  import { goto } from '$app/navigation';
-  import { appUrl } from '#lib/stores/game.js';
+  import type { Category } from '#lib/content/types.js';
 
   interface Props {
     categories: Category[];
+    /** The route page navigates to a category's menu. */
+    onselect: (categoryId: string) => void;
+    oncustom: () => void;
   }
 
-  let { categories }: Props = $props();
+  let { categories, onselect, oncustom }: Props = $props();
 </script>
 
 <div class="cat-grid">
-  <button class="cat-card custom" data-testid="menu-custom" onclick={() => goto(appUrl('custom'))}>
+  <button class="cat-card custom" data-testid="menu-custom" onclick={oncustom}>
     <div class="cat-card-icon">✨</div>
     <div class="cat-card-name">Vlastní výběr</div>
   </button>
@@ -21,7 +22,7 @@
       class="cat-card"
       data-testid="menu-category"
       data-category={cat.id}
-      onclick={() => goto(appUrl(cat.id))}
+      onclick={() => onselect(cat.id)}
     >
       <div class="cat-card-icon">{cat.icon}</div>
       <div class="cat-card-name">{cat.name}</div>

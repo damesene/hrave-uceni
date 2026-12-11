@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { getScoreTier, getTimeTier, getTimerIcon, scoreScoring, scoring } from './scoring.js';
+import {
+  getScoreTier,
+  getTimeTier,
+  getTimerIcon,
+  scoreMedal,
+  scoreScoring,
+  scoring,
+} from './scoring.js';
 
 const gold = '🥇';
 const silver = '🥈';
@@ -48,5 +55,16 @@ describe('getTimerIcon', () => {
     expect(getTimerIcon('chain', 29, 3)).toBe(gold);
     expect(getTimerIcon('chain', 30, 3)).toBe(silver);
     expect(getTimerIcon('chain', 60, 3)).toBe(bronze);
+  });
+});
+
+describe('scoreMedal', () => {
+  it('uses the score tiers and survives an empty game', () => {
+    expect([scoreMedal(9, 10), scoreMedal(6, 10), scoreMedal(5, 10), scoreMedal(0, 0)]).toEqual([
+      '🥇',
+      '🥈',
+      '🥉',
+      '🥉',
+    ]);
   });
 });

@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { untrack } from 'svelte';
-  import { mathUrl } from '#lib/stores/math.js';
-  import { generatePyramid, type PyrType } from '#lib/pyramid.js';
+  import { generatePyramid, givenCells, type PyrType } from '#lib/games/math/pyramid.js';
+  import { answerDigits } from '#lib/games/math/arithmetic.js';
 
   interface Props {
+    /** Leave the game; the route page navigates to the section menu. */
+    onexit: () => void;
     kind: PyrType;
     maxNum: number;
     difficulty: number;
     noDuplicates: boolean;
   }
 
-  let { kind, maxNum, difficulty, noDuplicates }: Props = $props();
+  let { kind, maxNum, difficulty, noDuplicates, onexit }: Props = $props();
 
   interface Cell {
     value: number;
@@ -26,36 +26,6 @@
   // Fill order: bottom row L→R, then each row up L→R
   const FILL_ORDER = [6, 7, 8, 9, 3, 4, 5, 1, 2, 0] as const;
 
-  const GIVEN_OPTIONS: ReadonlyArray<ReadonlyArray<readonly number[]>> = [
-    [[6, 7, 8, 9]],
-    [
-      [3, 7, 8, 9],
-      [6, 7, 8, 5],
-    ],
-    [
-      [3, 7, 8, 5],
-      [3, 4, 8, 9],
-      [6, 7, 4, 5],
-    ],
-    [
-      [3, 4, 5, 6],
-      [3, 4, 5, 7],
-      [3, 4, 5, 8],
-      [3, 4, 5, 9],
-    ],
-    [
-      [1, 5, 7, 8],
-      [2, 3, 7, 8],
-      [1, 3, 8, 9],
-      [2, 4, 6, 9],
-    ],
-    [
-      [0, 1, 4, 8],
-      [0, 2, 4, 6],
-      [0, 1, 5, 7],
-    ],
-  ];
-
   let cells = $state<Cell[]>([]);
   let levelOps = $state<('+' | '-')[]>(['+', '+', '+']);
   let phase = $state<'playing' | 'done'>('playing');
@@ -69,9 +39,7 @@
     const [T, M1, M2, S1, S2, S3, A, B, C, D] = result.values;
     levelOps = result.ops as ('+' | '-')[];
 
-    const opts = GIVEN_OPTIONS[Math.min(difficulty, GIVEN_OPTIONS.length - 1)];
-    const picked = opts[Math.floor(Math.random() * opts.length)];
-    const givenIdx = new Set(picked);
+    const givenIdx = givenCells(difficulty);
     const newCells = [T, M1, M2, S1, S2, S3, A, B, C, D].map((value, i) => ({
       value,
       given: givenIdx.has(i),
@@ -84,16 +52,8 @@
     selectedIdx = (FILL_ORDER as ReadonlyArray<number>).find((i) => !newCells[i].given) ?? null;
   }
 
-  // Regenerate when the settings change (replaced by synchronous init in plan step 1.6).
-  /* eslint-disable @typescript-eslint/no-unused-expressions -- reads are dependency tracking */
-  $effect(() => {
-    kind;
-    maxNum;
-    difficulty;
-    noDuplicates;
-    untrack(generate);
-  });
-  /* eslint-enable @typescript-eslint/no-unused-expressions */
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  generate();
 
   function selectCell(i: number) {
     const cell = cells[i];
@@ -101,6 +61,9 @@
     selectedIdx = i;
     inputVal = cell.input;
   }
+
+  /** Every cell is at most maxNum. */
+  const digits = $derived(answerDigits(maxNum));
 
   function pressNum(n: number) {
     if (selectedIdx === null || phase !== 'playing') return;
@@ -116,7 +79,7 @@
       }
       return;
     }
-    if ((inputVal + String(n)).length <= 2) inputVal += String(n);
+    if ((inputVal + String(n)).length <= digits) inputVal += String(n);
   }
 
   function pressBack() {
@@ -235,10 +198,10 @@
 <p class="hint">{hint}</p>
 
 <div class="pyramid">
-  {#each ROWS as row, ri}
+  {#each ROWS as row, ri (ri)}
     <div class="pyramid-row">
       {#if ri > 0}<span class="row-sign">{levelOps[3 - ri] === '+' ? '+' : '−'}</span>{/if}
-      {#each row as i}
+      {#each row as i (i)}
         {@const cell = cells[i]}
         {#if cell}
           {#if cell.given}
@@ -279,7 +242,7 @@
     ✓ Vyhodnotit
   </button>
   <div class="numpad">
-    {#each [7, 8, 9, 4, 5, 6, 1, 2, 3] as n}
+    {#each [7, 8, 9, 4, 5, 6, 1, 2, 3] as n (n)}
       <button
         class="npbtn"
         data-testid="numpad-{n}"
@@ -321,13 +284,7 @@
     <button class="btn-action restart" data-testid="done-restart" onclick={generate}>
       🔄 Nová pyramida
     </button>
-    <button
-      class="btn-action home"
-      data-testid="done-home"
-      onclick={() => goto(mathUrl('pyramids'))}
-    >
-      📋 Výběr
-    </button>
+    <button class="btn-action home" data-testid="done-home" onclick={onexit}> 📋 Výběr </button>
   </div>
 {/if}
 

@@ -20,10 +20,11 @@ export default defineConfig({
     }),
   ],
   // Svelte must resolve to its browser build when components or runes run in tests.
+  // Rune tests also need `// @vitest-environment jsdom`; otherwise effects never run.
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: {
     include: ['src/**/*.test.ts', 'tests/unit/**/*.test.ts'],
-    // Pure logic by default; DOM tests opt in with `// @vitest-environment jsdom`.
+    // Pure logic by default; DOM and rune tests opt in with `// @vitest-environment jsdom`.
     environment: 'node',
     restoreMocks: true,
   },

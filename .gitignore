@@ -30,3 +30,6 @@ vite.config.ts.timestamp-*
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Audio generation leftovers (scripts/generate-audio.py)
+static/audio/**/*.part

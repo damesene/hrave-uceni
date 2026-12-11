@@ -34,7 +34,7 @@
     <span class="recipe-total">celkem <strong>{total} g</strong></span>
   </div>
   <div class="recipe-divider"></div>
-  {#each ingredients as ing, i}
+  {#each ingredients as ing, i (i)}
     <div class="ing-row" class:ing-unknown={i === unknownIdx}>
       <span class="ing-emoji">{ing.emoji}</span>
       <span class="ing-name">{ing.name}</span>

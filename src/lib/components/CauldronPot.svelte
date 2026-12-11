@@ -87,7 +87,7 @@
           {/if}
         {/each}
         <!-- Surface bubbles -->
-        {#each BUBBLES as b}
+        {#each BUBBLES as b, i (i)}
           <div
             class="bubble"
             style="left:{b.x}%;top:{b.y}%;width:{b.size}px;height:{b.size}px;animation-delay:{b.delay}s;animation-duration:{b.dur}s"

@@ -4,6 +4,25 @@ import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
+/**
+ * Options for no-restricted-imports. A block for some files replaces the
+ * rule's options instead of adding to them, so every block starts from these.
+ * @param {{ name: string, message: string }[]} extraPaths
+ */
+function restrictedImports(extraPaths = []) {
+  return {
+    paths: [
+      { name: '$app/stores', message: 'Use $app/state.' },
+      {
+        name: '$app/environment',
+        message: 'Use $app/env (or nothing: the app has ssr = false).',
+      },
+      ...extraPaths,
+    ],
+    patterns: [{ group: ['$lib', '$lib/*'], message: 'Use #lib/... with the file extension.' }],
+  };
+}
+
 export default ts.config(
   {
     ignores: ['build/', '.svelte-kit/', 'node_modules/', 'static/'],
@@ -24,6 +43,7 @@ export default ts.config(
     languageOptions: {
       parserOptions: {
         projectService: true,
+        tsconfigRootDir: import.meta.dirname,
         extraFileExtensions: ['.svelte'],
         parser: ts.parser,
         // Our components are always in runes mode (see dynamicCompileOptions in vite.config.ts).
@@ -32,36 +52,25 @@ export default ts.config(
     },
   },
   {
-    // Modules removed in SvelteKit 3.
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            { name: '$app/stores', message: 'Use $app/state.' },
-            {
-              name: '$app/environment',
-              message: 'Use $app/env (or nothing: the app has ssr = false).',
-            },
-          ],
-          patterns: [
-            { group: ['$lib', '$lib/*'], message: 'Use #lib/... with the file extension.' },
-          ],
-        },
-      ],
+      // Modules removed in SvelteKit 3.
+      'no-restricted-imports': ['error', restrictedImports()],
+      // A leading underscore marks a parameter kept for the signature (the grade in routes.ts).
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
   {
+    // Components get data and callbacks; route pages and layouts navigate (plan 4.4).
+    files: ['src/lib/components/**'],
     rules: {
-      // Rules the current code breaks. Each is switched back to 'error' by the
-      // plan step that rewrites the affected code (docs/plans/grades.md):
-      // 1.7 routes.ts on resolve(): navigation without resolve()
-      'svelte/no-navigation-without-resolve': 'warn',
-      // 1.6 keyed #each everywhere
-      'svelte/require-each-key': 'warn',
-      // 1.2 picker uses SvelteSet, 1.5 dictionary Map moves to load(),
-      // 1.6 Train and Cauldron template Sets move to the generators
-      'svelte/prefer-svelte-reactivity': 'warn',
+      'no-restricted-imports': [
+        'error',
+        restrictedImports([
+          { name: '$app/navigation', message: 'Take a callback; the route page navigates.' },
+          { name: '$app/state', message: 'Take props; the route page reads the page state.' },
+          { name: '#lib/routes.js', message: 'Take a callback; the route page builds URLs.' },
+        ]),
+      ],
     },
   },
 );

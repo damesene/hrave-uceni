@@ -1,22 +1,26 @@
 <script lang="ts">
+  import { scoreMedal } from '#lib/data/scoring.js';
   import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { mathUrl } from '#lib/stores/math.js';
+  import type { TrainIncident } from '#lib/content/types.js';
+  import { trainNumbers } from '#lib/games/math/train.js';
+  import { storyPicker } from '#lib/games/math/stories.js';
+  import { after } from '#lib/utils.js';
+  import { destroySignal } from '#lib/lifecycle.js';
   import { fade, fly } from 'svelte/transition';
 
   interface Props {
+    /** Leave the game; the route page navigates to the section menu. */
+    onexit: () => void;
     minNum: number;
     maxNum: number;
     count: number;
+    /** Validated by the play page's load. */
+    incidents: TrainIncident[];
   }
-  let { minNum, maxNum, count }: Props = $props();
-
-  interface IncidentDef {
-    name: string;
-    bg: string;
-    thief: string;
-    templates: string[];
-  }
+  let { minNum, maxNum, count, incidents, onexit }: Props = $props();
+  // Incidents come from the page load and do not change while the game is mounted.
+  // svelte-ignore state_referenced_locally
+  const stories = storyPicker(incidents);
 
   function pl(n: number): string {
     if (n === 1) return 'vagón';
@@ -34,14 +38,11 @@
     return tpl.replace('{wagon}', `${n} ${pl(n)}`);
   }
 
-  let incidents: IncidentDef[] = [];
-  let usedTemplates = new Set<string>();
-
   interface Round {
     total: number;
     shown: number;
     answer: number;
-    incident: IncidentDef;
+    incident: TrainIncident;
     template: string;
   }
 
@@ -53,29 +54,14 @@
   let slideVal = $state(0);
   let vpWidth = $state(0);
 
-  function rand(min: number, max: number): number {
-    return min + Math.floor(Math.random() * (max - min + 1));
-  }
-
   function genRound(): Round {
-    const lo = Math.max(2, Math.min(minNum, maxNum));
-    const total = rand(lo, maxNum);
-    const shown = rand(1, total - 1);
-    const answer = total - shown;
-
-    const availableIncidents = incidents.filter((c) =>
-      c.templates.some((t) => !usedTemplates.has(t)),
-    );
-    const incidentPool = availableIncidents.length > 0 ? availableIncidents : incidents;
-    const incident = incidentPool[Math.floor(Math.random() * incidentPool.length)];
-
-    const unused = incident.templates.filter((t) => !usedTemplates.has(t));
-    const templatePool = unused.length > 0 ? unused : incident.templates;
-    const template = templatePool[Math.floor(Math.random() * templatePool.length)];
-    usedTemplates.add(template);
+    const { total, shown, answer } = trainNumbers(minNum, maxNum);
+    const { speaker: incident, template } = stories.next();
 
     return { total, shown, answer, incident, template };
   }
+
+  const destroyed = destroySignal();
 
   function submit(n: number) {
     if (phase !== 'playing' || !cur) return;
@@ -85,9 +71,7 @@
     } else {
       attempts++;
       phase = 'wrong';
-      setTimeout(() => {
-        phase = 'playing';
-      }, 1100);
+      after(1100, () => (phase = 'playing'), destroyed);
     }
   }
 
@@ -108,7 +92,7 @@
     round = 0;
     score = 0;
     attempts = 0;
-    usedTemplates.clear();
+    stories.reset();
     cur = genRound();
     slideVal = cur.total;
     phase = 'playing';
@@ -131,16 +115,14 @@
     }
   }
 
-  onMount(async () => {
-    const res = await fetch('/train-incidents.json');
-    incidents = await res.json();
+  onMount(() => {
     cur = genRound();
     slideVal = cur.total;
   });
 
   const wagonSize = $derived(maxNum <= 10 ? 44 : maxNum <= 15 ? 38 : 32);
   const trainCount = $derived(cur ? (phase === 'correct' ? cur.answer : cur.total) : 0);
-  const medal = $derived(score / count >= 0.9 ? '🥇' : score / count >= 0.6 ? '🥈' : '🥉');
+  const medal = $derived(scoreMedal(score, count));
   const progressPct = $derived((round / count) * 100);
 
   // On narrow viewports the train would overflow — wrap into rows of 5 instead of 10
@@ -288,11 +270,7 @@
           <button class="btn-action restart" data-testid="done-restart" onclick={restart}>
             🔄 Znovu
           </button>
-          <button
-            class="btn-action home"
-            data-testid="done-home"
-            onclick={() => goto(mathUrl('train'))}
-          >
+          <button class="btn-action home" data-testid="done-home" onclick={onexit}>
             📋 Nastavení
           </button>
         </div>

@@ -37,7 +37,7 @@
     </div>
   </div>
   <div class="spoons">
-    {#each spoonSizes as s}
+    {#each spoonSizes as s (s)}
       <button
         class="spoon"
         data-testid="spoon-{s}"

@@ -1,20 +1,23 @@
 <script lang="ts">
-  import type { Word } from '#lib/data/words.js';
+  import type { GameResult } from '#lib/results.js';
+  import { pickRound } from '#lib/games/english/rounds.js';
+  import type { Word } from '#lib/content/types.js';
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { shuffle } from '#lib/utils.js';
-  import { goto } from '$app/navigation';
-  import { appUrl, primaryLanguage, englishMaxChain } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/stores/game.js';
+  import { subjectSettings } from '#lib/state/settings.svelte.js';
   import { onMount, onDestroy } from 'svelte';
-  import { get } from 'svelte/store';
-  import { startTimer, stopTimer, hideTimer, timerSeconds } from '#lib/stores/timer.js';
+  import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
 
   interface Props {
     words: Word[];
-    categoryId: string;
+    /** Called once when the game ends; the route page navigates to the results. */
+    onfinish: (result: GameResult) => void;
   }
 
-  let { words, categoryId }: Props = $props();
+  let { words, onfinish }: Props = $props();
 
   const primaryLang = $derived($primaryLanguage);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -22,7 +25,9 @@
   type Phase = 'memorize' | 'sort' | 'done';
 
   let phase = $state<Phase>('memorize');
-  let original = $state<Word[]>([]);
+  // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
+  // svelte-ignore state_referenced_locally
+  let original = $state<Word[]>(pickRound(words, subjectSettings('english').get('max-chain')));
   let sortCards = $state<Word[]>([]);
   let allCorrect = $state(false);
 
@@ -42,34 +47,21 @@
   }
 
   let speakingKey = $state<string | null>(null);
+  /** Reading a card: another card stops the older reading. */
+  const reading = sequence(destroySignal());
 
   async function speakCardWord(w: Word, lang: 'en' | 'cs', key: string) {
     if (speakingKey === key) return;
+    const signal = reading.start();
     speakingKey = key;
-    await speakWord(w, lang);
-    if (speakingKey === key) speakingKey = null;
+    await speakWord(w, lang, signal);
+    if (!signal.aborted) speakingKey = null;
   }
 
-  function initGame() {
-    const picked = shuffle(words).slice(0, $englishMaxChain);
-    original = picked;
-    sortCards = [];
-    phase = 'memorize';
-    allCorrect = false;
-  }
-
-  // Re-initialise when the words change (replaced by synchronous init in plan step 1.6).
-  /* eslint-disable @typescript-eslint/no-unused-expressions -- reads are dependency tracking */
-  $effect(() => {
-    words;
-    initGame();
-  });
-  /* eslint-enable @typescript-eslint/no-unused-expressions */
-
-  onMount(startTimer);
+  onMount(() => timer.start());
   onDestroy(() => {
     cancelSpeech();
-    hideTimer();
+    timer.hide();
   });
 
   function startSorting() {
@@ -80,18 +72,19 @@
   let finalTime = $state(0);
 
   function confirm() {
-    stopTimer();
-    allCorrect = sortCards.every((w, i) => w.en === original[i].en);
-    finalTime = get(timerSeconds);
+    timer.stop();
+    allCorrect = sortCards.every((w, i) => w.id === original[i].id);
+    finalTime = timer.seconds;
     phase = 'done';
   }
 
   function goToResults() {
+    const total = original.length;
     if (allCorrect) {
-      goto(appUrl(categoryId, `results?correct=3&total=3&time=${finalTime}&mode=chain`));
+      onfinish({ correct: total, total, time: finalTime, mode: 'chain' });
     } else {
-      const correct = sortCards.filter((w, i) => w.en === original[i].en).length;
-      goto(appUrl(categoryId, `results?correct=${correct}&total=3`));
+      const correct = sortCards.filter((w, i) => w.id === original[i].id).length;
+      onfinish({ correct, total, mode: 'chain' });
     }
   }
 
@@ -168,11 +161,11 @@
   <div class="instruction">Zapamatuj si pořadí:</div>
 
   <div class="card-row">
-    {#each original as w, i (w.en)}
+    {#each original as w, i (w.id)}
       <button
         class="chain-card memorize"
         data-testid="chain-memorize-card"
-        data-word={w.en}
+        data-word={w.id}
         class:speaking={speakingKey === `m${i}`}
         onclick={() => speakCardWord(w, primaryLang, `m${i}`)}
       >
@@ -193,11 +186,11 @@
   <div class="instruction">Seřaď ve správném pořadí:</div>
 
   <div class="card-row">
-    {#each sortCards as w, i (w.en)}
+    {#each sortCards as w, i (w.id)}
       <button
         class="chain-card sort"
         data-testid="chain-sort-card"
-        data-word={w.en}
+        data-word={w.id}
         class:drag-over={dragOverIdx === i}
         class:speaking={speakingKey === `s${i}`}
         data-sort-idx={i}
@@ -223,8 +216,8 @@
   <div class="instruction">Tvoje pořadí:</div>
 
   <div class="card-row">
-    {#each sortCards as w, i (w.en)}
-      {@const isRight = w.en === original[i].en}
+    {#each sortCards as w, i (w.id)}
+      {@const isRight = w.id === original[i].id}
       <button
         class="chain-card result"
         class:correct={isRight}
@@ -242,7 +235,7 @@
   <div class="instruction">Správné pořadí:</div>
 
   <div class="card-row">
-    {#each original as w, i (w.en)}
+    {#each original as w, i (w.id)}
       <button
         class="chain-card original-reveal"
         class:speaking={speakingKey === `o${i}`}

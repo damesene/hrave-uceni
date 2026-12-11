@@ -1,27 +1,33 @@
 <script lang="ts">
+  import { scoreMedal } from '#lib/data/scoring.js';
   import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { mathUrl } from '#lib/stores/math.js';
-  import type {
-    CauldronIngredient,
-    CauldronRecipe as CauldronRecipeData,
-    CauldronCustomer as CauldronCustomerData,
-  } from '#lib/data/cauldron.js';
+  import { after } from '#lib/utils.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import type { CauldronData } from '#lib/content/types.js';
+  import type { CauldronIngredientCount } from '#lib/curriculum/settings.js';
+  import { cauldronAmounts } from '#lib/games/math/cauldron.js';
+  import { storyPicker } from '#lib/games/math/stories.js';
   import CauldronPot from './CauldronPot.svelte';
   import CauldronCustomer from './CauldronCustomer.svelte';
   import CauldronRecipe from './CauldronRecipe.svelte';
   import CauldronWeighing from './CauldronWeighing.svelte';
 
   interface Props {
+    /** Leave the game; the route page navigates to the section menu. */
+    onexit: () => void;
     maxNum: number;
     count: number;
-    ingFilter: 0 | 2 | 3 | 4;
+    ingFilter: CauldronIngredientCount;
+    /** Ingredients, recipes and customers (validated by the play page's load). */
+    content: CauldronData;
   }
-  let { maxNum, count, ingFilter }: Props = $props();
+  let { maxNum, count, ingFilter, content, onexit }: Props = $props();
 
-  let ingredients: CauldronIngredient[] = [];
-  let recipes: CauldronRecipeData[] = [];
-  let customers: CauldronCustomerData[] = [];
+  // Content comes from the page load and does not change while the game is mounted.
+  // svelte-ignore state_referenced_locally
+  const { ingredients, recipes } = content;
+  // svelte-ignore state_referenced_locally
+  const stories = storyPicker(content.customers);
 
   interface IngRow {
     name: string;
@@ -53,10 +59,13 @@
   let floatingEmojis = $state<(string | null)[]>([]);
   let attemptedWrong = $state(false);
 
-  let usedTemplates = new Set<string>();
+  const destroyed = destroySignal();
+  /** The running round animation (intro drops or brewing); a restart stops it. */
+  const animation = sequence(destroyed);
 
   function startIntro() {
     if (!cur) return;
+    const signal = animation.start();
     phase = 'intro';
     introDropsCompleted = 0;
     droppingEmoji = null;
@@ -80,57 +89,31 @@
       const ing = cur!.ingredients[idx];
       droppingEmoji = ing.emoji;
       dropAnimKey++;
-      setTimeout(() => {
-        introDropsCompleted = step + 1;
-        const next = [...floatingEmojis];
-        next[idx] = ing.emoji;
-        floatingEmojis = next;
-        step++;
-        setTimeout(dropNext, 320);
-      }, 520);
+      after(
+        520,
+        () => {
+          introDropsCompleted = step + 1;
+          const next = [...floatingEmojis];
+          next[idx] = ing.emoji;
+          floatingEmojis = next;
+          step++;
+          after(320, dropNext, signal);
+        },
+        signal,
+      );
     }
-    setTimeout(dropNext, 400);
+    after(400, dropNext, signal);
   }
 
   function genRound(): Round {
-    const available = recipes.filter((r) => ingFilter === 0 || r.ings.length === ingFilter);
-    const recipe = available[Math.floor(Math.random() * available.length)];
-    const ingCount = recipe.ings.length;
+    const { recipe, amounts, total, unknownIdx } = cauldronAmounts(recipes, ingFilter, maxNum);
     const picked = recipe.ings.map((id) => ingredients.find((i) => i.id === id)!);
-
-    const minTotal = ingCount + 1;
-    const total = minTotal + Math.floor(Math.random() * (maxNum - minTotal));
-
-    const amounts = new Array<number>(ingCount).fill(1);
-    let pool = total - ingCount;
-    for (let i = 0; i < ingCount - 1 && pool > 0; i++) {
-      const give = Math.floor(Math.random() * (pool + 1));
-      amounts[i] += give;
-      pool -= give;
-    }
-    amounts[ingCount - 1] += pool;
-
-    for (let i = amounts.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [amounts[i], amounts[j]] = [amounts[j], amounts[i]];
-    }
-
-    const unknownIdx = Math.floor(Math.random() * ingCount);
     const ingRows: IngRow[] = picked.map((ing, i) => ({
       ...ing,
       amount: i === unknownIdx ? null : amounts[i],
     }));
 
-    const availableCustomers = customers.filter((c) =>
-      c.templates.some((t) => !usedTemplates.has(t)),
-    );
-    const customerPool = availableCustomers.length > 0 ? availableCustomers : customers;
-    const cust = customerPool[Math.floor(Math.random() * customerPool.length)];
-
-    const unused = cust.templates.filter((t) => !usedTemplates.has(t));
-    const templatePool = unused.length > 0 ? unused : cust.templates;
-    const template = templatePool[Math.floor(Math.random() * templatePool.length)];
-    usedTemplates.add(template);
+    const { speaker: cust, template } = stories.next();
 
     return {
       recipeName: recipe.name,
@@ -159,43 +142,56 @@
     phase = 'brewing';
     droppingEmoji = cur.ingredients[cur.unknownIdx].emoji;
     dropAnimKey++;
-    setTimeout(() => {
-      const ui = cur!.unknownIdx;
-      const next = [...floatingEmojis];
-      next[ui] = cur!.ingredients[ui].emoji;
-      floatingEmojis = next;
-      const diff = Math.abs(measuredAmount - cur!.correctAnswer);
-      kind = diff === 0 ? 'perfect' : diff <= 2 ? 'weak' : 'explosion';
-      phase = 'feedback';
-      if (kind === 'perfect') {
-        if (!attemptedWrong) score++;
-        setTimeout(() => {
-          round++;
-          if (round >= count) {
-            phase = 'done';
-            return;
-          }
-          cur = genRound();
-          startIntro();
-        }, 1600);
-      } else {
-        attemptedWrong = true;
-        setTimeout(() => {
-          const reset = [...floatingEmojis];
-          reset[ui] = null;
-          floatingEmojis = reset;
-          measuredAmount = 0;
-          phase = 'playing';
-        }, 2200);
-      }
-    }, 500);
+    const signal = animation.start();
+    after(
+      500,
+      () => {
+        const ui = cur!.unknownIdx;
+        const next = [...floatingEmojis];
+        next[ui] = cur!.ingredients[ui].emoji;
+        floatingEmojis = next;
+        const diff = Math.abs(measuredAmount - cur!.correctAnswer);
+        kind = diff === 0 ? 'perfect' : diff <= 2 ? 'weak' : 'explosion';
+        phase = 'feedback';
+        if (kind === 'perfect') {
+          if (!attemptedWrong) score++;
+          after(
+            1600,
+            () => {
+              round++;
+              if (round >= count) {
+                phase = 'done';
+                return;
+              }
+              cur = genRound();
+              startIntro();
+            },
+            signal,
+          );
+        } else {
+          attemptedWrong = true;
+          after(
+            2200,
+            () => {
+              const reset = [...floatingEmojis];
+              reset[ui] = null;
+              floatingEmojis = reset;
+              measuredAmount = 0;
+              phase = 'playing';
+            },
+            signal,
+          );
+        }
+      },
+      signal,
+    );
   }
 
   function restart() {
     round = 0;
     score = 0;
     measuredAmount = 0;
-    usedTemplates.clear();
+    stories.reset();
     cur = genRound();
     startIntro();
   }
@@ -204,12 +200,7 @@
     if (e.key === 'Enter') brew();
   }
 
-  onMount(async () => {
-    const res = await fetch('/cauldron.json');
-    const data = await res.json();
-    ingredients = data.ingredients;
-    recipes = data.recipes;
-    customers = data.customers;
+  onMount(() => {
     cur = genRound();
     startIntro();
   });
@@ -251,7 +242,7 @@
 
   const spoonSizes = $derived(maxNum >= 15 ? [1, 2, 5, 10] : [1, 2, 5]) as readonly number[];
   const unknownIng = $derived(cur ? cur.ingredients[cur.unknownIdx] : null);
-  const medal = $derived(score / count >= 0.9 ? '🥇' : score / count >= 0.6 ? '🥈' : '🥉');
+  const medal = $derived(scoreMedal(score, count));
   const progressPct = $derived((round / count) * 100);
 
   const feedbackMsg = $derived.by(() => {
@@ -323,11 +314,7 @@
           <button class="btn-action restart" data-testid="done-restart" onclick={restart}>
             🔄 Znovu
           </button>
-          <button
-            class="btn-action home"
-            data-testid="done-home"
-            onclick={() => goto(mathUrl('cauldron'))}
-          >
+          <button class="btn-action home" data-testid="done-home" onclick={onexit}>
             📋 Nastavení
           </button>
         </div>
