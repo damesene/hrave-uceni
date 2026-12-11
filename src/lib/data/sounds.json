@@ -1,7 +1,0 @@
-[
-  { "id": "correct", "language": "cs", "text": "Správně!" },
-  { "id": "correct_answer_is", "language": "cs", "text": "Chyba, správně je:" },
-  { "id": "great_champion", "language": "cs", "text": "Skvělé! Jsi šampion!" },
-  { "id": "good_job", "language": "cs", "text": "Dobrá práce! Ještě trochu trénuj!" },
-  { "id": "dont_give_up", "language": "cs", "text": "Nevzdávej to! Zkus to znovu!" }
-]

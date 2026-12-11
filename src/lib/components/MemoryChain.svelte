@@ -3,6 +3,7 @@
   import { pickRound } from '#lib/games/english/rounds.js';
   import type { Word } from '#lib/content/types.js';
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { shuffle } from '#lib/utils.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
@@ -48,8 +49,9 @@
   }
 
   let speakingKey = $state<string | null>(null);
+  const destroyed = destroySignal();
   /** Reading a card: another card stops the older reading. */
-  const reading = sequence(destroySignal());
+  const reading = sequence(destroyed);
 
   async function speakCardWord(w: Word, lang: 'en' | 'cs', key: string) {
     if (speakingKey === key) return;
@@ -77,6 +79,7 @@
     allCorrect = sortCards.every((w, i) => w.id === original[i].id);
     finalTime = timer.seconds;
     phase = 'done';
+    void playEffect(allCorrect ? 'correct' : 'wrong', destroyed);
   }
 
   function goToResults() {

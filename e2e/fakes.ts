@@ -56,6 +56,61 @@ export function installFakes(): void {
     },
   };
 
+  /**
+   * Web Audio that records instead of sounding. An effect schedules all its
+   * oscillators at once, so oscillators created in one task are one effect;
+   * each is logged as the MIDI notes of its oscillators, sorted.
+   */
+  const effectLog: number[][] = [];
+  let openEffect: number[] | null = null;
+
+  class FakeParam {
+    value = 0;
+    setValueAtTime(v: number) {
+      this.value = v;
+    }
+    exponentialRampToValueAtTime() {}
+  }
+
+  class FakeNode {
+    connect<T>(node: T): T {
+      return node;
+    }
+  }
+
+  class FakeOscillator extends FakeNode {
+    type = 'sine';
+    frequency = new FakeParam();
+    start(): void {
+      if (!openEffect) {
+        const effect: number[] = [];
+        openEffect = effect;
+        effectLog.push(effect);
+        queueMicrotask(() => {
+          effect.sort((a, b) => a - b);
+          openEffect = null;
+        });
+      }
+      openEffect.push(Math.round(69 + 12 * Math.log2(this.frequency.value / 440)));
+    }
+    stop(): void {}
+  }
+
+  class FakeAudioContext {
+    state = 'running';
+    currentTime = 0;
+    destination = new FakeNode();
+    createOscillator() {
+      return new FakeOscillator();
+    }
+    createGain() {
+      return Object.assign(new FakeNode(), { gain: new FakeParam() });
+    }
+    resume(): Promise<void> {
+      return Promise.resolve();
+    }
+  }
+
   class FakeRecognition {
     lang = '';
     continuous = false;
@@ -102,10 +157,13 @@ export function installFakes(): void {
 
   Object.assign(window, {
     Audio: FakeAudio,
+    AudioContext: FakeAudioContext,
+    webkitAudioContext: FakeAudioContext,
     SpeechRecognition: FakeRecognition,
     webkitSpeechRecognition: FakeRecognition,
     __audioLog: audioLog,
     __synthLog: synthLog,
+    __effectLog: effectLog,
     __recognition: fakeRecognition,
   });
   Object.defineProperty(window, 'speechSynthesis', { value: fakeSynth, configurable: true });

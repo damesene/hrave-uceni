@@ -5,6 +5,7 @@
     arithmeticProblem,
     type ArithmeticKind,
   } from '#lib/games/math/arithmetic.js';
+  import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import MathLearnDots from './MathLearnDots.svelte';
   import MathLearnEquation from './MathLearnEquation.svelte';
@@ -47,8 +48,9 @@
     input = '';
   }
 
+  const destroyed = destroySignal();
   /** The pause after an answer; leaving or restarting stops it. */
-  const feedback = sequence(destroySignal());
+  const feedback = sequence(destroyed);
 
   function nextProblem() {
     problem = newProblem();
@@ -61,6 +63,7 @@
     const correct = parseInt(input, 10) === problem.answer;
     if (correct) score++;
     phase = correct ? 'correct' : 'wrong';
+    void playEffect(correct ? 'correct' : 'wrong', destroyed);
     after(
       correct ? 1100 : 2200,
       () => {

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { speak, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { destroySignal } from '#lib/lifecycle.js';
   import type { GameResult } from '#lib/results.js';
   import { scoring, scoreScoring, getTimeTier, getScoreTier } from '#lib/data/scoring.js';
   import Confetti from './Confetti.svelte';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount } from 'svelte';
 
   interface Props {
     /** A valid result (the route's load checked it). */
@@ -13,8 +14,6 @@
 
   let { result, onmenu }: Props = $props();
   const { correct, total, time, mode } = $derived(result);
-
-  onDestroy(cancelSpeech);
 
   const config = $derived(scoring[mode]);
 
@@ -38,7 +37,9 @@
 
   const showConfetti = $derived(tier.emoji === '🥇');
 
-  onMount(() => speak(tier.sound));
+  /** One fanfare for every medal; leaving the results stops it. */
+  const destroyed = destroySignal();
+  onMount(() => void playEffect('finish', destroyed));
 </script>
 
 {#if showConfetti}

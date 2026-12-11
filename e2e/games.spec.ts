@@ -1,6 +1,7 @@
 import { customSelection, category } from './data';
 import {
   audioLog,
+  effectLog,
   expect,
   gradeStorage,
   MINIMAL_SETTINGS,
@@ -79,6 +80,7 @@ test('Memory Chain: sorted by drag and drop', async ({ page }) => {
   await expect(page.getByTestId('chain-memorize-card')).toHaveCount(2);
   await sortChain(page);
   await page.getByTestId('chain-confirm').click();
+  await expect.poll(() => effectLog(page)).toEqual(['correct']);
   await page.getByTestId('chain-results').click();
   await expect(page).toHaveURL(
     /\/english\/unit1\/results\?correct=\d+&total=\d+&time=\d+&mode=chain$/,
@@ -121,10 +123,16 @@ test('Speech: a wrong word can be retried', async ({ page }) => {
   const word = await page.getByTestId('speech-card').getAttribute('data-answer');
   await page.getByTestId('speech-mic').click();
   await say(page, 'definitely not it');
+  // The wrong effect, then the word itself (no spoken phrase in between).
+  await expect(page.getByTestId('speech-retry')).toBeVisible();
+  expect(await effectLog(page)).toEqual(['wrong']);
+  const id = category('unit1').words.find((w) => w.en === word)?.id;
+  expect((await audioLog(page)).at(-1)).toBe(`/audio/words/${id}_en.mp3`);
   // Retrying starts listening right away.
   await page.getByTestId('speech-retry').click();
   await expect(page.getByTestId('speech-mic')).toBeDisabled();
   await say(page, word ?? '');
+  await expect.poll(() => effectLog(page)).toEqual(['wrong', 'correct']);
   await expect(page.getByTestId('score-progress')).toContainText('2/3');
 });
 
@@ -236,7 +244,9 @@ test('Cauldron: the right amount', async ({ page }) => {
   await expect(game).toHaveAttribute('data-phase', 'playing');
   await weigh(page, Number(await game.getAttribute('data-answer')));
   await page.getByTestId('cauldron-brew').click();
+  await expect.poll(() => effectLog(page)).toEqual(['correct']);
   await expect(page.getByTestId('done-score')).toHaveText('1 / 1');
+  await expect.poll(() => effectLog(page)).toEqual(['correct', 'finish']);
 });
 
 // Nothing weighed: Enter is no brew, so it stays with the focused spoon and weighs.
@@ -264,6 +274,7 @@ test('Train: every stop right', async ({ page }) => {
     await page.getByTestId('train-submit').click();
   }
   await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
+  await expect.poll(() => effectLog(page)).toEqual(['correct', 'correct', 'correct', 'finish']);
 });
 
 // Enter on the focused button is its click only: the game used to submit and

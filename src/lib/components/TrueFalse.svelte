@@ -2,8 +2,8 @@
   import type { GameResult } from '#lib/results.js';
   import { pickRound, trueFalseCards, type TrueFalseCard } from '#lib/games/english/rounds.js';
   import type { Word } from '#lib/content/types.js';
-  import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
-  import { sounds } from '#lib/data/sounds.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
   import { delay } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
@@ -97,7 +97,7 @@
     }
     const finished = await runSteps(destroyed, [
       () => delay(200, destroyed),
-      () => speak(isRight ? sounds.correct : sounds.correct_answer_is, destroyed),
+      () => playEffect(isRight ? 'correct' : 'wrong', destroyed),
       // The correct translation
       () => delay(300, destroyed),
       () => speakWord(card.word, primaryLang === 'cs' ? 'en' : 'cs', destroyed),

@@ -1,13 +1,14 @@
-"""Generate TTS audio for every vocabulary word and system sound.
+"""Generate TTS audio for every vocabulary word.
 
-File names follow src/lib/audio/keys.ts: words by id ({id}_en.mp3, {id}_cs.mp3),
-system sounds by id with hyphens ({key}_{lang}.mp3). Vocabulary files are found
-like tests/unit/content.test.ts finds them: every words.json under static/.
+File names follow src/lib/audio/keys.ts: words by id ({id}_en.mp3, {id}_cs.mp3)
+in static/audio/words/. Vocabulary files are found like
+tests/unit/content.test.ts finds them: every words.json under static/.
 
 static/audio/manifest.json records the text each file says. A file is generated
 when it is missing or its text changed; an existing file without a manifest entry
-is taken as correct and recorded. Files of words and sounds that are gone
-(any mp3 no word or sound needs) are deleted with their entries, so a word that comes back is generated anew.
+is taken as correct and recorded. Files of words that are gone (any mp3 under
+static/audio no word needs) are deleted with their entries, so a word that comes
+back is generated anew.
 Each file is written to a temporary name and moved in place only when complete,
 and the manifest is saved after every file, so an interrupted run loses nothing
 and never leaves a broken file that a later run would take as correct.
@@ -30,7 +31,6 @@ ROOT_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
 STATIC_DIR = os.path.join(ROOT_DIR, 'static')
 AUDIO_DIR = os.path.join(STATIC_DIR, 'audio')
 MANIFEST = os.path.join(AUDIO_DIR, 'manifest.json')
-SOUNDS_JSON = os.path.join(ROOT_DIR, 'src', 'lib', 'data', 'sounds.json')
 
 VOICES = {'en': 'en-GB-SoniaNeural', 'cs': 'cs-CZ-VlastaNeural'}
 
@@ -45,7 +45,7 @@ def word_files():
 
 
 def jobs():
-    """(manifest key, language, text) for every audio file the app plays."""
+    """(manifest key, language, text) for every word audio file the app plays."""
     result = []
     texts_by_id = {}
     for path in word_files():
@@ -61,10 +61,6 @@ def jobs():
         for lang, text in (('en', en), ('cs', cz)):
             key = f'words/{word_id}_{lang}.mp3'
             result.append((key, lang, text))
-    with open(SOUNDS_JSON, encoding='utf-8') as f:
-        for s in json.load(f):
-            key = f"system/{s['id'].replace('_', '-')}_{s['language']}.mp3"
-            result.append((key, s['language'], s['text']))
     return result
 
 
@@ -131,7 +127,7 @@ async def main(dry_run):
         for name in files
         if name.endswith('.mp3')
     }
-    # Entries and files of words and sounds that are gone, recorded or not.
+    # Entries and files of words that are gone, recorded or not.
     dropped = sorted((set(manifest) | on_disk) - wanted)
     for key, lang, text in all_jobs:
         path = os.path.join(AUDIO_DIR, *key.split('/'))
@@ -178,6 +174,6 @@ async def main(dry_run):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Generate TTS audio for words and system sounds.')
+    parser = argparse.ArgumentParser(description='Generate TTS audio for vocabulary words.')
     parser.add_argument('--dry-run', action='store_true', help='list the work, write nothing')
     asyncio.run(main(parser.parse_args().dry_run))

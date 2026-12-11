@@ -1,6 +1,3 @@
-import { sounds } from '#lib/data/sounds.js';
-import type { Sound } from '#lib/speech/tts.js';
-
 /** How a game is scored; the results URL accepts only these. */
 export const SCORING_MODES = ['score', 'pexeso', 'chain'] as const;
 export type ScoringMode = (typeof SCORING_MODES)[number];
@@ -9,7 +6,6 @@ export interface Tier {
   emoji: string;
   title: string;
   stars: string;
-  sound: Sound;
   suffix: string;
 }
 
@@ -33,21 +29,18 @@ const scoreTiers: Tier[] = [
     emoji: '🥇',
     title: 'Skvělé!',
     stars: '⭐⭐⭐',
-    sound: sounds.great_champion,
     suffix: 'Jsi šampion!',
   },
   {
     emoji: '🥈',
     title: 'Dobrá práce!',
     stars: '⭐⭐',
-    sound: sounds.good_job,
     suffix: 'Ještě trochu trénuj!',
   },
   {
     emoji: '🥉',
     title: 'Nevzdávej to!',
     stars: '⭐',
-    sound: sounds.dont_give_up,
     suffix: 'Zkus to znovu!',
   },
 ];

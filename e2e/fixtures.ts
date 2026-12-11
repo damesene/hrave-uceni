@@ -113,6 +113,34 @@ export function audioLog(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __audioLog: string[] }).__audioLog);
 }
 
+/** Texts Web Speech said (the fallback when an audio file fails), in order. */
+export function synthLog(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __synthLog: string[] }).__synthLog);
+}
+
+/**
+ * The sound effects (src/lib/audio/effects.ts) by their notes: sorted MIDI
+ * numbers of every oscillator, overtones (two octaves up) included. Written
+ * out here, not imported, so a changed effect fails the tests.
+ */
+const EFFECT_NOTES: Record<string, number[]> = {
+  correct: [76, 79, 84, 100, 103, 108],
+  wrong: [69, 72, 93, 96],
+  finish: [72, 72, 72, 76, 79, 79, 84],
+};
+
+/** Names of the effects the app played, in order; an unknown one as its notes. */
+export async function effectLog(page: Page): Promise<string[]> {
+  const played = await page.evaluate(
+    () => (window as unknown as { __effectLog: number[][] }).__effectLog,
+  );
+  return played.map(
+    (notes) =>
+      Object.keys(EFFECT_NOTES).find((name) => EFFECT_NOTES[name].join() === notes.join()) ??
+      `unknown ${notes.join(' ')}`,
+  );
+}
+
 interface RecognitionControl {
   say(...alternatives: string[]): void;
   fail(error: string): void;

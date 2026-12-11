@@ -260,13 +260,3 @@ describe('speakWord', () => {
     await expect(result).resolves.toBe('cancelled');
   });
 });
-
-describe('speak', () => {
-  it('plays the system sound file', async () => {
-    const tts = await load(fakeSynth());
-    const result = tts.speak({ id: 'correct_answer_is', language: 'cs', text: 'Správně je' });
-    expect(FakeAudio.all[0].src).toBe('/audio/system/correct-answer-is_cs.mp3');
-    FakeAudio.all[0].end();
-    await expect(result).resolves.toBe('done');
-  });
-});

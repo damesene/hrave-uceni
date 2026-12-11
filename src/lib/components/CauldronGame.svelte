@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { after, gameKey } from '#lib/utils.js';
+  import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import type { CauldronData } from '#lib/content/types.js';
   import type { CauldronIngredientCount } from '#lib/curriculum/settings.js';
@@ -130,6 +131,7 @@
         setFloating(ui, unknown.emoji);
         kind = brewKind(measuredAmount, cur.correctAnswer);
         phase = 'feedback';
+        void playEffect(kind === 'perfect' ? 'correct' : 'wrong', destroyed);
         if (kind === 'perfect') {
           if (!attemptedWrong) score++;
           after(1600, nextRound, signal);

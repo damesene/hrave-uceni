@@ -3,8 +3,8 @@
   import { ipaLookup, matchesSpoken } from '#lib/games/english/speech.js';
   import { pickRound } from '#lib/games/english/rounds.js';
   import type { DictionaryEntry, Word } from '#lib/content/types.js';
-  import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
-  import { sounds } from '#lib/data/sounds.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
   import { delay } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
   import { getRecognitionConstructor, type Recognition } from '#lib/speech/recognition.js';
@@ -166,7 +166,7 @@
       feedback = `🎉 Správně! "${word.en}"`;
       const finished = await runSteps(destroyed, [
         () => delay(300, destroyed),
-        () => speak(sounds.correct, destroyed),
+        () => playEffect('correct', destroyed),
         () => delay(1000, destroyed),
       ]);
       if (finished) advanceToNext();
@@ -179,7 +179,7 @@
       feedback = `😕 Slyšel jsem: "${transcript}". Správně je: "${word.en}"`;
       const finished = await runSteps(destroyed, [
         () => delay(300, destroyed),
-        () => speak(sounds.correct_answer_is, destroyed),
+        () => playEffect('wrong', destroyed),
         () => delay(300, destroyed),
         () => speakWord(word, 'en', destroyed),
       ]);

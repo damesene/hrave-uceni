@@ -125,7 +125,7 @@ The grade page (`/[grade]`) and the picker (`/grades`) are outside the subject l
 
 Route pages and layouts navigate with `goto(routes...)` or `<a href={routes...}>`. The header's back link goes to `page.data.back`.
 
-Games pass `destroySignal()` (or a `sequence` signal from it) to every `speakWord`/`speak`, so their speech stops when they are destroyed. `onDestroy(cancelSpeech)` stays in the components as a backstop (Results relies on it); never put `cancelSpeech` in a layout.
+Games pass `destroySignal()` (or a `sequence` signal from it) to every `speakWord` and `playEffect`, so their speech and sound effects stop when they are destroyed. `onDestroy(cancelSpeech)` stays in the game components as a backstop; never put `cancelSpeech` in a layout.
 
 ### Speech (TTS)
 
@@ -133,16 +133,12 @@ Games pass `destroySignal()` (or a `sequence` signal from it) to every `speakWor
 
 **Pre-generated audio** (primary):
 - Word audio in `static/audio/words/`, named by word id: `{id}_en.mp3` and `{id}_cs.mp3` (a homonym such as `cold-adj` has its own files)
-- System sounds in `static/audio/system/`, named `{key}_{lang}.mp3`, where `key` is the sound id with `_` turned into `-`
-- File names come from `src/lib/audio/keys.ts` (`wordAudioPath`, `soundAudioPath`); the script uses the same rule. Language suffix uses underscore: `pencil-case_en.mp3`
-- System sound definitions live in `src/lib/data/sounds.json` (single source of truth for app + script)
+- File names come from `src/lib/audio/keys.ts` (`wordAudioPath`); the script uses the same rule. Language suffix uses underscore: `pencil-case_en.mp3`
 - Generated via `scripts/generate-audio.py` using Edge TTS (see below)
 
 **Public API:**
 - `speakWord(word, lang, signal?)`: speaks a vocabulary word, looks up `/audio/words/{id}_{lang}.mp3`; Web Speech says `spokenText(word, lang)`
-- `speak(sound, signal?)`: speaks a system sound, looks up `/audio/system/{key}_{lang}.mp3`
-- Both resolve a `SpeakStatus`: `done`, `cancelled` (newer speech, `cancelSpeech()` or the signal aborted) or `failed` (no file and no Web Speech). Only `failed` audio falls back to Web Speech; an AbortError from `play()` is `cancelled`.
-- `sounds`: system sound constants loaded from `src/lib/data/sounds.json`
+- It resolves a `SpeakStatus`: `done`, `cancelled` (newer speech, `cancelSpeech()` or the signal aborted) or `failed` (no file and no Web Speech). Only `failed` audio falls back to Web Speech; an AbortError from `play()` is `cancelled`.
 - `cancelSpeech()`: stops any playing audio and Web Speech; the pending promise resolves `cancelled`
 - `Language` type: `'en' | 'cs'`
 
@@ -159,7 +155,25 @@ python scripts/generate-audio.py
 
 Requirements: `pip install edge-tts pydub audioop-lts` + ffmpeg and ffprobe on PATH.
 
-The script reads every `words.json` under `static/` (as the content tests find them) and `src/lib/data/sounds.json`, generates EN (en-GB-SoniaNeural) and CS (cs-CZ-VlastaNeural) mp3 files and trims leading/trailing silence. `static/audio/manifest.json` records what each file says: a missing file or a changed text is generated, an existing file without an entry is recorded as it is, files and entries of removed words are deleted (any mp3 no word or sound needs). Files and the manifest are written atomically, so an interrupted run leaves no broken file. `--dry-run` lists the work and writes nothing. A content test fails when the manifest does not match the current texts. Delete a file to regenerate it anyway.
+The script reads every `words.json` under `static/` (as the content tests find them), generates EN (en-GB-SoniaNeural) and CS (cs-CZ-VlastaNeural) mp3 files and trims leading/trailing silence. `static/audio/manifest.json` records what each file says: a missing file or a changed text is generated, an existing file without an entry is recorded as it is, files and entries of removed words are deleted (any mp3 no word needs). Files and the manifest are written atomically, so an interrupted run leaves no broken file. `--dry-run` lists the work and writes nothing. A content test fails when the manifest does not match the current texts. Delete a file to regenerate it anyway.
+
+### Sound effects
+
+`src/lib/audio/effects.ts`: short feedback sounds synthesized with Web Audio in the browser (no files, nothing to generate). The app never speaks feedback phrases; games play an effect and then, where they did before, still say the right word.
+
+- `Effect`: `'correct'` (three rising xylophone tones), `'wrong'` (two marimba tones down), `'finish'` (fanfare)
+- `EFFECTS` holds the notes of each (start, MIDI pitch, waveform, length, gain, overtone); `voices(effect)` gives the oscillators, `effectLength(effect)` its length in seconds. All pure and unit-tested.
+- `playEffect(effect, signal?)` resolves an `EffectStatus`: `done` after the effect's length (a timer, so audio never stalls a game), `cancelled` when the signal aborts (its oscillators stop), `failed` when it cannot sound: no Web Audio (SSR, old browsers), no user gesture yet (skipped at once where `navigator.userActivation` exists, otherwise treated like a context that does not start; it never sounds late over another effect), or a context that does not start within 1 s (after one such wait, later effects are skipped at once until it runs). One shared `AudioContext`, created on first use and started when suspended or interrupted.
+- Effects are not speech: `cancelSpeech()` leaves them alone and they do not stop speech; the caller's signal stops them.
+
+Where they play:
+- Quiz, True/False, Speech: `correct` or `wrong` in the answer flow (`runSteps`), then the right word is said as before (Quiz and True/False after either answer, Speech after a wrong one)
+- Pexeso: `correct` for a found pair; the board stays open while it plays, the last pair's effect ends before the results
+- Memory Chain: `correct` or `wrong` when the order is checked
+- Results page: `finish` for every medal
+- Math: Learn and Train answers, Cauldron brews (`correct` only for a perfect brew), Pyramid check (`wrong` with a wrong cell, `finish` when solved); `MathDone` plays `finish` when the done screen appears. Math effects are not awaited: the game's own pauses run as before.
+
+e2e installs a recording `AudioContext` (`e2e/fakes.ts`); `effectLog(page)` (`e2e/fixtures.ts`) names the effects played, by their notes.
 
 ### Game timer
 
@@ -295,7 +309,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 
 - **Speech + component lifecycle**: speech stops with the component's destroy signal; `onDestroy(cancelSpeech)` is a backstop. Do NOT put `cancelSpeech` in layout effects: it fires on mount and kills speech that child components start in their own effects.
 - **Keyboard in games**: a game with a window key handler (`<svelte:window onkeydown>`) binds its root element and starts with `if (!gameKey(e, gameEl)) return;` (`src/lib/utils.ts`), so a focused header link keeps its keys. It calls `e.preventDefault()` only when it acts on the key, so a focused button inside the game is not clicked as well (Enter would answer and continue at once) and a key it ignores still reaches the focused control.
-- **Speech, delays and timers** (`src/lib/lifecycle.ts`): every game takes `destroySignal()` during init and passes it (or a `sequence` signal derived from it) to `speakWord`, `speak`, `delay` and `after` (never a bare `setTimeout`). A card reading stops on `cancelled`; a game flow (answer, then next question) uses `runSteps(destroyed, [...])`, which stops only when the game is left, never on a cancelled or failed phrase, so the game cannot stall on speech.
+- **Speech, delays and timers** (`src/lib/lifecycle.ts`): every game takes `destroySignal()` during init and passes it (or a `sequence` signal derived from it) to `speakWord`, `playEffect`, `delay` and `after` (never a bare `setTimeout`). A card reading stops on `cancelled`; a game flow (answer, then next question) uses `runSteps(destroyed, [...])`, which stops only when the game is left, never on a cancelled or failed phrase or effect, so the game cannot stall on speech.
 - **Pexeso card reactivity**: Cards are `$state` objects mutated in-place. Svelte 5 tracks property changes on `$state` objects, so `card.flipped = true` triggers reactivity correctly.
 - **Results URLs**: build them with `routes.english.results(grade, wordSet, result)`, never by hand; `resultToParams` / `resultFromParams` are the only format.
 - **body::before overlay**: `global.css` has a decorative gradient `body::before` with `pointer-events: none`; without it, the overlay blocks all clicks.

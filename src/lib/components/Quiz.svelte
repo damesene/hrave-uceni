@@ -2,8 +2,8 @@
   import type { GameResult } from '#lib/results.js';
   import { pickRound, quizOptions } from '#lib/games/english/rounds.js';
   import type { Word } from '#lib/content/types.js';
-  import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
-  import { sounds } from '#lib/data/sounds.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
   import { delay, after } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
@@ -154,7 +154,7 @@
     }
     const finished = await runSteps(destroyed, [
       () => delay(300, destroyed),
-      () => speak(word.id === question.id ? sounds.correct : sounds.correct_answer_is, destroyed),
+      () => playEffect(word.id === question.id ? 'correct' : 'wrong', destroyed),
       () => delay(500, destroyed),
       () => speakWord(question, targetLang, destroyed),
       () => delay(800, destroyed),

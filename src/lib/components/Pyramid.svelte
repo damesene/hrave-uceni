@@ -14,6 +14,8 @@
     type PyrType,
   } from '#lib/games/math/pyramid.js';
   import { answerDigits } from '#lib/games/math/arithmetic.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
   import MathDoneButtons from './MathDoneButtons.svelte';
   import NumPad from './NumPad.svelte';
   import PyramidBoard from './PyramidBoard.svelte';
@@ -35,8 +37,13 @@
   let selectedIdx = $state<number | null>(null);
   let inputVal = $state('');
 
+  const destroyed = destroySignal();
+  /** The check's sound; a new pyramid stops it. */
+  const effects = sequence(destroyed);
+
   /** A new pyramid (at the start and for "Nová pyramida"). */
   function generate() {
+    effects.stop();
     phase = 'playing';
     const result = generatePyramid(kind, maxNum, noDuplicates);
     levelOps = result.ops;
@@ -94,13 +101,16 @@
     select(nextCell(cells, i));
   }
 
+  /** Solved: the done panel and its fanfare (it says "all right" too); else the wrong sound. */
   function checkAll() {
     cells = checkCells(cells);
     if (isSolved(cells)) {
       phase = 'done';
       select(null);
+      void playEffect('finish', effects.start());
       return;
     }
+    void playEffect('wrong', effects.start());
     // Auto-select first wrong cell, showing its existing (wrong) input
     select(firstWrongCell(cells));
   }

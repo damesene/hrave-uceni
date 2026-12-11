@@ -15,6 +15,7 @@ Which subjects, games and variants a grade has is configured in `src/lib/curricu
 - Node 26 and pnpm
 - Vitest and Playwright
 - Pre-generated TTS audio (Edge TTS) with a Web Speech API fallback
+- Feedback sound effects synthesized with Web Audio (no files)
 - Static adapter: the output is a plain SPA that can be hosted anywhere
 
 ## Getting started
@@ -85,8 +86,10 @@ The category `id` is used in the URL (`/1/english/unit9`); `custom` is reserved.
 
 ## Speech
 
-1. **Pre-generated audio** (primary): `static/audio/words/{id}_en.mp3` and `{id}_cs.mp3` for words, `static/audio/system/{key}_{lang}.mp3` for UI phrases (defined in `src/lib/data/sounds.json`). Voices: en-GB-SoniaNeural and cs-CZ-VlastaNeural.
+1. **Pre-generated audio** (primary): `static/audio/words/{id}_en.mp3` and `{id}_cs.mp3` for words. Voices: en-GB-SoniaNeural and cs-CZ-VlastaNeural.
 2. **Web Speech API** (fallback): used when a file is missing or fails to play; the best available voice is picked.
+
+Feedback (right, wrong, game finished) is not spoken: `src/lib/audio/effects.ts` synthesizes short sound effects with Web Audio.
 
 ### Generating audio
 
@@ -96,7 +99,7 @@ python scripts/generate-audio.py --dry-run
 python scripts/generate-audio.py
 ```
 
-The script reads every `words.json` under `static/` and the system sounds, and trims silence. `static/audio/manifest.json` records what each file says: missing files and changed texts are generated, files of removed words are deleted. Delete a file to regenerate it.
+The script reads every `words.json` under `static/` and trims silence. `static/audio/manifest.json` records what each file says: missing files and changed texts are generated, files of removed words are deleted. Delete a file to regenerate it.
 
 ## Project structure
 
@@ -118,8 +121,8 @@ src/
     curriculum/              # game registry, settings, grades
     games/                   # pure round generators (English, math)
     state/                   # storage, migrations, settings, selection, grade, timer, theme
-    data/                    # scoring, system sounds
-    speech/, audio/          # TTS and audio file names
+    data/                    # scoring
+    speech/, audio/          # TTS, audio file names, sound effects
     routes.ts                # every URL, built with resolve()
 static/
   content/                   # editable content

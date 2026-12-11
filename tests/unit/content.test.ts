@@ -13,8 +13,7 @@ import {
   validateTrainIncidents,
 } from '#lib/content/validate.js';
 import type { CauldronData } from '#lib/content/types.js';
-import { soundsList } from '#lib/data/sounds.js';
-import { soundAudioPath, wordAudioPath, spokenText } from '#lib/audio/keys.js';
+import { wordAudioPath, spokenText } from '#lib/audio/keys.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const STATIC = join(ROOT, 'static');
@@ -27,10 +26,6 @@ function findFiles(dir: string, name: string): string[] {
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8')) as T;
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function staticFile(urlPath: string): string {
@@ -107,28 +102,12 @@ describe('vocabulary across all files', () => {
   });
 });
 
-describe('system sounds', () => {
-  it('have unique ids, text and a language', () => {
-    const ids = soundsList.map((s) => s.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const s of soundsList) {
-      expect(isNonEmptyString(s.text), s.id).toBe(true);
-      expect(['cs', 'en']).toContain(s.language);
-    }
-  });
-
-  it('have an audio file each', () => {
-    const missing = soundsList.map(soundAudioPath).filter((path) => !existsSync(staticFile(path)));
-    expect(missing).toEqual([]);
-  });
-});
-
 // scripts/generate-audio.py records what each file says; a changed text needs new audio.
 describe('audio manifest', () => {
   const manifest = readJson<Record<string, string>>(join(STATIC, 'audio', 'manifest.json'));
   const entry = (path: string) => path.replace(/^\/audio\//, '');
 
-  it('records the current text of every word and system sound', () => {
+  it('records the current text of every word', () => {
     const expected: Record<string, string> = {};
     for (const file of wordFiles) {
       for (const w of readJson<Category[]>(file).flatMap((c) => c.words)) {
@@ -136,7 +115,6 @@ describe('audio manifest', () => {
         expected[entry(wordAudioPath(w, 'cs'))] = spokenText(w, 'cs');
       }
     }
-    for (const s of soundsList) expected[entry(soundAudioPath(s))] = s.text;
     // Same keys both ways: the script's key rule equals keys.ts, nothing stale is kept.
     expect(Object.keys(manifest).sort()).toEqual(Object.keys(expected).sort());
     const stale = Object.entries(expected)

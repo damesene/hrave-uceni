@@ -11,7 +11,8 @@
   } from '#lib/games/math/train.js';
   import { storyPicker } from '#lib/games/math/stories.js';
   import { after, gameKey } from '#lib/utils.js';
-  import { destroySignal } from '#lib/lifecycle.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { fade } from 'svelte/transition';
   import TrainScene from './TrainScene.svelte';
   import TrainBubble from './TrainBubble.svelte';
@@ -60,21 +61,26 @@
   let vpWidth = $state(0);
 
   const destroyed = destroySignal();
+  /** The answer's sound; the next round or the done fanfare stops it. */
+  const effects = sequence(destroyed);
 
   function submit(n: number) {
     if (phase !== 'playing') return;
     if (n === cur.answer) {
       if (attempts === 0) score++;
       phase = 'correct';
+      void playEffect('correct', effects.start());
     } else {
       attempts++;
       phase = 'wrong';
+      void playEffect('wrong', effects.start());
       after(1100, () => (phase = 'playing'), destroyed);
     }
   }
 
   function nextRound() {
     if (phase !== 'correct') return;
+    effects.stop();
     round++;
     if (round >= count) {
       phase = 'done';

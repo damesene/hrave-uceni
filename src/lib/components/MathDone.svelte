@@ -1,5 +1,8 @@
 <script lang="ts">
   import { scoreMedal } from '#lib/data/scoring.js';
+  import { playEffect } from '#lib/audio/effects.js';
+  import { destroySignal } from '#lib/lifecycle.js';
+  import { onMount } from 'svelte';
   import MathDoneButtons from './MathDoneButtons.svelte';
 
   /**
@@ -26,6 +29,10 @@
   let { score, count, label, exitLabel, restartColors, onrestart, onexit }: Props = $props();
 
   const medal = $derived(scoreMedal(score, count));
+
+  /** The fanfare when the done screen appears; restarting or leaving stops it. */
+  const destroyed = destroySignal();
+  onMount(() => void playEffect('finish', destroyed));
 </script>
 
 <div class="done" data-testid="done-screen">

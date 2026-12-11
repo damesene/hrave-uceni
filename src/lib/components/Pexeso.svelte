@@ -2,8 +2,8 @@
   import type { GameResult } from '#lib/results.js';
   import { pexesoBoard, type PexesoCard } from '#lib/games/english/rounds.js';
   import type { Word } from '#lib/content/types.js';
-  import { speakWord, speak, cancelSpeech } from '#lib/speech/tts.js';
-  import { sounds } from '#lib/data/sounds.js';
+  import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
+  import { playEffect } from '#lib/audio/effects.js';
   import { delay } from '#lib/utils.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { onMount, onDestroy } from 'svelte';
@@ -82,12 +82,14 @@
       matched++;
       reading.stop();
       speakingCardId = null;
-      await speak(sounds.correct, destroyed);
-      if (destroyed.aborted) return;
+      // The board stays open while it plays: reading a card does not stop an effect.
+      const effect = playEffect('correct', destroyed);
 
       if (matched === total) {
         timer.stop();
         const secs = timer.seconds;
+        // The last pair's effect ends before the results' fanfare starts.
+        await effect;
         if ((await delay(400, destroyed)) === 'cancelled') return;
         onfinish({ correct: total, total, time: secs, mode: 'pexeso' });
       }

@@ -1,15 +1,9 @@
-import { soundAudioPath, wordAudioPath, spokenText } from '#lib/audio/keys.js';
+import { wordAudioPath, spokenText } from '#lib/audio/keys.js';
 import type { Word } from '#lib/content/types.js';
 
 // --- Types ---
 
 export type Language = 'en' | 'cs';
-
-export interface Sound {
-  id: string;
-  language: Language;
-  text: string;
-}
 
 // --- Voice setup ---
 
@@ -172,11 +166,6 @@ function play(
  */
 export function speakWord(word: Word, lang: Language, signal?: AbortSignal): Promise<SpeakStatus> {
   return play(wordAudioPath(word, lang), spokenText(word, lang), lang, signal);
-}
-
-/** Speak a system sound (UI phrases). Same rules as `speakWord`. */
-export function speak(sound: Sound, signal?: AbortSignal): Promise<SpeakStatus> {
-  return play(soundAudioPath(sound), sound.text, sound.language, signal);
 }
 
 /** Stops whatever is playing; its promise resolves as `cancelled`. */
