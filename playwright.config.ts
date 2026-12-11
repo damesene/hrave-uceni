@@ -5,6 +5,8 @@ const PORT = Number(process.env.E2E_PORT ?? 4317);
 
 export default defineConfig({
   testDir: 'e2e',
+  // Specs only (CI finds the domains by *.spec.ts; a *.test.ts would run in no job).
+  testMatch: '**/*.spec.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -24,7 +26,12 @@ export default defineConfig({
     {
       name: 'android',
       use: { ...devices['Pixel 7'] },
-      testMatch: ['smoke.spec.ts', 'games.spec.ts', 'grade2.spec.ts', 'world.spec.ts'],
+      testMatch: [
+        'app/smoke.spec.ts',
+        '{english,math}/games.spec.ts',
+        '{english,math}/grade2.spec.ts',
+        'world/clock.spec.ts',
+      ],
     },
   ],
   // The real static output with the SPA fallback, as on the hosting.

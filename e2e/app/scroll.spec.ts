@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test } from '../fixtures';
 
 // With a mouse only the content under the header scrolls: a scrollbar never
 // spans the header, and showing one never moves it (SubjectShell).

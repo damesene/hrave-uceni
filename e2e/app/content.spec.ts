@@ -1,5 +1,5 @@
-import { category } from './data';
-import { expect, test } from './fixtures';
+import { category } from '../data';
+import { expect, test } from '../fixtures';
 
 /** Plan step 1.5: content is loaded in `load`; bad content is an error page, not a blank screen. */
 

@@ -307,3 +307,32 @@ export async function handAngle(page: Page, hand: 'hour' | 'minute'): Promise<nu
   const deg = (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI;
   return (Math.round((((deg % 360) + 360) % 360) * 10) / 10) % 360;
 }
+
+/**
+ * Opens the settings on `path`, moves each stepper one step, reloads and
+ * checks every stepper kept its new value.
+ */
+export async function steppersSurviveReload(
+  page: Page,
+  path: string,
+  ids: string[],
+): Promise<void> {
+  await page.goto(path);
+  await page.getByTestId('settings-toggle').click();
+  const expected: Record<string, string> = {};
+  for (const id of ids) expected[id] = await nudge(page, id);
+  await page.reload();
+  await page.getByTestId('settings-toggle').click();
+  for (const id of ids) await expect(page.getByTestId(`${id}-value`)).toHaveValue(expected[id]);
+}
+
+/** Moves a settings stepper one step (down at its maximum) and returns the new value. */
+export async function nudge(page: Page, id: string): Promise<string> {
+  const input = page.getByTestId(`${id}-value`);
+  const before = Number(await input.inputValue());
+  const atMax = before >= Number(await input.getAttribute('max'));
+  await page.getByTestId(atMax ? `${id}-dec` : `${id}-inc`).click();
+  const after = String(atMax ? before - 1 : before + 1);
+  await expect(input).toHaveValue(after);
+  return after;
+}

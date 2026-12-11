@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The parts of `pnpm verify`, run side by side: the checks and unit tests in one
-# job, the e2e tests split into shards, each on its own runner.
+# job, the e2e tests in one job per domain (a folder under e2e/), each on its own
+# runner. A new subject's folder becomes its own job without editing this file.
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -37,14 +38,67 @@ jobs:
       - run: pnpm lint
       - run: pnpm test:unit
 
+  # The e2e matrix: one entry per folder e2e/<domain>/ with spec files, or N entries
+  # when the folder has a file `shards` holding N (a domain too slow for one runner).
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.domains.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find e2e domains
+        id: domains
+        run: |
+          set -euo pipefail
+          # Every spec belongs to a domain: one left in e2e/ itself would run in no job.
+          if compgen -G 'e2e/*.spec.ts' > /dev/null; then
+            echo "::error::move e2e/*.spec.ts into a domain folder e2e/<domain>/"
+            exit 1
+          fi
+          entries=()
+          for dir in e2e/*/; do
+            domain=$(basename "$dir")
+            # A folder without specs (or with helpers only) is no domain.
+            [ -n "$(find "$dir" -name '*.spec.ts' -print -quit)" ] || continue
+            if [[ ! "$domain" =~ ^[a-z0-9-]+$ ]]; then
+              echo "::error::e2e/$domain: domain folders are lowercase letters, digits and hyphens"
+              exit 1
+            fi
+            if [ -f "${dir}shards" ]; then
+              # One number, whatever the line ending (CRLF from an editor) or spaces around it.
+              content=$(tr -d '\r' < "${dir}shards")
+              if [[ ! "$content" =~ ^[[:blank:]]*[1-9][0-9]*[[:blank:]]*$ ]]; then
+                echo "::error file=${dir}shards::must hold one positive whole number, not $(printf '%q' "$content")"
+                exit 1
+              fi
+              total=${content//[[:blank:]]/}
+              for i in $(seq 1 "$total"); do
+                entries+=("{\"name\":\"$domain $i/$total\",\"id\":\"${domain}_$i\",\"args\":\"e2e/$domain/ --shard=$i/$total\"}")
+              done
+            else
+              entries+=("{\"name\":\"$domain\",\"id\":\"$domain\",\"args\":\"e2e/$domain/\"}")
+            fi
+          done
+          # An empty matrix would skip the e2e job and pass with nothing tested.
+          if [ "${#entries[@]}" -eq 0 ]; then
+            echo "::error::no e2e domain found (folders e2e/<domain>/ with *.spec.ts files)"
+            exit 1
+          fi
+          matrix="{\"include\":[$(IFS=,; echo "${entries[*]}")]}"
+          echo "$matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   e2e:
+    name: e2e (${{ matrix.name }})
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
-      # Every shard reports its failures, not only the first one.
+      # Every domain reports its failures, not only the first one.
       fail-fast: false
-      matrix:
-        shard: [1, 2]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -76,14 +130,29 @@ jobs:
         if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
+      - run: pnpm test:e2e ${{ matrix.args }}
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.id }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+
+  # The one required check: matrix job names change as domains come and go.
+  verify:
+    if: always()
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checks and every e2e job passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "checks: $CHECKS, e2e: $E2E"
+          [ "$CHECKS" = success ] && [ "$E2E" = success ]

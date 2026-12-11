@@ -42,7 +42,7 @@ The output is in `build/`. The server must send every unknown path to `index.htm
 
 ```bash
 pnpm exec playwright install chromium   # once, for the e2e tests
-pnpm verify     # type checks (app and scripts), lint, unit tests, e2e tests (CI runs the same in parallel jobs)
+pnpm verify     # type checks (app and scripts), lint, unit tests, e2e tests (CI runs the same in parallel jobs, one e2e job per domain)
 ```
 
 ## Routes
@@ -132,7 +132,7 @@ static/
   audio/                     # generated speech
 scripts/
   generate-audio.py
-e2e/                         # Playwright tests
+e2e/                         # Playwright helpers; tests in english/, math/, world/, app/ (one CI job each)
 docs/plans/                  # design plans
 ```
 

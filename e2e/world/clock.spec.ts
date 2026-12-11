@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, synthLog, test } from './fixtures';
+import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, synthLog, test } from '../fixtures';
 import {
   centre,
   clockWords,
@@ -18,7 +18,7 @@ import {
   twelve,
   writeClockWords,
   type ClockTask,
-} from './play';
+} from '../play';
 
 /** Prvouka, "Kolik je hodin?" (docs/plans/clock.md): grade 2 only. */
 
