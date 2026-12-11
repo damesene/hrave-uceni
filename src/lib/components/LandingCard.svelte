@@ -95,12 +95,29 @@
     margin-top: 4px;
   }
 
+  /* Phones: icon beside the text, so three subjects fit on one screen (the scene does not scroll). */
   @media (max-width: 500px) {
     .app-card {
-      padding: 24px 14px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: 16px;
+      align-items: center;
+      padding: 14px 18px;
+      text-align: left;
     }
     .app-card-icon {
-      font-size: 2.8rem;
+      grid-row: 1 / span 2;
+      font-size: 2.6rem;
+      line-height: 1;
+      margin: 0;
+    }
+    .app-card-name {
+      align-self: end;
+      line-height: 1.2;
+    }
+    .app-card-desc {
+      align-self: start;
+      margin-top: 0;
     }
   }
 </style>
