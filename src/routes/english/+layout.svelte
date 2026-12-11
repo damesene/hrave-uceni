@@ -4,7 +4,7 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { loadCategories } from '$lib/data/words';
-  import { categories, appUrl, findCategory } from '$lib/stores/game';
+  import { categories, findCategory } from '$lib/stores/game';
   import { timerSeconds, timerIcon, timerVisible } from '$lib/stores/timer';
 
   const timerDisplay = $derived(() => {

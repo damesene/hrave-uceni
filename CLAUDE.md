@@ -9,10 +9,10 @@ The app has five game modes (Learn, Pexeso, Quiz, True/False, Memory Chain) acro
 ## Commands
 
 ```bash
-npm run dev          # Dev server at localhost:5173
-npm run build        # Static build → build/
-npm run preview      # Preview production build
-npm run check        # Type checking
+pnpm dev             # Dev server at localhost:5173
+pnpm build           # Static build → build/
+pnpm preview         # Preview production build
+pnpm check           # Type checking
 
 python scripts/generate-audio.py   # Generate TTS audio for all words
 ```

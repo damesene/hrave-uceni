@@ -34,8 +34,9 @@
 </button>
 
 {#if open}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="backdrop" onclick={handleBackdrop} onkeydown={handleKeydown}></div>
+  <!-- Backdrop closes the menu on click; keyboard users close it with Escape (handled on window). -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="backdrop" onclick={handleBackdrop}></div>
   <div class="dropdown" role="menu">
     {#each options as opt}
       <button

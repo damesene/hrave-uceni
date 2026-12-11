@@ -40,7 +40,6 @@
   let phase = $state<'playing' | 'correct' | 'wrong' | 'done'>('playing');
   let cur = $state<Round | null>(null);
   let attempts = $state(0);
-  let lastTried = $state<number | null>(null);
   let slideVal = $state(0);
   let vpWidth = $state(0);
 
@@ -70,7 +69,6 @@
 
   function submit(n: number) {
     if (phase !== 'playing' || !cur) return;
-    lastTried = n;
     if (n === cur.answer) {
       if (attempts === 0) score++;
       phase = 'correct';
@@ -90,7 +88,6 @@
     cur = genRound();
     if (cur) slideVal = cur.total;
     attempts = 0;
-    lastTried = null;
     phase = 'playing';
   }
 
@@ -98,7 +95,6 @@
     round = 0;
     score = 0;
     attempts = 0;
-    lastTried = null;
     usedTemplates.clear();
     cur = genRound();
     slideVal = cur.total;
@@ -224,7 +220,7 @@
     <!-- Slider answer input -->
     <div class="answer-area">
       <div class="axis">
-        {#each Array(cur.total + 1) as _, i (i)}
+        {#each { length: cur.total + 1 }, i (i)}
           <span
             class="tick"
             class:major={i % 5 === 0 || i === cur.total}

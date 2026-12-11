@@ -58,7 +58,10 @@
     cards = shuffle(raw);
   }
 
+  // Re-initialise when the words change (replaced by synchronous init in plan step 1.6).
+  /* eslint-disable @typescript-eslint/no-unused-expressions -- reads are dependency tracking */
   $effect(() => { words; initGame(); });
+  /* eslint-enable @typescript-eslint/no-unused-expressions */
 
   let speakingCardId = $state<number | null>(null);
 

@@ -3,6 +3,7 @@
   import { speakWord, speak, cancelSpeech } from '$lib/speech/tts';
   import { sounds } from '$lib/data/sounds';
   import { shuffle, delay } from '$lib/utils';
+  import { getRecognitionConstructor, type Recognition } from '$lib/speech/recognition';
   import { goto } from '$app/navigation';
   import { appUrl, primaryLanguage, englishMaxGame } from '$lib/stores/game';
   import { onMount, onDestroy } from 'svelte';
@@ -21,7 +22,6 @@
   let idx     = $state(0);
   let correct = $state(0);
   let wrong   = $state(0);
-  let answered = $state(false);
   let locked   = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
   let feedback = $state<string>('');
@@ -40,11 +40,11 @@
   let listening = $state(false);
   let transcript = $state('');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let recognition: any = null;
+  let recognition: Recognition | null = null;
   let supported = $state(true);
 
   function initRecognition() {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognition = getRecognitionConstructor();
     if (!SpeechRecognition) {
       supported = false;
       return;
@@ -56,7 +56,7 @@
     recognition.interimResults = false;
     recognition.maxAlternatives = 5;
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event) => {
       if (locked || !current) return;
 
       // Collect all alternatives
@@ -70,7 +70,7 @@
       checkAnswer(alternatives);
     };
 
-    recognition.onerror = (event: any) => {
+    recognition.onerror = (event) => {
       listening = false;
       if (event.error === 'no-speech') {
         feedback = '🤷 Nic jsem neslyšel — zkus to znovu';
@@ -113,7 +113,6 @@
     idx = 0;
     correct = 0;
     wrong = 0;
-    answered = false;
     locked = false;
     lastResult = null;
     feedback = '';
@@ -183,7 +182,6 @@
   async function checkAnswer(alternatives: string[]) {
     if (locked || !current) return;
     locked = true;
-    answered = true;
 
     const isCorrect = alternatives.some(alt => matchesWord(alt, current));
 
@@ -210,7 +208,6 @@
 
   function retryWord() {
     canRetry = false;
-    answered = false;
     lastResult = null;
     feedback = '';
     transcript = '';
@@ -224,7 +221,6 @@
   function skipWord() {
     if (locked || !current) return;
     locked = true;
-    answered = true;
     if (recognition && listening) {
       recognition.abort();
       listening = false;
@@ -245,7 +241,6 @@
   function advanceToNext() {
     const nextIdx = idx + 1;
     idx = nextIdx;
-    answered = false;
     locked = false;
     lastResult = null;
     feedback = '';

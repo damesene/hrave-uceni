@@ -60,7 +60,10 @@
     selectedIdx = (FILL_ORDER as ReadonlyArray<number>).find(i => !newCells[i].given) ?? null;
   }
 
+  // Regenerate when the settings change (replaced by synchronous init in plan step 1.6).
+  /* eslint-disable @typescript-eslint/no-unused-expressions -- reads are dependency tracking */
   $effect(() => { kind; maxNum; difficulty; noDuplicates; untrack(generate); });
+  /* eslint-enable @typescript-eslint/no-unused-expressions */
 
   function selectCell(i: number) {
     const cell = cells[i];

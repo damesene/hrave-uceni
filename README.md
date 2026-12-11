@@ -18,8 +18,8 @@ Webová hra pro děti (cca 7 let) na učení anglických slovíček s hlasovou v
 ## Spuštění
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Hra běží na `http://localhost:5173/anglictina`.
@@ -27,8 +27,8 @@ Hra běží na `http://localhost:5173/anglictina`.
 ## Build
 
 ```bash
-npm run build
-npm run preview
+pnpm build
+pnpm preview
 ```
 
 Výstup je ve složce `build/`. Pro nasazení na server je potřeba směrovat všechny neznámé routy na `200.html` (SPA fallback).

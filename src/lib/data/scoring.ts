@@ -32,15 +32,18 @@ const scoreTiers: Tier[] = [
   { emoji: '🥉', title: 'Nevzdávej to!', stars: '⭐',     sound: sounds.dont_give_up,   suffix: 'Zkus to znovu!' },
 ];
 
+/** Score-based tiers; also the fallback for time modes without a time. */
+export const scoreScoring: ScoreConfig = {
+  type: 'score',
+  tiers: [
+    { min: 0.9, tier: scoreTiers[0] },
+    { min: 0.6, tier: scoreTiers[1] },
+    { min: 0,   tier: scoreTiers[2] },
+  ],
+};
+
 export const scoring: Record<ScoringMode, ScoringConfig> = {
-  score: {
-    type: 'score',
-    tiers: [
-      { min: 0.9, tier: scoreTiers[0] },
-      { min: 0.6, tier: scoreTiers[1] },
-      { min: 0,   tier: scoreTiers[2] },
-    ],
-  },
+  score: scoreScoring,
   pexeso: {
     type: 'time',
     secsPerUnit: [20, 40],

@@ -10,6 +10,13 @@
     setTimeout(() => { flying = false; }, 1500);
   }
 
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleClick();
+    }
+  }
+
   let pupilOffset = $derived.by(() => {
     if (!owlEl) return { lx: 0, ly: 0, rx: 0, ry: 0 };
     const rect = owlEl.getBoundingClientRect();
@@ -38,14 +45,17 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <svg
   bind:this={owlEl}
   viewBox="0 0 200 220"
   class="owl"
   class:flying
   xmlns="http://www.w3.org/2000/svg"
+  role="button"
+  tabindex="0"
+  aria-label="Sova"
   onclick={handleClick}
+  onkeydown={handleKeydown}
 >
   <!-- Body -->
   <ellipse cx="100" cy="140" rx="42" ry="45" fill="#C4873B"/>

@@ -24,9 +24,9 @@ export function generatePyramid(
   maxNum: number,
   noDuplicates: boolean,
 ): PyramidResult {
-  let A = 0, B = 0, C = 0, D = 0;
-  let S1 = 0, S2 = 0, S3 = 0, M1 = 0, M2 = 0, T = 0;
-  let ops: [Op, Op, Op] = ['+', '+', '+'];
+  let A: number, B: number, C: number, D: number;
+  let S1: number, S2: number, S3: number, M1: number, M2: number, T: number;
+  let ops: [Op, Op, Op];
   let tries = 0;
 
   if (kind === 'addition') {
@@ -37,7 +37,7 @@ export function generatePyramid(
     // 60% of pyramids are zero-free (all base values ≥ 1); 40% allow zeros for variety.
     // Zero-free only when maxNum ≥ 14 (min valid T with no zeros + noDuplicates = 13).
     const requireZeroFree = noDuplicates && maxNum >= 14 && Math.random() < 0.6;
-    let valid = false;
+    let valid: boolean;
     do {
       A = rand(maxNum);
       const halfN = Math.floor(maxNum / 2);
@@ -71,7 +71,7 @@ export function generatePyramid(
     ops = ['-', '-', '-'];
     // T=t, M2=m, S3=p, D=d. A=d+t+3m+3p. maxP=maxNum/3 → E[T]=maxNum/6, T up to maxNum/3.
     const maxP = Math.max(1, Math.floor(maxNum / 3));
-    let valid = false;
+    let valid: boolean;
     do {
       const t = rand(maxP), m = rand(maxP), p = rand(maxP), d = rand(maxP);
       T = t; M1 = t + m; M2 = m;
@@ -83,8 +83,8 @@ export function generatePyramid(
     } while (!valid && tries < 300);
 
   } else {
-    let mixOps: Op[] = MIX_OPS[0];
-    let valid = false;
+    let mixOps: Op[];
+    let valid: boolean;
     // For ops[0]='-': differences capped at maxNum/3; A may exceed maxNum but validity rejects it.
     const mxDiff = Math.max(1, Math.floor(maxNum / 3));
     // For ops[0]='+': outer A,D get a larger range (like addition mode)

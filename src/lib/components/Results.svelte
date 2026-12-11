@@ -2,7 +2,7 @@
   import { speak, cancelSpeech } from '$lib/speech/tts';
   import { goto } from '$app/navigation';
   import { appUrl } from '$lib/stores/game';
-  import { scoring, getTimeTier, getScoreTier, type ScoringMode } from '$lib/data/scoring';
+  import { scoring, scoreScoring, getTimeTier, getScoreTier, type ScoringMode } from '$lib/data/scoring';
   import Confetti from './Confetti.svelte';
   import { onMount, onDestroy } from 'svelte';
 
@@ -25,7 +25,7 @@
       ? getTimeTier(config, time, total)
       : config.type === 'score'
         ? getScoreTier(config, correct / total)
-        : getScoreTier(scoring.score as any, correct / total)
+        : getScoreTier(scoreScoring, correct / total)
   );
 
   const timeDisplay = $derived(
