@@ -5,7 +5,15 @@ import { seededRandom } from '../../../../tests/helpers/random.js';
 import { answerDigits, arithmeticProblem } from './arithmetic.js';
 import { cauldronAmounts } from './cauldron.js';
 import { pickStory, storyPicker } from './stories.js';
-import { trainNumbers } from './train.js';
+import {
+  incidentLine,
+  leftVerb,
+  trainNumbers,
+  wagonRows,
+  wagonSize,
+  wagonsPerRow,
+  wagonWord,
+} from './train.js';
 
 const MATH = SUBJECT_SETTINGS.math.settings;
 const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
@@ -138,8 +146,8 @@ describe('cauldronAmounts coverage', () => {
 
 describe('trainNumbers', () => {
   it('reaches every split of the train', () => {
-    const shown = new Set(range(1, 3000).map((s) => trainNumbers(6, 6, seededRandom(s)).shown));
-    expect(shown).toEqual(new Set(range(1, 5)));
+    const taken = new Set(range(1, 3000).map((s) => trainNumbers(6, 6, seededRandom(s)).taken));
+    expect(taken).toEqual(new Set(range(1, 5)));
   });
 
   it('treats min above max as max', () => {
@@ -151,15 +159,65 @@ describe('trainNumbers', () => {
     for (const minNum of range(lo, hi)) {
       for (const maxNum of range(Math.max(minNum, MATH['train-max'].min), MATH['train-max'].max)) {
         for (const seed of SEEDS.slice(0, 10)) {
-          const { total, shown, answer } = trainNumbers(minNum, maxNum, seededRandom(seed));
+          const { total, taken, answer } = trainNumbers(minNum, maxNum, seededRandom(seed));
           expect(total).toBeGreaterThanOrEqual(Math.max(2, minNum));
           expect(total).toBeLessThanOrEqual(maxNum);
-          expect(shown).toBeGreaterThanOrEqual(1);
+          expect(taken).toBeGreaterThanOrEqual(1);
           expect(answer).toBeGreaterThanOrEqual(1);
-          expect(shown + answer).toBe(total);
+          expect(taken + answer).toBe(total);
         }
       }
     }
+  });
+});
+
+describe('train texts', () => {
+  it('puts "vagón" in the form that follows the number', () => {
+    expect([0, 1, 2, 4, 5, 11, 20].map(wagonWord)).toEqual([
+      'vagónů',
+      'vagón',
+      'vagóny',
+      'vagóny',
+      'vagónů',
+      'vagónů',
+      'vagónů',
+    ]);
+  });
+
+  it('makes "zbývá" agree with the number', () => {
+    expect([0, 1, 2, 4, 5, 20].map(leftVerb)).toEqual([
+      'zbývá',
+      'zbývá',
+      'zbývají',
+      'zbývají',
+      'zbývá',
+      'zbývá',
+    ]);
+  });
+
+  it('fills the wagons into the incident sentence', () => {
+    expect(incidentLine('Drak si odnesl {wagon}!', 3)).toBe('Drak si odnesl 3 vagóny!');
+    expect(incidentLine('Drak si odnesl {wagon}!', 1)).toBe('Drak si odnesl 1 vagón!');
+  });
+});
+
+describe('train layout', () => {
+  it('shrinks the wagons for longer trains', () => {
+    expect([5, 10, 11, 15, 16, 20].map(wagonSize)).toEqual([44, 44, 38, 38, 32, 32]);
+  });
+
+  it('puts 5 wagons in a row under 500px, else 10', () => {
+    expect([0, 360, 499, 500, 1280].map(wagonsPerRow)).toEqual([10, 5, 5, 10, 10]);
+  });
+
+  it('splits the wagons into rows, the last one shorter', () => {
+    expect(wagonRows(0, 5)).toEqual([]);
+    expect(wagonRows(5, 5)).toEqual([[0, 1, 2, 3, 4]]);
+    expect(wagonRows(12, 5)).toEqual([
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9],
+      [10, 11],
+    ]);
   });
 });
 

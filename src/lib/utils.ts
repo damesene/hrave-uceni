@@ -39,6 +39,17 @@ export function after(ms: number, fn: () => void, signal: AbortSignal): void {
   });
 }
 
+/**
+ * Whether a game's window key handler may take this key: focus is on the page
+ * itself or inside the game. A focused header link keeps its keys. A handler
+ * that acts on a key calls `preventDefault()`, so a focused button inside the
+ * game is not clicked as well (Enter would answer and continue at once).
+ */
+export function gameKey(e: KeyboardEvent, game: Element | undefined): boolean {
+  const target = e.target;
+  return target === document.body || (target instanceof Node && !!game?.contains(target));
+}
+
 /** For exhaustive branches: a value that should be impossible fails type checking here. */
 export function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${String(value)}`);

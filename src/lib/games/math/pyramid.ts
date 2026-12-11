@@ -318,3 +318,72 @@ export function givenCells(difficulty: number, random: Random = Math.random): Re
   const level = Math.max(0, Math.min(difficulty, GIVEN_OPTIONS.length - 1));
   return new Set(pick(GIVEN_OPTIONS[level], random));
 }
+
+/** A cell while the child solves the pyramid. */
+export interface PyramidCell {
+  value: number;
+  given: boolean;
+  /** What the child typed and confirmed ('' while empty). */
+  input: string;
+  /** Set by checking: right or wrong; idle until checked or after editing. */
+  status: 'idle' | 'correct' | 'wrong';
+}
+
+/** Cell indexes per row, top first (as in `PyramidResult.values`). */
+export const PYRAMID_ROWS: readonly (readonly number[])[] = [[0], [1, 2], [3, 4, 5], [6, 7, 8, 9]];
+
+/** The order the child fills the cells in: the base left to right, then each row up. */
+export const FILL_ORDER: readonly number[] = [6, 7, 8, 9, 3, 4, 5, 1, 2, 0];
+
+/** The cells of a new pyramid, all empty except the given ones. */
+export function pyramidCells(values: readonly number[], given: ReadonlySet<number>): PyramidCell[] {
+  return values.map((value, i) => ({ value, given: given.has(i), input: '', status: 'idle' }));
+}
+
+/** The first cell (in fill order) matching `wanted`, or null. */
+function firstInFillOrder(
+  cells: readonly PyramidCell[],
+  wanted: (cell: PyramidCell) => boolean,
+): number | null {
+  return FILL_ORDER.find((i) => wanted(cells[i])) ?? null;
+}
+
+/** The cell the child starts with: the first one not given. */
+export function firstOpenCell(cells: readonly PyramidCell[]): number | null {
+  return firstInFillOrder(cells, (c) => !c.given);
+}
+
+/** The first wrong cell after checking, or null. */
+export function firstWrongCell(cells: readonly PyramidCell[]): number | null {
+  return firstInFillOrder(cells, (c) => c.status === 'wrong');
+}
+
+/**
+ * The cell to select after confirming cell `from`: while some cell is empty
+ * the nearest empty one, otherwise the nearest wrong one; earlier cells in
+ * fill order first, then later ones. Null when there is none.
+ */
+export function nextCell(cells: readonly PyramidCell[], from: number): number | null {
+  const filling = cells.some((c) => !c.given && c.input === '');
+  const wanted = (c: PyramidCell) => !c.given && (filling ? c.input === '' : c.status === 'wrong');
+  const pos = FILL_ORDER.indexOf(from);
+  const before = FILL_ORDER.slice(0, pos)
+    .reverse()
+    .find((i) => wanted(cells[i]));
+  return before ?? FILL_ORDER.slice(pos + 1).find((i) => wanted(cells[i])) ?? null;
+}
+
+/** Marks every filled cell right or wrong; empty and given cells stay as they are. */
+export function checkCells(cells: readonly PyramidCell[]): PyramidCell[] {
+  return cells.map((c) => {
+    if (c.given || c.input === '') return c;
+    const n = parseInt(c.input, 10);
+    const ok = !isNaN(n) && n === c.value;
+    return { ...c, status: ok ? 'correct' : 'wrong' };
+  });
+}
+
+/** Every cell is given or checked right. */
+export function isSolved(cells: readonly PyramidCell[]): boolean {
+  return cells.every((c) => c.given || c.status === 'correct');
+}

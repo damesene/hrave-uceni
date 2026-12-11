@@ -1,41 +1,25 @@
 <script lang="ts">
-  interface Ing {
-    name: string;
-    emoji: string;
-    amount: number | null;
-  }
+  import type { BrewKind, CauldronPhase, CauldronRound } from '#lib/games/math/cauldron.js';
 
   interface Props {
-    recipeName: string;
-    total: number;
-    ingredients: Ing[];
-    unknownIdx: number;
+    /** The recipe: its name, total and ingredients, one of them weighed by the child. */
+    round: CauldronRound;
     measuredAmount: number;
-    phase: 'intro' | 'playing' | 'brewing' | 'feedback' | 'done';
-    kind: 'perfect' | 'weak' | 'explosion';
-    correctAnswer: number;
+    phase: CauldronPhase;
+    kind: BrewKind;
   }
-  let {
-    recipeName,
-    total,
-    ingredients,
-    unknownIdx,
-    measuredAmount,
-    phase,
-    kind,
-    correctAnswer,
-  }: Props = $props();
+  let { round, measuredAmount, phase, kind }: Props = $props();
 </script>
 
 <div class="recipe-scroll">
   <div class="recipe-header">
     <span>📜</span>
-    <span class="recipe-name">{recipeName}</span>
-    <span class="recipe-total">celkem <strong>{total} g</strong></span>
+    <span class="recipe-name">{round.recipeName}</span>
+    <span class="recipe-total">celkem <strong>{round.total} g</strong></span>
   </div>
   <div class="recipe-divider"></div>
-  {#each ingredients as ing, i (i)}
-    <div class="ing-row" class:ing-unknown={i === unknownIdx}>
+  {#each round.ingredients as ing, i (i)}
+    <div class="ing-row" class:ing-unknown={i === round.unknownIdx}>
       <span class="ing-emoji">{ing.emoji}</span>
       <span class="ing-name">{ing.name}</span>
       {#if ing.amount !== null}
@@ -45,7 +29,7 @@
           {measuredAmount > 0 ? measuredAmount + ' g' : '? g'}
         </span>
       {:else if kind === 'perfect'}
-        <span class="ing-result"><span class="correct">{correctAnswer} g</span></span>
+        <span class="ing-result"><span class="correct">{round.correctAnswer} g</span></span>
       {:else}
         <span class="ing-result"><s class="wrong">{measuredAmount} g</s></span>
       {/if}

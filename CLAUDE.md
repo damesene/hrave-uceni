@@ -218,7 +218,7 @@ Rules for card click-to-speak:
 Components use Svelte 5 runes (`$state`, `$derived`, `$effect`). Key patterns:
 
 - **Init**: every game starts once, synchronously, from its props when it is created (no `$effect` that restarts it). A new word set or variant remounts it: the `[wordSet]` layout (by word set), the `[game]` page (by game) and the Math Learn and Pyramid pages wrap it in `{#key}`; Cauldron and Train get their content from a page load without params.
-- **Round generators** are pure functions with an injected `random` in `src/lib/games/english/` (`pickRound`, `quizOptions`, `trueFalseCards`, `pexesoBoard`, speech matching) and `src/lib/games/math/` (pyramid, arithmetic, cauldron, train, stories). A round never holds two words with the same English or Czech text; a True/False decoy is never a valid translation. Components only render and run the flow.
+- **Round generators** are pure functions with an injected `random` in `src/lib/games/english/` (`pickRound`, `quizOptions`, `trueFalseCards`, `pexesoBoard`, speech matching) and `src/lib/games/math/` (pyramid, arithmetic, cauldron, train, stories); deterministic helpers sit next to them (dots geometry, train texts and wagon rows, cauldron colours). A round never holds two words with the same English or Czech text; a True/False decoy is never a valid translation. Components only render and run the flow.
 
 - **Quiz**: Question advancement is imperative (`advanceToNext()` after the answer flow), not reactive. An option is previewed on the first click and confirmed on the second; the preselection resets after 10 s.
 - **Pexeso**: Card state is mutated directly on `$state` objects. `locked` flag prevents clicks during match evaluation.
@@ -294,6 +294,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 ## Common pitfalls
 
 - **Speech + component lifecycle**: speech stops with the component's destroy signal; `onDestroy(cancelSpeech)` is a backstop. Do NOT put `cancelSpeech` in layout effects: it fires on mount and kills speech that child components start in their own effects.
+- **Keyboard in games**: a game with a window key handler (`<svelte:window onkeydown>`) binds its root element and starts with `if (!gameKey(e, gameEl)) return;` (`src/lib/utils.ts`), so a focused header link keeps its keys. It calls `e.preventDefault()` only when it acts on the key, so a focused button inside the game is not clicked as well (Enter would answer and continue at once) and a key it ignores still reaches the focused control.
 - **Speech, delays and timers** (`src/lib/lifecycle.ts`): every game takes `destroySignal()` during init and passes it (or a `sequence` signal derived from it) to `speakWord`, `speak`, `delay` and `after` (never a bare `setTimeout`). A card reading stops on `cancelled`; a game flow (answer, then next question) uses `runSteps(destroyed, [...])`, which stops only when the game is left, never on a cancelled or failed phrase, so the game cannot stall on speech.
 - **Pexeso card reactivity**: Cards are `$state` objects mutated in-place. Svelte 5 tracks property changes on `$state` objects, so `card.flipped = true` triggers reactivity correctly.
 - **Results URLs**: build them with `routes.english.results(grade, wordSet, result)`, never by hand; `resultToParams` / `resultFromParams` are the only format.

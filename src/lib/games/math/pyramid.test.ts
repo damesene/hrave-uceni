@@ -11,7 +11,16 @@ import {
   randomPyramid,
   fallbackPyramid,
   buildPyramid,
+  checkCells,
+  FILL_ORDER,
+  firstOpenCell,
+  firstWrongCell,
+  isSolved,
+  nextCell,
+  PYRAMID_ROWS,
+  pyramidCells,
   type Op,
+  type PyramidCell,
   type PyrType,
 } from './pyramid.js';
 
@@ -187,5 +196,72 @@ describe('givenCells', () => {
       Array.from({ length: 100 }, (_, s) => [...givenCells(3, seededRandom(s))].join()),
     );
     expect(seen.size).toBe(GIVEN_OPTIONS[3].length);
+  });
+});
+
+describe('solving', () => {
+  // Values 0..9 by index; the base (6-9) is given, as at difficulty 0.
+  const fresh = () => pyramidCells([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], new Set([6, 7, 8, 9]));
+  const fill = (cells: PyramidCell[], inputs: Record<number, string>) =>
+    cells.map((c, i) => (i in inputs ? { ...c, input: inputs[i] } : c));
+
+  it('starts empty with the given cells marked', () => {
+    const cells = fresh();
+    expect(cells.map((c) => c.given)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1].map(Boolean));
+    expect(cells.every((c) => c.input === '' && c.status === 'idle')).toBe(true);
+    expect(cells.map((c) => c.value)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('starts at the first open cell in fill order', () => {
+    expect(firstOpenCell(fresh())).toBe(3);
+    expect(firstOpenCell(pyramidCells(new Array(10).fill(1), new Set([3, 7, 8, 9])))).toBe(6);
+    expect(firstOpenCell(pyramidCells(new Array(10).fill(1), new Set(FILL_ORDER)))).toBeNull();
+  });
+
+  it('every cell is in one row and in the fill order once', () => {
+    expect(PYRAMID_ROWS.flat().toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(FILL_ORDER.toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('while filling, goes to the nearest empty cell, earlier ones first', () => {
+    // Fill order of the open cells: 3, 4, 5, 1, 2, 0.
+    expect(nextCell(fill(fresh(), { 3: '3' }), 3)).toBe(4);
+    expect(nextCell(fill(fresh(), { 3: '3', 1: '1' }), 1)).toBe(5);
+    expect(nextCell(fill(fresh(), { 5: '5' }), 5)).toBe(4);
+  });
+
+  it('once all are filled, goes to the nearest wrong cell', () => {
+    const all = fill(fresh(), { 0: '0', 1: '1', 2: '9', 3: '9', 4: '4', 5: '5' });
+    const checked = checkCells(all);
+    expect(nextCell(checked, 1)).toBe(3);
+    expect(nextCell(checked, 3)).toBe(2);
+    expect(
+      nextCell(checkCells(fill(fresh(), { 0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' })), 0),
+    ).toBeNull();
+  });
+
+  it('checks filled cells only and finds the first wrong one in fill order', () => {
+    const checked = checkCells(fill(fresh(), { 0: '7', 2: '2', 4: 'x' }));
+    expect(checked.map((c) => c.status)).toEqual([
+      'wrong',
+      'idle',
+      'correct',
+      'idle',
+      'wrong',
+      'idle',
+      'idle',
+      'idle',
+      'idle',
+      'idle',
+    ]);
+    expect(firstWrongCell(checked)).toBe(4);
+    expect(isSolved(checked)).toBe(false);
+  });
+
+  it('is solved when every open cell is right', () => {
+    const all = fill(fresh(), { 0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' });
+    expect(isSolved(all)).toBe(false);
+    expect(isSolved(checkCells(all))).toBe(true);
+    expect(firstWrongCell(checkCells(all))).toBeNull();
   });
 });
