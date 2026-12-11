@@ -1,11 +1,9 @@
-import { category, customSelection } from '../data';
-import { expect, MINIMAL_SETTINGS, test } from '../fixtures';
+import { expect, test } from '../fixtures';
+import { ROUTE_STORAGE } from '../routes';
 
 /** Grade pages, legacy URLs and unknown values (plan step 0.8, updated in 1.9 and 2.2). */
 
-const unit1 = category('unit1');
-
-test.use({ storage: { ...MINIMAL_SETTINGS, ...customSelection(unit1.words.slice(0, 4)) } });
+test.use({ storage: ROUTE_STORAGE });
 
 test('the start page is the stored grade, which links to both subjects', async ({ page }) => {
   await page.goto('/');

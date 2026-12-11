@@ -1,6 +1,6 @@
-import { category, customSelection } from '../data';
-import { expect, MINIMAL_SETTINGS, test } from '../fixtures';
-import { checkRoute, type RouteCase } from '../routes';
+import { category } from '../data';
+import { expect, test } from '../fixtures';
+import { checkRoute, ROUTE_STORAGE, type RouteCase } from '../routes';
 
 /**
  * The route table (plan step 0.8, updated in 1.9 and 2.2): what each URL renders,
@@ -124,7 +124,7 @@ const GRADE_2_ENGLISH: RouteCase[] = [
   },
 ];
 
-test.use({ storage: { ...MINIMAL_SETTINGS, ...customSelection(unit1.words.slice(0, 4)) } });
+test.use({ storage: ROUTE_STORAGE });
 
 for (const r of [...ENGLISH, ...GRADE_2_ENGLISH]) {
   test(`route ${r.path}`, ({ page }) => checkRoute(page, r));

@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures';
+import { category, customSelection } from './data';
+import { expect, MINIMAL_SETTINGS } from './fixtures';
+
+/** Storage every route table starts from: quiet settings and a custom selection of four words. */
+export const ROUTE_STORAGE = {
+  ...MINIMAL_SETTINGS,
+  ...customSelection(category('unit1').words.slice(0, 4)),
+};
 
 /** One row of a route table: what a URL renders, where back leads, whether the timer shows. */
 export interface RouteCase {

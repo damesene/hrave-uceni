@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { nudge } from '../play';
+import { steppersSurviveReload } from '../play';
 
 /** Characterization of today's flows (plan step 0.8). */
 
@@ -36,15 +36,7 @@ test.describe('settings survive a reload', () => {
   ];
 
   for (const [path, ids] of STEPPERS) {
-    test(`steppers on ${path}`, async ({ page }) => {
-      await page.goto(path);
-      await page.getByTestId('settings-toggle').click();
-      const expected: Record<string, string> = {};
-      for (const id of ids) expected[id] = await nudge(page, id);
-      await page.reload();
-      await page.getByTestId('settings-toggle').click();
-      for (const id of ids) await expect(page.getByTestId(`${id}-value`)).toHaveValue(expected[id]);
-    });
+    test(`steppers on ${path}`, ({ page }) => steppersSurviveReload(page, path, ids));
   }
 
   test('pyramid duplicates switch', async ({ page }) => {

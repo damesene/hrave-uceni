@@ -67,13 +67,13 @@ jobs:
               exit 1
             fi
             if [ -f "${dir}shards" ]; then
-              total=$(tr -d '[:space:]' < "${dir}shards")
+              read -r total < "${dir}shards" || true
               if [[ ! "$total" =~ ^[1-9][0-9]*$ ]]; then
                 echo "::error file=${dir}shards::must hold a positive whole number, not '$total'"
                 exit 1
               fi
               for i in $(seq 1 "$total"); do
-                entries+=("{\"name\":\"$domain $i/$total\",\"id\":\"$domain-$i\",\"args\":\"e2e/$domain/ --shard=$i/$total\"}")
+                entries+=("{\"name\":\"$domain $i/$total\",\"id\":\"${domain}_$i\",\"args\":\"e2e/$domain/ --shard=$i/$total\"}")
               done
             else
               entries+=("{\"name\":\"$domain\",\"id\":\"$domain\",\"args\":\"e2e/$domain/\"}")

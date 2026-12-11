@@ -1,6 +1,6 @@
 import { category, customSelection } from '../data';
 import { expect, MINIMAL_SETTINGS, test } from '../fixtures';
-import { nudge } from '../play';
+import { steppersSurviveReload } from '../play';
 
 /** Characterization of today's flows (plan step 0.8). */
 
@@ -65,21 +65,12 @@ test.describe('custom selection', () => {
 });
 
 test.describe('settings survive a reload', () => {
-  const STEPPERS: [string, string[]][] = [
-    ['/1/english/unit1', ['setting-en-max-game', 'setting-en-max-pexeso', 'setting-en-max-chain']],
-  ];
-
-  for (const [path, ids] of STEPPERS) {
-    test(`steppers on ${path}`, async ({ page }) => {
-      await page.goto(path);
-      await page.getByTestId('settings-toggle').click();
-      const expected: Record<string, string> = {};
-      for (const id of ids) expected[id] = await nudge(page, id);
-      await page.reload();
-      await page.getByTestId('settings-toggle').click();
-      for (const id of ids) await expect(page.getByTestId(`${id}-value`)).toHaveValue(expected[id]);
-    });
-  }
+  test('steppers on /1/english/unit1', ({ page }) =>
+    steppersSurviveReload(page, '/1/english/unit1', [
+      'setting-en-max-game',
+      'setting-en-max-pexeso',
+      'setting-en-max-chain',
+    ]));
 
   test('typed stepper value is clamped to its limits', async ({ page }) => {
     await page.goto('/1/english/unit1');

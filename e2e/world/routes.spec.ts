@@ -1,13 +1,10 @@
-import { category, customSelection } from '../data';
-import { expect, MINIMAL_SETTINGS, test } from '../fixtures';
-import { checkRoute, type RouteCase } from '../routes';
+import { expect, test } from '../fixtures';
+import { checkRoute, ROUTE_STORAGE, type RouteCase } from '../routes';
 
 /**
  * The route table (plan step 0.8, updated in 1.9 and 2.2): what each URL renders,
  * where the header's back button leads and whether the game timer shows.
  */
-
-const unit1 = category('unit1');
 
 // Prvouka (grade 2): the menu, the clock's faces and the games.
 const GRADE_2_WORLD: RouteCase[] = [
@@ -40,7 +37,7 @@ const GRADE_2_WORLD: RouteCase[] = [
   })),
 ];
 
-test.use({ storage: { ...MINIMAL_SETTINGS, ...customSelection(unit1.words.slice(0, 4)) } });
+test.use({ storage: ROUTE_STORAGE });
 
 // Prvouka is not in grade 1 (D6): its pages go to the grade home.
 for (const path of [
