@@ -67,11 +67,13 @@ jobs:
               exit 1
             fi
             if [ -f "${dir}shards" ]; then
-              read -r total < "${dir}shards" || true
-              if [[ ! "$total" =~ ^[1-9][0-9]*$ ]]; then
-                echo "::error file=${dir}shards::must hold a positive whole number, not '$total'"
+              # One number, whatever the line ending (CRLF from an editor) or spaces around it.
+              content=$(tr -d '\r' < "${dir}shards")
+              if [[ ! "$content" =~ ^[[:blank:]]*[1-9][0-9]*[[:blank:]]*$ ]]; then
+                echo "::error file=${dir}shards::must hold one positive whole number, not $(printf '%q' "$content")"
                 exit 1
               fi
+              total=${content//[[:blank:]]/}
               for i in $(seq 1 "$total"); do
                 entries+=("{\"name\":\"$domain $i/$total\",\"id\":\"${domain}_$i\",\"args\":\"e2e/$domain/ --shard=$i/$total\"}")
               done
