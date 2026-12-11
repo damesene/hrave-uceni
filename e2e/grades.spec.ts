@@ -112,8 +112,8 @@ test('the picker marks the stored grade and leads back to it', async ({ page }) 
   await page.goto('/grades');
   await expect(page).toHaveTitle('Hravé učení: výběr třídy');
   await expect(page.getByTestId('header-back')).toHaveCount(0);
-  await expect(page.getByTestId('grade-1')).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByTestId('grade-2')).not.toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('grade-1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('grade-2')).not.toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('grades-back').click();
   await expect(page).toHaveURL('/1');
 });

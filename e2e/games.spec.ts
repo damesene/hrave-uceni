@@ -1,5 +1,13 @@
 import { customSelection, category } from './data';
-import { audioLog, expect, gradeStorage, MINIMAL_SETTINGS, say, test } from './fixtures';
+import {
+  audioLog,
+  expect,
+  gradeStorage,
+  MINIMAL_SETTINGS,
+  say,
+  test,
+  failRecognition,
+} from './fixtures';
 import {
   answerQuiz,
   answerTrueFalse,
@@ -118,6 +126,30 @@ test('Speech: a wrong word can be retried', async ({ page }) => {
   await expect(page.getByTestId('speech-mic')).toBeDisabled();
   await say(page, word ?? '');
   await expect(page.getByTestId('score-progress')).toContainText('2/3');
+});
+
+// A browser with the API but no recognition service fails with 'network' (or
+// 'service-not-allowed') on the first try: the game says it is not supported.
+for (const error of ['network', 'service-not-allowed']) {
+  test(`Speech: '${error}' means the browser does not support recognition`, async ({ page }) => {
+    await page.goto('/1/english/unit1/speech');
+    await page.getByTestId('speech-mic').click();
+    await failRecognition(page, error);
+    await expect(page.getByTestId('speech-unsupported')).toContainText(
+      'Tvůj prohlížeč nepodporuje rozpoznávání řeči.',
+    );
+  });
+}
+
+test("Speech: 'network' while offline asks to try again", async ({ page, context }) => {
+  await page.goto('/1/english/unit1/speech');
+  await page.getByTestId('speech-mic').click();
+  await context.setOffline(true);
+  await failRecognition(page, 'network');
+  await expect(page.getByTestId('speech-feedback')).toContainText('Chybí připojení k internetu');
+  await expect(page.getByTestId('speech-unsupported')).toHaveCount(0);
+  await expect(page.getByTestId('speech-mic')).toBeEnabled();
+  await context.setOffline(false);
 });
 
 test.describe('custom selection', () => {

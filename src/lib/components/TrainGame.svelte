@@ -1,6 +1,5 @@
 <script lang="ts">
   import { scoreMedal } from '#lib/data/scoring.js';
-  import { onMount } from 'svelte';
   import type { TrainIncident } from '#lib/content/types.js';
   import { trainNumbers } from '#lib/games/math/train.js';
   import { storyPicker } from '#lib/games/math/stories.js';
@@ -115,17 +114,17 @@
     }
   }
 
-  onMount(() => {
-    cur = genRound();
-    slideVal = cur.total;
-  });
+  // The first round is ready on the first frame (synchronous init).
+  const first = genRound();
+  cur = first;
+  slideVal = first.total;
 
   const wagonSize = $derived(maxNum <= 10 ? 44 : maxNum <= 15 ? 38 : 32);
   const trainCount = $derived(cur ? (phase === 'correct' ? cur.answer : cur.total) : 0);
   const medal = $derived(scoreMedal(score, count));
   const progressPct = $derived((round / count) * 100);
 
-  // On narrow viewports the train would overflow — wrap into rows of 5 instead of 10
+  // On narrow viewports the train would overflow: wrap into rows of 5 instead of 10
   const chunkSize = $derived(vpWidth > 0 && vpWidth < 500 ? 5 : 10);
 
   // Split wagon indices into rows for stacked rendering

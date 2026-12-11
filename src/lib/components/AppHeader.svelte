@@ -42,8 +42,8 @@
     position: sticky;
     top: 0;
     z-index: 100;
-    width: 100vw;
-    max-width: 100vw;
+    width: 100%;
+    flex-shrink: 0;
     height: 56px;
     background: var(--header-bg, rgba(255, 248, 231, 0.92));
     backdrop-filter: blur(12px);

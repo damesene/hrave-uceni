@@ -8,7 +8,7 @@
   import { delay } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
   import { getRecognitionConstructor, type Recognition } from '#lib/speech/recognition.js';
-  import { primaryLanguage } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
@@ -39,7 +39,7 @@
   const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
-  const primaryLang = $derived($primaryLanguage);
+  const primaryLang = $derived(primaryLanguage.value);
 
   let speaking = $state(false);
 
@@ -83,10 +83,15 @@
     recognition.onerror = (event) => {
       listening = false;
       if (event.error === 'no-speech') {
-        feedback = '🤷 Nic jsem neslyšel — zkus to znovu';
+        feedback = '🤷 Nic jsem neslyšel, zkus to znovu';
       } else if (event.error === 'not-allowed') {
         feedback = '🎤 Povol prosím přístup k mikrofonu';
         supported = false;
+      } else if (event.error === 'network' || event.error === 'service-not-allowed') {
+        // The browser has the API but no recognition service behind it (some
+        // Chromium-based browsers on desktop); offline, the same error is temporary.
+        if (navigator.onLine === false) feedback = '📡 Chybí připojení k internetu, zkus to znovu';
+        else supported = false;
       }
     };
 
@@ -171,7 +176,7 @@
         scored = true;
       }
       lastResult = 'bad';
-      feedback = `😕 Slyšel jsem: "${transcript}" — správně je: "${word.en}"`;
+      feedback = `😕 Slyšel jsem: "${transcript}". Správně je: "${word.en}"`;
       const finished = await runSteps(destroyed, [
         () => delay(300, destroyed),
         () => speak(sounds.correct_answer_is, destroyed),
@@ -209,7 +214,7 @@
 
     wrong++;
     lastResult = 'bad';
-    feedback = `⏭️ Přeskočeno — správně je: "${word.en}"`;
+    feedback = `⏭️ Přeskočeno. Správně je: "${word.en}"`;
 
     void runSteps(destroyed, [
       () => delay(300, destroyed),
@@ -257,10 +262,7 @@
 {#if !supported}
   <div class="unsupported" data-testid="speech-unsupported">
     <div class="unsupported-icon">🎤</div>
-    <div class="unsupported-text">
-      Tvůj prohlížeč nepodporuje rozpoznávání řeči.<br />
-      Zkus Chrome nebo Edge.
-    </div>
+    <div class="unsupported-text">Tvůj prohlížeč nepodporuje rozpoznávání řeči.</div>
   </div>
 {:else if current}
   <button
@@ -308,7 +310,12 @@
   </div>
 
   {#if feedback}
-    <div class="feedback" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'}>
+    <div
+      class="feedback"
+      data-testid="speech-feedback"
+      class:good={lastResult === 'good'}
+      class:bad={lastResult === 'bad'}
+    >
       {feedback}
     </div>
   {/if}

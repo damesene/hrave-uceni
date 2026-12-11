@@ -3,7 +3,7 @@
  *
  * Each distribution metric returns a score 0-100.
  * Total score = sum of all metric scores across all modes (higher = better).
- * Correctness rules are binary — any failure prints a big warning and exits 1.
+ * Correctness rules are binary: any failure prints a big warning and exits 1.
  *
  * Usage: pnpm benchmark   or   npx tsx scripts/benchmark-pyramid.ts
  */
@@ -253,7 +253,7 @@ function runMode(kind: PyrType): number {
     console.log(`  ${icon} ${rule.name}  ${ok ? '' : `${R}FAILED ${pass}/${N}${RST}`}`);
   }
   if (!allOk) {
-    console.log(`  ${R}${B}⚠ CORRECTNESS FAILURES — algorithm is broken${RST}`);
+    console.log(`  ${R}${B}⚠ CORRECTNESS FAILURES: algorithm is broken${RST}`);
     process.exitCode = 1;
   }
 

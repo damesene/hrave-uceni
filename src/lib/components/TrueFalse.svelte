@@ -6,7 +6,7 @@
   import { sounds } from '#lib/data/sounds.js';
   import { delay } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
-  import { primaryLanguage } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
@@ -33,7 +33,7 @@
   const current = $derived<TrueFalseCard | null>(idx < queue.length ? queue[idx] : null);
   const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
-  const primaryLang = $derived($primaryLanguage);
+  const primaryLang = $derived(primaryLanguage.value);
 
   let speaking = $state(false);
 

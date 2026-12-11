@@ -5,7 +5,7 @@
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { shuffle } from '#lib/utils.js';
-  import { primaryLanguage } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
@@ -20,7 +20,7 @@
 
   let { words, onfinish, cards }: Props = $props();
 
-  const primaryLang = $derived($primaryLanguage);
+  const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
   type Phase = 'memorize' | 'sort' | 'done';
@@ -167,8 +167,8 @@
         class="chain-card memorize"
         data-testid="chain-memorize-card"
         data-word={w.id}
-        class:speaking={speakingKey === `m${i}`}
-        onclick={() => speakCardWord(w, primaryLang, `m${i}`)}
+        class:speaking={speakingKey === `m:${w.id}`}
+        onclick={() => speakCardWord(w, primaryLang, `m:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>
         {#if primaryLang === 'cs'}
@@ -193,7 +193,7 @@
         data-testid="chain-sort-card"
         data-word={w.id}
         class:drag-over={dragOverIdx === i}
-        class:speaking={speakingKey === `s${i}`}
+        class:speaking={speakingKey === `s:${w.id}`}
         data-sort-idx={i}
         draggable="true"
         ondragstart={(e) => onDragStart(i, e)}
@@ -203,7 +203,7 @@
         ontouchstart={(e) => onTouchStart(i, e)}
         ontouchmove={(e) => onTouchMove(e)}
         ontouchend={onTouchEnd}
-        onclick={() => speakCardWord(w, targetLang, `s${i}`)}
+        onclick={() => speakCardWord(w, targetLang, `s:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>
         <div class="card-text">{targetText(w)}</div>
@@ -223,8 +223,8 @@
         class="chain-card result"
         class:correct={isRight}
         class:wrong={!isRight}
-        class:speaking={speakingKey === `r${i}`}
-        onclick={() => speakCardWord(w, targetLang, `r${i}`)}
+        class:speaking={speakingKey === `r:${w.id}`}
+        onclick={() => speakCardWord(w, targetLang, `r:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>
@@ -239,8 +239,8 @@
     {#each original as w, i (w.id)}
       <button
         class="chain-card original-reveal"
-        class:speaking={speakingKey === `o${i}`}
-        onclick={() => speakCardWord(w, primaryLang, `o${i}`)}
+        class:speaking={speakingKey === `o:${w.id}`}
+        onclick={() => speakCardWord(w, primaryLang, `o:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>
         <div class="card-emoji">{w.emoji}</div>

@@ -38,7 +38,7 @@
     class="app-card"
     class:active
     data-testid={testid}
-    aria-current={active ? 'true' : undefined}
+    aria-pressed={active}
     {onclick}
   >
     {@render body()}

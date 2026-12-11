@@ -1,4 +1,4 @@
-import { soundAudioPath, wordAudioPath } from '#lib/audio/keys.js';
+import { soundAudioPath, wordAudioPath, spokenText } from '#lib/audio/keys.js';
 import type { Word } from '#lib/content/types.js';
 
 // --- Types ---
@@ -51,7 +51,7 @@ export function getVoiceInfo(): { en: string; cz: string } | null {
   const strip = (s: string) => s.replace(/Microsoft |Google /g, '');
   return {
     en: strip(bestEnVoice.name),
-    cz: bestCzVoice ? strip(bestCzVoice.name) : '—',
+    cz: bestCzVoice ? strip(bestCzVoice.name) : '-',
   };
 }
 
@@ -171,8 +171,7 @@ function play(
  * to stop it when the caller goes away (aborting resolves it as `cancelled`).
  */
 export function speakWord(word: Word, lang: Language, signal?: AbortSignal): Promise<SpeakStatus> {
-  const text = lang === 'en' ? word.en : word.cz;
-  return play(wordAudioPath(word, lang), text, lang, signal);
+  return play(wordAudioPath(word, lang), spokenText(word, lang), lang, signal);
 }
 
 /** Speak a system sound (UI phrases). Same rules as `speakWord`. */

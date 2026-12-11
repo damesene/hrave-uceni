@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Word } from '#lib/content/types.js';
-import { soundAudioPath, wordAudioPath } from './keys.js';
+import { soundAudioPath, spokenText, wordAudioPath } from './keys.js';
 
 const word = (id: string, en: string, cz: string): Word => ({ id, en, cz, emoji: '🔤', ipa: 'x' });
+
+describe('spokenText', () => {
+  it('says the written text, or the say text for that language', () => {
+    const puzzle = { ...word('puzzle', 'puzzle', 'puzzle'), say: { cs: 'pucle' } };
+    expect(spokenText(puzzle, 'cs')).toBe('pucle');
+    expect(spokenText(puzzle, 'en')).toBe('puzzle');
+    expect(spokenText(word('bag', 'bag', 'taška'), 'cs')).toBe('taška');
+  });
+});
 
 describe('audio keys', () => {
   it('names word audio by id, never by the English text', () => {

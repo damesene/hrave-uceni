@@ -15,13 +15,13 @@ export function confusable(a: Word, b: Word): boolean {
   return a.id === b.id || text(a, 'en') === text(b, 'en') || text(a, 'cs') === text(b, 'cs');
 }
 
+/** The largest `minWords` of any game: pickRound always fills this many when it can. */
+export const MIN_ROUND = 2;
+
 /**
  * Up to `max` words in random order, no two confusable. Used for the Quiz,
  * True/False and Speech queues, the Pexeso board and the Memory Chain set.
  */
-/** The largest `minWords` of any game: pickRound always fills this many when it can. */
-export const MIN_ROUND = 2;
-
 export function pickRound(
   words: readonly Word[],
   max: number,

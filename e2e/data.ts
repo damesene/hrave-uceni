@@ -6,7 +6,7 @@ export interface Word {
   en: string;
   cz: string;
   emoji: string;
-  ipa?: string;
+  ipa: string;
 }
 
 export interface Category {

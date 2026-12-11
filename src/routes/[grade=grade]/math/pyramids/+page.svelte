@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { goto } from '$app/navigation';
   import { gradeVariants } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
@@ -63,37 +62,37 @@
 
   <div class="type-grid">
     {#if variants.includes('addition')}
-      <button
+      <a
         class="type-card addition"
         data-testid="menu-addition"
-        onclick={() => goto(routes.math.pyramid(data.grade, 'addition'))}
+        href={routes.math.pyramid(data.grade, 'addition')}
       >
         <div class="type-icon">➕</div>
         <div class="type-name">Sčítací</div>
         <small>Doplň pyramidu odspoda nahoru</small>
-      </button>
+      </a>
     {/if}
     {#if variants.includes('subtraction')}
-      <button
+      <a
         class="type-card subtraction"
         data-testid="menu-subtraction"
-        onclick={() => goto(routes.math.pyramid(data.grade, 'subtraction'))}
+        href={routes.math.pyramid(data.grade, 'subtraction')}
       >
         <div class="type-icon">➖</div>
         <div class="type-name">Odečítací</div>
         <small>Doplň pyramidu shora dolů</small>
-      </button>
+      </a>
     {/if}
     {#if variants.includes('mixed')}
-      <button
+      <a
         class="type-card mixed"
         data-testid="menu-mixed"
-        onclick={() => goto(routes.math.pyramid(data.grade, 'mixed'))}
+        href={routes.math.pyramid(data.grade, 'mixed')}
       >
         <div class="type-icon">➕➖</div>
         <div class="type-name">Smíšená</div>
         <small>Náhodně sčítání i odečítání</small>
-      </button>
+      </a>
     {/if}
   </div>
 </div>
@@ -156,6 +155,8 @@
   }
 
   .type-card {
+    display: block;
+    text-decoration: none;
     border: 3px solid transparent;
     border-radius: 18px;
     padding: 28px 12px;

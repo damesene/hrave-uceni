@@ -14,7 +14,7 @@ import {
 } from '#lib/content/validate.js';
 import type { CauldronData } from '#lib/content/types.js';
 import { soundsList } from '#lib/data/sounds.js';
-import { soundAudioPath, wordAudioPath } from '#lib/audio/keys.js';
+import { soundAudioPath, wordAudioPath, spokenText } from '#lib/audio/keys.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const STATIC = join(ROOT, 'static');
@@ -78,10 +78,15 @@ describe('vocabulary across all files', () => {
   );
 
   // A word is the same word wherever it appears (D10): selections and audio rely on it.
-  it('gives one id the same English and Czech text everywhere', () => {
+  it('gives one id the same English and Czech text (and say) everywhere', () => {
     const textById = new Map<string, Set<string>>();
     for (const w of allWords) {
-      textById.set(w.id, (textById.get(w.id) ?? new Set()).add(`${w.en} | ${w.cz}`));
+      textById.set(
+        w.id,
+        (textById.get(w.id) ?? new Set()).add(
+          `${w.en} | ${w.cz} | ${spokenText(w, 'en')} | ${spokenText(w, 'cs')}`,
+        ),
+      );
     }
     const conflicts = [...textById]
       .filter(([, t]) => t.size > 1)
@@ -127,8 +132,8 @@ describe('audio manifest', () => {
     const expected: Record<string, string> = {};
     for (const file of wordFiles) {
       for (const w of readJson<Category[]>(file).flatMap((c) => c.words)) {
-        expected[entry(wordAudioPath(w, 'en'))] = w.en;
-        expected[entry(wordAudioPath(w, 'cs'))] = w.cz;
+        expected[entry(wordAudioPath(w, 'en'))] = spokenText(w, 'en');
+        expected[entry(wordAudioPath(w, 'cs'))] = spokenText(w, 'cs');
       }
     }
     for (const s of soundsList) expected[entry(soundAudioPath(s))] = s.text;

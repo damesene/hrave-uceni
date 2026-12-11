@@ -21,6 +21,11 @@ describe('legacyTarget', () => {
       '/1/english/custom/results?correct=3&total=3',
     );
     expect(legacyTarget('/english/custom/select')).toBe('/1/english/custom/select');
+    // Before D5 the bare custom URL was the picker.
+    expect(legacyTarget('/english/custom')).toBe('/1/english/custom/select');
+    expect(legacyTarget('/english/custom/')).toBe('/1/english/custom/select');
+    // English only: math never had a custom selection.
+    expect(legacyTarget('/math/custom')).toBe('/1/math/custom');
     expect(legacyTarget('/english/custom/latestx')).toBe('/1/english/custom/latestx');
   });
 

@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { goto } from '$app/navigation';
   import { gradeVariants } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
@@ -39,26 +38,26 @@
 
   <div class="mode-grid">
     {#if variants.includes('addition')}
-      <button
+      <a
         class="mode-btn addition"
         data-testid="menu-addition"
-        onclick={() => goto(routes.math.learn(data.grade, 'addition'))}
+        href={routes.math.learn(data.grade, 'addition')}
       >
         <div class="mode-icon">➕</div>
         <div class="mode-name">Sčítání</div>
         <small>Spočítej tečky dohromady</small>
-      </button>
+      </a>
     {/if}
     {#if variants.includes('subtraction')}
-      <button
+      <a
         class="mode-btn subtraction"
         data-testid="menu-subtraction"
-        onclick={() => goto(routes.math.learn(data.grade, 'subtraction'))}
+        href={routes.math.learn(data.grade, 'subtraction')}
       >
         <div class="mode-icon">➖</div>
         <div class="mode-name">Odčítání</div>
         <small>Spočítej zbývající tečky</small>
-      </button>
+      </a>
     {/if}
   </div>
 </div>
@@ -71,8 +70,10 @@
     width: 100%;
   }
 
-  /* Mode buttons — mirrors GameMenu style */
+  /* Mode cards, in the GameMenu style */
   .mode-btn {
+    display: block;
+    text-decoration: none;
     border: 3px solid transparent;
     border-radius: 18px;
     padding: 20px 16px;

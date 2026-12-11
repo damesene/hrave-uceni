@@ -1,2 +1,8 @@
 allowBuilds:
   esbuild: true
+# Playwright 1.66.0 came out on 2026-12-10, newer than pnpm's minimum release
+# age allowed; remove these lines once it is old enough.
+minimumReleaseAgeExclude:
+  - '@playwright/test@1.66.0'
+  - playwright-core@1.66.0
+  - playwright@1.66.0

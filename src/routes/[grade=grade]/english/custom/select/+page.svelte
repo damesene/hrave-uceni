@@ -121,7 +121,7 @@
                 onchange={() => toggleWord(w)}
               />
               <span class="word-emoji">{w.emoji}</span>
-              <span class="word-text">{w.cz} — {w.en}</span>
+              <span class="word-text">{w.cz} · {w.en}</span>
             </label>
           {/each}
         </div>

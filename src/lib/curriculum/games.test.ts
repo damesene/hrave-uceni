@@ -10,20 +10,12 @@ import {
   SUBJECTS,
 } from './games.js';
 import { MIN_ROUND } from '#lib/games/english/rounds.js';
-import { SUBJECT_SETTINGS } from './settings.js';
 
 describe('game registry', () => {
   it('describes every English game and math section, in menu order, once', () => {
     expect(ENGLISH_GAME_DEFS.map((g) => g.slug)).toEqual([...ENGLISH_GAMES]);
     expect(MATH_GAME_DEFS.map((g) => g.slug)).toEqual([...MATH_SECTIONS]);
     expect(SUBJECTS.map((s) => s.id)).toEqual(['english', 'math']);
-  });
-
-  it('names only settings that exist, in the game subject', () => {
-    for (const game of [...ENGLISH_GAME_DEFS, ...MATH_GAME_DEFS]) {
-      const known = Object.keys(SUBJECT_SETTINGS[game.subject].settings);
-      for (const id of game.settings) expect(known, `${game.slug}: ${id}`).toContain(id);
-    }
   });
 
   // hasRound is an exact (exponential) search and pickRound guarantees MIN_ROUND words.

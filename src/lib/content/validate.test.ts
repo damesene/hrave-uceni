@@ -14,6 +14,13 @@ describe('validateCategories', () => {
     expect(validateCategories([category([word])])).toHaveLength(1);
   });
 
+  it('accepts a say text for the voice', () => {
+    expect(validateCategories([category([{ ...word, say: { cs: 'pucle' } }])])).toHaveLength(1);
+    expect(
+      validateCategories([category([{ ...word, say: { en: 'pen', cs: 'pero' } }])]),
+    ).toHaveLength(1);
+  });
+
   it.each([
     ['no categories', []],
     ['not a list', {}],
@@ -28,6 +35,11 @@ describe('validateCategories', () => {
     ['a category id with spaces', [{ ...category([word]), id: 'unit 1' }]],
     ['a non-text ipa', [category([{ ...word, ipa: 3 }])]],
     ['a word without ipa', [category([{ ...word, ipa: undefined }])]],
+    ['an empty say', [category([{ ...word, say: {} }])]],
+    ['a say in another language', [category([{ ...word, say: { de: 'Stift' } }])]],
+    ['a blank say text', [category([{ ...word, say: { cs: ' ' } }])]],
+    ['a say list', [category([{ ...word, say: ['pucle'] }])]],
+    ['a null say', [category([{ ...word, say: null }])]],
   ])('rejects %s', (_, data) => {
     expect(() => validateCategories(data)).toThrow();
   });

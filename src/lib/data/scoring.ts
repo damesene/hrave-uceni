@@ -1,7 +1,9 @@
 import { sounds } from '#lib/data/sounds.js';
 import type { Sound } from '#lib/speech/tts.js';
 
-export type ScoringMode = 'score' | 'pexeso' | 'chain';
+/** How a game is scored; the results URL accepts only these. */
+export const SCORING_MODES = ['score', 'pexeso', 'chain'] as const;
+export type ScoringMode = (typeof SCORING_MODES)[number];
 
 export interface Tier {
   emoji: string;

@@ -1,12 +1,17 @@
 <script lang="ts">
   import { after } from '#lib/utils.js';
-  import { answerDigits, arithmeticProblem } from '#lib/games/math/arithmetic.js';
+  import {
+    answerDigits,
+    arithmeticProblem,
+    type ArithmeticKind,
+  } from '#lib/games/math/arithmetic.js';
+  import { scoreMedal } from '#lib/data/scoring.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
 
   interface Props {
     /** Leave the game; the route page navigates to the section menu. */
     onexit: () => void;
-    kind: 'addition' | 'subtraction';
+    kind: ArithmeticKind;
     maxNum: number;
     count: number;
   }
@@ -200,7 +205,7 @@
         },
       ];
     } else {
-      // One rect with all `a` dots: first `c` green, last `b` gray-blue — visually one group
+      // One rect with all `a` dots: first `c` green, last `b` gray-blue, visually one group
       const c = a - b;
       const w = S - P * 2;
       return [
@@ -222,7 +227,7 @@
   });
 
   const opSymbol = $derived(kind === 'addition' ? '+' : '−');
-  const medal = $derived(score / count >= 0.9 ? '🥇' : score / count >= 0.6 ? '🥈' : '🥉');
+  const medal = $derived(scoreMedal(score, count));
   const progressPct = $derived((round / count) * 100);
 </script>
 

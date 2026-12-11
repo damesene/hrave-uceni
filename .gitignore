@@ -33,3 +33,9 @@ vite.config.ts.timestamp-*
 
 # Audio generation leftovers (scripts/generate-audio.py)
 static/audio/**/*.part
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Python bytecode (scripts/)
+__pycache__/

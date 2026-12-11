@@ -3,7 +3,7 @@
 Status: approved by the owner (all decisions in section 3 confirmed; D10 changed to a mandatory `id`; grade 2 English content is in scope as Phase 3). Reviewed twice (section 9).
 
 Implementation: all phases (0, U, 1, 2, 3) are done on branch `feature/grades`, each step reviewed and its fixes reviewed again; `pnpm verify` is green. Not yet done: the owner's review of the grade 2 words (emoji, Czech unit names), push and CI on GitHub. Differences from this plan:
-- Playwright stays on 1.65 (the 1.66 bump in Phase U was held back).
+- Playwright moved to 1.66 in its own change after the review (1.66.0 was not out yet at the stack step).
 - Grade 2 is no longer empty, so the D3 empty state and the disabled-subject redirect are covered by unit tests with a mocked config instead of e2e.
 - Found while adding grade 2 and fixed: Speech accepts numbers said as digits and words with spaces or hyphens; Memory Chain cards wrap (3 per line on phones); the header subtitle ends in an ellipsis on phones.
 

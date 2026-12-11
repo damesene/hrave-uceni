@@ -5,7 +5,7 @@
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
-  import { primaryLanguage } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
 
   interface Props {
     words: Word[];
@@ -14,7 +14,7 @@
   let { words }: Props = $props();
   let speakingIdx = $state<number | null>(null);
 
-  const primaryLang = $derived($primaryLanguage);
+  const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
   function primaryText(w: Word): string {
@@ -43,7 +43,7 @@
   }
 </script>
 
-<div class="learn-title">📖 Klikni na kartičku — uslyšíš slovíčko</div>
+<div class="learn-title">📖 Klikni na kartičku a uslyšíš slovíčko</div>
 
 <div class="learn-grid">
   {#each words as w, i (w.id)}
@@ -75,7 +75,8 @@
 
   .learn-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): a long word or a two-keycap emoji never widens a column past the screen. */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     width: 100%;
   }
@@ -130,6 +131,7 @@
     color: var(--primary);
     text-transform: uppercase;
     letter-spacing: 1px;
+    overflow-wrap: anywhere;
   }
   .learn-card-secondary {
     font-family: 'Baloo 2', sans-serif;
@@ -144,6 +146,16 @@
   }
 
   @media (max-width: 500px) {
+    /* Emoji above the words: two keycaps (1️⃣9️⃣) and "DEVATENÁCT" do not fit side by side. */
+    .learn-card {
+      flex-direction: column;
+      text-align: center;
+      gap: 4px;
+      padding: 10px 8px;
+    }
+    .learn-card-primary {
+      letter-spacing: 0;
+    }
     .learn-card-emoji {
       font-size: 1.9rem;
     }

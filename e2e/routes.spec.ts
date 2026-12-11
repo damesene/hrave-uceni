@@ -387,6 +387,7 @@ for (const [from, to] of [
   ['/english/unit1/quiz', '/1/english/unit1/quiz'],
   ['/english/unit1/results?correct=8&total=10', '/1/english/unit1/results?correct=8&total=10'],
   ['/english/custom/select', '/1/english/custom/select'],
+  ['/english/custom', '/1/english/custom/select'],
   ['/english/custom/latest', '/1/english/custom'],
   ['/english/custom/latest/quiz', '/1/english/custom/quiz'],
   [

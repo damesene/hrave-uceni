@@ -6,7 +6,7 @@ export type PyrType = (typeof PYRAMID_KINDS)[number];
 export type Op = '+' | '-';
 
 export interface PyramidResult {
-  /** [T, M1, M2, S1, S2, S3, A, B, C, D] — index 0 = top, 6-9 = base */
+  /** [T, M1, M2, S1, S2, S3, A, B, C, D]: index 0 = top, 6-9 = base */
   values: [number, number, number, number, number, number, number, number, number, number];
   ops: [Op, Op, Op]; // ops[0]=base→row2, ops[1]=row2→row1, ops[2]=row1→top
 }

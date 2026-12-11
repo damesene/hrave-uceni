@@ -6,7 +6,7 @@
   import { sounds } from '#lib/data/sounds.js';
   import { delay, after } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
-  import { primaryLanguage } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreBar from './ScoreBar.svelte';
@@ -51,7 +51,7 @@
   }
 
   // Primary = question language, target = answer language
-  const primaryLang = $derived($primaryLanguage);
+  const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
   // Two-click/tap: first click previews + highlights blue, second confirms.

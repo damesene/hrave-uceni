@@ -1,9 +1,13 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
+    // `pnpm dev:https`: a self-signed certificate, so phones on the network get a
+    // secure context (the Speech game needs it for the microphone).
+    mode === 'https' && basicSsl(),
     // SvelteKit and vite-plugin-svelte options live here (no svelte.config.js, as in SvelteKit 3).
     sveltekit({
       adapter: adapter({
@@ -28,4 +32,4 @@ export default defineConfig({
     environment: 'node',
     restoreMocks: true,
   },
-});
+}));

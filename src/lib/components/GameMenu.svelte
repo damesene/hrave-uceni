@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { primaryLanguage } from '#lib/stores/game.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import type { ResolvedPathname } from '$app/types';
   import type { Word } from '#lib/content/types.js';
   import {
@@ -35,9 +35,9 @@
     <button
       class="lang-toggle-btn"
       data-testid="setting-en-language"
-      onclick={() => primaryLanguage.update((l) => (l === 'cs' ? 'en' : 'cs'))}
+      onclick={() => (primaryLanguage.value = primaryLanguage.value === 'cs' ? 'en' : 'cs')}
     >
-      {$primaryLanguage === 'cs' ? '🇨🇿 česky → 🇬🇧 anglicky' : '🇬🇧 anglicky → 🇨🇿 česky'}
+      {primaryLanguage.value === 'cs' ? '🇨🇿 česky → 🇬🇧 anglicky' : '🇬🇧 anglicky → 🇨🇿 česky'}
     </button>
   </SettingRow>
   <SettingRow label="Kvíz, Pravda/Lež, Výslovnost" description="Max. počet slovíček ve hře">
@@ -76,7 +76,7 @@
       href={links[game.slug]}
       name={game.name}
       icon={game.icon}
-      description={describe(game, $primaryLanguage)}
+      description={describe(game, primaryLanguage.value)}
       fill={game.fill}
       wide={game.wide}
       large={game.large}

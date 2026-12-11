@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { goto } from '$app/navigation';
   import { routes } from '#lib/routes.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
@@ -54,13 +53,9 @@
     </SettingRow>
   </SettingsPanel>
 
-  <button
-    class="btn-start"
-    data-testid="menu-play"
-    onclick={() => goto(routes.math.train(data.grade))}
-  >
+  <a class="btn-start" data-testid="menu-play" href={routes.math.train(data.grade)}>
     🚂 Vyrazit na trať!
-  </button>
+  </a>
 </div>
 
 <style>
@@ -96,6 +91,9 @@
   }
 
   .btn-start {
+    display: block;
+    text-decoration: none;
+    text-align: center;
     width: 100%;
     padding: 20px;
     border: none;

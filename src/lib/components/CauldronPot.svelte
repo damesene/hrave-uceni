@@ -107,7 +107,7 @@
     <!-- Bulbous body of the cauldron -->
     <div class="belly"></div>
 
-    <!-- Liquid drip running over the rim — sibling of belly so it can overlap rim -->
+    <!-- Liquid drip running over the rim: sibling of belly so it can overlap rim -->
     <div class="drip" style="background-color: {liquidColor}"></div>
 
     <!-- Stylized cartoon flames at the bottom -->
@@ -127,7 +127,7 @@
     position: relative;
   }
 
-  /* Rising bubbles — emerge from inside the cauldron, overlap the rim, rise above */
+  /* Rising bubbles: emerge from inside the cauldron, overlap the rim, rise above */
   .rise-area {
     width: 80px;
     height: 32px;
@@ -257,7 +257,7 @@
     }
   }
 
-  /* Opening — top-down view into cauldron, dark rim (border instead of outer shadow ring) */
+  /* Opening: top-down view into cauldron, dark rim (border instead of outer shadow ring) */
   .opening {
     width: 208px;
     height: 56px;
@@ -359,7 +359,7 @@
     }
   }
 
-  /* Bulbous body — flat top so it cradles the rim, deep round bottom */
+  /* Bulbous body: flat top so it cradles the rim, deep round bottom */
   .belly {
     width: 220px;
     height: 130px;
@@ -374,7 +374,7 @@
       inset -4px 4px 12px rgba(255, 255, 255, 0.03);
   }
 
-  /* Liquid drip running over the right side of the cauldron — overlaps the rim */
+  /* Liquid drip running over the right side of the cauldron, overlaps the rim */
   .drip {
     position: absolute;
     top: 42px;
@@ -399,7 +399,7 @@
     box-shadow: inset 1px 1px 3px rgba(255, 255, 255, 0.2);
   }
 
-  /* Stylized cartoon flames at the bottom — lick up over the cauldron */
+  /* Stylized cartoon flames at the bottom, lick up over the cauldron */
   .fire {
     position: relative;
     width: 200px;
@@ -476,7 +476,7 @@
     }
   }
 
-  /* Phase animations — transform the whole cauldron */
+  /* Phase animations: transform the whole cauldron */
   .cauldron.c-brewing {
     animation: cauldronBrew 0.5s ease-in-out forwards;
   }

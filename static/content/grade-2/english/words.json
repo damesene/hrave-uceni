@@ -7,7 +7,7 @@
       {
         "id": "balloon",
         "en": "balloon",
-        "cz": "balonek",
+        "cz": "balónek",
         "emoji": "🎈",
         "ipa": "bəˈluːn"
       },
@@ -64,6 +64,7 @@
         "id": "puzzle",
         "en": "puzzle",
         "cz": "puzzle",
+        "say": { "cs": "pucle" },
         "emoji": "🧩",
         "ipa": "ˈpʌzəl"
       },
@@ -302,7 +303,7 @@
         "id": "table",
         "en": "table",
         "cz": "stůl",
-        "emoji": "🪵",
+        "emoji": "🍽️",
         "ipa": "ˈteɪbəl"
       }
     ]
@@ -343,7 +344,7 @@
       {
         "id": "dive",
         "en": "dive",
-        "cz": "skákat do vody",
+        "cz": "potápět se",
         "emoji": "🤿",
         "ipa": "daɪv"
       },

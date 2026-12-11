@@ -2,46 +2,11 @@ import { CUSTOM_WORD_SET } from './types.js';
 import type { CauldronData, Category, DictionaryEntry, TrainIncident } from './types.js';
 
 export const URL_SAFE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-export const WORD_ID_PATTERN = URL_SAFE_ID_PATTERN;
 /** Category ids are URL segments; `custom` is taken by the custom selection. */
-export const CATEGORY_ID_PATTERN = URL_SAFE_ID_PATTERN;
-export const RESERVED_CATEGORY_IDS: ReadonlySet<string> = new Set([CUSTOM_WORD_SET]);
+const RESERVED_CATEGORY_IDS: ReadonlySet<string> = new Set([CUSTOM_WORD_SET]);
 
 function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
-}
-
-/** Checks the shape of words.json; throws with the first problem found. */
-export function validateCategories(data: unknown): Category[] {
-  if (!Array.isArray(data) || data.length === 0) throw new Error('words.json: expected categories');
-  const categoryIds = new Set<string>();
-  for (const [ci, c] of data.entries()) {
-    const where = `words.json category ${ci}`;
-    if (typeof c !== 'object' || c === null) throw new Error(`${where}: not an object`);
-    const { id, name, icon, words } = c as Record<string, unknown>;
-    if (!isText(id) || !CATEGORY_ID_PATTERN.test(id) || RESERVED_CATEGORY_IDS.has(id)) {
-      throw new Error(`${where}: invalid id ${JSON.stringify(id)}`);
-    }
-    if (categoryIds.has(id)) throw new Error(`${where}: category ${id} twice`);
-    categoryIds.add(id);
-    for (const [field, value] of Object.entries({ name, icon })) {
-      if (!isText(value)) throw new Error(`${where} (${id}): missing ${field}`);
-    }
-    if (!Array.isArray(words) || words.length === 0) throw new Error(`${where} (${id}): no words`);
-    const seen = new Set<string>();
-    for (const [wi, w] of words.entries()) {
-      const { id: wordId, en, cz, emoji, ipa } = (w ?? {}) as Record<string, unknown>;
-      if (!isText(wordId) || !WORD_ID_PATTERN.test(wordId)) {
-        throw new Error(`${where} (${id}) word ${wi}: invalid id ${JSON.stringify(wordId)}`);
-      }
-      for (const [field, value] of Object.entries({ en, cz, emoji, ipa })) {
-        if (!isText(value)) throw new Error(`${where} (${id}) word ${wordId}: missing ${field}`);
-      }
-      if (seen.has(wordId)) throw new Error(`${where} (${id}): word ${wordId} twice`);
-      seen.add(wordId);
-    }
-  }
-  return data as Category[];
 }
 
 function fail(where: string, problem: string): never {
@@ -67,6 +32,48 @@ function texts(value: unknown, where: string, placeholder?: string): string[] {
       fail(where, `${JSON.stringify(t)} lacks ${placeholder}`);
   }
   return items as string[];
+}
+
+/** Checks the shape of words.json; throws with the first problem found. */
+export function validateCategories(data: unknown): Category[] {
+  const categoryIds = new Set<string>();
+  for (const [ci, raw] of list(data, 'words.json').entries()) {
+    const where = `words.json category ${ci}`;
+    const c = record(raw, where);
+    if (!isText(c.id) || !URL_SAFE_ID_PATTERN.test(c.id) || RESERVED_CATEGORY_IDS.has(c.id)) {
+      fail(where, `invalid id ${JSON.stringify(c.id)}`);
+    }
+    if (categoryIds.has(c.id)) fail(where, `category ${c.id} twice`);
+    categoryIds.add(c.id);
+    const inCategory = `${where} (${c.id})`;
+    for (const field of ['name', 'icon'] as const) {
+      if (!isText(c[field])) fail(inCategory, `missing ${field}`);
+    }
+    const wordIds = new Set<string>();
+    for (const [wi, rawWord] of list(c.words, `${inCategory} words`).entries()) {
+      const w = record(rawWord, `${inCategory} word ${wi}`);
+      if (!isText(w.id) || !URL_SAFE_ID_PATTERN.test(w.id)) {
+        fail(`${inCategory} word ${wi}`, `invalid id ${JSON.stringify(w.id)}`);
+      }
+      const word = `${inCategory} word ${w.id}`;
+      for (const field of ['en', 'cz', 'emoji', 'ipa'] as const) {
+        if (!isText(w[field])) fail(word, `missing ${field}`);
+      }
+      if (w.say !== undefined) say(w.say, word);
+      if (wordIds.has(w.id)) fail(inCategory, `word ${w.id} twice`);
+      wordIds.add(w.id);
+    }
+  }
+  return data as Category[];
+}
+
+/** A word's `say`: texts for the voice, by language (en, cs), at least one. */
+function say(value: unknown, where: string): void {
+  const entries = Object.entries(record(value, `${where} say`));
+  if (entries.length === 0) fail(where, 'say is empty');
+  for (const [lang, text] of entries) {
+    if ((lang !== 'en' && lang !== 'cs') || !isText(text)) fail(where, `say ${lang} is not a text`);
+  }
 }
 
 /** Checks cauldron.json: ingredients, recipes of 2 to 4 known distinct ingredients, customers. */

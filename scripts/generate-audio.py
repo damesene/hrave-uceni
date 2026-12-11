@@ -45,17 +45,18 @@ def word_files():
 
 
 def jobs():
-    """(manifest key, path, language, text) for every audio file the app plays."""
+    """(manifest key, language, text) for every audio file the app plays."""
     result = []
     texts_by_id = {}
     for path in word_files():
         with open(path, encoding='utf-8') as f:
             for category in json.load(f):
                 for w in category['words']:
-                    texts = (w['en'], w['cz'])
+                    say = w.get('say', {})
+                    texts = (say.get('en', w['en']), say.get('cs', w['cz']))
                     seen = texts_by_id.setdefault(w['id'], texts)
                     if seen != texts:
-                        sys.exit(f"id {w['id']} has two texts: {seen} and {texts} ({path})")
+                        sys.exit(f"id {w['id']} has two spoken texts: {seen} and {texts} ({path})")
     for word_id, (en, cz) in sorted(texts_by_id.items()):
         for lang, text in (('en', en), ('cs', cz)):
             key = f'words/{word_id}_{lang}.mp3'
@@ -67,14 +68,21 @@ def jobs():
     return result
 
 
-def trim_silence(path, silence_thresh=-40, chunk_size=10):
+def trim_silence(path, silence_thresh=-50, chunk_size=10, keep_start=30, keep_end=120):
+    """Cut the long silence around the phrase, keeping a short lead-in and a tail:
+    a word's last sounds (the k in duck, a fading vowel) are quieter than its start,
+    and cutting right at the threshold clipped them."""
     from pydub import AudioSegment
     from pydub.silence import detect_leading_silence
 
     audio = AudioSegment.from_mp3(path)
     start = detect_leading_silence(audio, silence_threshold=silence_thresh, chunk_size=chunk_size)
     end = detect_leading_silence(audio.reverse(), silence_threshold=silence_thresh, chunk_size=chunk_size)
-    audio[start:len(audio) - end].export(path, format='mp3')
+    start = max(0, start - keep_start)
+    stop = min(len(audio), len(audio) - end + keep_end)
+    if start >= stop:
+        raise ValueError(f'{path}: only silence, nothing to keep')
+    audio[start:stop].fade_out(min(80, keep_end)).export(path, format='mp3')
 
 
 async def generate(text, voice, path, retries=3):

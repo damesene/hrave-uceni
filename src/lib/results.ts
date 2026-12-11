@@ -1,4 +1,4 @@
-import type { ScoringMode } from '#lib/data/scoring.js';
+import { SCORING_MODES, type ScoringMode } from '#lib/data/scoring.js';
 
 /** What a finished game reports; travels in the results URL so a refresh keeps it. */
 export interface GameResult {
@@ -8,8 +8,6 @@ export interface GameResult {
   /** Seconds, for time-scored games that were played without a mistake. */
   time?: number;
 }
-
-const MODES: readonly ScoringMode[] = ['score', 'pexeso', 'chain'];
 
 export function resultToParams(result: GameResult): URLSearchParams {
   const params = new URLSearchParams({
@@ -39,6 +37,6 @@ export function resultFromParams(params: URLSearchParams): GameResult | null {
   const rawTime = params.get('time');
   const time = rawTime === null ? undefined : count(rawTime);
   if (correct === null || total === null || total <= 0 || correct > total) return null;
-  if (!MODES.includes(mode) || time === null) return null;
+  if (!SCORING_MODES.includes(mode) || time === null) return null;
   return time === undefined ? { correct, total, mode } : { correct, total, mode, time };
 }

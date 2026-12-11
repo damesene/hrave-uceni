@@ -1,32 +1,25 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import { page } from '$app/state';
   import SubjectShell from '#lib/components/SubjectShell.svelte';
   import { subjectTitle } from '#lib/curriculum/games.js';
-  import { getGrade } from '#lib/curriculum/index.js';
-  import { routes } from '#lib/routes.js';
-  import type { LayoutData } from './$types';
+  import { keepScrollArea } from '#lib/scroll-area.js';
+  import { subjectHeader } from '#lib/subject-header.js';
+  import type { LayoutProps } from './$types';
 
-  let { data, children }: { data: LayoutData; children: Snippet } = $props();
+  let { data, children }: LayoutProps = $props();
 
-  // Sections and games override back and subtitle in their load data.
-  const back = $derived(page.data.back ?? data.back);
-  // The grade first, then the category or section ("1. třída · Unit 1 – Škola").
-  const subtitle = $derived(
-    [getGrade(data.grade).name, page.data.subtitle].filter(Boolean).join(' · '),
-  );
+  // Pages below override back and subtitle in their load data.
+  const header = $derived(subjectHeader(data.grade, page.data));
+
+  let scroller = $state<HTMLElement>();
+  keepScrollArea(() => scroller);
 </script>
 
 <svelte:head>
   <title>Matematika hravě</title>
 </svelte:head>
 
-<SubjectShell
-  title={subjectTitle('math')}
-  {subtitle}
-  {back}
-  home={back === routes.gradeHome(data.grade)}
->
+<SubjectShell title={subjectTitle('math')} {...header} bind:scroller>
   <!-- Pages read the grade once (settings, selection): another grade remounts them. -->
   {#key data.grade}
     {@render children()}

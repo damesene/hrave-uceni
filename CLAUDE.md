@@ -6,16 +6,17 @@ A vocabulary learning game for children (~7 years old) learning English. Built w
 
 Stack notes (SvelteKit 3):
 - No `svelte.config.js`: SvelteKit and vite-plugin-svelte options are passed to `sveltekit({...})` in `vite.config.ts`.
-- Import app code with `#lib/...` and the file extension (`#lib/stores/game.js`, `#lib/components/Quiz.svelte`); `$lib` no longer exists (`imports` in `package.json`).
+- Import app code with `#lib/...` and the file extension (`#lib/state/grade.svelte.js`, `#lib/components/Quiz.svelte`); `$lib` no longer exists (`imports` in `package.json`).
 - Page state comes from `$app/state` (`page.params`, `page.url`), never `$app/stores`.
 - `tsconfig.json` extends `$app/tsconfig`; `e2e/` and `scripts/` have their own tsconfig.
 
-The app has five game modes (Learn, Pexeso, Quiz, True/False, Memory Chain) across multiple word categories loaded per grade from `static/content/grade-<id>/english/words.json`. Users can also create a custom word selection from any combination of categories/words.
+The app has six English games (Learn, Pexeso, Quiz, True/False, Memory Chain, Speech) and four math games (Learn, Pyramids, Cauldron, Train), the English ones over word categories loaded per grade from `static/content/grade-<id>/english/words.json`. Users can also create a custom word selection from any combination of categories/words.
 
 ## Commands
 
 ```bash
 pnpm dev             # Dev server at localhost:5173
+pnpm dev:https       # Dev server on the network over https (self-signed; the browser warns once), for Speech on phones
 pnpm build           # Static build → build/
 pnpm preview         # Preview production build
 pnpm check           # Type checking (svelte-check)
@@ -24,6 +25,7 @@ pnpm format          # Prettier write
 pnpm test:unit       # Vitest
 pnpm test:e2e        # Playwright: builds, serves build/ on E2E_PORT (default 4317)
 pnpm check:node      # tsc for scripts/ and e2e/
+pnpm exec playwright install chromium   # once, before the first e2e run
 pnpm verify          # check, check:node, lint, test:unit, test:e2e; also run in CI
 
 python scripts/generate-audio.py   # Generate TTS audio for all words
@@ -81,6 +83,8 @@ Both subject layouts render `SubjectShell` with `AppHeader`, a **sticky header**
 - Centered subject title + the grade name and `subtitle` from `load` data ("1. třída · Unit 1 – Škola")
 - Game timer (absolute-positioned right, visible only during games)
 
+With a mouse (`(hover: hover) and (pointer: fine)`) only the content under the header scrolls (`SubjectShell`): the scrollbar starts below the header and never moves it. `keepScrollArea` (`src/lib/scroll-area.ts`, called by both subject layouts) puts the area at the top on a new page and back where it was on back/forward. Touch screens scroll the page as before.
+
 The grade page (`/[grade]`) and the picker (`/grades`) are outside the subject layouts, so they have no sticky header; both use `LandingScene`.
 
 ### Data flow
@@ -100,7 +104,7 @@ The grade page (`/[grade]`) and the picker (`/grades`) are outside the subject l
 
 ### Game registry
 
-`src/lib/curriculum/games.ts` describes every game and subject: name, icon, description (may depend on the card language), card look, settings it reads, `minWords` and variants. The English game menu, the math menu and the grade's subject list render from it, filtered by the grade; menu cards are `MenuCard` links (`<a href>`). A game whose `minWords` the word set cannot fill with distinct words (`hasRound`: no two with the same English or Czech text) shows disabled with the reason, and its URL goes back to the menu.
+`src/lib/curriculum/games.ts` describes every game and subject: name, icon, description (may depend on the card language), card look, `minWords` and variants. The English game menu, the math menu and the grade's subject list render from it, filtered by the grade; menu cards are `MenuCard` links (`<a href>`). A game whose `minWords` the word set cannot fill with distinct words (`hasRound`: no two with the same English or Czech text) shows disabled with the reason, and its URL goes back to the menu.
 
 ### Grades
 
@@ -108,7 +112,7 @@ The grade page (`/[grade]`) and the picker (`/grades`) are outside the subject l
 
 ### Primary language setting
 
-`primaryLanguage` store in `game.ts`, persisted in `localStorage` (`hrave-uceni:primary-language`).
+`primaryLanguage` in `src/lib/state/language.svelte.ts` (`persisted`, global, not per grade; key `hrave-uceni:primary-language`). Read and set `.value`.
 
 - Toggled in the settings panel of the game menu (`GameMenu.svelte`)
 - Values: `'cs'` (default) or `'en'`
@@ -135,7 +139,7 @@ Games pass `destroySignal()` (or a `sequence` signal from it) to every `speakWor
 - Generated via `scripts/generate-audio.py` using Edge TTS (see below)
 
 **Public API:**
-- `speakWord(word, lang, signal?)`: speaks a vocabulary word, looks up `/audio/words/{id}_{lang}.mp3`
+- `speakWord(word, lang, signal?)`: speaks a vocabulary word, looks up `/audio/words/{id}_{lang}.mp3`; Web Speech says `spokenText(word, lang)`
 - `speak(sound, signal?)`: speaks a system sound, looks up `/audio/system/{key}_{lang}.mp3`
 - Both resolve a `SpeakStatus`: `done`, `cancelled` (newer speech, `cancelSpeech()` or the signal aborted) or `failed` (no file and no Web Speech). Only `failed` audio falls back to Web Speech; an AbortError from `play()` is `cancelled`.
 - `sounds`: system sound constants loaded from `src/lib/data/sounds.json`
@@ -186,9 +190,17 @@ The script reads every `words.json` under `static/` (as the content tests find t
 
 - **Learn** (`learn`): Vocabulary cards with TTS. Click to hear primary → secondary language. Respects primary language setting.
 - **Pexeso** (`pexeso`): Memory card matching game. Find CZ-EN pairs. Time-based scoring.
-- **Quiz** (`quiz`): Multiple choice (4 options). Max 10 questions. Respects primary language. English cards show ❓ placeholder until answered, then reveal emoji with flip animation.
-- **True/False** (`truefalse`): Shows word + translation (correct or wrong), player decides. Both languages are spoken. Score-based. Max 10 cards.
+- **Quiz** (`quiz`): Multiple choice (4 options). Number of questions from the setting `max-game` (default 10). Respects primary language. English cards show ❓ placeholder until answered, then reveal emoji with flip animation.
+- **True/False** (`truefalse`): Shows word + translation (correct or wrong), player decides. Both languages are spoken. Score-based. Number of cards from `max-game` (default 10).
 - **Memory Chain** (`chain`): Shows the cards (2 to 6, setting `max-chain`, default 3) in primary language, player must reorder shuffled target-language cards to match. Drag & drop (mouse + touch). Time-based scoring if all correct, score-based if errors.
+- **Speech** (`speech`): The player says the English word into the microphone; the answer is matched against the dictionary (homophones by equal IPA, digits as number words). Needs a secure context (https or localhost) for the microphone.
+
+Math (variants per grade in `grades.ts`, limits from the math settings):
+
+- **Learn** (`math/learn/[type]`): addition or subtraction with dots.
+- **Pyramids** (`math/pyramids/[type]`): fill the number pyramid (addition, subtraction, mixed).
+- **Cauldron** (`math/cauldron/play`): how many ingredients are missing for the recipe.
+- **Train** (`math/train/play`): subtraction with wagons.
 
 ### Card speaking behavior
 
@@ -218,7 +230,7 @@ Components use Svelte 5 runes (`$state`, `$derived`, `$effect`). Key patterns:
 
 Content lives in `static/content/` (`grade-1/english/words.json`, `shared/cauldron.json`, `shared/train-incidents.json`, `shared/dictionary.json`; paths in the grade config, read with `gradeContent()`), fetched at runtime and editable after the build. Types are in `src/lib/content/types.ts`, validators in `src/lib/content/validate.ts`; `tests/unit/content.test.ts` runs the same validators on the real files.
 
-Word schema: `{ id: string, en: string, cz: string, emoji: string, ipa: string }`. `ipa` is British (the en-GB voice; `əʊ`, `e`, `eə`, no `r` after a vowel) in every file, the dictionary included: the Speech game matches homophones by equal IPA. `id` is mandatory and is the word's identity in every grade and category (games compare and key by `id`, never by `en`): lowercase letters, digits and hyphens (`pencil-case`); homonyms get a suffix (`cold-adj`).
+Word schema: `{ id: string, en: string, cz: string, emoji: string, ipa: string, say?: { en?: string, cs?: string } }`. `say` is what the voice reads when it differs from the written text (`"puzzle"` is read `{ "cs": "pucle" }`); the audio files, the manifest and the Web Speech fallback use it (`spokenText` in `src/lib/audio/keys.ts`). `ipa` is British (the en-GB voice; `əʊ`, `e`, `eə`, no `r` after a vowel) in every file, the dictionary included: the Speech game matches homophones by equal IPA. `id` is mandatory and is the word's identity in every grade and category (games compare and key by `id`, never by `en`): lowercase letters, digits and hyphens (`pencil-case`); homonyms get a suffix (`cold-adj`).
 Category schema: `{ id: string, name: string, icon: string, words: Word[] }`
 
 The `id` field is used in URLs; keep it URL-safe (lowercase, no spaces).
@@ -248,7 +260,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 2. Register it in `games.ts` (name, icon, description, look, settings, `minWords`).
    - English: add the slug to `ENGLISH_GAMES` and to `ENGLISH_GAME_SLUGS` in `src/params.ts`, and a branch to the component map in `english/[wordSet]/[game=englishGame]/+page.svelte`.
    - Math: add the slug to `MATH_SECTIONS`, a section folder with a `+layout.ts` using `mathSection()` (`src/lib/math-section.ts`), play pages whose loads call `requireGame`, and a builder in `routes.math`.
-3. A new scoring mode: add it to `ScoringMode` (`src/lib/data/scoring.ts`) and `MODES` (`src/lib/results.ts`).
+3. A new scoring mode: add it to `SCORING_MODES` (`src/lib/data/scoring.ts`); the results URL accepts it from there.
 4. If it needs content, add the kind to `NEEDS` in `grades.test.ts` and a validator in `src/lib/content/validate.ts`.
 5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through.
 
@@ -260,7 +272,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 
 ### Add content
 
-1. Words: edit `static/content/grade-<id>/english/words.json`. Every word has a unique `id` (lowercase, hyphens; homonyms get a suffix such as `cold-adj`), `en`, `cz`, `emoji` and British `ipa`; a word shared with another category or grade is an identical entry. `custom` is not a category id.
+1. Words: edit `static/content/grade-<id>/english/words.json`. Every word has a unique `id` (lowercase, hyphens; homonyms get a suffix such as `cold-adj`), `en`, `cz`, `emoji` and British `ipa` (plus `say` when the voice reads the written text wrongly); a word shared with another category or grade is an identical entry. `custom` is not a category id.
 2. Run `python scripts/generate-audio.py` (`--dry-run` first), then listen to new files; the content test fails while the manifest is out of date.
 3. Cauldron, train and dictionary content: edit the files in `static/content/shared/` (or point a grade at its own file in `grades.ts`).
 

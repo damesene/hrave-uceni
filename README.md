@@ -22,6 +22,7 @@ Which subjects, games and variants a grade has is configured in `src/lib/curricu
 ```bash
 pnpm install
 pnpm dev        # http://localhost:5173
+pnpm dev:https  # https on the network (self-signed, the browser warns once); the Speech game needs it on phones
 ```
 
 The first visit opens the grade picker; the chosen grade is remembered.
@@ -38,6 +39,7 @@ The output is in `build/`. The server must send every unknown path to `index.htm
 ## Checks
 
 ```bash
+pnpm exec playwright install chromium   # once, for the e2e tests
 pnpm verify     # type checks (app and scripts), lint, unit tests, e2e tests (also run in CI)
 ```
 
@@ -116,7 +118,6 @@ src/
     curriculum/              # game registry, settings, grades
     games/                   # pure round generators (English, math)
     state/                   # storage, migrations, settings, selection, grade, timer, theme
-    stores/                  # card language (primaryLanguage)
     data/                    # scoring, system sounds
     speech/, audio/          # TTS and audio file names
     routes.ts                # every URL, built with resolve()

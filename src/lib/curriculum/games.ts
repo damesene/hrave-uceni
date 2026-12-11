@@ -5,7 +5,6 @@
  */
 import type { Word } from '#lib/content/types.js';
 import { hasRound } from '#lib/games/english/rounds.js';
-import type { EnglishSettings, MathSettings } from './settings.js';
 import type { SubjectId } from './types.js';
 
 /** The English games, as they appear in URLs (`/english/<word set>/<game>`). */
@@ -41,15 +40,10 @@ export interface MenuLook {
   large?: boolean;
 }
 
-export interface GameDef<
-  Slug extends string = string,
-  Setting extends string = string,
-> extends MenuLook {
+export interface GameDef<Slug extends string = string> extends MenuLook {
   subject: SubjectId;
   /** The URL segment, also the menu card's test id (`menu-<slug>`). */
   slug: Slug;
-  /** Subject setting ids the game reads. */
-  settings: readonly Setting[];
   /**
    * English: the fewest distinct words (no two with the same English or Czech
    * text) the game needs; smaller word sets show the card disabled.
@@ -59,7 +53,7 @@ export interface GameDef<
   variants?: readonly string[];
 }
 
-export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame, keyof EnglishSettings & string>[] = [
+export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame>[] = [
   {
     subject: 'english',
     slug: 'learn',
@@ -68,7 +62,6 @@ export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame, keyof EnglishSetti
     description: 'Poslechni si slovíčka česky i anglicky',
     wide: true,
     large: true,
-    settings: [],
     minWords: 1,
   },
   {
@@ -78,7 +71,6 @@ export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame, keyof EnglishSetti
     icon: '🃏',
     description: 'Najdi česko-anglické dvojice',
     fill: 'linear-gradient(135deg, #5ba8a0, #7cbfb8)',
-    settings: ['max-pexeso'],
     minWords: 2,
   },
   {
@@ -89,7 +81,6 @@ export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame, keyof EnglishSetti
     description: ({ primaryLanguage }) =>
       primaryLanguage === 'cs' ? 'Vyber správné anglické slovo' : 'Vyber správné české slovo',
     fill: 'linear-gradient(135deg, #d4726b, #e09a95)',
-    settings: ['max-game'],
     minWords: 2,
   },
   {
@@ -99,7 +90,6 @@ export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame, keyof EnglishSetti
     icon: '✅❌',
     description: 'Sedí překlad k obrázku?',
     fill: 'linear-gradient(135deg, #8b7bbf, #a89ad4)',
-    settings: ['max-game'],
     minWords: 2,
   },
   {
@@ -109,7 +99,6 @@ export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame, keyof EnglishSetti
     icon: '🔗',
     description: 'Zapamatuj si pořadí a seřaď',
     fill: 'linear-gradient(135deg, #6a96cc, #8fb3db)',
-    settings: ['max-chain'],
     minWords: 2,
   },
   {
@@ -119,12 +108,11 @@ export const ENGLISH_GAME_DEFS: readonly GameDef<EnglishGame, keyof EnglishSetti
     icon: '🎤',
     description: 'Řekni anglické slovíčko nahlas',
     fill: 'linear-gradient(135deg, #5ba88a, #7fbfa6)',
-    settings: ['max-game'],
     minWords: 1,
   },
 ];
 
-export const MATH_GAME_DEFS: readonly GameDef<MathSection, keyof MathSettings & string>[] = [
+export const MATH_GAME_DEFS: readonly GameDef<MathSection>[] = [
   {
     subject: 'math',
     slug: 'learn',
@@ -132,7 +120,6 @@ export const MATH_GAME_DEFS: readonly GameDef<MathSection, keyof MathSettings & 
     icon: '📖',
     description: 'Sčítání a odčítání s obrázky',
     wide: true,
-    settings: ['learn-max', 'learn-count'],
     variants: ARITHMETIC_KINDS,
   },
   {
@@ -142,7 +129,6 @@ export const MATH_GAME_DEFS: readonly GameDef<MathSection, keyof MathSettings & 
     icon: '▲',
     description: 'Sčítání a odčítání',
     iconColor: '#22c55e',
-    settings: ['pyramid-max', 'pyramid-difficulty', 'pyramid-no-duplicates'],
     variants: PYRAMID_KINDS,
   },
   {
@@ -152,7 +138,6 @@ export const MATH_GAME_DEFS: readonly GameDef<MathSection, keyof MathSettings & 
     icon: '🧙',
     description: 'Uvař lektvar podle receptu',
     iconColor: '#a78bfa',
-    settings: ['cauldron-max', 'cauldron-count', 'cauldron-ings'],
   },
   {
     subject: 'math',
@@ -161,7 +146,6 @@ export const MATH_GAME_DEFS: readonly GameDef<MathSection, keyof MathSettings & 
     icon: '🚂',
     description: 'Odčítej s vagóny',
     iconColor: '#60a5fa',
-    settings: ['train-min', 'train-max', 'train-count'],
   },
 ];
 

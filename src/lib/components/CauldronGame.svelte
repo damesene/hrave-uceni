@@ -200,10 +200,9 @@
     if (e.key === 'Enter') brew();
   }
 
-  onMount(() => {
-    cur = genRound();
-    startIntro();
-  });
+  // The first round is ready on the first frame (synchronous init); the intro timers start on mount.
+  cur = genRound();
+  onMount(startIntro);
 
   // Color mixing for the cauldron liquid. WATER_COLOR is pre-blended with the
   // dark cauldron interior (#14121e at 40%) so the opaque result looks like

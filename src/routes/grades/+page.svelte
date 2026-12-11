@@ -22,7 +22,7 @@
   {#snippet top()}
     {#if storedGrade.value}
       <a class="back" href={routes.gradeHome(storedGrade.value)} data-testid="grades-back">
-        ⬅ zpět
+        ⬅ Zpět
       </a>
     {/if}
   {/snippet}

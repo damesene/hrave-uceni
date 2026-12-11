@@ -10,6 +10,11 @@ export interface Word {
   emoji: string;
   /** British IPA (the en-GB voice, the Shine Now wordlists); the Speech game matches homophones by it. */
   ipa: string;
+  /**
+   * What the voice says when it differs from the written text, per language:
+   * `{ "cs": "pucle" }` for "puzzle". Optional; audio and Web Speech use it.
+   */
+  say?: { en?: string; cs?: string };
 }
 
 export interface Category {

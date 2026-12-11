@@ -205,6 +205,28 @@ test.describe('a phone-width screen', () => {
       430,
     );
   });
+
+  // Learn put two keycaps and "DEVATENÁCT" side by side: the page scrolled sideways (478px).
+  test('Learn with number words fits without scrolling sideways', async ({ page }) => {
+    await page.goto('/2/english/unit8/learn');
+    await expect(page.getByTestId('learn-card').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      430,
+    );
+  });
+});
+
+// The narrowest phone the app supports: Learn's widest unit still fits.
+test.describe('a 360px screen', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test('Learn with number words fits without scrolling sideways', async ({ page }) => {
+    await page.goto('/2/english/unit8/learn');
+    await expect(page.getByTestId('learn-card').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+  });
 });
 
 test.describe('Cauldron range', () => {

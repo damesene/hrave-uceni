@@ -11,6 +11,10 @@ export const wordAudioKey = (word: Pick<Word, 'id'>): string => word.id;
 /** A system sound's audio key: its id with hyphens (`well_done` → `well-done`). */
 export const soundAudioKey = (sound: Pick<Sound, 'id'>): string => sound.id.replace(/_/g, '-');
 
+/** What a word's audio says: its `say` text if it has one, else the written text. */
+export const spokenText = (word: Pick<Word, 'en' | 'cz' | 'say'>, lang: Language): string =>
+  word.say?.[lang] ?? (lang === 'en' ? word.en : word.cz);
+
 /** /audio/words/{id}_{lang}.mp3 */
 export const wordAudioPath = (word: Pick<Word, 'id'>, lang: Language): string =>
   `/audio/words/${wordAudioKey(word)}_${lang}.mp3`;
