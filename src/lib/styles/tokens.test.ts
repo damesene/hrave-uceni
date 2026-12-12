@@ -140,7 +140,7 @@ const STATE_LOOKS: [
   [
     'chosen',
     (b) =>
-      /border-color: var\(--text\)/.test(b) ||
+      /border-color: var\(--text(-light)?\)/.test(b) ||
       (/border-color: var\(--subject-(ink|accent)\)/.test(b) && /var\(--subject-tint\)/.test(b)),
     [],
   ],
@@ -189,7 +189,7 @@ describe('answer states are drawn once, in global.css', () => {
     expect(rule('empty')).toMatch(/dashed[^}]*--border-strong/);
     expect(rule('typed')).toMatch(/--border-strong[^}]*--card-solid[^}]*--text/);
     // Chosen is neutral (a subject colour reads as right or wrong) and keeps the fill.
-    expect(rule('chosen')).toMatch(/border-color: var\(--text\)[^}]*var\(--text\)/);
+    expect(rule('chosen')).toMatch(/border-color: var\(--text-light\)[^}]*var\(--text\) 16%/);
     expect(rule('chosen')).not.toMatch(/--subject-|background/);
     // Off dims the element's own look; it never paints a fill of its own.
     expect(rule('off')).toMatch(/opacity: 0\.5/);

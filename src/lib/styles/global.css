@@ -586,16 +586,15 @@ body.night [data-subject='world'] {
 }
 /*
  * Picked, not confirmed (Quiz's first tap, a clock choice, the cell or field
- * being written, a drop target): a frame in the text colour and a ring a gap
- * away, on the element's own fill. Neutral like the progress strip's current
- * pill: a subject colour reads as right or wrong (Prvouka's green).
+ * being written, a drop target): a frame in the muted text colour and a soft
+ * glow of the text colour, on the element's own fill. Neutral (a subject
+ * colour reads as right or wrong, Prvouka's green) and calm (the owner chose
+ * it over a black or white double ring, which shouted louder than the task).
  */
 .is-chosen:not(#\#) {
   border-style: solid;
-  border-color: var(--text);
-  box-shadow:
-    0 0 0 2px var(--card-solid),
-    0 0 0 5px var(--text);
+  border-color: var(--text-light);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--text) 16%, transparent);
 }
 /*
  * Out of play after an answer (the options not chosen): the element's own
