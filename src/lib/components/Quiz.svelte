@@ -168,7 +168,6 @@
   count={queue.length}
   current={idx}
   label="Otázka"
-  scored
   attached
   frame={feedback ? (feedback.type === 'good' ? 'right' : 'wrong') : undefined}
   speaking={cardReader.isReading('question')}

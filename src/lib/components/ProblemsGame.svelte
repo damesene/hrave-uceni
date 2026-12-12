@@ -160,7 +160,6 @@
         {count}
         current={round}
         label="Příklad"
-        scored
         attached
         frame={phase === 'correct' ? 'right' : wrongFlash ? 'wrong' : undefined}
       />

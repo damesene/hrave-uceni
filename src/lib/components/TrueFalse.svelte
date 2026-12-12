@@ -139,7 +139,6 @@
   count={queue.length}
   current={idx}
   label="Kartička"
-  scored
   attached
   frame={lastResult ? (lastResult === 'good' ? 'right' : 'wrong') : undefined}
   speaking={cardReader.isReading('card')}

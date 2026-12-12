@@ -33,7 +33,7 @@ const PEXESO_MATCH_PAUSE = 600;
 export const CAULDRON_BREW_PAUSE = 500;
 
 /** A progress pill's look (GameProgress): a result, the round being played, or one to come. */
-export type Pill = 'right' | 'wrong' | 'done' | 'current' | 'future';
+export type Pill = 'right' | 'wrong' | 'current' | 'future';
 
 /** The game's progress shows `total` pills, the `n`-th (1-based) the round being played. */
 export async function expectRound(page: Page, n: number, total: number): Promise<void> {

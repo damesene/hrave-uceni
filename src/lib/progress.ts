@@ -1,10 +1,12 @@
 /**
  * The pills of GameProgress: one per round, coloured by how the round went.
- * Pure, so the rules are unit-tested (progress.test.ts).
+ * Only for games played in rounds that are judged (a game without rounds, such
+ * as Learn, Pexeso or the Pyramid, has no strip). Pure, so the rules are
+ * unit-tested (progress.test.ts).
  */
 
-/** A finished round: judged right or wrong (first try), or just done (games without judging). */
-export type RoundResult = 'right' | 'wrong' | 'done';
+/** A judged round: right or wrong at the first try. */
+export type RoundResult = 'right' | 'wrong';
 /** How a pill looks: a result, the round being played, or one still to come. */
 export type PillState = RoundResult | 'current' | 'future';
 
@@ -19,7 +21,7 @@ export function judged(results: readonly RoundResult[], round: number, result: R
   return next;
 }
 
-/** Each round's pill (`current` -1: none). A played round shows its result, also while it is still the current one. */
+/** Each round's pill. A played round shows its result, also while it is still the current one. */
 export function pillStates(
   results: readonly (RoundResult | undefined)[],
   count: number,
@@ -43,12 +45,8 @@ export function progressText(
   results: readonly (RoundResult | undefined)[],
   count: number,
   current: number,
-  scored: boolean,
 ): string {
-  // No current round (Learn: cards in any order): how many are done.
-  const n = current < 0 ? results.filter((r) => r !== undefined).length : current + 1;
-  const at = `${label} ${Math.min(n, count)} z ${count}`;
-  if (!scored) return at;
+  const at = `${label} ${Math.min(current + 1, count)} z ${count}`;
   const right = results.filter((r) => r === 'right').length;
   const wrong = results.filter((r) => r === 'wrong').length;
   return `${at}, správně ${right}, špatně ${wrong}`;

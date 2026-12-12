@@ -2,11 +2,12 @@
   import { pillsPerRow, pillStates, progressText, type RoundResult } from '#lib/progress.js';
 
   /**
-   * The progress of every game: one rounded pill per round, no numbers or icons.
+   * The progress of a game played in judged rounds (never of a game without
+   * rounds: Learn, Pexeso, the Pyramid): one rounded pill per round, no numbers or icons.
    * Right is light green, wrong darker red with fine stripes (a texture, not
    * only a colour), the current round a taller outline in the text colour (never
    * the subject colour, which would read as right or wrong), the rest a neutral
-   * track; a game without judging fills its done rounds with the subject colour.
+   * track.
    * Up to 12 pills in a row, more wrap into balanced rows. One progressbar for
    * screen readers ("Otázka 6 z 10, správně 4, špatně 1"); the pills are hidden.
    */
@@ -15,12 +16,10 @@
     results: readonly (RoundResult | undefined)[];
     /** Rounds in the game. */
     count: number;
-    /** The round being played; the first without a result when left out. */
-    current?: number;
-    /** What a round is, capitalised, for screen readers ("Otázka", "Dvojice"). */
+    /** The round being played (0-based). */
+    current: number;
+    /** What a round is, capitalised, for screen readers ("Otázka", "Lektvar"). */
     label?: string;
-    /** The game judges rounds: screen readers hear the right and wrong counts. */
-    scored?: boolean;
     /** The top of the card below it: a divider line instead of the bottom corners. */
     attached?: boolean;
     /** Attached: the card's answer, so the strip's frame goes on in its colour. */
@@ -34,16 +33,14 @@
     count,
     current,
     label = 'Kolo',
-    scored = false,
     attached = false,
     frame,
     speaking = false,
   }: Props = $props();
 
-  const at = $derived(current ?? results.length);
-  const pills = $derived(pillStates(results, count, at));
+  const pills = $derived(pillStates(results, count, current));
   const perRow = $derived(pillsPerRow(count));
-  const done = $derived(results.filter((r) => r !== undefined).length);
+  const answered = $derived(results.filter((r) => r !== undefined).length);
 </script>
 
 <div
@@ -60,8 +57,8 @@
     role="progressbar"
     aria-valuemin={0}
     aria-valuemax={count}
-    aria-valuenow={done}
-    aria-valuetext={progressText(label, results, count, at, scored)}
+    aria-valuenow={answered}
+    aria-valuetext={progressText(label, results, count, current)}
   >
     {#each pills as pill, i (i)}
       <span
@@ -145,13 +142,6 @@
       var(--progress-wrong) 0 4px,
       var(--progress-wrong-stripe) 4px 7px
     );
-  }
-  .pill.done {
-    background: var(--subject-accent);
-  }
-  /* The dark themes: the lighter subject colour, as bright as the green. */
-  :global(body:is(.evening, .night)) .pill.done {
-    background: var(--subject-ink);
   }
   /* The round being played: taller; empty with a text-coloured outline until judged. */
   .pill.now {
