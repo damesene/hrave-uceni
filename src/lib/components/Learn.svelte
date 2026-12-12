@@ -61,7 +61,7 @@
 <div class="learn-grid">
   {#each words as w, i (w.id)}
     <button
-      class="learn-card"
+      class="learn-card glass"
       data-testid="learn-card"
       data-word={w.id}
       class:speaking={speakingIdx === i}
@@ -95,9 +95,7 @@
   }
 
   .learn-card {
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 3px solid var(--glass-border);
+    --glass-border-width: 3px;
     border-radius: var(--radius-lg);
     padding: 10px 14px;
     display: flex;
@@ -106,7 +104,6 @@
     text-align: left;
     cursor: pointer;
     transition: all 0.2s;
-    box-shadow: var(--glass-shadow);
     user-select: none;
     font-family: inherit;
   }

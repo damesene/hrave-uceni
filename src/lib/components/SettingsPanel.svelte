@@ -35,7 +35,7 @@
   </button>
 
   {#if open}
-    <div class="settings-panel" bind:this={panel}>
+    <div class="settings-panel glass" bind:this={panel}>
       {@render children()}
     </div>
   {/if}
@@ -68,11 +68,7 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-md);
-    box-shadow: var(--glass-shadow);
     overflow: hidden;
   }
 </style>

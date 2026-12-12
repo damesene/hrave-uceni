@@ -345,7 +345,7 @@
 
     {#if task === 'to-clock'}
       <button
-        class="prompt"
+        class="prompt glass"
         class:speaking
         data-testid="clock-prompt"
         aria-label="{words}. Přečíst nahlas"
@@ -475,11 +475,8 @@
     width: 100%;
     min-height: 64px;
     padding: 10px 48px;
-    border: 3px solid var(--glass-border);
+    --glass-border-width: 3px;
     border-radius: var(--radius-lg);
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    box-shadow: var(--glass-shadow);
     cursor: pointer;
     transition:
       border-color 0.2s,

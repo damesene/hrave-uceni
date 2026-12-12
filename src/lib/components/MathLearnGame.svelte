@@ -115,7 +115,7 @@
     <div class="task-stack">
       <GameProgress {results} {count} current={round} scored attached />
       <div
-        class="task joined"
+        class="task glass joined"
         class:good={phase === 'correct'}
         class:bad={phase === 'wrong'}
         data-testid="task-card"
@@ -179,12 +179,9 @@
     align-items: center;
     gap: 12px;
     padding: 14px 12px 16px;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 3px solid var(--glass-border);
+    --glass-border-width: 3px;
     border-top: 0;
     border-radius: 0 0 var(--radius) var(--radius);
-    box-shadow: var(--glass-shadow);
     transition: border-color 0.2s;
   }
   .task.good {

@@ -159,8 +159,9 @@
    */
   /*
    * Frosted glass for the cards on the sky (MenuCard, LandingCard, game cards,
-   * StoryIntro, GameDone, settings panels): a see-through tint, a sheen at the
-   * top, a bright edge and a soft shadow, blurred behind (--glass-fill on body).
+   * StoryIntro, GameDone, settings panels; drawn by .glass below): a see-through
+   * tint, a sheen at the top, a bright edge and a soft shadow, blurred behind
+   * (--glass-fill on body).
    * Without backdrop-filter or with reduced transparency the opaque card (below).
    */
   --glass-tint: rgba(255, 255, 255, 0.36);
@@ -745,6 +746,28 @@ body.night [data-subject='world'] {
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * Frosted glass, the one card surface on the sky: a component puts `glass` on
+ * its card's class and keeps only its layout and its own states (tokens.test.ts
+ * fails on a component that writes the glass tokens or backdrop-filter itself).
+ * Game cards set --glass-border-width (3px, the width of their state frames; the
+ * progress strip 2px); it is not inherited, so a card inside keeps 1px. One
+ * class's weight: a component's rules (a joined card's top edge, hover) and the
+ * shared states (.is-right, .speaking) win over it. Never fade an ancestor of
+ * it: the blur then shows nothing.
+ */
+@property --glass-border-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 1px;
+}
+.glass {
+  background: var(--glass-fill);
+  backdrop-filter: var(--glass-blur);
+  border: var(--glass-border-width, 1px) solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
 /*

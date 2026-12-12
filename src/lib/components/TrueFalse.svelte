@@ -137,7 +137,7 @@
 
 {#if current}
   <button
-    class="card joined"
+    class="card glass joined"
     data-testid="truefalse-card"
     data-correct={current.isCorrect}
     class:good={lastResult === 'good'}
@@ -207,12 +207,9 @@
   }
 
   .card {
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 3px solid var(--glass-border);
+    --glass-border-width: 3px;
     border-radius: var(--radius);
     padding: 30px;
-    box-shadow: var(--glass-shadow);
     text-align: center;
     width: 100%;
     margin-bottom: 20px;

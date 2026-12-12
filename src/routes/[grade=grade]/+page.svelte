@@ -38,7 +38,7 @@
     />
   {:else}
     <!-- D3: a grade without subjects yet. The scene's owl is the only one. -->
-    <div class="empty" data-testid="grade-empty">
+    <div class="empty glass" data-testid="grade-empty">
       <p>{EMPTY_GRADE}</p>
     </div>
   {/each}
@@ -59,11 +59,7 @@
     font-size: 1.3rem;
     font-weight: 700;
     color: var(--text);
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--glass-shadow);
   }
 
   .grade-badge {

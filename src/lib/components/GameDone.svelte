@@ -50,7 +50,7 @@
   <Confetti />
 {/if}
 
-<section class="done" data-testid="done-screen" aria-live="polite" bind:this={doneEl}>
+<section class="done glass" data-testid="done-screen" aria-live="polite" bind:this={doneEl}>
   <div class="medal" data-testid="done-medal" data-reaction={reaction}>
     <div class="owl"><OwlGuide {reaction} /></div>
     <Medal kind={reaction} />
@@ -109,11 +109,7 @@
     gap: 8px;
     padding: 28px 20px 24px;
     text-align: center;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--glass-shadow);
   }
 
   /* The owl stands on the medal's ribbon. */

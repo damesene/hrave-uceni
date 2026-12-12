@@ -25,7 +25,7 @@
   let { icon, href, start, children, read }: Props = $props();
 </script>
 
-<section class="intro">
+<section class="intro glass">
   <div class="story">
     <span class="character"><Icon id={icon} size={72} /></span>
     {#if read}
@@ -46,11 +46,7 @@
     flex-direction: column;
     gap: 18px;
     padding: 20px;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--glass-shadow);
   }
 
   .story {
