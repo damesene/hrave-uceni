@@ -118,7 +118,6 @@
         {results}
         {count}
         current={round}
-        scored
         attached
         frame={phase === 'correct' ? 'right' : phase === 'wrong' ? 'wrong' : undefined}
       />

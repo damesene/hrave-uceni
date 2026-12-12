@@ -29,6 +29,22 @@ test('Quiz: a right answer turns its pill green, a wrong one red, the current pi
   await expect(page.getByTestId('game-progress')).toHaveText('');
 });
 
+/*
+ * A strip is for games played in rounds: Learn, Pexeso and the Pyramid have
+ * none (their pills only confused); the timer stays.
+ */
+test('games without rounds show no progress strip', async ({ page }) => {
+  for (const url of [
+    '/1/english/unit1/learn',
+    '/1/english/unit1/pexeso',
+    '/1/math/pyramids/addition',
+  ]) {
+    await page.goto(url);
+    await expect(page.getByTestId('header-timer'), url).toBeVisible();
+    await expect(page.getByTestId('game-progress'), url).toHaveCount(0);
+  }
+});
+
 test('the current pill is outlined in the text colour in every subject', async ({ page }) => {
   const outlines: string[] = [];
   for (const url of ['/1/english/unit1/quiz', '/1/math/learn/addition', '/2/world/clock/digital']) {

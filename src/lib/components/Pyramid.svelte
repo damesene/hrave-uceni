@@ -19,7 +19,6 @@
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import GameDone from './GameDone.svelte';
-  import GameProgress from './GameProgress.svelte';
   import NumPad from './NumPad.svelte';
   import PyramidBoard from './PyramidBoard.svelte';
 
@@ -127,22 +126,6 @@
     select(firstWrongCell(cells));
   }
 
-  /** The cells the child fills, and how many are filled in. */
-  const openCells = $derived(cells.filter((c) => !c.given).length);
-  /**
-   * One pill per open cell, in order: a cell found wrong by the check is a wrong
-   * pill until it changes, a filled one done, the selected one current.
-   */
-  const open = $derived(cells.flatMap((c, i) => (c.given ? [] : [{ c, i }])));
-  const pillResults = $derived(
-    open.map(({ c }) =>
-      c.status === 'wrong' ? ('wrong' as const) : c.input !== '' ? ('done' as const) : undefined,
-    ),
-  );
-  const pillCurrent = $derived.by(() => {
-    const at = open.findIndex(({ i }) => i === selectedIdx);
-    return at >= 0 ? at : undefined;
-  });
   const allFilled = $derived(cells.every((c) => c.given || c.input !== ''));
   const canCheck = $derived(allFilled && !cells.some((c) => c.status === 'wrong'));
 
@@ -173,7 +156,6 @@
 
 <!-- A box for the key handler only (gameKeys): display: contents keeps the layout. -->
 <div class="game" bind:this={gameEl}>
-  <GameProgress results={pillResults} current={pillCurrent} count={openCells} label="Políčko" />
   <p class="hint">{hint}</p>
 
   <PyramidBoard

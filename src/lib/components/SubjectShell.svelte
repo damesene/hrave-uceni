@@ -104,6 +104,12 @@
     min-height: 100svh;
     display: flex;
     flex-direction: column;
+    /*
+     * The page change moves the content 8px down for a moment: clipped here, it
+     * never makes the document taller, so no window scrollbar flashes over the
+     * header (clip, not hidden: the sticky header and the blur keep working).
+     */
+    overflow: clip;
   }
 
   .content {
@@ -142,9 +148,9 @@
     }
   }
   /*
-   * Bold shapes (a stroke round the glyphs): behind a glass card the blur turns
-   * them into soft smudges of colour instead of nothing. The stroke adds mass,
-   * not darkness, so text keeps its contrast (motif.test.ts: the opacity).
+   * Filled shapes and words with one thin outline (--motif-stroke, the same for
+   * every subject): behind a glass card the blur turns them into soft smudges.
+   * Text keeps its contrast (motif.test.ts: the opacity).
    */
   .motif-shapes {
     fill: var(--subject-motif);

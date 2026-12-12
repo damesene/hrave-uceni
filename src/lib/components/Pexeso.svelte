@@ -12,7 +12,6 @@
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
-  import GameProgress from './GameProgress.svelte';
 
   interface Props {
     /** Pairs on the board (setting `max-pexeso`). */
@@ -131,8 +130,6 @@
 <svelte:window bind:innerWidth bind:innerHeight />
 
 <ScoreIcon mode="pexeso" {total} />
-
-<GameProgress results={Array(matched).fill('done')} count={total} label="Dvojice" />
 
 <div
   class="pexeso-grid"

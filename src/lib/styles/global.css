@@ -146,12 +146,13 @@
   --icon-veil: transparent;
   /*
    * The subject motif (SubjectShell): how strongly the pattern shows on the sky.
-   * 8 % in the light themes, 7 % in the dark ones, bold (a stroke round each
-   * shape), so it shows as smudges behind the glass; text, muted text included,
+   * 8 % in the light themes, 7 % in the dark ones, filled with a thin outline,
+   * so it shows as smudges behind the glass; text, muted text included,
    * keeps 4.5:1 on it (motif.test.ts).
    */
   --motif-opacity: 0.08;
-  --motif-stroke: 2px;
+  /* One thin outline for every subject's motif: letters and digits stay readable. */
+  --motif-stroke: 0.75px;
   /*
    * Game progress pills (GameProgress): right light green, wrong darker red with
    * stripes, the current round outlined in the text colour (never a subject or
@@ -221,7 +222,7 @@ body {
   --subject-accent: var(--accent);
   --subject-ink: var(--accent-ink);
   --subject-tint: var(--accent-tint);
-  /* A ring around tinted tiles (dark themes only). */
+  /* The ring of a tinted tile: each subject sets it in its ink. */
   --subject-ring: 0 0 0 0 transparent;
   --glass-fill: linear-gradient(180deg, var(--glass-sheen), transparent 45%), var(--glass-tint);
 }
@@ -417,7 +418,9 @@ body.night {
  * buttons, progress bars and toggles with white text (5:1 or more); the ink is
  * accent text on cards and tints (4.5:1 or more in every theme; directly on the
  * morning sky only large bold text, 4:1 or more); the tint backs icon tiles and
- * chips, with a ring in the dark themes so a tile reads as the subject's colour.
+ * chips. A tinted tile (a given pyramid cell) has a 2px ring in the ink, the
+ * same in every theme: a tint has the light skies' lightness and would vanish
+ * (the ring is 3:1 or more on every sky, glass.test.ts).
  */
 [data-subject='english'] {
   /* The icon discs' colour (icons.ts ICON_BG; dark themes: --icon-bg-english). */
@@ -425,6 +428,7 @@ body.night {
   --subject-accent: #2563eb;
   --subject-ink: #1e40af;
   --subject-tint: #dbeafe;
+  --subject-ring: inset 0 0 0 2px var(--subject-ink);
   --subject-motif: #1d4ed8;
 }
 [data-subject='math'] {
@@ -433,6 +437,7 @@ body.night {
   --subject-accent: #c2410c;
   --subject-ink: #97320a;
   --subject-tint: #ffedd5;
+  --subject-ring: inset 0 0 0 2px var(--subject-ink);
   --subject-motif: #c2410c;
 }
 [data-subject='world'] {
@@ -441,6 +446,7 @@ body.night {
   --subject-accent: #15803d;
   --subject-ink: #0e612f;
   --subject-tint: #dcfce7;
+  --subject-ring: inset 0 0 0 2px var(--subject-ink);
   --subject-motif: #15803d;
 }
 body.evening [data-subject='english'],
@@ -448,21 +454,18 @@ body.night [data-subject='english'] {
   --subject-motif: #dbeafe;
   --subject-ink: #b0d2fd;
   --subject-tint: rgba(96, 165, 250, 0.18);
-  --subject-ring: inset 0 0 0 2px rgba(147, 197, 253, 0.5);
 }
 body.evening [data-subject='math'],
 body.night [data-subject='math'] {
   --subject-motif: #ffedd5;
   --subject-ink: #fdc598;
   --subject-tint: rgba(234, 108, 40, 0.3);
-  --subject-ring: inset 0 0 0 2px rgba(253, 186, 116, 0.5);
 }
 body.evening [data-subject='world'],
 body.night [data-subject='world'] {
   --subject-motif: #dcfce7;
   --subject-ink: #95e3b2;
   --subject-tint: rgba(74, 222, 128, 0.16);
-  --subject-ring: inset 0 0 0 2px rgba(134, 239, 172, 0.5);
 }
 
 /* Read by screen readers, not shown. */

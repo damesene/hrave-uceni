@@ -145,7 +145,7 @@
   data-phase={phase}
 >
   {#if phase !== 'done'}
-    <GameProgress {results} {count} current={round} scored />
+    <GameProgress {results} {count} current={round} />
 
     <!-- A new scene each round, so the wagons drive in again -->
     {#key cur.incident.name + '-' + round}

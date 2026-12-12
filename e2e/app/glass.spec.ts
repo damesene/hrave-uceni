@@ -110,7 +110,7 @@ test('the skeleton gives way to the page without a frame of unblurred glass', as
   await page.goto('/1/math');
   // Kotlík's play page fetches its stories: held a while, the skeleton shows first.
   await page.route('**/content/shared/cauldron.json', async (route) => {
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 1200));
     await route.continue();
   });
   await page.goto('/1/math/cauldron');

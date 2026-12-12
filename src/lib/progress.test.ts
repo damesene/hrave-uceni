@@ -30,11 +30,7 @@ describe('game progress pills', () => {
 
   it('tells a screen reader where the game is and how it goes', () => {
     const results: RoundResult[] = ['right', 'right', 'wrong', 'right', 'right'];
-    expect(progressText('Otázka', results, 10, 5, true)).toBe('Otázka 6 z 10, správně 4, špatně 1');
-    expect(progressText('Dvojice', ['done'], 8, 1, false)).toBe('Dvojice 2 z 8');
-    expect(progressText('Otázka', results, 5, 5, true)).toBe('Otázka 5 z 5, správně 4, špatně 1');
-    expect(progressText('Poslechnuto', ['done', undefined, 'done'], 4, -1, false)).toBe(
-      'Poslechnuto 2 z 4',
-    );
+    expect(progressText('Otázka', results, 10, 5)).toBe('Otázka 6 z 10, správně 4, špatně 1');
+    expect(progressText('Otázka', results, 5, 5)).toBe('Otázka 5 z 5, správně 4, špatně 1');
   });
 });

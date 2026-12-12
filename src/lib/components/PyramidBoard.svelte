@@ -98,9 +98,10 @@
     cursor: pointer;
   }
 
-  /* A given number: flat, filled in the subject's tint, nothing to tap. */
+  /* A given number: flat, filled in the subject's tint inside its ring (the
+     tile's edge: a tint alone vanishes into the light skies), nothing to tap. */
   .cell.given {
-    border: 3px solid transparent;
+    border: none;
     background: var(--subject-tint);
     box-shadow: var(--subject-ring);
     cursor: default;

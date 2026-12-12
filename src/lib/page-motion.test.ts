@@ -17,6 +17,6 @@ describe('page change', () => {
   });
 
   it('shows the skeleton only for a load that takes a while', () => {
-    expect(SKELETON_DELAY_MS).toBe(150);
+    expect(SKELETON_DELAY_MS).toBe(400);
   });
 });

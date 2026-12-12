@@ -347,7 +347,7 @@
   data-school={school}
 >
   {#if phase !== 'done'}
-    <GameProgress {results} {count} current={round} scored />
+    <GameProgress {results} {count} current={round} />
 
     {#if task === 'to-clock'}
       <button

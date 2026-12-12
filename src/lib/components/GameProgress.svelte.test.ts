@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,9 +16,8 @@ afterEach(() => {
 function render(props: {
   results: (RoundResult | undefined)[];
   count: number;
-  current?: number;
+  current: number;
   label?: string;
-  scored?: boolean;
   attached?: boolean;
   frame?: 'right' | 'wrong';
   speaking?: boolean;
@@ -40,8 +39,8 @@ describe('GameProgress', () => {
     const { states, current, bar, pills } = render({
       results: ['right', 'wrong'],
       count: 4,
+      current: 2,
       label: 'Otázka',
-      scored: true,
     });
     expect(states).toEqual(['right', 'wrong', 'current', 'future']);
     expect(current).toBe(2);
@@ -54,19 +53,13 @@ describe('GameProgress', () => {
   });
 
   it('a wrong first try shows while the round goes on', () => {
-    const { states, current } = render({ results: ['wrong'], count: 3, current: 0, scored: true });
+    const { states, current } = render({ results: ['wrong'], count: 3, current: 0 });
     expect(states).toEqual(['wrong', 'future', 'future']);
     expect(current).toBe(0);
   });
 
-  it('games without judging fill done pills', () => {
-    const { states, bar } = render({ results: ['done', 'done'], count: 3, label: 'Dvojice' });
-    expect(states).toEqual(['done', 'done', 'current']);
-    expect(bar.getAttribute('aria-valuetext')).toBe('Dvojice 3 z 3');
-  });
-
   it('20 rounds: rows of 10', () => {
-    render({ results: [], count: 20 });
+    render({ results: [], count: 20, current: 0 });
     const grid = document.body.querySelector<HTMLElement>('.pills')!;
     expect(grid.style.getPropertyValue('--per-row')).toBe('10');
   });
@@ -94,7 +87,7 @@ describe('GameProgress', () => {
       app = undefined;
       return list;
     };
-    const base = { results: [], count: 3 };
+    const base = { results: [], count: 3, current: 0 };
     expect(classes({ ...base, attached: true })).toEqual(['progress', 'glass', 'attached']);
     expect(classes({ ...base, attached: true, frame: 'right' })).toContain('frame-right');
     expect(classes({ ...base, attached: true, frame: 'wrong' })).toContain('frame-wrong');
@@ -113,5 +106,22 @@ describe('GameProgress', () => {
       /\n\.progress\.attached\.speaking:not\(#\\#\) \{[^}]*--speaking-ring-above/,
     );
     expect(css).not.toMatch(/\.progress[^{]*:has\(/);
+  });
+
+  /*
+   * A strip is for games played in judged rounds only: a game without rounds
+   * (Learn, Pexeso, the Pyramid) has none, as its pills only confused (owner).
+   * Every component that renders it judges its rounds with judged().
+   */
+  it('only games that judge rounds render it', () => {
+    const dir = import.meta.dirname;
+    const users = readdirSync(dir)
+      .filter((f) => f.endsWith('.svelte') && f !== 'GameProgress.svelte')
+      .filter((f) => /<GameProgress\b/.test(readFileSync(join(dir, f), 'utf8')));
+    expect(users.length).toBeGreaterThan(0);
+    for (const f of users)
+      expect(readFileSync(join(dir, f), 'utf8'), f).toMatch(/\bjudged\(results\b/);
+    for (const f of ['Learn.svelte', 'Pexeso.svelte', 'Pyramid.svelte', 'PyramidBoard.svelte'])
+      expect(users, f).not.toContain(f);
   });
 });

@@ -236,7 +236,7 @@
   {#if phase !== 'done'}
     <!-- As wide as in every other game, also when the board is wide. -->
     <div class="progress">
-      <GameProgress {results} {count} current={round} label="Lektvar" scored />
+      <GameProgress {results} {count} current={round} label="Lektvar" />
     </div>
 
     <!-- Wide screens: the order and recipe beside the pot and the scale; narrow ones stack them. -->

@@ -258,7 +258,6 @@
   count={queue.length}
   current={idx}
   label="Slovíčko"
-  scored
   attached={supported}
   frame={lastResult ? (lastResult === 'good' ? 'right' : 'wrong') : undefined}
   speaking={cardReader.isReading('card')}
