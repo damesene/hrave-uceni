@@ -146,14 +146,13 @@
   --icon-veil: transparent;
   /*
    * The subject motif (SubjectShell): how strongly the pattern shows on the sky.
-   * 8 % in the light themes, 7 % in the dark ones, bold (a stroke round each
-   * shape), so it shows as smudges behind the glass; text, muted text included,
+   * 8 % in the light themes, 7 % in the dark ones, filled with a thin outline,
+   * so it shows as smudges behind the glass; text, muted text included,
    * keeps 4.5:1 on it (motif.test.ts).
    */
   --motif-opacity: 0.08;
-  --motif-stroke: 2px;
-  /* The English words' outline: thin, so the letters stay readable. */
-  --motif-text-stroke: 0.75px;
+  /* One thin outline for every subject's motif: letters and digits stay readable. */
+  --motif-stroke: 0.75px;
   /*
    * Game progress pills (GameProgress): right light green, wrong darker red with
    * stripes, the current round outlined in the text colour (never a subject or

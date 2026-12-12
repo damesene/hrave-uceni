@@ -27,8 +27,8 @@ export const DRAWN_DENSITY = { math: 10, world: 9 } as const;
 /** Free space kept round each drawn shape, in px. */
 export const DRAWN_GAP = 24;
 
-/** The outline (--motif-stroke), counted into each shape's box. */
-const STROKE = 2;
+/** The outline (--motif-stroke, 0.75px), rounded up into each shape's box. */
+const STROKE = 1;
 
 /** The time one tile of `tile` px takes to drift by, in whole seconds. */
 export function driftSeconds(tile: number): number {

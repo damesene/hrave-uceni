@@ -148,9 +148,9 @@
     }
   }
   /*
-   * Bold shapes (a stroke round the glyphs): behind a glass card the blur turns
-   * them into soft smudges of colour instead of nothing. The stroke adds mass,
-   * not darkness, so text keeps its contrast (motif.test.ts: the opacity).
+   * Filled shapes and words with one thin outline (--motif-stroke, the same for
+   * every subject): behind a glass card the blur turns them into soft smudges.
+   * Text keeps its contrast (motif.test.ts: the opacity).
    */
   .motif-shapes {
     fill: var(--subject-motif);
@@ -158,13 +158,8 @@
     stroke-width: var(--motif-stroke);
     stroke-linejoin: round;
   }
-  /*
-   * The English words: written text, centred on their places, in the display
-   * font. A thin outline only (--motif-text-stroke): the shapes' 2px stroke
-   * filled the letters' holes and the words blurred into blobs.
-   */
+  /* The English words: written text, centred on their places, in the display font. */
   .motif-shapes :global(text) {
-    stroke-width: var(--motif-text-stroke);
     font-family: var(--font-display);
     font-weight: 700;
     text-anchor: middle;

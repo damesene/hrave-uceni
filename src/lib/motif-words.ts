@@ -27,7 +27,7 @@ export const WORD_SIZES = [18, 22] as const;
 export const WORD_TURN = [4, 16] as const;
 /** Free space kept around each word, in px. */
 export const WORD_GAP = 16;
-/** The words' outline (--motif-text-stroke, 0.75px), rounded up into each word's box. */
+/** The words' outline (--motif-stroke, 0.75px), rounded up into each word's box. */
 const STROKE = 1;
 
 /**
