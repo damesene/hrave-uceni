@@ -16,6 +16,12 @@ describe('routes', () => {
     }
   });
 
+  it('names the game in the results URL', () => {
+    expect(
+      routes.english.results(GRADE, 'unit5', { correct: 8, total: 10, mode: 'score' }, 'quiz'),
+    ).toBe('/1/english/unit5/results?correct=8&total=10&game=quiz');
+  });
+
   it('puts the result in the results URL', () => {
     expect(routes.english.results(GRADE, 'unit5', { correct: 8, total: 10, mode: 'score' })).toBe(
       '/1/english/unit5/results?correct=8&total=10',

@@ -82,6 +82,17 @@ export function splitWidths(na: number, nb: number, width: number): [number, num
 }
 
 /**
+ * Two boxes of equal width, so the frames do not change between rounds
+ * (3 + 4 and 7 + 2 look alike); split by the counts only when a box would
+ * clip its dots at half the width.
+ */
+export function boxWidths(na: number, nb: number, width: number): [number, number] {
+  const half = Math.floor(width / 2);
+  if (boxWidth(na) <= half && boxWidth(nb) <= width - half) return [half, width - half];
+  return splitWidths(na, nb, width);
+}
+
+/**
  * Dots at grid positions offset..offset+n-1 of a grid sized for `total` dots,
  * column-major, centred across the box and aligned to its top.
  */
@@ -102,14 +113,14 @@ export function placeDots(n: number, offset: number, box: Rect, total: number): 
 }
 
 /**
- * The picture of `a + b` (two boxes side by side, widths by their counts) or
+ * The picture of `a + b` (two boxes side by side, of equal width: boxWidths) or
  * `a − b` (one box of a dots, the last b crossed out, so the rest reads as
  * one group).
  */
 export function dotPicture(kind: ArithmeticKind, a: number, b: number): DotPicture {
   const frame = { x: PAD / 2, y: PAD / 2, w: CANVAS - PAD, h: CANVAS - PAD };
   if (kind === 'addition') {
-    const [wA, wB] = splitWidths(a, b, INNER - BOX_GAP);
+    const [wA, wB] = boxWidths(a, b, INNER - BOX_GAP);
     const boxA = { x: PAD, y: PAD, w: wA, h: INNER };
     const boxB = { x: PAD + wA + BOX_GAP, y: PAD, w: wB, h: INNER };
     return {

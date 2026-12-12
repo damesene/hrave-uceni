@@ -74,40 +74,44 @@
   <div class="picker-title">Vyber si slovíčka:</div>
 
   <div class="cat-section select-all">
-    <button class="cat-header" data-testid="picker-all" onclick={toggleAll}>
-      <input
-        class="cat-check"
-        type="checkbox"
-        checked={everySelected}
-        indeterminate={someSelected}
-        onclick={(e) => e.stopPropagation()}
-        onchange={toggleAll}
-      />
+    <label class="cat-header" data-testid="picker-all">
+      <span class="check-hit">
+        <input
+          class="cat-check"
+          type="checkbox"
+          checked={everySelected}
+          indeterminate={someSelected}
+          onchange={toggleAll}
+        />
+      </span>
       <span class="cat-name">Vybrat vše</span>
-    </button>
+    </label>
   </div>
 
   {#each categories as cat (cat.id)}
     <div class="cat-section">
-      <button
-        class="cat-header"
-        data-testid="picker-category"
-        data-category={cat.id}
-        onclick={() => toggleExpand(cat.id)}
-      >
-        <input
-          class="cat-check"
-          type="checkbox"
-          checked={isCatSelected(cat.id)}
-          indeterminate={isCatPartial(cat.id)}
-          onclick={(e) => e.stopPropagation()}
-          data-testid="picker-category-check"
-          onchange={() => toggleCategory(cat.id)}
-        />
-        <span class="cat-icon">{cat.icon}</span>
-        <span class="cat-name">{cat.name}</span>
-        <span class="expand-arrow" class:open={expanded.has(cat.id)}>▶</span>
-      </button>
+      <!-- The checkbox picks the whole category; the rest of the row opens its words. -->
+      <div class="cat-header" data-testid="picker-category" data-category={cat.id}>
+        <label class="check-hit" aria-label="Vybrat {cat.name}">
+          <input
+            class="cat-check"
+            type="checkbox"
+            checked={isCatSelected(cat.id)}
+            indeterminate={isCatPartial(cat.id)}
+            data-testid="picker-category-check"
+            onchange={() => toggleCategory(cat.id)}
+          />
+        </label>
+        <button
+          class="cat-expand"
+          aria-expanded={expanded.has(cat.id)}
+          onclick={() => toggleExpand(cat.id)}
+        >
+          <span class="cat-icon">{cat.icon}</span>
+          <span class="cat-name">{cat.name}</span>
+          <span class="expand-arrow" class:open={expanded.has(cat.id)}>▶</span>
+        </button>
+      </div>
 
       {#if expanded.has(cat.id)}
         <div class="words-list">
@@ -131,7 +135,7 @@
 </div>
 
 {#if chosen.length > 0}
-  <button class="confirm-btn" data-testid="picker-confirm" onclick={confirm}>
+  <button class="btn btn-primary btn-lg confirm-btn" data-testid="picker-confirm" onclick={confirm}>
     ▶ Hrát ({chosen.length}
     {chosen.length === 1 ? 'slovíčko' : chosen.length < 5 ? 'slovíčka' : 'slovíček'})
   </button>
@@ -143,45 +147,124 @@
   }
 
   .picker-title {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.2rem;
     color: var(--text);
     text-align: center;
     margin-bottom: 16px;
   }
 
+  /* Glass rows, as every card of the app. */
   .cat-section {
     margin-bottom: 8px;
-    background: var(--card);
-    border-radius: 14px;
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
     overflow: hidden;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--glass-shadow);
   }
 
   .cat-header {
     display: flex;
     align-items: center;
-    gap: 10px;
     width: 100%;
-    padding: 14px 16px;
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-family: 'Baloo 2', sans-serif;
+    min-height: 56px;
+    font-family: var(--font-display);
     font-size: 1.05rem;
     color: var(--text);
-    text-align: left;
   }
 
-  .cat-header:hover {
-    background: rgba(128, 128, 128, 0.1);
-  }
-
-  .cat-check {
-    width: 20px;
-    height: 20px;
+  label.cat-header {
     cursor: pointer;
-    accent-color: var(--purple);
+  }
+
+  label.cat-header:hover,
+  .cat-expand:hover {
+    background: var(--hover-bg);
+  }
+
+  /* A 48px target around the checkbox. */
+  .check-hit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 52px;
+    align-self: stretch;
+    cursor: pointer;
+  }
+
+  .cat-expand {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    align-self: stretch;
+    padding: 0 16px 0 4px;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  /*
+   * Drawn checkboxes, 28px, in the subject accent: an empty box in the border
+   * colour, a filled one with a white tick, a dash when part of a category is picked.
+   */
+  .cat-check,
+  .word-item input {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    margin: 0;
+    border: 2.5px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--card-solid);
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      border-color 0.15s;
+  }
+  .cat-check::before,
+  .word-item input::before {
+    content: '';
+    width: 14px;
+    height: 10px;
+    border: solid var(--on-accent);
+    border-width: 0 0 3.5px 3.5px;
+    transform: translateY(-2px) rotate(-45deg) scale(0);
+  }
+  .cat-check:checked,
+  .word-item input:checked,
+  .cat-check:indeterminate {
+    background: var(--subject-accent);
+    border-color: var(--subject-accent);
+  }
+  .cat-check:checked::before,
+  .word-item input:checked::before {
+    transform: translateY(-2px) rotate(-45deg) scale(1);
+  }
+  .cat-check:indeterminate::before {
+    width: 12px;
+    height: 0;
+    border-width: 0 0 3.5px;
+    transform: none;
+  }
+  /* Dark themes: the accent is the ink, a lighter fill with a dark tick. */
+  :global(body:is(.evening, .night)) .cat-check:is(:checked, :indeterminate),
+  :global(body:is(.evening, .night)) .word-item input:checked {
+    background: var(--subject-ink);
+    border-color: var(--subject-ink);
+  }
+  :global(body:is(.evening, .night)) .cat-check::before,
+  :global(body:is(.evening, .night)) .word-item input::before {
+    border-color: var(--bg);
   }
   .cat-icon {
     font-size: 1.3rem;
@@ -189,6 +272,8 @@
   .cat-name {
     flex: 1;
     font-weight: 600;
+    /* A long unit name wraps into a tight block, not widely spaced lines. */
+    line-height: 1.2;
   }
 
   .expand-arrow {
@@ -210,61 +295,37 @@
   .word-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 10px;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 0.9rem;
     transition: background 0.15s;
   }
 
   .word-item:hover {
-    background: rgba(128, 128, 128, 0.12);
+    background: var(--hover-bg);
   }
   .word-item.checked {
-    background: rgba(167, 139, 250, 0.1);
+    background: var(--subject-tint);
   }
 
-  .word-item input {
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-    accent-color: var(--purple);
-  }
   .word-emoji {
     font-size: 1.1rem;
   }
   .word-text {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     color: var(--text);
   }
 
+  /* Stays in reach at the bottom while the list scrolls. */
   .confirm-btn {
     position: sticky;
     bottom: 16px;
-    display: block;
     width: 100%;
     max-width: 360px;
     margin: 20px auto 0;
-    padding: 16px;
-    border: none;
-    border-radius: 50px;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: white;
-    cursor: pointer;
-    background: linear-gradient(135deg, var(--purple), #8b5cf6);
-    box-shadow: 0 6px 24px rgba(167, 139, 250, 0.4);
-    transition: all 0.2s;
-  }
-
-  .confirm-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 32px rgba(167, 139, 250, 0.5);
-  }
-  .confirm-btn:active {
-    transform: scale(0.97);
   }
 
   @media (max-width: 500px) {

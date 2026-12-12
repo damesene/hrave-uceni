@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, test } from '../fixtures';
-import { skipPause, steppersSurviveReload, typeNumber } from '../play';
+import { expectPills, expectRound, skipPause, steppersSurviveReload, typeNumber } from '../play';
 
 /** Math "Příklady" (docs/plans/math-problems.md): grade 2 only. */
 
@@ -41,7 +41,7 @@ test(
     await page.goto('/2/math/problems/play');
     await expect(page.getByTestId('header-timer')).toBeVisible();
     for (let i = 1; i <= 3; i++) {
-      await expect(page.getByTestId('game-round')).toHaveText(`${i} / 3`);
+      await expectRound(page, i, 3);
       await expect(page.getByTestId('problems-status')).toHaveText('Napiš výsledek');
       const { answer } = await problemOf(page);
       await typeNumber(page, String(answer));
@@ -68,15 +68,20 @@ test('a wrong answer is marked, never told; only first tries score', async ({ pa
   await expect(page.getByTestId('problems-spoken')).toHaveText(
     `${a} ${op === 'add' ? 'plus' : 'minus'} ${b} se rovná ${w}`,
   );
-  await expect(page.getByTestId('game-round')).toHaveText('1 / 3');
+  await expectRound(page, 1, 3);
+  // The round's pill turns wrong at once and stays so: only first tries count.
+  await expectPills(page, ['wrong', 'future', 'future']);
   await expect(page.getByTestId('numpad-confirm')).toBeDisabled();
   for (let i = 0; i < String(w).length; i++) await page.getByTestId('numpad-back').click();
   await expect(box).toHaveText('?');
   await expect(box).toHaveAttribute('data-state', 'empty');
   await typeNumber(page, String(answer));
   await expect(page.getByTestId('problems-status')).toHaveText('✓ Správně!');
+  await expectPills(page, ['wrong', 'future', 'future']);
   await skipPause(page);
+  await expectPills(page, ['wrong', 'current', 'future']);
   await answerRight(page);
+  await expectPills(page, ['wrong', 'right', 'current']);
   await answerRight(page);
   await expect(page.getByTestId('done-score')).toHaveText('2 / 3');
   expect(await effectLog(page)).toEqual(['wrong', 'correct', 'correct', 'correct', 'finish']);
@@ -113,7 +118,7 @@ test('play again starts afresh; Výběr goes back to the menu', async ({ page })
   await expect(page.getByTestId('header-timer')).toContainText('00:00');
   await page.clock.runFor(2000);
   await expect(page.getByTestId('header-timer')).toContainText('00:02');
-  await expect(page.getByTestId('game-round')).toHaveText('1 / 3');
+  await expectRound(page, 1, 3);
   await expect(page.getByTestId('problems-answer')).toHaveAttribute('data-state', 'empty');
   const second: string[] = [];
   for (let i = 0; i < 3; i++) {
@@ -164,7 +169,7 @@ test('keyboard: digits, Backspace and Enter; Enter on a focused keypad button pr
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('problems-status')).toHaveText('✓ Správně!');
   await skipPause(page);
-  await expect(page.getByTestId('game-round')).toHaveText('2 / 3');
+  await expectRound(page, 2, 3);
   await page.keyboard.press('1');
   const five = page.getByTestId('numpad-5');
   await expect(five).toBeVisible();
@@ -172,7 +177,7 @@ test('keyboard: digits, Backspace and Enter; Enter on a focused keypad button pr
   await expect(five).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(box).toHaveText('15');
-  await expect(page.getByTestId('game-round')).toHaveText('2 / 3');
+  await expectRound(page, 2, 3);
   expect(await effectLog(page)).toEqual(['correct']);
 });
 
@@ -201,7 +206,7 @@ test('the menu settings are kept and used by the game', async ({ page }) => {
   await page.getByTestId('menu-play').click();
   await expect(page).toHaveURL('/2/math/problems/play');
   for (let i = 1; i <= 3; i++) {
-    await expect(page.getByTestId('game-round')).toHaveText(`${i} / 3`);
+    await expectRound(page, i, 3);
     const { op, a, b, answer } = await problemOf(page);
     expect(op).toBe('sub');
     for (const n of [a, b]) {

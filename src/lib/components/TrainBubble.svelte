@@ -72,7 +72,7 @@
   }
 
   .line {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.05rem;
     font-weight: 700;
     color: var(--text);
@@ -87,7 +87,7 @@
   }
   .question strong {
     color: var(--text);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.1rem;
   }
 

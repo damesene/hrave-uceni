@@ -161,10 +161,33 @@
 
 <ScoreIcon mode="chain" total={original.length} />
 
+<!-- The two steps, the current one marked (a 1 / 2 bar said nothing to a child). -->
+<ol class="steps" data-testid="chain-steps">
+  <li
+    class:current={phase === 'memorize'}
+    class:done={phase !== 'memorize'}
+    aria-current={phase === 'memorize' ? 'step' : undefined}
+  >
+    👀 Zapamatuj
+  </li>
+  <li class="arrow" aria-hidden="true">→</li>
+  <li
+    class:current={phase === 'sort'}
+    class:done={phase === 'done'}
+    aria-current={phase === 'sort' ? 'step' : undefined}
+  >
+    🔀 Seřaď
+  </li>
+</ol>
+
 {#if phase === 'memorize'}
   <div class="instruction">Zapamatuj si pořadí:</div>
 
-  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+  <div
+    class="card-row"
+    style:--cols={Math.min(original.length, 3)}
+    class:few={original.length <= 4}
+  >
     {#each original as w, i (w.id)}
       <button
         class="chain-card memorize"
@@ -179,17 +202,27 @@
         {:else}
           <div class="card-emoji">❓</div>
         {/if}
-        <div class="card-text">{primaryText(w)}</div>
+        <div class="card-text primary">{primaryText(w)}</div>
         <div class="card-hint">🔊</div>
       </button>
     {/each}
   </div>
 
-  <button class="start-btn" data-testid="chain-start" onclick={startSorting}> ▶ Jdu na to! </button>
+  <button
+    class="btn btn-primary btn-lg chain-action"
+    data-testid="chain-start"
+    onclick={startSorting}
+  >
+    ▶ Jdu na to!
+  </button>
 {:else if phase === 'sort'}
   <div class="instruction">Seřaď ve správném pořadí:</div>
 
-  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+  <div
+    class="card-row"
+    style:--cols={Math.min(original.length, 3)}
+    class:few={original.length <= 4}
+  >
     {#each sortCards as w, i (w.id)}
       <button
         class="chain-card sort"
@@ -210,22 +243,28 @@
       >
         <div class="card-number">{i + 1}</div>
         <div class="card-text">{targetText(w)}</div>
-        <div class="card-hint">↕ přetáhni</div>
+        <div class="card-hint">↔ přetáhni</div>
       </button>
     {/each}
   </div>
 
-  <button class="confirm-btn" data-testid="chain-confirm" onclick={confirm}> ✅ Hotovo </button>
+  <button class="btn btn-primary btn-lg chain-action" data-testid="chain-confirm" onclick={confirm}>
+    ✅ Hotovo
+  </button>
 {:else if phase === 'done'}
   <div class="instruction">Tvoje pořadí:</div>
 
-  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+  <div
+    class="card-row"
+    style:--cols={Math.min(original.length, 3)}
+    class:few={original.length <= 4}
+  >
     {#each sortCards as w, i (w.id)}
       {@const isRight = w.id === original[i].id}
       <button
         class="chain-card result"
-        class:correct={isRight}
-        class:wrong={!isRight}
+        class:is-right={isRight}
+        class:is-wrong={!isRight}
         class:speaking={speakingKey === `r:${w.id}`}
         onclick={() => speakCardWord(w, targetLang, `r:${w.id}`)}
       >
@@ -238,7 +277,11 @@
 
   <div class="instruction">Správné pořadí:</div>
 
-  <div class="card-row" style:--cols={Math.min(original.length, 3)}>
+  <div
+    class="card-row"
+    style:--cols={Math.min(original.length, 3)}
+    class:few={original.length <= 4}
+  >
     {#each original as w, i (w.id)}
       <button
         class="chain-card original-reveal"
@@ -253,14 +296,18 @@
     {/each}
   </div>
 
-  <button class="confirm-btn" data-testid="chain-results" onclick={goToResults}>
+  <button
+    class="btn btn-primary btn-lg chain-action"
+    data-testid="chain-results"
+    onclick={goToResults}
+  >
     ▶ Výsledky
   </button>
 {/if}
 
 <style>
   .instruction {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.2rem;
     color: var(--text);
     text-align: center;
@@ -275,14 +322,22 @@
     justify-content: center;
     width: 100%;
     margin-bottom: 24px;
+    /* Cards of a row as tall as the tallest, their hints on one line at the bottom. */
+    align-items: stretch;
   }
 
   .chain-card {
+    /* Read aloud, a card is lifted a little more (global .speaking). */
+    --speaking-glow: 0 6px 20px var(--speaking-shadow-strong);
+    --speaking-glow-strong: 0 8px 28px var(--speaking-shadow-strong);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     flex: 1 1 64px;
     max-width: 160px;
     background: var(--card);
     border: 3px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-md);
     padding: 16px 10px;
     text-align: center;
     cursor: pointer;
@@ -297,16 +352,15 @@
     touch-action: none;
   }
 
-  .chain-card:hover {
-    border-color: var(--blue);
-    transform: translateY(-2px);
+  /* Hover only where there is a pointer that hovers: a tap leaves :hover on a
+     touch screen, and the card would keep a blue frame after its reading. */
+  @media (hover: hover) {
+    .chain-card:hover {
+      border-color: var(--hover-border);
+      transform: translateY(-2px);
+    }
   }
 
-  .chain-card.speaking {
-    border-color: var(--purple) !important;
-    background: var(--speaking-bg) !important;
-    box-shadow: 0 6px 20px var(--speaking-shadow-strong) !important;
-  }
   .chain-card:active {
     transform: scale(0.96);
   }
@@ -345,23 +399,13 @@
   }
 
   .chain-card.drag-over {
-    border-color: var(--purple);
-    background: var(--speaking-bg);
+    border-color: var(--subject-accent);
+    background: var(--subject-tint);
     transform: scale(1.05);
   }
 
   .chain-card.result {
     cursor: pointer;
-  }
-
-  .chain-card.result.correct {
-    border-color: var(--green);
-    background: var(--correct-bg);
-  }
-
-  .chain-card.result.wrong {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
   }
 
   .chain-card.original-reveal {
@@ -382,9 +426,8 @@
   }
 
   .card-primary {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 0.85rem;
-    color: var(--text-light);
     margin-bottom: 2px;
   }
 
@@ -397,9 +440,9 @@
     top: -10px;
     left: 50%;
     transform: translateX(-50%);
-    background: var(--purple);
-    color: white;
-    font-family: 'Baloo 2', sans-serif;
+    background: var(--subject-accent);
+    color: var(--on-accent);
+    font-family: var(--font-display);
     font-size: 0.85rem;
     font-weight: 700;
     width: 24px;
@@ -416,58 +459,71 @@
   }
 
   .card-text {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--text);
     word-break: break-word;
+    line-height: 1.1;
+  }
+
+  /* The primary language in --word-primary (CLAUDE.md), the cards to sort in --text. */
+  .card-text.primary,
+  .card-primary {
+    color: var(--word-primary);
   }
 
   .chain-card.sort .card-text {
-    color: var(--primary);
     text-transform: uppercase;
   }
 
   .card-hint {
     font-size: 0.75rem;
     color: var(--text-light);
-    opacity: 0.6;
-    margin-top: 4px;
+    margin-top: auto;
+    padding-top: 4px;
   }
 
-  .start-btn,
-  .confirm-btn {
-    display: block;
-    margin: 0 auto;
-    padding: 14px 36px;
-    border: none;
-    border-radius: 50px;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.15rem;
+  .steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-display);
+    font-size: var(--fs-md);
     font-weight: 700;
-    color: white;
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    color: var(--text-light);
+  }
+  .steps li:not(.arrow) {
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    border: 2px solid var(--border);
+    background: var(--card);
+  }
+  .steps li.current {
+    color: var(--on-accent);
+    background: var(--subject-accent);
+    border-color: transparent;
+  }
+  .steps li.done {
+    color: var(--success);
+    border-color: var(--success-frame);
   }
 
-  .start-btn {
-    background: linear-gradient(135deg, var(--orange), #fdba74);
+  /* Desktop with up to 4 cards: large words. */
+  @media (min-width: 768px) {
+    .few .card-text {
+      font-size: var(--fs-xl);
+    }
   }
 
-  .confirm-btn {
-    background: linear-gradient(135deg, var(--green), #6ee7b7);
-  }
-
-  .start-btn:hover,
-  .confirm-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
-  }
-
-  .start-btn:active,
-  .confirm-btn:active {
-    transform: scale(0.96);
+  /* The step's one action, centred under the cards. */
+  .chain-action {
+    display: flex;
+    margin: 0 auto;
   }
 
   @media (max-width: 500px) {
@@ -484,6 +540,16 @@
     }
     .chain-card {
       padding: 12px 6px;
+    }
+    /* The cards to sort have no picture: taller, with big words, easy to grab. */
+    .chain-card.sort {
+      min-height: 104px;
+      padding: 18px 6px 10px;
+    }
+    .chain-card.sort .card-text {
+      margin: auto 0;
+      font-size: clamp(16px, 4.8vw, 20px);
+      overflow-wrap: anywhere;
     }
   }
 </style>

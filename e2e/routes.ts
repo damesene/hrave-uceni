@@ -16,9 +16,18 @@ export interface RouteCase {
   title: string;
   /** Header subtitle after the grade ("1. třída · <this>"); empty: the grade alone. */
   subtitle: string;
+  /** The icon drawn before the subtitle (a game's or section's icon id); left out: none. */
+  sectionIcon?: string;
   back: string;
   timer: boolean;
 }
+
+/** Each subject's icon, drawn before its name in the header. */
+const SUBJECT_ICONS: Record<string, string> = {
+  Angličtina: 'subject-english',
+  Matematika: 'subject-math',
+  Prvouka: 'subject-world',
+};
 
 /** Opens the route, checks the screen and the header, then follows the back link. */
 export async function checkRoute(page: Page, r: RouteCase): Promise<void> {
@@ -28,6 +37,13 @@ export async function checkRoute(page: Page, r: RouteCase): Promise<void> {
   const subtitle = page.getByTestId('header-subtitle');
   const grade = `${r.path.split('/')[1]}. třída`;
   await expect(subtitle).toHaveText(r.subtitle ? `${grade} · ${r.subtitle}` : grade);
+  await expect(page.getByTestId('header-title').locator('[data-icon]')).toHaveAttribute(
+    'data-icon',
+    SUBJECT_ICONS[r.title],
+  );
+  const sectionIcon = subtitle.locator('[data-icon]');
+  if (r.sectionIcon) await expect(sectionIcon).toHaveAttribute('data-icon', r.sectionIcon);
+  else await expect(sectionIcon).toHaveCount(0);
 
   const timer = page.getByTestId('header-timer');
   if (r.timer) await expect(timer).toBeVisible();

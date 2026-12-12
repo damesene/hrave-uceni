@@ -203,11 +203,14 @@ describe('train texts', () => {
 
 describe('train layout', () => {
   it('shrinks the wagons for longer trains', () => {
-    expect([5, 10, 11, 15, 16, 20].map(wagonSize)).toEqual([44, 44, 38, 38, 32, 32]);
+    expect([5, 10, 11, 15, 16, 20].map((n) => wagonSize(n))).toEqual([44, 44, 38, 38, 32, 32]);
+    expect(wagonSize(20, 7)).toBe(30);
   });
 
-  it('puts 5 wagons in a row under 500px, else 10', () => {
-    expect([0, 360, 499, 500, 1280].map(wagonsPerRow)).toEqual([10, 5, 5, 10, 10]);
+  it('puts 5 wagons in a row under 500px (7 for a train over 15), else 10', () => {
+    expect([0, 360, 499, 500, 1280].map((w) => wagonsPerRow(w))).toEqual([10, 5, 5, 10, 10]);
+    expect([0, 360, 499, 500].map((w) => wagonsPerRow(w, 20))).toEqual([10, 7, 7, 10]);
+    expect(wagonsPerRow(360, 15)).toBe(5);
   });
 
   it('splits the wagons into rows, the last one shorter', () => {

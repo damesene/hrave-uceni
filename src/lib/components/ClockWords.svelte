@@ -66,6 +66,7 @@
       class="field"
       class:active={active === name}
       class:wrong={wrong.includes(name)}
+      class:is-wrong={wrong.includes(name)}
       data-testid="clock-words-{name}"
       data-wrong={wrong.includes(name)}
       aria-label={name === 'hours' ? 'Hodiny' : 'Minuty'}
@@ -175,19 +176,19 @@
     height: 56px;
     padding: 0 8px;
     border: 3px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     background: var(--card);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.8rem;
     font-weight: 800;
-    color: var(--orange);
+    color: var(--subject-ink);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
 
   /* Blue: purple marks speech. */
   .field.active {
-    border-color: var(--blue);
+    border-color: var(--hover-border);
     background: var(--hover-bg);
   }
 
@@ -197,7 +198,7 @@
 
   .noun {
     min-width: 4.6em;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
     color: var(--text);
@@ -205,14 +206,12 @@
 
   /* A wrong number after an answer: red frame and digits (the right value is not shown). */
   .field.wrong {
-    border-color: #dc2626;
-    color: #dc2626;
-    background: var(--wrong-bg);
+    color: var(--danger);
   }
 
   /* The words before the hour: "čtvrt na", "půl", "tři čtvrtě na". */
   .lead {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
     color: var(--text);
@@ -240,9 +239,9 @@
     min-height: 56px;
     padding: 4px 6px;
     border: 3px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-md);
     background: var(--card);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.05rem;
     font-weight: 700;
     line-height: 1.15;
@@ -252,23 +251,20 @@
 
   /* Chosen: filled, with a light edge (no dark frame that reads like focus). */
   .choice.chosen {
-    border-color: #c4b5fd;
-    background: linear-gradient(135deg, #a78bfa, #7c3aed);
-    color: white;
+    border-color: var(--subject-accent);
+    background: var(--subject-accent);
+    color: var(--on-accent);
   }
 
   /* The wrong part of the day or form: the child's choice framed in red. */
   .choices.wrong .choice.chosen {
-    border-color: #dc2626;
-    box-shadow: 0 0 0 3px #fecaca;
+    border-color: var(--danger-frame);
+    box-shadow: 0 0 0 3px var(--danger-frame);
   }
 
-  /* A focus ring for the keyboard only, never after a click or a tap. */
-  .choice:focus {
-    outline: none;
-  }
+  /* A focus ring for the keyboard only (a click or a tap shows none: global.css). */
   .choice:focus-visible {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -292,7 +288,7 @@
     line-height: 1.1;
   }
 
-  /* The four forms in one row, 2 + 2 on narrow phones; each label on one line. */
+  /* The four forms in one row; labels wrap on narrow phones, 2 × 2 on a phone on its side. */
   .forms .choice {
     flex: 1 1 0;
     max-width: 140px;
@@ -327,10 +323,46 @@
       flex-basis: 90px;
       font-size: 1rem;
     }
+    /* The four forms in one row, words on two lines: the keypad stays on the screen. */
+    .forms .choice {
+      flex-basis: 0;
+      min-width: 0;
+      max-width: none;
+      min-height: 52px;
+      padding: 2px;
+      font-size: 0.95rem;
+      line-height: 1.05;
+      white-space: normal;
+    }
+  }
+
+  /* A phone on its side (ClockGame puts the words left of the dial): forms 2 × 2, the
+     sentence under them, centred. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .words.school .forms {
+      width: 100%;
+    }
     .forms .choice {
       flex-basis: 40%;
       max-width: none;
-      min-height: 46px;
+      min-height: 48px;
+      padding: 2px;
+      font-size: 0.95rem;
+      line-height: 1.05;
+      white-space: normal;
+    }
+    .words.school .sentence {
+      width: 100%;
+      justify-content: center;
+    }
+    .field {
+      height: 48px;
+    }
+    /* The part of the day in three and two, beside the forms (ClockGame). */
+    .parts .choice {
+      flex: 1 1 28%;
+      min-height: 52px;
+      font-size: 0.95rem;
     }
   }
 </style>

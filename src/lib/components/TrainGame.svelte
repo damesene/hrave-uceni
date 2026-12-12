@@ -11,6 +11,8 @@
   } from '#lib/games/math/train.js';
   import { storyPicker } from '#lib/games/math/stories.js';
   import { after, gameKey } from '#lib/utils.js';
+  import { onDestroy, onMount } from 'svelte';
+  import { timer } from '#lib/state/timer.svelte.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { motion } from '#lib/motion.js';
@@ -18,11 +20,10 @@
   import TrainScene from './TrainScene.svelte';
   import TrainBubble from './TrainBubble.svelte';
   import TrainSlider from './TrainSlider.svelte';
+  import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
   import GameProgress from './GameProgress.svelte';
-
-  /** The train's colours: progress bar and restart button. */
-  const TRAIN_BLUE = ['#60a5fa', '#2563eb'] as const;
+  import { judged, type RoundResult } from '#lib/progress.js';
 
   interface Props {
     /** Leave the game; the route page navigates to the section menu. */
@@ -53,12 +54,19 @@
   const first = genRound();
 
   let round = $state(0);
-  let score = $state(0);
+  /** Each round's first answer, for the progress pills. */
+  let results = $state.raw<RoundResult[]>([]);
+  /** Right first tries: read from the pills, so the score and the pills cannot differ. */
+  const score = $derived(results.filter((r) => r === 'right').length);
   let phase = $state<'playing' | 'correct' | 'wrong' | 'done'>('playing');
   let cur = $state<Round>(first);
-  let attempts = $state(0);
   /** The slider: how many wagons the child says are left. */
   let slideVal = $state(first.total);
+  /**
+   * The slider was moved this round: until then the answer button is off, so a
+   * quick tap on the full train is not counted as a wrong answer.
+   */
+  let moved = $state(false);
   let vpWidth = $state(0);
 
   const destroyed = destroySignal();
@@ -66,13 +74,13 @@
   const effects = sequence(destroyed);
 
   function submit(n: number) {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || !moved) return;
     if (n === cur.answer) {
-      if (attempts === 0) score++;
+      results = judged(results, round, 'right');
       phase = 'correct';
       void playEffect('correct', effects.start());
     } else {
-      attempts++;
+      results = judged(results, round, 'wrong');
       phase = 'wrong';
       void playEffect('wrong', effects.start());
       after(1100, () => (phase = 'playing'), destroyed);
@@ -85,23 +93,28 @@
     round++;
     if (round >= count) {
       phase = 'done';
+      timer.stop();
       return;
     }
     cur = genRound();
     slideVal = cur.total;
-    attempts = 0;
+    moved = false;
     phase = 'playing';
   }
 
   function restart() {
     round = 0;
-    score = 0;
-    attempts = 0;
+    results = [];
     stories.reset();
     cur = genRound();
     slideVal = cur.total;
+    moved = false;
     phase = 'playing';
+    timer.start();
   }
+
+  onMount(() => timer.start());
+  onDestroy(() => timer.hide());
 
   let gameEl = $state<HTMLElement>();
 
@@ -117,9 +130,11 @@
     if (phase !== 'playing') return;
     if (e.key === 'ArrowLeft') {
       slideVal = Math.max(0, slideVal - 1);
+      moved = true;
       e.preventDefault();
     } else if (e.key === 'ArrowRight') {
       slideVal = Math.min(cur.total, slideVal + 1);
+      moved = true;
       e.preventDefault();
     }
   }
@@ -135,7 +150,7 @@
   data-phase={phase}
 >
   {#if phase !== 'done'}
-    <GameProgress {round} {count} colors={TRAIN_BLUE} />
+    <GameProgress {results} {count} current={round} scored />
 
     <!-- A new scene each round, so the wagons drive in again -->
     {#key cur.incident.name + '-' + round}
@@ -145,8 +160,8 @@
         taken={cur.taken}
         solved={phase === 'correct'}
         kept={slideVal}
-        size={wagonSize(maxNum)}
-        perRow={wagonsPerRow(vpWidth)}
+        size={wagonSize(maxNum, wagonsPerRow(vpWidth, maxNum))}
+        perRow={wagonsPerRow(vpWidth, maxNum)}
       />
     {/key}
 
@@ -157,21 +172,28 @@
     />
 
     <div class="answer-area">
-      <TrainSlider max={cur.total} bind:value={slideVal} disabled={phase !== 'playing'} />
+      <TrainSlider
+        max={cur.total}
+        bind:value={slideVal}
+        disabled={phase !== 'playing'}
+        onmove={() => (moved = true)}
+      />
       <button
-        class="btn-submit"
+        class="btn btn-primary btn-lg btn-block btn-submit"
         data-testid="train-submit"
         class:tried-wrong={phase === 'wrong'}
         class:tried-correct={phase === 'correct'}
-        disabled={phase === 'wrong'}
+        disabled={phase === 'wrong' || (phase === 'playing' && !moved)}
         onclick={() => (phase === 'correct' ? nextRound() : submit(slideVal))}
       >
         {#if phase === 'wrong'}
           Hmm, zkus to znovu!
         {:else if phase === 'correct'}
           ▶ Pokračovat
+        {:else if !moved}
+          👆 Posuň a odpověz
         {:else}
-          ✓ Potvrdit zbývá {slideVal} {wagonWord(slideVal)}
+          ✓ Zbývá {slideVal} {wagonWord(slideVal)}
         {/if}
       </button>
 
@@ -185,11 +207,8 @@
     </div>
   {:else}
     <GameDone
-      {score}
-      {count}
-      label="Vlak úspěšně dorazil do cíle!"
-      exitLabel="📋 Nastavení"
-      restartColors={TRAIN_BLUE}
+      summary={scoreSummary(score, count, 'správně napoprvé')}
+      exitLabel="📋 Výběr her"
       onrestart={restart}
       {onexit}
     />
@@ -217,56 +236,28 @@
   .cheer-msg {
     margin-top: 6px;
     text-align: center;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.05rem;
     font-weight: 700;
-    color: #059669;
+    color: var(--success);
     background: var(--correct-bg);
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     padding: 10px 16px;
   }
 
   .btn-submit {
     margin-top: 18px;
-    padding: 14px 24px;
-    border: none;
-    border-radius: 50px;
-    background: linear-gradient(135deg, #34d399, #059669);
-    color: white;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.1rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.18s;
-    box-shadow: 0 4px 16px rgba(5, 150, 105, 0.35);
-  }
-  .btn-submit:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 22px rgba(5, 150, 105, 0.45);
-  }
-  .btn-submit:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-  .btn-submit:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
   }
 
+  /* The wrong answer: a red button that shakes (disabled while it shows). */
   .btn-submit.tried-wrong {
-    background: linear-gradient(135deg, #ef4444, #b91c1c);
-    box-shadow: 0 4px 16px rgba(220, 38, 38, 0.4);
+    --btn-bg: var(--danger-frame);
+    --btn-fg: var(--card-solid);
+    --btn-edge: transparent;
     animation: shake 0.4s ease;
-    opacity: 1;
   }
   .btn-submit.tried-correct {
     animation: popCorrect 0.4s ease;
     opacity: 1;
-  }
-
-  @media (max-width: 500px) {
-    .btn-submit {
-      font-size: 1rem;
-      padding: 12px 20px;
-    }
   }
 </style>

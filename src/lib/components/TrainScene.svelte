@@ -44,7 +44,7 @@
           {#each row as gIdx, lIdx (gIdx)}
             <span
               class="wagon-wrap"
-              class:gap-before={lIdx === 5}
+              class:gap-before={perRow === 10 && lIdx === 5}
               class:faded={!solved && gIdx >= kept}
               in:fly={motion({ x: 30, duration: 280, delay: gIdx * 25 })}
               out:fade={motion({ duration: 220 })}
@@ -64,7 +64,7 @@
           {#each lostRows as row, rowIdx (rowIdx)}
             <div class="lost-row">
               {#each row as gIdx, lIdx (gIdx)}
-                <span class="wagon-wrap" class:gap-before={lIdx === 5}>
+                <span class="wagon-wrap" class:gap-before={perRow === 10 && lIdx === 5}>
                   {@render car(left + gIdx + 1)}
                 </span>
               {/each}
@@ -156,15 +156,15 @@
   }
 
   .num-badge {
-    font-family: 'Baloo 2', sans-serif;
-    font-size: calc(var(--ws) * 0.34);
+    font-family: var(--font-display);
+    font-size: max(var(--fs-sm), calc(var(--ws) * 0.34));
     font-weight: 700;
     color: #1f2937;
     background: white;
     border: 1.5px solid rgba(0, 0, 0, 0.2);
     border-radius: 50%;
     min-width: calc(var(--ws) * 0.55);
-    height: calc(var(--ws) * 0.55);
+    min-height: calc(var(--ws) * 0.55);
     padding: 0 4px;
     display: flex;
     align-items: center;
@@ -232,7 +232,7 @@
     align-items: center;
     justify-content: center;
     color: rgba(220, 38, 38, 0.85);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: calc(var(--ws) * 0.9);
     font-weight: 700;
     text-shadow: 0 0 4px rgba(255, 255, 255, 0.7);

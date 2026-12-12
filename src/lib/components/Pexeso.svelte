@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GameResult } from '#lib/results.js';
   import { pexesoBoard, type PexesoCard } from '#lib/games/english/rounds.js';
+  import { pexesoLayout } from '#lib/games/english/pexeso-layout.js';
   import type { Word } from '#lib/content/types.js';
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { playEffect } from '#lib/audio/effects.js';
@@ -8,8 +9,9 @@
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
+  import { primaryLanguage } from '#lib/state/language.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
-  import ScoreBar from './ScoreBar.svelte';
+  import GameProgress from './GameProgress.svelte';
 
   interface Props {
     /** Pairs on the board (setting `max-pexeso`). */
@@ -20,6 +22,9 @@
   }
 
   let { words, onfinish, pairs }: Props = $props();
+
+  /** Cards in the primary language show their word in --word-primary (CLAUDE.md). */
+  const primaryType = $derived(primaryLanguage.value === 'cs' ? 'cz' : 'en');
 
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
   // svelte-ignore state_referenced_locally
@@ -107,15 +112,34 @@
     flipped = [];
     locked = false;
   }
+
+  // The board fits the window: as many columns as make the cards largest (3 to 8).
+  let innerWidth = $state(1024);
+  let innerHeight = $state(768);
+  const gap = $derived(innerWidth <= 500 ? 6 : 10);
+  const layout = $derived(
+    pexesoLayout(
+      cards.length,
+      Math.min(innerWidth, 700) - 40,
+      Math.max(innerHeight - 150, 240),
+      gap,
+    ),
+  );
 </script>
+
+<svelte:window bind:innerWidth bind:innerHeight />
 
 <ScoreIcon mode="pexeso" {total} />
 
-<ScoreBar>
-  <div class="score-item"><span class="emoji">🃏</span> Nalezeno: {matched}/{total}</div>
-</ScoreBar>
+<GameProgress results={Array(matched).fill('done')} count={total} label="Dvojice" />
 
-<div class="pexeso-grid">
+<div
+  class="pexeso-grid"
+  class:big={layout.cardWidth >= 130}
+  style:--columns={layout.columns}
+  style:--gap="{gap}px"
+  style:max-width="{layout.columns * layout.cardWidth + (layout.columns - 1) * gap}px"
+>
   {#each cards as card (card.id)}
     <button
       class="pexeso-card"
@@ -123,13 +147,27 @@
       data-pair={card.word.id}
       class:flipped={card.flipped}
       class:matched={card.matched}
-      class:wrong={card.wrong}
-      class:speaking={speakingCardId === card.id}
       onclick={() => handleClick(card)}
     >
       <div class="pexeso-card-inner">
-        <div class="pexeso-card-front">🃏</div>
-        <div class="pexeso-card-back" class:is-en={card.type === 'en'}>
+        <!-- The back of a card as drawn in the Pexeso icon: a frame and a star. -->
+        <div class="pexeso-card-front">
+          <svg class="card-motif" viewBox="0 0 40 52" aria-hidden="true" focusable="false">
+            <rect class="frame" x="4" y="4" width="32" height="44" rx="5" />
+            <path
+              class="star"
+              d="M20 17L22.29 22.84L28.56 23.22L23.71 27.21L25.29 33.28L20 29.9L14.71 33.28L16.29 27.21L11.44 23.22L17.71 22.84Z"
+            />
+          </svg>
+        </div>
+        <div
+          class="pexeso-card-back"
+          class:is-en={card.type === 'en'}
+          class:is-primary={card.type === primaryType}
+          class:is-right={card.matched}
+          class:is-wrong={card.wrong}
+          class:speaking={speakingCardId === card.id}
+        >
           {#if card.matchedEmoji}
             <div class="pex-emoji">{card.matchedEmoji}</div>
           {/if}
@@ -142,11 +180,13 @@
 </div>
 
 <style>
+  /* Columns and width come from pexesoLayout (every row fits the window). */
   .pexeso-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(var(--columns, 4), 1fr);
+    gap: var(--gap, 10px);
     width: 100%;
+    margin: 0 auto;
   }
 
   .pexeso-card {
@@ -177,14 +217,14 @@
   .pexeso-card-back {
     position: absolute;
     inset: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     padding: 6px;
   }
 
@@ -192,14 +232,20 @@
     background: linear-gradient(145deg, var(--card-front-from), var(--card-front-to));
     color: white;
     font-size: 2rem;
-    box-shadow: 0 4px 14px var(--speaking-shadow);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
     border: 3px solid rgba(255, 255, 255, 0.25);
   }
-  .pexeso-card-front::after {
-    content: '?';
-    font-size: 1.2rem;
-    opacity: 0.6;
-    margin-top: 2px;
+  .card-motif {
+    width: 100%;
+    height: 100%;
+  }
+  .card-motif .frame {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.55);
+    stroke-width: 1.6;
+  }
+  .card-motif .star {
+    fill: white;
   }
 
   .pexeso-card-back {
@@ -222,39 +268,35 @@
     word-break: break-word;
   }
   .pexeso-card-back.is-en .pex-word {
-    color: var(--primary);
     text-transform: uppercase;
   }
-
-  .pexeso-card.speaking .pexeso-card-back {
-    border-color: var(--purple);
-    background: var(--speaking-bg);
-    animation: speakPulse 0.5s ease-in-out infinite alternate;
+  .pexeso-card-back.is-primary .pex-word {
+    color: var(--word-primary);
   }
 
-  .pexeso-card.matched .pexeso-card-back {
-    border-color: var(--green);
-    background: var(--correct-bg);
-  }
   .pexeso-card.matched .pex-emoji {
     font-size: 2rem;
     animation: popCorrect 0.5s ease;
+  }
+  /* Large cards (desktop): large words. */
+  .pexeso-grid.big .pex-word {
+    font-size: var(--fs-xl);
   }
   .pexeso-card.matched .pex-word {
     font-size: 0.85rem;
     opacity: 0.7;
   }
-  .pexeso-card.wrong .pexeso-card-back {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
-  }
 
   @media (max-width: 500px) {
-    .pexeso-grid {
-      gap: 6px;
-    }
+    /* With the screen (a 360px phone: 17px), a long word on two lines. */
     .pexeso-card-back .pex-word {
-      font-size: 0.9rem;
+      font-size: clamp(16px, 4.8vw, 22px);
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
     }
     .pexeso-card-front {
       font-size: 1.5rem;

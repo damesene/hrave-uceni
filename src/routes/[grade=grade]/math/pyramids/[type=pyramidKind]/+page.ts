@@ -8,6 +8,8 @@ export const load: PageLoad = async ({ params, parent }) => {
   const section = (await parent()).subtitle;
   const kind = KIND_NAMES[params.type];
   return {
+    // A game: the plain sky, no motif (SubjectLayout).
+    play: true,
     back: routes.math.section(params.grade, 'pyramids'),
     subtitle: kind ? `${section}: ${kind}` : section,
   };

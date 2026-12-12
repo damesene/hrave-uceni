@@ -1,6 +1,13 @@
 import { category, categories, gradeCategories } from '../data';
 import { audioLog, expect, gradeStorage, MINIMAL_SETTINGS, say, test } from '../fixtures';
-import { answerQuiz, answerTrueFalse, matchPexeso, skipPause, sortChain } from '../play';
+import {
+  expectRound,
+  answerQuiz,
+  answerTrueFalse,
+  matchPexeso,
+  skipPause,
+  sortChain,
+} from '../play';
 
 /** Plan step 3.4: grade 2 has its own words (Shine Now 2). */
 
@@ -26,7 +33,8 @@ test('the category grid shows grade 2 units', async ({ page }) => {
   await page.goto('/2/english');
   const cards = page.getByTestId('menu-category');
   await expect(cards).toHaveCount(grade2.length);
-  await expect(cards.first()).toContainText(grade2[0].name);
+  // "Unit 1 – Narozeniny" shows as "Unit 1" above "Narozeniny".
+  for (const part of grade2[0].name.split(' – ')) await expect(cards.first()).toContainText(part);
   await expect(page.getByTestId('header-subtitle')).toHaveText('2. třída');
   await cards.first().click();
   await expect(page).toHaveURL('/2/english/unit1');
@@ -60,13 +68,13 @@ test('Quiz asks grade 2 words', async ({ page }) => {
   expect(grade2Ids.has(asked ?? '')).toBe(true);
   expect(grade1Ids.has(asked ?? '')).toBe(false);
   await answerQuiz(page, 3);
-  await expect(page).toHaveURL('/2/english/unit1/results?correct=3&total=3');
+  await expect(page).toHaveURL('/2/english/unit1/results?correct=3&total=3&game=quiz');
 });
 
 test('True/False: all answers right', async ({ page }) => {
   await page.goto('/2/english/unit2/truefalse');
   await answerTrueFalse(page, 3);
-  await expect(page).toHaveURL('/2/english/unit2/results?correct=3&total=3');
+  await expect(page).toHaveURL('/2/english/unit2/results?correct=3&total=3&game=truefalse');
 });
 
 test('Pexeso: all pairs found', async ({ page }) => {
@@ -74,7 +82,7 @@ test('Pexeso: all pairs found', async ({ page }) => {
   await expect(page.getByTestId('pexeso-card')).toHaveCount(8);
   await matchPexeso(page);
   await expect(page).toHaveURL(
-    /\/2\/english\/unit3\/results\?correct=4&total=4&time=\d+&mode=pexeso$/,
+    /\/2\/english\/unit3\/results\?correct=4&total=4&time=\d+&mode=pexeso&game=pexeso$/,
   );
 });
 
@@ -85,14 +93,14 @@ test('Memory Chain: sorted by drag and drop', async ({ page }) => {
   await page.getByTestId('chain-confirm').click();
   await page.getByTestId('chain-results').click();
   await expect(page).toHaveURL(
-    /\/2\/english\/unit6\/results\?correct=2&total=2&time=\d+&mode=chain$/,
+    /\/2\/english\/unit6\/results\?correct=2&total=2&time=\d+&mode=chain&game=chain$/,
   );
 });
 
 test('Speech: every word said right', async ({ page }) => {
   await page.goto('/2/english/unit8/speech');
   for (let i = 1; i <= 3; i++) {
-    await expect(page.getByTestId('score-progress')).toContainText(`${i}/3`);
+    await expectRound(page, i, 3);
     await expect(page.getByTestId('speech-mic')).toBeEnabled();
     const word = await page.getByTestId('speech-card').getAttribute('data-answer');
     await page.getByTestId('speech-mic').click();
@@ -100,7 +108,7 @@ test('Speech: every word said right', async ({ page }) => {
     await expect(page.getByTestId('speech-mic')).toBeDisabled();
     await skipPause(page);
   }
-  await expect(page).toHaveURL('/2/english/unit8/results?correct=3&total=3');
+  await expect(page).toHaveURL('/2/english/unit8/results?correct=3&total=3&game=speech');
 });
 
 // unit7 has 'chicken' as food; unit6 has it as the animal (different ids, D10).
@@ -123,7 +131,7 @@ test('a custom selection mixing both chickens plays', async ({ page }) => {
   await expect(page).toHaveURL('/2/english/custom');
   await page.getByTestId('menu-quiz').click();
   await answerQuiz(page, 3);
-  await expect(page).toHaveURL('/2/english/custom/results?correct=3&total=3');
+  await expect(page).toHaveURL('/2/english/custom/results?correct=3&total=3&game=quiz');
   // Grade 1 has no selection of its own.
   await page.goto('/1/english/custom');
   await expect(page).toHaveURL('/1/english/custom/select');
@@ -200,3 +208,31 @@ test.describe('a 360px screen', { tag: '@touch' }, () => {
     );
   });
 });
+
+// A unit's emoji on white in the light themes (a pale shirt vanished on the pale
+// blue disc), ringed in the disc colour; the dark themes keep the subject disc.
+for (const [theme, white] of [
+  ['morning', true],
+  ['afternoon', true],
+  ['evening', false],
+  ['night', false],
+] as const)
+  test(`${theme}: a unit's emoji disc is ${white ? 'white' : 'the subject disc'}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((t) => localStorage.setItem('hrave-uceni:theme', t), theme);
+    await page.goto('/2/english');
+    const tile = page.locator('[data-category] .tile').first();
+    await expect(tile).toBeVisible();
+    const look = await tile.evaluate((el) => {
+      const probe = document.createElement('div');
+      probe.style.background = 'var(--subject-icon-bg)';
+      el.parentElement!.append(probe);
+      const disc = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const s = getComputedStyle(el);
+      return { bg: s.backgroundColor, disc, ring: s.boxShadow };
+    });
+    expect(look.bg).toBe(white ? 'rgb(255, 255, 255)' : look.disc);
+    expect(look.ring).toContain(look.disc);
+  });

@@ -40,7 +40,7 @@ for (const [menu, link, next] of [
     page,
   }) => {
     // Short enough that the subject's home page scrolls too.
-    await page.setViewportSize({ width: 900, height: 360 });
+    await page.setViewportSize({ width: 900, height: 300 });
     await page.goto(menu);
     await page.getByText('Nastavení').click();
     await scrollTo(page, 80);

@@ -113,6 +113,8 @@ test('the picker marks the stored grade and leads back to it', async ({ page }) 
   await expect(page).toHaveTitle('Hravé učení: výběr třídy');
   await expect(page.getByTestId('header-back')).toHaveCount(0);
   await expect(page.getByTestId('grade-1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('grade-1-active')).toHaveText('✓ Tvoje třída');
+  await expect(page.getByTestId('grade-2-active')).toHaveCount(0);
   await expect(page.getByTestId('grade-2')).not.toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('grades-back').click();
   await expect(page).toHaveURL('/1');
@@ -201,8 +203,10 @@ for (const [width, height, fontScale] of [
     const boxes = await cards.evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
+        // Drawn boxes only: an icon's clip path has no box (0 × 0 at the page's corner).
         const inside = [...el.querySelectorAll('*')].every((c) => {
           const b = c.getBoundingClientRect();
+          if (b.width === 0 && b.height === 0) return true;
           return b.left >= r.left - 0.5 && b.right <= r.right + 0.5;
         });
         return { left: r.left, top: r.top, inside };
@@ -214,5 +218,58 @@ for (const [width, height, fontScale] of [
     // The last card can be reached (scrolled to) even with large text.
     await cards.last().scrollIntoViewIfNeeded();
     await expect(cards.last()).toBeInViewport({ ratio: 1 });
+  });
+}
+
+// The hub card of each subject lists exactly the games the grade enables (grades.ts),
+// in menu order, each with the one icon it has everywhere (its menu card, its header).
+const HUB_GAMES: Record<string, Record<string, string[]>> = {
+  '1': {
+    english: [
+      'english-learn',
+      'english-pexeso',
+      'english-quiz',
+      'english-truefalse',
+      'english-chain',
+      'english-speech',
+    ],
+    math: ['math-learn', 'math-pyramids', 'math-cauldron', 'math-train'],
+  },
+  '2': {
+    english: [
+      'english-learn',
+      'english-pexeso',
+      'english-quiz',
+      'english-truefalse',
+      'english-chain',
+      'english-speech',
+    ],
+    math: ['math-pyramids', 'math-cauldron', 'math-problems'],
+    world: ['world-clock'],
+  },
+};
+
+for (const [grade, subjects] of Object.entries(HUB_GAMES)) {
+  test(`the grade ${grade} hub shows each subject's enabled games`, async ({ page }) => {
+    await page.goto(`/${grade}`);
+    await expect(page.locator('[data-testid^="subject-"][data-subject]')).toHaveCount(
+      Object.keys(subjects).length,
+    );
+    for (const [subject, games] of Object.entries(subjects)) {
+      const card = page.getByTestId(`subject-${subject}`);
+      await expect(card.locator('.app-card-icon [data-icon]')).toHaveAttribute(
+        'data-icon',
+        `subject-${subject}`,
+      );
+      const chips = page.getByTestId(`subject-${subject}-games`).locator('li [data-icon]');
+      await expect(chips).toHaveCount(games.length);
+      expect(await chips.evaluateAll((els) => els.map((e) => e.getAttribute('data-icon')))).toEqual(
+        games,
+      );
+      // Each chip is named for screen readers.
+      await expect(page.getByTestId(`subject-${subject}-games`).locator('li')).toHaveCount(
+        games.length,
+      );
+    }
   });
 }

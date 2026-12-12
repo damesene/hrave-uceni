@@ -32,7 +32,7 @@ export type WordSetId = string;
 
 export { CUSTOM_WORD_SET };
 
-const query = (result: GameResult) => resultToParams(result).toString();
+const query = (result: GameResult, game?: EnglishGame) => resultToParams(result, game).toString();
 
 export const routes = {
   home: (): ResolvedPathname => resolve('/'),
@@ -60,8 +60,17 @@ export const routes = {
       Object.fromEntries(
         ENGLISH_GAMES.map((game) => [game, routes.english.game(grade, wordSet, game)]),
       ) as Record<EnglishGame, ResolvedPathname>,
-    results: (grade: Grade, wordSet: WordSetId, result: GameResult): ResolvedPathname =>
-      resolve(`/[grade=grade]/english/[wordSet]/results?${query(result)}`, { grade, wordSet }),
+    /** The results of `game` (named in the URL, so "play again" knows it). */
+    results: (
+      grade: Grade,
+      wordSet: WordSetId,
+      result: GameResult,
+      game?: EnglishGame,
+    ): ResolvedPathname =>
+      resolve(`/[grade=grade]/english/[wordSet]/results?${query(result, game)}`, {
+        grade,
+        wordSet,
+      }),
   },
 
   math: {

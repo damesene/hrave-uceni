@@ -11,8 +11,8 @@
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
-  import ScoreBar from './ScoreBar.svelte';
-  import ProgressBar from './ProgressBar.svelte';
+  import GameProgress from './GameProgress.svelte';
+  import { judged, type RoundResult } from '#lib/progress.js';
 
   interface Props {
     /** Words in a round (setting `max-game`). */
@@ -28,8 +28,10 @@
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
-  let correct = $state(0);
-  let wrong = $state(0);
+  /** Each word's first answer (a skip is wrong), for the progress pills. */
+  let results = $state.raw<RoundResult[]>([]);
+  /** Right first tries: read from the pills, so the score and the pills cannot differ. */
+  const correct = $derived(results.filter((r) => r === 'right').length);
   let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
   let feedback = $state<string>('');
@@ -37,7 +39,6 @@
   let scored = $state(false);
 
   const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
-  const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
   const primaryLang = $derived(primaryLanguage.value);
 
@@ -159,11 +160,11 @@
 
     if (isCorrect) {
       if (!scored) {
-        correct++;
+        results = judged(results, idx, 'right');
         scored = true;
       }
       lastResult = 'good';
-      feedback = `🎉 Správně! "${word.en}"`;
+      feedback = `🎉 Správně! „${word.en}“`;
       const finished = await runSteps(destroyed, [
         () => delay(300, destroyed),
         () => playEffect('correct', destroyed),
@@ -172,11 +173,11 @@
       if (finished) advanceToNext();
     } else {
       if (!scored) {
-        wrong++;
+        results = judged(results, idx, 'wrong');
         scored = true;
       }
       lastResult = 'bad';
-      feedback = `😕 Slyšel jsem: "${transcript}". Správně je: "${word.en}"`;
+      feedback = `😕 Slyšel jsem: „${transcript}“. Správně je: „${word.en}“`;
       const finished = await runSteps(destroyed, [
         () => delay(300, destroyed),
         () => playEffect('wrong', destroyed),
@@ -212,9 +213,9 @@
       listening = false;
     }
 
-    wrong++;
+    results = judged(results, idx, 'wrong');
     lastResult = 'bad';
-    feedback = `⏭️ Přeskočeno. Správně je: "${word.en}"`;
+    feedback = `⏭️ Přeskočeno. Správně je: „${word.en}“`;
 
     void runSteps(destroyed, [
       () => delay(300, destroyed),
@@ -248,16 +249,14 @@
   }
 </script>
 
-<ScoreBar>
-  <div class="score-item"><span class="emoji">✅</span> {correct}</div>
-  <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item" data-testid="score-progress">
-    <span class="emoji">📝</span>
-    {idx + 1}/{queue.length}
-  </div>
-</ScoreBar>
-
-<ProgressBar value={progress} />
+<GameProgress
+  {results}
+  count={queue.length}
+  current={idx}
+  label="Slovíčko"
+  scored
+  attached={supported}
+/>
 
 {#if !supported}
   <div class="unsupported" data-testid="speech-unsupported">
@@ -266,12 +265,14 @@
   </div>
 {:else if current}
   <button
-    class="card"
+    class="card joined"
     data-testid="speech-card"
     data-word={current.id}
     data-answer={current.en}
     class:good={lastResult === 'good'}
     class:bad={lastResult === 'bad'}
+    class:is-right={lastResult === 'good'}
+    class:is-wrong={lastResult === 'bad'}
     class:speaking
     onclick={() => !locked && !speaking && speakCard(current)}
   >
@@ -282,15 +283,19 @@
 
   <div class="actions">
     {#if canRetry}
-      <button class="retry-btn" data-testid="speech-retry" onclick={retryWord}>
+      <button class="btn btn-primary btn-lg" data-testid="speech-retry" onclick={retryWord}>
         🔄 Zkus znovu
       </button>
-      <button class="skip-btn" data-testid="speech-continue" onclick={continueToNext}>
+      <button
+        class="btn btn-secondary btn-lg"
+        data-testid="speech-continue"
+        onclick={continueToNext}
+      >
         ➡️ Pokračuj
       </button>
     {:else}
       <button
-        class="mic-btn"
+        class="btn btn-primary btn-lg mic-btn"
         data-testid="speech-mic"
         class:listening
         onclick={startListening}
@@ -303,7 +308,12 @@
         {/if}
       </button>
 
-      <button class="skip-btn" data-testid="speech-skip" onclick={skipWord} disabled={locked}>
+      <button
+        class="btn btn-secondary btn-lg"
+        data-testid="speech-skip"
+        onclick={skipWord}
+        disabled={locked}
+      >
         ⏭️ Přeskoč
       </button>
     {/if}
@@ -322,12 +332,19 @@
 {/if}
 
 <style>
+  /* Under the progress strip (GameProgress attached): one card, the strip its top. */
+  .card.joined {
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
   .card {
-    background: var(--card);
-    border: 3px solid var(--border);
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 3px solid var(--glass-border);
     border-radius: var(--radius);
     padding: 30px;
-    box-shadow: var(--shadow);
+    box-shadow: var(--glass-shadow);
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
@@ -339,23 +356,12 @@
     font-family: inherit;
   }
 
-  .card:hover {
-    border-color: var(--blue);
-  }
-
-  .card.speaking {
-    border-color: var(--purple);
-    background: var(--speaking-bg);
-    animation: speakPulse 0.5s ease-in-out infinite alternate;
-  }
-
-  .card.good {
-    border-color: var(--green);
-    background: var(--correct-bg);
-  }
-  .card.bad {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
+  /* Hover only where there is a pointer that hovers: a tap leaves :hover on a
+     touch screen, and the card would keep a blue frame after its reading. */
+  @media (hover: hover) {
+    .card:hover {
+      border-color: var(--hover-border);
+    }
   }
 
   .card-emoji {
@@ -364,17 +370,17 @@
   }
 
   .card-question {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.8rem;
     font-weight: 700;
-    color: var(--primary);
+    color: var(--word-primary);
     text-transform: uppercase;
     letter-spacing: 1px;
     margin-bottom: 4px;
   }
 
   .card-hint {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 0.9rem;
     color: var(--text-light);
   }
@@ -388,101 +394,27 @@
     margin: 0 auto 16px;
   }
 
-  .mic-btn {
+  /* Mluv is the primary action, Přeskoč the secondary one: the same height, never wrapped. */
+  .actions .btn {
     flex: 1;
-    padding: 20px;
-    border: 3px solid var(--green);
-    border-radius: 16px;
-    background: var(--correct-bg);
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.3rem;
-    font-weight: 700;
-    color: var(--green);
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    min-width: 0;
+    white-space: nowrap;
     gap: 8px;
   }
 
-  .mic-btn:hover:not(:disabled) {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    background: var(--correct-bg);
-  }
-  .mic-btn:active:not(:disabled) {
-    transform: scale(0.96);
-  }
-  .mic-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
+  /* Listening (the button is off meanwhile): its own look, not the disabled grey. */
   .mic-btn.listening {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
-    color: var(--primary);
+    --btn-bg: var(--wrong-bg);
+    --btn-fg: var(--primary);
+    cursor: default;
     animation: listenPulse 1s ease-in-out infinite;
   }
 
   .mic-icon {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
   }
   .mic-icon.pulse {
     animation: bounce 0.6s ease-in-out infinite;
-  }
-
-  .retry-btn {
-    flex: 1;
-    padding: 20px;
-    border: 3px solid var(--blue);
-    border-radius: 16px;
-    background: var(--hover-bg);
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.3rem;
-    font-weight: 700;
-    color: var(--blue);
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-  }
-
-  .retry-btn:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    background: var(--hover-bg);
-  }
-  .retry-btn:active {
-    transform: scale(0.96);
-  }
-
-  .skip-btn {
-    padding: 20px;
-    border: 3px solid var(--border);
-    border-radius: 16px;
-    background: var(--card);
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--text-light);
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-  }
-
-  .skip-btn:hover:not(:disabled) {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    border-color: var(--text-light);
-  }
-  .skip-btn:active:not(:disabled) {
-    transform: scale(0.96);
-  }
-  .skip-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
 
   @keyframes listenPulse {
@@ -496,17 +428,17 @@
   }
 
   .feedback {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
     text-align: center;
     animation: fadeIn 0.3s;
   }
   .feedback.good {
-    color: var(--green);
+    color: var(--success);
   }
   .feedback.bad {
-    color: var(--primary);
+    color: var(--danger);
   }
 
   .unsupported {
@@ -518,7 +450,7 @@
     margin-bottom: 16px;
   }
   .unsupported-text {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 1.1rem;
     color: var(--text-light);
     line-height: 1.6;
@@ -531,13 +463,11 @@
     .card-question {
       font-size: 1.4rem;
     }
-    .mic-btn {
-      font-size: 1.1rem;
-      padding: 16px;
+    .actions {
+      gap: 10px;
     }
-    .skip-btn {
-      font-size: 0.95rem;
-      padding: 16px;
+    .actions .btn {
+      padding-inline: 12px;
     }
   }
 </style>

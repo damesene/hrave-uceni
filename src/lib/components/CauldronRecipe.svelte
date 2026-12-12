@@ -40,8 +40,8 @@
 <style>
   .recipe-scroll {
     width: 100%;
-    background: var(--recipe-bg, #fffbef);
-    border: 2px solid var(--recipe-border, #d4a853);
+    background: var(--recipe-bg);
+    border: 2px solid var(--recipe-border);
     border-radius: 16px;
     padding: 12px 14px;
     box-shadow: 0 3px 12px rgba(212, 168, 83, 0.12);
@@ -50,18 +50,20 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     flex-wrap: wrap;
   }
   .recipe-name {
     font-size: 1rem;
     font-weight: 700;
-    color: var(--recipe-text, #92400e);
+    color: var(--recipe-text);
     flex: 1;
   }
+  /* On its own line always: the recipe's name keeps the whole width. */
   .recipe-total {
+    flex-basis: 100%;
     font-size: 1.15rem;
-    color: var(--recipe-text, #92400e);
+    color: var(--recipe-text);
     white-space: nowrap;
   }
   .recipe-divider {
@@ -90,7 +92,7 @@
     color: var(--text);
   }
   .ing-amt {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 700;
     color: var(--text);
@@ -104,38 +106,54 @@
     margin: -3px -5px;
   }
   .ing-input {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 800;
     color: var(--text-light);
     min-width: 56px;
     padding: 3px 11px;
-    border: 2px dashed #a78bfa;
+    border: 2px dashed var(--border-strong);
     border-radius: 9px;
     text-align: center;
     transition: all 0.15s;
   }
   .ing-input.filled {
-    color: #7c3aed;
+    color: var(--accent-ink);
     border-style: solid;
-    background: #f5f3ff;
-    border-color: #7c3aed;
+    background: var(--accent-tint);
+    border-color: var(--accent-ink);
   }
   .ing-result {
     display: flex;
     align-items: center;
     gap: 4px;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 700;
     padding: 3px 11px;
     border: 2px solid transparent;
   }
   .ing-result .wrong {
-    color: var(--primary);
+    color: var(--danger);
     opacity: 0.8;
   }
   .ing-result .correct {
-    color: var(--green);
+    color: var(--success);
+  }
+
+  @media (max-width: 600px) {
+    .recipe-scroll {
+      padding: 8px 12px;
+    }
+    .recipe-divider {
+      margin: 6px 0 2px;
+    }
+    .ing-row {
+      padding: 1px 0;
+    }
+    .recipe-name {
+      font-size: 0.95rem;
+      line-height: 1.25;
+    }
   }
 </style>

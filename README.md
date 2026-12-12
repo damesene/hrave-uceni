@@ -57,7 +57,7 @@ URL segments are English, UI text is Czech. Everything lives under a grade.
 | `/1/english` | Category list |
 | `/1/english/[wordSet]` | Game menu of a category (`custom` = the last custom selection) |
 | `/1/english/[wordSet]/learn`, `pexeso`, `quiz`, `truefalse`, `chain`, `speech` | Games |
-| `/1/english/[wordSet]/results?correct=N&total=M` | Results |
+| `/1/english/[wordSet]/results?correct=N&total=M&game=G` | Results (with `game`, also "play again") |
 | `/1/english/custom/select` | Custom word picker |
 | `/1/math`, `/1/math/learn/addition`, `/1/math/pyramids/mixed`, `/1/math/cauldron/play`, `/1/math/train/play` | Math |
 | `/2/math/problems`, `/2/math/problems/play` | Math: Příklady (grade 2) |
@@ -125,14 +125,19 @@ src/
     curriculum/              # game registry, settings, grades
     games/                   # pure round generators (English, math, world clock)
     state/                   # storage, migrations, settings, selection, grade, timer, theme
-    data/                    # scoring
+    data/                    # scoring, done-screen summaries
+    icons/                   # drawn icon set (subjects, games, variants) and text as paths
+    owl/                     # owl guide: poses, slots, subject props and medal reactions
+    styles/                  # global.css: design tokens, themes, buttons, subject accents
     speech/, audio/          # TTS, audio file names, sound effects
     routes.ts                # every URL, built with resolve()
 static/
   content/                   # editable content
   audio/                     # generated speech
+  fonts/                     # self-hosted Baloo 2 and Nunito (OFL)
 scripts/
   generate-audio.py
+  text-paths.py              # text in drawings as Baloo 2 outline paths
 e2e/                         # Playwright helpers; tests in english/, math/, world/, app/ (one CI job each)
 docs/plans/                  # design plans
 ```

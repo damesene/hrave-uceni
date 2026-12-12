@@ -9,8 +9,8 @@
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
-  import ScoreBar from './ScoreBar.svelte';
-  import ProgressBar from './ProgressBar.svelte';
+  import GameProgress from './GameProgress.svelte';
+  import { judged, type RoundResult } from '#lib/progress.js';
 
   interface Props {
     /** Words in a round (setting `max-game`). */
@@ -24,16 +24,17 @@
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
-  let correct = $state(0);
-  let wrong = $state(0);
+  /** Each question's answer, for the progress pills. */
+  let results = $state.raw<RoundResult[]>([]);
+  /** Right first tries: read from the pills, so the score and the pills cannot differ. */
+  const correct = $derived(results.filter((r) => r === 'right').length);
   let options = $state<Word[]>([]);
 
   let answered = $state(false);
   let selected = $state('');
-  let feedback = $state<{ type: 'good' | 'bad'; text: string } | null>(null);
+  let feedback = $state<{ type: 'good' | 'bad'; text: string; word?: string } | null>(null);
 
   const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
-  const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
   const destroyed = destroySignal();
   /** Reading the question or previewing an option: a newer one stops the older. */
@@ -146,11 +147,11 @@
     selected = answerKey(word);
 
     if (word.id === question.id) {
-      correct++;
+      results = judged(results, idx, 'right');
       feedback = { type: 'good', text: '🎉 Správně!' };
     } else {
-      wrong++;
-      feedback = { type: 'bad', text: `😕 Správně je: ${answerText(question).toUpperCase()}` };
+      results = judged(results, idx, 'wrong');
+      feedback = { type: 'bad', text: '😕 Správně je:', word: answerText(question).toUpperCase() };
     }
     const finished = await runSteps(destroyed, [
       () => delay(300, destroyed),
@@ -163,22 +164,17 @@
   }
 </script>
 
-<ScoreBar>
-  <div class="score-item"><span class="emoji">✅</span> {correct}</div>
-  <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item" data-testid="score-progress">
-    <span class="emoji">📝</span>
-    {idx + 1}/{queue.length}
-  </div>
-</ScoreBar>
-
-<ProgressBar value={progress} />
+<GameProgress {results} count={queue.length} current={idx} label="Otázka" scored attached />
 
 {#if current}
   <button
-    class="question-card"
+    class="question-card joined"
     data-testid="quiz-question"
     data-word={current.id}
+    class:good={feedback?.type === 'good'}
+    class:bad={feedback?.type === 'bad'}
+    class:is-right={feedback?.type === 'good'}
+    class:is-wrong={feedback?.type === 'bad'}
     class:speaking
     onclick={() => {
       if (current && !speaking && !answered) {
@@ -197,9 +193,8 @@
       {/if}
     </div>
     <div class="question-text">
-      {primaryLang === 'cs'
-        ? `Jak se řekne anglicky „${current.cz}"?`
-        : `Jak se řekne česky „${current.en}"?`}
+      {primaryLang === 'cs' ? 'Jak se řekne anglicky' : 'Jak se řekne česky'}
+      <span class="question-word">„{primaryLang === 'cs' ? current.cz : current.en}“</span>?
     </div>
   </button>
 
@@ -211,6 +206,8 @@
         data-word={o.id}
         class:correct={answered && o.id === current.id}
         class:wrong={answered && answerKey(o) === selected && o.id !== current.id}
+        class:is-right={answered && o.id === current.id}
+        class:is-wrong={answered && answerKey(o) === selected && o.id !== current.id}
         class:disabled={answered}
         class:preselected={!answered && preselected === answerKey(o)}
         onclick={() => handleOptionClick(o)}
@@ -221,22 +218,37 @@
     {/each}
   </div>
 
-  <div class="hover-hint">👆 Klikni pro poslech, klikni znovu pro potvrzení</div>
+  {#if !answered}
+    <div class="hover-hint">👆 Ťukni pro poslech, ťukni znovu pro potvrzení</div>
+  {/if}
 
   {#if feedback}
-    <div class="feedback" class:good={feedback.type === 'good'} class:bad={feedback.type === 'bad'}>
+    <div
+      class="feedback"
+      data-testid="quiz-feedback"
+      class:good={feedback.type === 'good'}
+      class:bad={feedback.type === 'bad'}
+    >
       {feedback.text}
+      {#if feedback.word}<strong class="feedback-word">{feedback.word}</strong>{/if}
     </div>
   {/if}
 {/if}
 
 <style>
+  /* Under the progress strip (GameProgress attached): one card, the strip its top. */
+  .question-card.joined {
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
   .question-card {
-    background: var(--card);
-    border: 3px solid var(--border);
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 3px solid var(--glass-border);
     border-radius: var(--radius);
     padding: 30px;
-    box-shadow: var(--shadow);
+    box-shadow: var(--glass-shadow);
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
@@ -247,15 +259,15 @@
       background 0.2s,
       box-shadow 0.2s;
   }
-  .question-card:hover {
-    border-color: var(--blue);
+  /* Hover only where there is a pointer that hovers: a tap leaves :hover on a
+     touch screen, and the card would keep a blue frame after its reading. */
+  @media (hover: hover) {
+    .question-card:hover {
+      border-color: var(--hover-border);
+    }
   }
 
-  .question-card.speaking {
-    border-color: var(--purple);
-    background: var(--speaking-bg);
-    animation: speakPulse 0.5s ease-in-out infinite alternate;
-  }
+  /* After the answer the card carries the result, as in True/False. */
 
   .question-emoji {
     font-size: 5rem;
@@ -287,7 +299,7 @@
     }
   }
   .question-text {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.4rem;
     color: var(--text);
     margin-bottom: 6px;
@@ -304,9 +316,9 @@
   .option-btn {
     padding: 18px 12px;
     border: 3px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-md);
     background: var(--card);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.25rem;
     font-weight: 600;
     color: var(--text);
@@ -318,47 +330,58 @@
     justify-content: center;
     gap: 8px;
   }
-  .option-btn:hover {
-    border-color: var(--blue);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  @media (hover: hover) {
+    .option-btn:not(.preselected):hover {
+      border-color: var(--hover-border);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+    }
   }
   .option-btn .mini-sound {
     font-size: 1rem;
     opacity: 0.45;
   }
+  /* The previewed option is read aloud: the purple card being read, until confirmed. */
+  /* Picked once, not yet confirmed: the subject's accent (never the reading look). */
   .option-btn.preselected {
-    border-color: var(--blue);
-    background: var(--hover-bg);
+    border-color: var(--subject-accent);
+    background: var(--subject-tint);
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(59, 130, 246, 0.15);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--subject-accent) 25%, transparent);
   }
   .option-btn.correct {
-    border-color: var(--green);
-    background: var(--correct-bg);
     animation: popCorrect 0.4s ease;
   }
   .option-btn.wrong {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
     animation: shake 0.4s ease;
   }
+  /* Answered: the other options calm in the disabled colours, opaque (no motif through them). */
   .option-btn.disabled {
     pointer-events: none;
-    opacity: 0.6;
+  }
+  .option-btn.disabled:not(.correct, .wrong) {
+    color: var(--disabled-text);
+    background: var(--card-solid);
+    border-color: var(--border);
+    box-shadow: none;
+  }
+
+  /* The word asked about: the primary-language style of every game. */
+  .question-word {
+    color: var(--word-primary);
+    font-weight: 700;
   }
 
   .hover-hint {
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.85rem;
+    font-family: var(--font-body);
+    font-size: var(--fs-md);
     color: var(--text-light);
     text-align: center;
     margin-bottom: 8px;
-    opacity: 0.8;
   }
 
   .feedback {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.5rem;
     font-weight: 700;
     min-height: 44px;
@@ -370,10 +393,14 @@
     animation: fadeIn 0.3s;
   }
   .feedback.good {
-    color: var(--green);
+    color: var(--success);
   }
+  /* After a wrong answer: calm text, the right word in green (as its option). */
   .feedback.bad {
-    color: var(--primary);
+    color: var(--text);
+  }
+  .feedback-word {
+    color: var(--success);
   }
 
   @media (max-width: 500px) {

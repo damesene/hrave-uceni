@@ -1,154 +1,261 @@
 <script lang="ts">
   import type { ResolvedPathname } from '$app/types';
+  import type { IconId } from '#lib/icons/icons.js';
+  import Icon from './Icon.svelte';
 
+  /**
+   * A menu card: a calm card with the game's own icon (or a word set's emoji on
+   * a soft tile), the name and one line under it, and a short line in the
+   * subject's accent at the bottom. Every menu uses it (word sets, games,
+   * sections, variants), in a `.menu-grid`.
+   */
   interface Props {
     href: ResolvedPathname;
     name: string;
-    icon: string;
+    /** The icon from the icon set (games, sections, variants). */
+    icon?: IconId;
+    /** An emoji on a soft tile instead (word sets, which have no drawn icon). */
+    emoji?: string;
     description: string;
     testid: string;
-    /** A filled card's background (white text); a plain card when left out. */
-    fill?: string;
-    iconColor?: string;
+    /** A small line above the name ("Unit 1"). */
+    eyebrow?: string;
+    /** Spans the whole menu row. */
     wide?: boolean;
-    /** Larger name, icon gap and padding (the English Learn card). */
+    /** Larger, the icon beside the text (the English Learn card). */
     large?: boolean;
     /** Why the card cannot be opened (shown on it); the card is a link otherwise. */
     disabledReason?: string;
+    /** `data-category` for the word-set cards. */
+    category?: string;
   }
 
   let {
     href,
     name,
     icon,
+    emoji = '',
     description,
     testid,
-    fill,
-    iconColor,
+    eyebrow,
     wide,
     large,
     disabledReason,
+    category,
   }: Props = $props();
+
+  /** Two emoji ("1️⃣1️⃣") share the tile at a smaller size. */
+  const double = $derived([...new Intl.Segmenter().segment(emoji)].length > 1);
 </script>
 
 {#snippet body()}
-  <div class="icon" style:color={fill ? undefined : iconColor}>{icon}</div>
-  <div class="name">{name}</div>
-  <small>{disabledReason ?? description}</small>
+  {#if icon}
+    <span class="disc"><Icon id={icon} /></span>
+  {:else}
+    <span class="tile" class:double aria-hidden="true">{emoji}</span>
+  {/if}
+  <span class="text">
+    {#if eyebrow}<span class="eyebrow">{eyebrow}</span>{/if}
+    <span class="name">{name}</span>
+    <small class:reason={!!disabledReason}>{disabledReason ?? description}</small>
+  </span>
 {/snippet}
 
 {#if disabledReason}
   <!-- A link without href, announced as a dimmed link; out of the tab order. -->
   <a
     class="card disabled"
-    class:filled={!!fill}
     class:wide
     class:large
-    style:background={fill}
     data-testid={testid}
+    data-category={category}
     role="link"
     aria-disabled="true"
   >
     {@render body()}
   </a>
 {:else}
-  <a
-    class="card"
-    class:filled={!!fill}
-    class:wide
-    class:large
-    style:background={fill}
-    {href}
-    data-testid={testid}
-  >
+  <a class="card" class:wide class:large {href} data-testid={testid} data-category={category}>
     {@render body()}
   </a>
 {/if}
 
 <style>
   .card {
-    display: block;
-    background: var(--card);
-    border: 3px solid var(--border);
-    border-radius: 18px;
-    padding: 20px 12px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    padding: 18px 12px 16px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-    font-family: inherit;
+    transition:
+      transform 0.15s,
+      box-shadow 0.15s,
+      border-color 0.15s;
+    box-shadow: var(--glass-shadow);
     color: var(--text);
     text-decoration: none;
   }
-  .card.filled {
-    border-color: transparent;
-    color: white;
+
+  /* The subject's colour, only as a short line at the bottom edge. */
+  .card::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 50%;
+    width: 28px;
+    height: 3px;
+    margin-left: -14px;
+    border-radius: 3px;
+    background: var(--subject-accent);
+    opacity: 0.55;
   }
-  .card.wide {
-    grid-column: 1 / -1;
+  :global(body:is(.evening, .night)) .card::after {
+    background: var(--subject-ink);
+    opacity: 0.5;
   }
 
-  a.card:not(.disabled):hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  }
-  a.card:not(.filled):not(.disabled):hover {
-    border-color: var(--blue);
+  @media (hover: hover) {
+    a.card:not(.disabled):hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--subject-accent);
+    }
   }
   a.card:not(.disabled):active {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   .card.disabled {
     cursor: not-allowed;
-    opacity: 0.5;
-    filter: grayscale(0.6);
+    opacity: 0.6;
+    filter: grayscale(0.7);
+    box-shadow: none;
   }
 
-  .icon {
-    font-size: 2.5rem;
-    margin-bottom: 6px;
+  /* The icon is its own round tile. */
+  .disc {
+    --icon-size: 64px;
+    flex-shrink: 0;
   }
-  .name {
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.1rem;
-    font-weight: 600;
+
+  /* A word set's emoji in the same round disc as a drawn icon (Icon.svelte): one family. */
+  .tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--emoji-disc, var(--subject-icon-bg));
+    /* The rim, then a ring in the disc colour (unseen on the dark themes' disc). */
+    box-shadow:
+      inset 0 0 0 2px var(--icon-rim),
+      inset 0 0 0 5px var(--subject-icon-bg);
+    font-size: 2rem;
+    line-height: 1;
   }
-  .large {
-    padding: 20px 16px;
-  }
-  .large .icon {
-    margin-bottom: 4px;
-  }
-  .large .name {
+
+  .tile.double {
     font-size: 1.3rem;
-    font-weight: 700;
+    letter-spacing: -2px;
   }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--subject-ink);
+  }
+
+  .name {
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
   small {
     display: block;
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.85rem;
-    margin-top: 4px;
+    font-size: var(--fs-sm);
+    line-height: 1.3;
     color: var(--text-light);
   }
-  .large small {
-    margin-top: 2px;
+  small.reason {
+    font-weight: 700;
+    color: var(--text);
   }
-  .filled small {
-    margin-top: 2px;
-    font-size: 0.75rem;
-    color: inherit;
-    opacity: 0.9;
+
+  /* The large card: icon beside the text. */
+  .large {
+    flex-direction: row;
+    justify-content: center;
+    gap: 18px;
+    padding: 20px 24px;
+    text-align: left;
+  }
+  .large .text {
+    align-items: flex-start;
+  }
+  .large .tile {
+    width: 76px;
+    height: 76px;
+    font-size: 2.7rem;
+  }
+  .large .disc {
+    --icon-size: 76px;
+  }
+  .large .name {
+    font-size: var(--fs-xl);
   }
 
   @media (max-width: 500px) {
     .card {
-      padding: 14px 8px;
+      padding: 14px 8px 12px;
+      gap: 8px;
+    }
+    .tile {
+      width: 56px;
+      height: 56px;
+      font-size: 1.9rem;
+    }
+    .disc {
+      --icon-size: 56px;
     }
     .large {
-      padding: 16px 12px;
+      padding: 16px;
+      gap: 14px;
     }
-    .icon {
-      font-size: 2rem;
+    .large .tile {
+      width: 64px;
+      height: 64px;
+      font-size: 2.3rem;
+    }
+    .large .disc {
+      --icon-size: 64px;
+    }
+    .name {
+      font-size: 1.1rem;
+    }
+    small {
+      font-size: var(--fs-xs);
     }
   }
 </style>

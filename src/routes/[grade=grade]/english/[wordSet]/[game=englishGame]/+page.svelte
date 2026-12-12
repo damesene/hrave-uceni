@@ -18,7 +18,7 @@
   const settings = $derived(subjectSettings(data.grade, 'english'));
 
   const onfinish = (result: GameResult) =>
-    goto(routes.english.results(data.grade, data.wordSetId, result));
+    goto(routes.english.results(data.grade, data.wordSetId, result, data.game));
 </script>
 
 <!-- Each game has its own branch, so a switch remounts it anyway; the key keeps

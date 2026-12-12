@@ -1,5 +1,5 @@
 import { effectLog, expect, test } from '../fixtures';
-import { skipPause, typeNumber } from '../play';
+import { expectRound, skipPause, typeNumber, expectPill, expectPills } from '../play';
 
 /** Feedback is a sound effect (src/lib/audio/effects.ts), never a spoken phrase. */
 
@@ -11,10 +11,11 @@ test('Math Learn: right, wrong, right, then the fanfare on the done screen', asy
   const expected = ['correct', 'wrong', 'correct'];
   for (let i = 0; i < 3; i++) {
     await expect(page.getByTestId('numpad-confirm')).toBeVisible();
-    await expect(page.getByTestId('game-round')).toHaveText(`${i + 1} / 3`);
+    await expectRound(page, i + 1, 3);
     const answer = (await page.getByTestId('mathlearn-problem').getAttribute('data-answer')) ?? '';
     await typeNumber(page, expected[i] === 'wrong' ? wrongAnswer(answer) : answer);
     await expect.poll(() => effectLog(page)).toEqual(expected.slice(0, i + 1));
+    await expectPill(page, i + 1, expected[i] === 'wrong' ? 'wrong' : 'right');
     await skipPause(page);
   }
   await expect(page.getByTestId('done-score')).toHaveText('2 / 3');
@@ -37,6 +38,21 @@ test('Pyramid: a wrong cell plays the wrong effect, the solved pyramid the fanfa
   await page.getByTestId('pyramid-check').click();
   await expect(cells.first()).toHaveClass(/wrong/);
   await expect.poll(() => effectLog(page)).toEqual(['wrong']);
+  // Its pill is wrong, the others done; selected, it keeps its red frame inside a ring.
+  await expectPills(page, ['wrong', ...Array<'done'>(count - 1).fill('done')]);
+  await expect(cells.first()).toHaveClass(/selected/);
+  const frame = await cells.first().evaluate((el) => {
+    for (const a of el.getAnimations()) a.finish();
+    const probe = document.createElement('div');
+    probe.style.border = '2px solid var(--danger-frame)';
+    el.parentElement!.append(probe);
+    const danger = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    const s = getComputedStyle(el);
+    return { border: s.borderTopColor, danger, outline: s.outlineStyle };
+  });
+  expect(frame.border).toBe(frame.danger);
+  expect(frame.outline).toBe('solid');
 
   // The wrong cell is selected again: its first digit replaces the old input.
   await typeNumber(page, first);

@@ -1,4 +1,15 @@
-<div class="waves-container">
+<script lang="ts">
+  interface Props {
+    /**
+     * Inside a subject shell the waves sit over the motif (both behind the
+     * content, z-index -1, later in the page so above it); outside, over the sky.
+     */
+    over?: 'sky' | 'motif';
+  }
+  let { over = 'sky' }: Props = $props();
+</script>
+
+<div class="waves-container" class:over-motif={over === 'motif'} data-testid="waves">
   <svg
     class="waves"
     xmlns="http://www.w3.org/2000/svg"
@@ -35,6 +46,9 @@
     z-index: 0;
     overflow: hidden;
   }
+  .waves-container.over-motif {
+    z-index: -1;
+  }
 
   .waves {
     width: 200%;
@@ -42,27 +56,28 @@
     display: block;
   }
 
-  .wave {
-    opacity: 0.6;
-  }
-
+  /*
+   * Translucent layers, no blur: back to front each covers a little more
+   * (alpha .12, .2, .32, .5 in global.css, colours chosen so the stacked bands
+   * look as before), so the motif behind fades out layer by layer.
+   */
   .wave1 {
-    fill: var(--wave-1, rgba(96, 165, 250, 0.25));
+    fill: var(--wave-1, rgba(89, 153, 250, 0.12));
     animation: waveMove1 16s ease-in-out infinite;
   }
 
   .wave2 {
-    fill: var(--wave-2, rgba(78, 205, 196, 0.3));
+    fill: var(--wave-2, rgba(62, 191, 248, 0.2));
     animation: waveMove2 12s ease-in-out infinite;
   }
 
   .wave3 {
-    fill: var(--wave-3, rgba(167, 139, 250, 0.25));
+    fill: var(--wave-3, rgba(90, 175, 249, 0.32));
     animation: waveMove3 14s ease-in-out infinite;
   }
 
   .wave4 {
-    fill: var(--wave-4, rgba(96, 165, 250, 0.35));
+    fill: var(--wave-4, rgba(100, 181, 250, 0.5));
     animation: waveMove4 10s ease-in-out infinite;
   }
 

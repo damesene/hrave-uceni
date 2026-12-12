@@ -21,14 +21,18 @@
 <LandingScene prompt="Do které třídy chodíš?">
   {#snippet top()}
     {#if storedGrade.value}
-      <a class="back" href={routes.gradeHome(storedGrade.value)} data-testid="grades-back">
+      <a
+        class="btn btn-secondary btn-sm back"
+        href={routes.gradeHome(storedGrade.value)}
+        data-testid="grades-back"
+      >
         ⬅ Zpět
       </a>
     {/if}
   {/snippet}
   {#each GRADES as grade (grade.id)}
     <LandingCard
-      icon="🎒"
+      number={grade.id}
       name={grade.name}
       description={gradeOffer(grade.id)}
       testid="grade-{grade.id}"
@@ -41,13 +45,5 @@
 <style>
   .back {
     margin-top: 8px;
-    font-family: 'Baloo 2', sans-serif;
-    font-weight: 600;
-    color: var(--primary);
-  }
-
-  .back:focus-visible {
-    outline: 3px solid var(--blue);
-    outline-offset: 3px;
   }
 </style>

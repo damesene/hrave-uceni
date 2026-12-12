@@ -5,22 +5,26 @@
     cells: PyramidCell[];
     /** ops[0] base to row 2, ops[1] row 2 to row 1, ops[2] row 1 to the top. */
     ops: Op[];
+    /** Show each row's sign (the mixed pyramid, where rows differ); one kind needs none. */
+    signs: boolean;
     selectedIdx: number | null;
     /** What the selected cell shows while the child types. */
     inputVal: string;
     onselect: (i: number) => void;
   }
-  let { cells, ops, selectedIdx, inputVal, onselect }: Props = $props();
+  let { cells, ops, signs, selectedIdx, inputVal, onselect }: Props = $props();
 </script>
 
 <div class="pyramid">
   {#each PYRAMID_ROWS as row, ri (ri)}
     <div class="pyramid-row">
-      {#if ri > 0}<span class="row-sign">{ops[3 - ri] === '+' ? '+' : '−'}</span>{/if}
+      {#if signs && ri > 0}<span class="row-sign" data-testid="pyramid-sign">
+          {ops[3 - ri] === '+' ? '+' : '−'}
+        </span>{/if}
       {#each row as i (i)}
         {@const cell = cells[i]}
         {#if cell.given}
-          <div class="cell given">
+          <div class="cell given" data-testid="pyramid-given">
             <span class="cell-num">{cell.value}</span>
           </div>
         {:else}
@@ -30,6 +34,8 @@
             data-answer={cell.value}
             class:correct={cell.status === 'correct'}
             class:wrong={cell.status === 'wrong'}
+            class:is-right={cell.status === 'correct'}
+            class:is-wrong={cell.status === 'wrong'}
             class:selected={selectedIdx === i}
             onclick={() => onselect(i)}
           >
@@ -49,7 +55,7 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    margin-bottom: 20px;
+    margin-bottom: 12px;
   }
 
   .pyramid-row {
@@ -62,19 +68,21 @@
   .row-sign {
     position: absolute;
     right: calc(100% + 10px);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.4rem;
     font-weight: 700;
-    color: var(--text-light);
+    color: var(--subject-ink);
     user-select: none;
   }
 
+  /* An empty cell looks tappable: dashed, on a ledge like the keys. */
   .cell {
     width: 64px;
     height: 64px;
-    border-radius: 12px;
-    background: var(--card);
-    border: 3px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card-solid);
+    border: 3px dashed var(--border-strong);
+    box-shadow: 0 4px 0 var(--border);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -86,48 +94,71 @@
     cursor: pointer;
   }
 
+  /* A given number: flat, filled in the subject's tint, nothing to tap. */
   .cell.given {
-    border-color: var(--text-light);
-    background: rgba(128, 128, 128, 0.07);
+    border: 3px solid transparent;
+    background: var(--subject-tint);
+    box-shadow: var(--subject-ring);
     cursor: default;
   }
+  .cell.given .cell-num {
+    color: var(--subject-ink);
+  }
 
-  .cell:not(.given):not(.correct):hover:not(.selected) {
-    border-color: var(--blue);
+  @media (hover: hover) {
+    .cell:not(.given):not(.correct):hover:not(.selected) {
+      border-color: var(--hover-border);
+    }
   }
 
   .cell.correct {
-    background: var(--correct-bg);
-    border-color: var(--green);
+    border-style: solid;
+    box-shadow: none;
     cursor: default;
   }
 
   .cell.wrong {
-    background: var(--wrong-bg);
-    border-color: var(--primary);
+    border-style: solid;
   }
 
   .cell.selected {
-    border-color: var(--blue);
-    background: rgba(96, 165, 250, 0.12);
+    border-style: solid;
+    border-color: var(--subject-accent);
+    background: var(--subject-tint);
   }
 
+  /*
+   * The wrong cell the check selects keeps its red border; the selection is a
+   * neutral ring in the text colour, a gap away, so red and orange never blur.
+   */
   .cell.selected.wrong {
-    background: var(--wrong-bg);
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
   }
 
   .cell-num {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.5rem;
     font-weight: 700;
     color: var(--text);
     pointer-events: none;
   }
 
-  @media (max-width: 400px) {
+  /* Larger cells where the keypad still fits under the pyramid. */
+  @media (min-width: 768px) and (min-height: 900px) {
     .cell {
-      width: 56px;
-      height: 56px;
+      width: 72px;
+      height: 72px;
+    }
+    .cell-num {
+      font-size: 1.7rem;
+    }
+  }
+
+  @media (max-width: 400px), (max-height: 820px) {
+    .cell {
+      width: 54px;
+      height: 54px;
     }
     .cell-num {
       font-size: 1.3rem;

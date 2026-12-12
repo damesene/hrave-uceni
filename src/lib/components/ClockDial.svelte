@@ -281,25 +281,42 @@
 </svg>
 
 <style>
-  /* A shown clock leaves room for the answer below it, also on short screens. */
+  /* A shown clock leaves room for the answer below it (the screen height less the
+     rest of the game: nothing scrolls, fit.spec), also on short screens. */
   .dial {
     display: block;
-    width: min(100%, clamp(200px, 30vh, 300px));
+    width: min(100%, clamp(160px, calc(100svh - 560px), 300px));
     aspect-ratio: 1;
     margin: 0 auto;
     user-select: none;
     -webkit-user-select: none;
   }
 
-  /* The settable clock keeps this size all round (also while an answer shows). */
+  /* Phones 401 to 719px wide have larger keys and forms than narrow ones (ClockWords,
+     NumPad): the clock gives them more of the height. */
+  @media (min-width: 401px) and (max-width: 719px) {
+    .dial:not(.settable) {
+      width: min(100%, clamp(160px, calc(100svh - 680px), 300px));
+    }
+  }
+
+  /* Wide screens: the forms and the keypad sit under it in one column. */
+  @media (min-width: 720px) {
+    .dial:not(.settable) {
+      width: min(100%, clamp(180px, calc(100svh - 590px), 300px));
+    }
+  }
+
+  /* The settable clock keeps this size all round (also while an answer shows);
+     the screen height less the rest of the game, so nothing scrolls (fit.spec). */
   .dial.settable {
-    width: min(100%, clamp(280px, 50vh, 420px));
+    width: min(100%, clamp(280px, calc(100svh - 420px), 420px));
   }
 
   /* Wide screens put the hand buttons beside the clock, so it can grow (ClockGame). */
   @media (min-width: 720px) {
     .dial.settable {
-      width: min(100%, clamp(280px, calc(100vh - 330px), 520px));
+      width: min(100%, clamp(280px, calc(100svh - 368px), 520px));
     }
   }
 
@@ -355,7 +372,7 @@
   }
 
   .number {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 19px;
     font-weight: 800;
     fill: #1e293b;
@@ -428,5 +445,15 @@
   .handle.mistake .knob {
     stroke: #dc2626;
     stroke-width: 4;
+  }
+
+  /* A phone on its side: the clock at the free height beside the words (ClockGame). */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .dial.settable {
+      width: min(100%, calc(100svh - 125px));
+    }
+    .dial:not(.settable) {
+      width: min(100%, calc(100svh - 170px));
+    }
   }
 </style>

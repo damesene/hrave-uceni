@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resultFromParams, resultToParams, type GameResult } from './results.js';
+import { gameFromParams, resultFromParams, resultToParams, type GameResult } from './results.js';
 
 const parse = (query: string) => resultFromParams(new URLSearchParams(query));
 
@@ -42,5 +42,17 @@ describe('results', () => {
     ]) {
       expect(parse(query), query).toBeNull();
     }
+  });
+
+  it('names the game after the result, and reads it back', () => {
+    const params = resultToParams({ correct: 8, total: 10, mode: 'score' }, 'quiz');
+    expect(params.toString()).toBe('correct=8&total=10&game=quiz');
+    expect(resultFromParams(params)).toEqual({ correct: 8, total: 10, mode: 'score' });
+    expect(gameFromParams(params)).toBe('quiz');
+  });
+
+  it('has no game for URLs without one or with an unknown one', () => {
+    expect(gameFromParams(new URLSearchParams('correct=1&total=1'))).toBeNull();
+    expect(gameFromParams(new URLSearchParams('correct=1&total=1&game=chess'))).toBeNull();
   });
 });
