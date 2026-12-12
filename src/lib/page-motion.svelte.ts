@@ -9,7 +9,7 @@ import { motion } from '#lib/motion.js';
  */
 export const PAGE_ENTER_MS = 200;
 /** Loading shorter than this shows nothing; longer, the skeleton (no flash on fast loads). */
-export const SKELETON_DELAY_MS = 150;
+export const SKELETON_DELAY_MS = 400;
 
 /**
  * The page-change animation (Web Animations): with reduced motion its duration

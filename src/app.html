@@ -10,10 +10,15 @@
     <style>
       /* What shows before the app starts (a first load waits for its content): a
          header bar and card placeholders on the theme's sky; the root layout
-         removes it. Colours are the theme tokens of global.css. */
+         removes it. Colours are the theme tokens of global.css. Hidden for the
+         first BOOT_DELAY ms (the script below), so a fast load shows only the
+         sky and never flashes placeholders. */
       .boot {
         position: relative;
         z-index: 1;
+      }
+      .boot:not(.shown) {
+        visibility: hidden;
       }
       .boot-bar {
         height: 56px;
@@ -75,5 +80,13 @@
         <div class="boot-card"></div>
       </div>
     </div>
+    <script>
+      // BOOT_DELAY: the placeholders show only when the start takes longer
+      // (the same wait as SKELETON_DELAY_MS in page-motion.svelte.ts).
+      setTimeout(function () {
+        var boot = document.getElementById('boot');
+        if (boot) boot.classList.add('shown');
+      }, 400);
+    </script>
   </body>
 </html>

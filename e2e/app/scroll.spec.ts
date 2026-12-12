@@ -70,3 +70,30 @@ test('the position survives leaving the subject and coming back', async ({ page 
   await expect(page).toHaveURL('/1/english/unit1');
   await expect.poll(() => scrollTop(page)).toBe(80);
 });
+
+// The page change moves the content 8px down for a moment: the shell clips it,
+// so the document never grows and no window scrollbar flashes over the header.
+test('a page change never makes the window scroll', async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const a = animate.call(this, keyframes, options);
+      if (typeof options === 'object' && options.id === 'page-enter') a.pause();
+      return a;
+    };
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/2/math');
+  await page.getByTestId('menu-pyramids').click();
+  await expect(page.getByTestId('menu-addition')).toBeVisible();
+  // Held at its start: the content is 8px down.
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.getAnimations().filter((a) => a.id === 'page-enter').length),
+    )
+    .toBe(1);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+  );
+  expect(overflow).toBe(0);
+});

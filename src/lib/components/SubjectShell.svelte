@@ -104,6 +104,12 @@
     min-height: 100svh;
     display: flex;
     flex-direction: column;
+    /*
+     * The page change moves the content 8px down for a moment: clipped here, it
+     * never makes the document taller, so no window scrollbar flashes over the
+     * header (clip, not hidden: the sticky header and the blur keep working).
+     */
+    overflow: clip;
   }
 
   .content {

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 
 /** The page change's wait before the skeleton (SKELETON_DELAY_MS, page-motion.svelte.ts). */
-const SKELETON_DELAY_MS = 150;
+const SKELETON_DELAY_MS = 400;
 
 /**
  * Page changes (src/lib/page-motion.svelte.ts): the content under the header
@@ -52,6 +52,19 @@ test('a first load shows placeholders on the stored theme until the app starts',
   release();
   await expect(page.getByTestId('quiz-question')).toBeVisible();
   await expect(boot).toHaveCount(0);
+});
+
+// A fast start never flashes placeholders: they wait as long as the skeleton.
+test('the first load shows no placeholders before 400 ms', async ({ page }) => {
+  const release = await hold(page, '**/content/grade-1/english/words.json');
+  void page.goto('/1/english/unit1/quiz');
+  const boot = page.getByTestId('boot');
+  await expect(boot).toBeAttached();
+  await expect(boot).toBeHidden();
+  await page.clock.runFor(SKELETON_DELAY_MS);
+  await expect(boot).toBeVisible();
+  release();
+  await expect(page.getByTestId('quiz-question')).toBeVisible();
 });
 
 test('inside a subject the header stays while the dictionary loads', async ({ page }) => {
