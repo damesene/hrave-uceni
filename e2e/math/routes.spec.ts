@@ -90,7 +90,8 @@ const MATH: RouteCase[] = [
   },
 ];
 
-// Plan 3.3 (D13): grade 2 math is Pyramids and Cauldron only.
+// Plan 3.3 (D13): grade 2 math is Pyramids and Cauldron to 100; Příklady
+// (docs/plans/math-problems.md) is grade 2 only.
 const GRADE_2_MATH: RouteCase[] = [
   {
     path: '/2/math',
@@ -124,16 +125,33 @@ const GRADE_2_MATH: RouteCase[] = [
     back: '/2/math/cauldron',
     timer: false,
   },
+  {
+    path: '/2/math/problems',
+    key: 'menu-play',
+    title: 'Matematika',
+    subtitle: '🧮 Příklady',
+    back: '/2/math',
+    timer: false,
+  },
+  {
+    path: '/2/math/problems/play',
+    key: 'problems-game',
+    title: 'Matematika',
+    subtitle: '🧮 Příklady',
+    back: '/2/math/problems',
+    timer: true,
+  },
 ];
 
 test.use({ storage: ROUTE_STORAGE });
 
-test('grade 2 math menu has only Pyramids and Cauldron', async ({ page }) => {
+test('grade 2 math menu has Pyramids, Cauldron and Příklady, in that order', async ({ page }) => {
   await page.goto('/2/math');
   await expect(page.getByTestId('menu-pyramids')).toBeVisible();
-  await expect(page.getByTestId('menu-cauldron')).toBeVisible();
-  await expect(page.getByTestId('menu-learn')).toHaveCount(0);
-  await expect(page.getByTestId('menu-train')).toHaveCount(0);
+  const ids = await page
+    .locator('.menu-grid a')
+    .evaluateAll((links) => links.map((a) => a.getAttribute('data-testid')));
+  expect(ids).toEqual(['menu-pyramids', 'menu-cauldron', 'menu-problems']);
 });
 
 test('grade 2 math limits go to 100 (D13)', async ({ page }) => {
@@ -164,6 +182,14 @@ for (const path of [
   });
 }
 
+// Příklady is not in grade 1 (D6): its pages go to the grade home.
+for (const path of ['/1/math/problems', '/1/math/problems/play']) {
+  test(`${path} is not in grade 1 and goes to its home`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL('/1');
+  });
+}
+
 for (const r of [...MATH, ...GRADE_2_MATH]) {
   test(`route ${r.path}`, ({ page }) => checkRoute(page, r));
 }
@@ -176,6 +202,18 @@ test('math home leads to every section', async ({ page }) => {
     ['menu-train', '/1/math/train'],
   ]) {
     await page.goto('/1/math');
+    await page.getByTestId(id).click();
+    await expect(page).toHaveURL(url);
+  }
+});
+
+test('grade 2 math home leads to every section', async ({ page }) => {
+  for (const [id, url] of [
+    ['menu-pyramids', '/2/math/pyramids'],
+    ['menu-cauldron', '/2/math/cauldron'],
+    ['menu-problems', '/2/math/problems'],
+  ]) {
+    await page.goto('/2/math');
     await page.getByTestId(id).click();
     await expect(page).toHaveURL(url);
   }

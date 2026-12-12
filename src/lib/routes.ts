@@ -75,6 +75,8 @@ export const routes = {
     cauldron: (grade: Grade): ResolvedPathname =>
       resolve('/[grade=grade]/math/cauldron/play', { grade }),
     train: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/math/train/play', { grade }),
+    problems: (grade: Grade): ResolvedPathname =>
+      resolve('/[grade=grade]/math/problems/play', { grade }),
   },
 
   world: {

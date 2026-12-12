@@ -58,7 +58,7 @@ Quality bar: no new feature is built on code that is known to be wrong. Refactor
 | D10 | Word identity | Every word has a **mandatory** `id` (no optional fields, no derived fallback). Format `^[a-z0-9]+(-[a-z0-9]+)*$`. One `id` = one meaning (`en` + `cz`) across **all grades**, because audio is shared; the same word may appear in several categories or grades only as an identical entry. Audio files are named by `id`. Grade 1 ids = today's slugs of `en` (verified: all 81 match existing audio files, nothing is renamed). Homonyms get a descriptive id, e.g. grade 2 `chicken-meat` ("kuřecí maso"), `cold-adj` ("chladný"), `hot-adj` ("horký") |
 | D11 | When the stored grade changes | Only on an explicit choice in the grade picker (opening a link or a legacy redirect to another grade does not switch it) |
 | D12 | Stack versions | Latest compatible majors: SvelteKit 3, Vite 8, vite-plugin-svelte 7, adapter-static 4, Svelte 5 latest, Node 26 (active LTS "Lithium" since 2026-12-07; Node 24 is in maintenance). **TypeScript 6.0.x, not 7**: Kit 3 accepts `^6 \|\| ^7.1`, but svelte-check 4.7.9 supports only `^5 \|\| ^6` and typescript-eslint 8.75 only `<6.1`; move to TS 7 when both support it. New tooling (Vitest 5, Playwright 1.66, ESLint 10, Prettier 3) at latest |
-| D13 | Grade 2 math | Pyramids and Cauldron, numbers to 100. Train and Math Learn not in grade 2 for now (possible later as revision to 20 or as a new tens-and-ones variant) |
+| D13 | Grade 2 math | Pyramids and Cauldron, numbers to 100. Train and Math Learn not in grade 2 for now (possible later as revision to 20 or as a new tens-and-ones variant). Later: Příklady added to grade 2 (docs/plans/math-problems.md). |
 
 ## 4. Target architecture
 

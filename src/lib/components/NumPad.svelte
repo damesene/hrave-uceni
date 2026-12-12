@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The number keypad of the number games (Math Learn, Pyramids, the clock), laid out like a phone's. */
+  /** The number keypad of the number games (Math Learn, Pyramids, Příklady, the clock), laid out like a phone's. */
   interface Props {
     /** A digit was pressed. */
     ondigit: (digit: number) => void;

@@ -113,9 +113,10 @@ export const GRADES = [
         content: { words: '/content/grade-2/english/words.json', dictionary: SHARED.dictionary },
       },
       // D13: numbers to 100. Train and Math Learn count single objects (to 20), so not here.
+      // Příklady: docs/plans/math-problems.md.
       {
         subject: 'math',
-        games: [{ id: 'pyramids' }, { id: 'cauldron' }],
+        games: [{ id: 'pyramids' }, { id: 'cauldron' }, { id: 'problems' }],
         content: { cauldron: SHARED.cauldron },
         settings: {
           'pyramid-max': { min: 20, max: 100, default: 100 },

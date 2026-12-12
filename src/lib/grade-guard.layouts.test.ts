@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GradeDef } from '#lib/curriculum/grades.js';
 import { load as englishLoad } from '../routes/[grade=grade]/english/+layout.js';
 import { load as mathLoad } from '../routes/[grade=grade]/math/+layout.js';
+import { load as problemsLoad } from '../routes/[grade=grade]/math/problems/+layout.js';
 import { load as worldLoad } from '../routes/[grade=grade]/world/+layout.js';
 import { load as clockLoad } from '../routes/[grade=grade]/world/clock/+layout.js';
 
@@ -43,6 +44,7 @@ async function redirectOf(
 // The generated LayoutLoad types need the whole event; the loads read only params and fetch.
 const english = englishLoad as unknown as Load;
 const math = mathLoad as unknown as Load;
+const problems = problemsLoad as unknown as Load;
 const world = worldLoad as unknown as Load;
 const clock = clockLoad as unknown as Load;
 
@@ -56,6 +58,10 @@ describe('subject layouts call the subject guard (D6)', () => {
   it('let a grade with math in, and send one without it home', async () => {
     expect(await redirectOf(math, '1')).toBeNull();
     expect(await redirectOf(math, '2')).toEqual({ status: 307, location: '/2' });
+  });
+
+  it('a math section the grade does not enable sends it home', async () => {
+    expect(await redirectOf(problems, '1')).toEqual({ status: 307, location: '/1' });
   });
 });
 

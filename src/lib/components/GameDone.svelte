@@ -6,7 +6,7 @@
   import GameDoneButtons from './GameDoneButtons.svelte';
 
   /**
-   * The end of a scored game (Math Learn, Cauldron, Train, the clock): medal, "score / count",
+   * The end of a scored game (Math Learn, Cauldron, Train, Příklady, the clock): medal, "score / count",
    * what was counted, and the buttons to play again or leave.
    */
   interface Props {

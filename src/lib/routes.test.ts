@@ -37,6 +37,8 @@ describe('routes', () => {
     expect(routes.math.pyramid(GRADE, 'mixed')).toBe('/1/math/pyramids/mixed');
     expect(routes.math.cauldron(GRADE)).toBe('/1/math/cauldron/play');
     expect(routes.math.train(GRADE)).toBe('/1/math/train/play');
+    expect(routes.math.problems('2')).toBe('/2/math/problems/play');
+    expect(routes.math.section('2', 'problems')).toBe('/2/math/problems');
     expect(routes.home()).toBe('/');
     expect(routes.gradeHome('2')).toBe('/2');
     expect(routes.english.wordSet('2', 'unit1')).toBe('/2/english/unit1');

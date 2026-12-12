@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
-import { normalizeTrain, SUBJECT_SETTINGS } from '#lib/curriculum/settings.js';
+import {
+  normalizeProblems,
+  normalizeTrain,
+  problemsMinCap,
+  SUBJECT_SETTINGS,
+  type MathSettings,
+  type ProblemOps,
+} from '#lib/curriculum/settings.js';
+import { hasProblem } from '#lib/games/math/problems.js';
 import { coerce, gradeSettingsDef, SubjectSettings, subjectSettings } from './settings.svelte.js';
 import { createStorage } from './storage.js';
 
@@ -172,6 +180,166 @@ describe('normalizeTrain', () => {
     expect(raised).toMatchObject({ 'train-min': 20, 'train-max': 20 });
     const lowered = normalizeTrain({ ...base, 'train-min': 12, 'train-max': 5 }, 'train-max', defs);
     expect(lowered).toMatchObject({ 'train-min': 5, 'train-max': 5 });
+  });
+});
+
+describe('normalizeProblems', () => {
+  const defs = SUBJECT_SETTINGS.math.settings;
+  type Values = Parameters<typeof normalizeProblems>[0];
+  const base = Object.fromEntries(
+    Object.entries(defs).map(([k, d]) => [k, d.default]),
+  ) as unknown as Values;
+  /** min, max, result max, operations: the order of the plan's examples table. */
+  const v = (min: number, max: number, res: number, ops: ProblemOps): Values => ({
+    ...base,
+    'problems-min': min,
+    'problems-max': max,
+    'problems-result-max': res,
+    'problems-ops': ops,
+  });
+  const four = (values: Values) => [
+    values['problems-min'],
+    values['problems-max'],
+    values['problems-result-max'],
+    values['problems-ops'],
+  ];
+
+  it('leaves consistent values alone', () => {
+    expect(normalizeProblems(base, undefined, defs)).toBe(base);
+    const narrow = v(20, 40, 50, 'both');
+    expect(normalizeProblems(narrow, 'problems-min', defs)).toBe(narrow);
+  });
+
+  const examples: [string, Values, keyof MathSettings | undefined, (string | number)[]][] = [
+    ['defaults, nothing changed', v(10, 100, 100, 'both'), undefined, [10, 100, 100, 'both']],
+    ['min raised past the cap', v(60, 100, 100, 'both'), 'problems-min', [50, 100, 100, 'both']],
+    [
+      'min raised lifts the result max',
+      v(40, 100, 60, 'add'),
+      'problems-min',
+      [40, 100, 80, 'add'],
+    ],
+    [
+      'result max lowered lowers min',
+      v(20, 100, 30, 'add'),
+      'problems-result-max',
+      [15, 100, 30, 'add'],
+    ],
+    [
+      'result max lowered without addition',
+      v(20, 100, 30, 'sub'),
+      'problems-result-max',
+      [20, 100, 30, 'sub'],
+    ],
+    ['switching to addition caps min', v(70, 90, 100, 'add'), 'problems-ops', [50, 90, 100, 'add']],
+    [
+      'switching to both lifts the result max',
+      v(30, 100, 40, 'both'),
+      'problems-ops',
+      [30, 100, 60, 'both'],
+    ],
+    ['min raised above max lifts max', v(80, 60, 100, 'sub'), 'problems-min', [80, 80, 100, 'sub']],
+    [
+      'max lowered below min lowers min',
+      v(30, 20, 100, 'sub'),
+      'problems-max',
+      [20, 20, 100, 'sub'],
+    ],
+    [
+      'min raised lifts the result max and max',
+      v(45, 30, 60, 'add'),
+      'problems-min',
+      [45, 45, 90, 'add'],
+    ],
+    ['stored min too large for addition', v(30, 100, 40, 'add'), undefined, [20, 100, 40, 'add']],
+    ['stored min above max', v(70, 50, 100, 'sub'), undefined, [50, 50, 100, 'sub']],
+  ];
+  for (const [name, values, changed, after] of examples) {
+    it(`${name}: ${four(values).join(', ')} (${changed ?? 'reading'})`, () => {
+      expect(four(normalizeProblems(values, changed, defs))).toEqual(after);
+    });
+  }
+
+  it('keeps the values valid for any change', () => {
+    const steps = (from: number, to: number, step: number) =>
+      Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step);
+    const numbers = [...steps(0, 100, 5), 49, 50, 51];
+    const changes: (keyof MathSettings | undefined)[] = [
+      'problems-min',
+      'problems-max',
+      'problems-result-max',
+      'problems-ops',
+      undefined,
+    ];
+    const within = (id: 'problems-min' | 'problems-max' | 'problems-result-max', n: number) =>
+      n >= defs[id].min && n <= defs[id].max && Number.isInteger(n);
+    const failures: string[] = [];
+    for (const min of numbers) {
+      for (const max of numbers) {
+        for (const res of steps(10, 100, 5)) {
+          for (const ops of ['add', 'sub', 'both'] as const) {
+            for (const changed of changes) {
+              const before = v(min, max, res, ops);
+              const out = normalizeProblems(before, changed, defs);
+              const [oMin, oMax, oRes, oOps] = four(out) as [number, number, number, ProblemOps];
+              const kept =
+                changed === 'problems-min'
+                  ? oMin === Math.min(min, problemsMinCap(defs, ops))
+                  : changed === 'problems-max'
+                    ? oMax === max
+                    : changed === 'problems-result-max'
+                      ? oRes === res
+                      : true;
+              const ok =
+                within('problems-min', oMin) &&
+                within('problems-max', oMax) &&
+                within('problems-result-max', oRes) &&
+                oOps === ops &&
+                oMin <= oMax &&
+                hasProblem({ min: oMin, max: oMax, resultMax: oRes, ops: oOps }) &&
+                kept &&
+                normalizeProblems(out, undefined, defs) === out;
+              if (!ok)
+                failures.push(`${four(before).join(',')} ${changed} -> ${four(out).join(',')}`);
+            }
+          }
+        }
+      }
+    }
+    expect(failures.slice(0, 10)).toEqual([]);
+  });
+
+  it('uses the limits it is given (grade overrides)', () => {
+    const narrow = {
+      ...defs,
+      'problems-result-max': { ...defs['problems-result-max'], max: 60 },
+    };
+    const out = normalizeProblems(v(40, 100, 60, 'add'), 'problems-min', narrow);
+    expect(four(out)).toEqual([30, 100, 60, 'add']);
+  });
+
+  it('problemsMinCap is half the result max limit with addition, the own limit without', () => {
+    expect(problemsMinCap(defs, 'add')).toBe(50);
+    expect(problemsMinCap(defs, 'both')).toBe(50);
+    expect(problemsMinCap(defs, 'sub')).toBe(100);
+    const narrow = {
+      ...defs,
+      'problems-result-max': { ...defs['problems-result-max'], max: 60 },
+    };
+    expect(problemsMinCap(narrow, 'add')).toBe(30);
+  });
+
+  it('switching to addition moves the stored minimum', () => {
+    const { settings, storage } = math({
+      'hrave-uceni:math:problems-min': '70',
+      'hrave-uceni:math:problems-ops': 'sub',
+    });
+    expect(settings.get('problems-min')).toBe(70);
+    settings.set('problems-ops', 'add');
+    expect(storage.get('hrave-uceni:math:problems-min')).toBe('50');
+    expect(storage.get('hrave-uceni:math:problems-ops')).toBe('add');
+    expect(settings.get('problems-result-max')).toBe(100);
+    expect(storage.get('hrave-uceni:math:problems-result-max')).toBeNull();
   });
 });
 
