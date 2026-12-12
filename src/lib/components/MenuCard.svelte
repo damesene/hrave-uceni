@@ -64,7 +64,7 @@
 {#if disabledReason}
   <!-- A link without href, announced as a dimmed link; out of the tab order. -->
   <a
-    class="card disabled"
+    class="card glass disabled"
     class:wide
     class:large
     data-testid={testid}
@@ -75,7 +75,7 @@
     {@render body()}
   </a>
 {:else}
-  <a class="card" class:wide class:large {href} data-testid={testid} data-category={category}>
+  <a class="card glass" class:wide class:large {href} data-testid={testid} data-category={category}>
     {@render body()}
   </a>
 {/if}
@@ -87,9 +87,6 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 18px 12px 16px;
     text-align: center;
@@ -98,7 +95,6 @@
       transform 0.15s,
       box-shadow 0.15s,
       border-color 0.15s;
-    box-shadow: var(--glass-shadow);
     color: var(--text);
     text-decoration: none;
   }

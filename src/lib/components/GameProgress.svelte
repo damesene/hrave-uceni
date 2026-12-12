@@ -40,7 +40,7 @@
   const done = $derived(results.filter((r) => r !== undefined).length);
 </script>
 
-<div class="progress" class:attached data-testid="game-progress">
+<div class="progress glass" class:attached data-testid="game-progress">
   <div
     class="pills"
     style:--per-row={perRow}
@@ -68,11 +68,8 @@
     width: 100%;
     padding: 8px 12px;
     margin-bottom: 10px;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 2px solid var(--glass-border);
+    --glass-border-width: 2px;
     border-radius: var(--radius);
-    box-shadow: var(--glass-shadow);
   }
   /* The top of the game card: the card's frame goes on below the divider. */
   .progress.attached {

@@ -12,7 +12,7 @@
   <span class="sr-only">Načítám…</span>
   {#if header}<div class="bar" aria-hidden="true"></div>{/if}
   <div class="menu-grid" aria-hidden="true">
-    <div class="card wide">
+    <div class="card glass wide">
       <span class="disc shine"></span>
       <span class="lines">
         <span class="line shine" style:width="45%"></span>
@@ -20,7 +20,7 @@
       </span>
     </div>
     {#each { length: 4 }, i (i)}
-      <div class="card">
+      <div class="card glass">
         <span class="disc shine"></span>
         <span class="line shine" style:width="60%"></span>
         <span class="line thin shine" style:width="80%"></span>
@@ -55,11 +55,7 @@
     gap: 10px;
     padding: 18px 12px 16px;
     min-height: 150px;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--glass-shadow);
   }
   .card.wide {
     flex-direction: row;

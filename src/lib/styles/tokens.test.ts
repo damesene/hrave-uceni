@@ -191,3 +191,35 @@ describe('the shared states stay shared', () => {
     expect(found).toEqual(CHECKED);
   });
 });
+
+/*
+ * Glass is one class (.glass in global.css, its fallbacks included): a component
+ * puts `glass` on its card and sets at most --glass-border-width. The sticky
+ * header has its own blur (a bar, not a glass card).
+ */
+const OWN_BLUR = new Set(['lib/components/AppHeader.svelte']);
+describe('glass cards', () => {
+  it.each(files)('%s draws no glass of its own', (file) => {
+    const source = readFileSync(join(src, file), 'utf8')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    const pattern = OWN_BLUR.has(file)
+      ? /--glass-(?:fill|blur|shadow|tint|sheen)\b/g
+      : /--glass-(?:fill|blur|shadow|tint|sheen)\b|backdrop-filter/g;
+    const found = [...source.matchAll(pattern)].map((m) => m[0]);
+    expect(found, `${file}: put class="glass" on the card instead`).toEqual([]);
+  });
+
+  it('global.css defines .glass once, with the blur and the border width', () => {
+    const css = readFileSync(join(import.meta.dirname, 'global.css'), 'utf8');
+    const rules = css.match(/\n\.glass \{[^}]*\}/g) ?? [];
+    expect(rules).toHaveLength(1);
+    for (const part of [
+      'background: var(--glass-fill)',
+      'backdrop-filter: var(--glass-blur)',
+      'var(--glass-border-width, 1px) solid var(--glass-border)',
+      'box-shadow: var(--glass-shadow)',
+    ])
+      expect(rules[0]).toContain(part);
+  });
+});

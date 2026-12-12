@@ -8,7 +8,7 @@
   <title>Hravé učení: něco se pokazilo</title>
 </svelte:head>
 
-<main class="error-page" data-testid="error-page" data-status={page.status}>
+<main class="error-page glass" data-testid="error-page" data-status={page.status}>
   <div class="error-owl"><OwlGuide /></div>
   <h1>{page.status === 404 ? 'Tahle stránka tu není' : 'Něco se pokazilo'}</h1>
   {#if page.status !== 404 && page.error?.message}
@@ -34,11 +34,8 @@
     margin: 130px auto 40px;
     padding: 32px 24px;
     text-align: center;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 3px solid var(--glass-border);
+    --glass-border-width: 3px;
     border-radius: var(--radius);
-    box-shadow: var(--glass-shadow);
   }
 
   /*

@@ -73,7 +73,7 @@
 <div class="picker">
   <div class="picker-title">Vyber si slovíčka:</div>
 
-  <div class="cat-section select-all">
+  <div class="cat-section glass select-all">
     <label class="cat-header" data-testid="picker-all">
       <span class="check-hit">
         <input
@@ -89,7 +89,7 @@
   </div>
 
   {#each categories as cat (cat.id)}
-    <div class="cat-section">
+    <div class="cat-section glass">
       <!-- The checkbox picks the whole category; the rest of the row opens its words. -->
       <div class="cat-header" data-testid="picker-category" data-category={cat.id}>
         <label class="check-hit" aria-label="Vybrat {cat.name}">
@@ -157,12 +157,8 @@
   /* Glass rows, as every card of the app. */
   .cat-section {
     margin-bottom: 8px;
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-md);
     overflow: hidden;
-    box-shadow: var(--glass-shadow);
   }
 
   .cat-header {

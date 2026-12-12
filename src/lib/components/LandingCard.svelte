@@ -67,7 +67,7 @@
 
 {#if href}
   <a
-    class="app-card"
+    class="app-card glass"
     class:active
     {href}
     data-subject={subject}
@@ -79,7 +79,7 @@
 {:else}
   <button
     type="button"
-    class="app-card"
+    class="app-card glass"
     class:active
     data-testid={testid}
     aria-pressed={active}
@@ -115,15 +115,11 @@
   }
 
   .app-card {
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 32px 20px;
     text-align: center;
     cursor: pointer;
     transition: all 0.2s;
-    box-shadow: var(--glass-shadow);
     text-decoration: none;
     color: inherit;
     font: inherit;

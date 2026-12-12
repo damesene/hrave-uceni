@@ -168,7 +168,7 @@
 
 {#if current}
   <button
-    class="question-card joined"
+    class="question-card glass joined"
     data-testid="quiz-question"
     data-word={current.id}
     class:good={feedback?.type === 'good'}
@@ -243,12 +243,9 @@
   }
 
   .question-card {
-    background: var(--glass-fill);
-    backdrop-filter: var(--glass-blur);
-    border: 3px solid var(--glass-border);
+    --glass-border-width: 3px;
     border-radius: var(--radius);
     padding: 30px;
-    box-shadow: var(--glass-shadow);
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
