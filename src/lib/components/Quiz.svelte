@@ -208,6 +208,8 @@
         class:is-wrong={answered && answerKey(o) === selected && o.id !== current.id}
         class:disabled={answered}
         class:preselected={!answered && preselected === answerKey(o)}
+        class:is-chosen={!answered && preselected === answerKey(o)}
+        class:is-off={answered && o.id !== current.id && answerKey(o) !== selected}
         onclick={() => handleOptionClick(o)}
       >
         <span class="mini-sound">🔊</span>
@@ -336,13 +338,9 @@
     font-size: 1rem;
     opacity: 0.45;
   }
-  /* The previewed option is read aloud: the purple card being read, until confirmed. */
-  /* Picked once, not yet confirmed: the subject's accent (never the reading look). */
+  /* Picked once, not yet confirmed: the shared .is-chosen, lifted a little. */
   .option-btn.preselected {
-    border-color: var(--subject-accent);
-    background: var(--subject-tint);
     transform: translateY(-2px);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--subject-accent) 25%, transparent);
   }
   .option-btn.correct {
     animation: popCorrect 0.4s ease;
@@ -350,15 +348,9 @@
   .option-btn.wrong {
     animation: shake 0.4s ease;
   }
-  /* Answered: the other options calm in the disabled colours, opaque (no motif through them). */
+  /* Answered: no more taps; the options not chosen are out of play (.is-off). */
   .option-btn.disabled {
     pointer-events: none;
-  }
-  .option-btn.disabled:not(.correct, .wrong) {
-    color: var(--disabled-text);
-    background: var(--card-solid);
-    border-color: var(--border);
-    box-shadow: none;
   }
 
   /* The word asked about: the primary-language style of every game. */

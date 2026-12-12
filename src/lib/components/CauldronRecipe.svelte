@@ -25,7 +25,12 @@
       {#if ing.amount !== null}
         <span class="ing-amt">{ing.amount} g</span>
       {:else if phase === 'intro' || phase === 'playing' || phase === 'brewing'}
-        <span class="ing-input" class:filled={measuredAmount > 0}>
+        <span
+          class="ing-input"
+          class:is-empty={measuredAmount === 0}
+          class:is-typed={measuredAmount > 0}
+          data-testid="cauldron-amount"
+        >
           {measuredAmount > 0 ? measuredAmount + ' g' : '? g'}
         </span>
       {:else if kind === 'perfect'}
@@ -112,16 +117,10 @@
     color: var(--text-light);
     min-width: 56px;
     padding: 3px 11px;
-    border: 2px dashed var(--border-strong);
+    border: 2px solid var(--border);
     border-radius: 9px;
     text-align: center;
     transition: all 0.15s;
-  }
-  .ing-input.filled {
-    color: var(--accent-ink);
-    border-style: solid;
-    background: var(--accent-tint);
-    border-color: var(--accent-ink);
   }
   .ing-result {
     display: flex;

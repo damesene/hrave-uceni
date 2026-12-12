@@ -120,26 +120,88 @@ describe('the read-aloud highlight', () => {
   });
 });
 
-describe('right and wrong', () => {
-  // A rule that sets a state frame and the state fill is the answered look: global.css.
-  // A hover preview (True/False) borrows the colours and stays the component's.
-  const frame = /border-color: var\(--(success|danger)-frame\)/;
-  const fill = /background: var\(--(correct|wrong)-bg\)/;
-  it.each(files)('%s leaves the answered look to .is-right / .is-wrong', (file) => {
-    const source = readFileSync(join(src, file), 'utf8');
-    const style = source.slice(source.indexOf('<style'));
-    const own = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter(
-        ([, selector, body]) => frame.test(body) && fill.test(body) && !/:hover/.test(selector),
-      )
-      .map(([, selector]) => selector.trim());
-    expect(own, 'use class:is-right / class:is-wrong').toEqual([]);
-  });
+/*
+ * Answer states (global.css .is-empty ... .is-wrong): each look is drawn once.
+ * A component rule that draws one itself fails here (a hover preview, such as
+ * True/False's, borrows the colours and stays the component's).
+ */
+const STATE_LOOKS: [
+  state: string,
+  draws: (body: string, selector: string) => boolean,
+  allowed: string[],
+][] = [
+  [
+    'right and wrong',
+    (b) =>
+      /border-color: var\(--(success|danger)-frame\)/.test(b) &&
+      /background: var\(--(correct|wrong)-bg\)/.test(b),
+    [],
+  ],
+  [
+    'chosen',
+    (b) =>
+      /border-color: var\(--text(-light)?\)/.test(b) ||
+      (/border-color: var\(--subject-(ink|accent)\)/.test(b) && /var\(--subject-tint\)/.test(b)),
+    [],
+  ],
+  [
+    'typed',
+    (b) =>
+      /border-color: var\(--(hover-border|border-strong)\)/.test(b) &&
+      /background: var\(--(hover-bg|card-solid)\)/.test(b),
+    [],
+  ],
+  ['empty', (b) => /dashed/.test(b) && /var\(--border-strong\)/.test(b), []],
+  // An answered control dimmed, or greyed in the disabled colours. Controls
+  // that are off before any answer keep their own look (like .btn:disabled):
+  // the keypad, the spoons, a menu card the word set cannot fill, the slider.
+  [
+    'off',
+    (b, selector) =>
+      (/:disabled|\.disabled/.test(selector) && /opacity:/.test(b)) ||
+      (/var\(--disabled-text\)/.test(b) && /var\(--disabled-bg\)/.test(b)),
+    [
+      'lib/components/NumPad.svelte',
+      'lib/components/CauldronWeighing.svelte',
+      'lib/components/MenuCard.svelte',
+      'lib/components/TrainSlider.svelte',
+    ],
+  ],
+];
 
-  it('global.css defines both', () => {
+describe('answer states are drawn once, in global.css', () => {
+  for (const [state, draws, allowed] of STATE_LOOKS)
+    it.each(files.filter((f) => !allowed.includes(f)))(`${state}: %s sets the class`, (file) => {
+      const source = readFileSync(join(src, file), 'utf8');
+      const style = source.slice(source.indexOf('<style'));
+      const own = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, selector, body]) => draws(body, selector) && !/:hover/.test(selector))
+        .map(([, selector]) => selector.trim());
+      expect(own, 'use the shared class (class:is-...)').toEqual([]);
+    });
+
+  it('global.css defines each of them', () => {
     const css = readFileSync(join(import.meta.dirname, 'global.css'), 'utf8');
-    expect(css).toMatch(/\n\.is-right:not\(#\\#\) \{[^}]*--success-frame[^}]*--correct-bg/);
-    expect(css).toMatch(/\n\.is-wrong:not\(#\\#\) \{[^}]*--danger-frame[^}]*--wrong-bg/);
+    const rule = (cls: string) =>
+      css.match(new RegExp(`\\n\\.is-${cls}:not\\(#\\\\#\\) \\{[^}]*\\}`))?.[0];
+    expect(rule('right')).toMatch(/--success-frame[^}]*--correct-bg/);
+    expect(rule('wrong')).toMatch(/--danger-frame[^}]*--wrong-bg/);
+    expect(rule('empty')).toMatch(/dashed[^}]*--border-strong/);
+    expect(rule('typed')).toMatch(/--border-strong[^}]*--card-solid[^}]*--text/);
+    // Chosen is neutral (a subject colour reads as right or wrong) and keeps the fill.
+    expect(rule('chosen')).toMatch(/border-color: var\(--text-light\)[^}]*var\(--text\) 16%/);
+    expect(rule('chosen')).not.toMatch(/--subject-|background/);
+    // Off dims the element's own look; it never paints a fill of its own.
+    expect(rule('off')).toMatch(/opacity: 0\.5/);
+    expect(rule('off')).not.toMatch(/background|color:/);
+    // Right and wrong after the others (they win where both apply), .speaking last.
+    const at = (cls: string) => css.indexOf(`\n.${cls}:not(#\\#) {`);
+    for (const before of ['is-empty', 'is-typed', 'is-chosen', 'is-off'])
+      expect(at(before)).toBeLessThan(at('is-right'));
+    expect(at('is-wrong')).toBeLessThan(at('speaking'));
+    expect(css).toMatch(
+      /\n\.is-wrong\.is-chosen:not\(#\\#\) \{[^}]*outline: 3px solid var\(--text\)/,
+    );
   });
 });
 
@@ -151,7 +213,8 @@ describe('the shared states stay shared', () => {
     const forced = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter(
         ([, selector, body]) =>
-          /\.(speaking|is-right|is-wrong)\b/.test(selector) && body.includes('!important'),
+          /\.(speaking|is-(right|wrong|chosen|off|typed|empty))\b/.test(selector) &&
+          body.includes('!important'),
       )
       .map(([, selector]) => selector.trim());
     expect(forced).toEqual([]);
@@ -161,33 +224,37 @@ describe('the shared states stay shared', () => {
     const css = readFileSync(join(import.meta.dirname, 'global.css'), 'utf8');
     const forced = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
       ([, selector, body]) =>
-        /\.(speaking|is-right|is-wrong)\b/.test(selector) && body.includes('!important'),
+        /\.(speaking|is-(right|wrong|chosen|off|typed|empty))\b/.test(selector) &&
+        body.includes('!important'),
     );
     expect(forced.map(([, selector]) => selector.trim())).toEqual([]);
   });
 
   /*
-   * Every element with class:is-right / class:is-wrong is checked by
-   * e2e/app/states.spec.ts. A new one changes a count here: add its row there.
+   * Every element with a shared state class is checked by e2e/app/states.spec.ts.
+   * A new one changes a count here: add its row there.
    */
-  const CHECKED: Record<string, number> = {
-    'lib/components/ClockWords.svelte': 1,
-    'lib/components/MathLearnEquation.svelte': 2,
-    'lib/components/MemoryChain.svelte': 2,
-    'lib/components/Pexeso.svelte': 2,
-    'lib/components/ProblemLine.svelte': 2,
-    'lib/components/PyramidBoard.svelte': 2,
-    'lib/components/Quiz.svelte': 4,
-    'lib/components/SpeechRecognition.svelte': 2,
-    'lib/components/TrueFalse.svelte': 6,
+  const CHECKED: Record<string, Record<string, number>> = {
+    'lib/components/CauldronRecipe.svelte': { empty: 1, typed: 1 },
+    'lib/components/ClockWords.svelte': { wrong: 3, chosen: 3, typed: 1, empty: 1 },
+    'lib/components/MathLearnEquation.svelte': { right: 1, wrong: 1, empty: 1, typed: 1 },
+    'lib/components/MemoryChain.svelte': { right: 1, wrong: 1, chosen: 1 },
+    'lib/components/Pexeso.svelte': { right: 1, wrong: 1 },
+    'lib/components/ProblemLine.svelte': { right: 1, wrong: 1, empty: 1, typed: 1 },
+    'lib/components/PyramidBoard.svelte': { right: 1, wrong: 1, chosen: 1, empty: 1, typed: 1 },
+    'lib/components/Quiz.svelte': { right: 2, wrong: 2, chosen: 1, off: 1 },
+    'lib/components/SpeechRecognition.svelte': { right: 1, wrong: 1 },
+    'lib/components/TrueFalse.svelte': { right: 3, wrong: 3, off: 2 },
   };
-  it('every right/wrong binding has its row in states.spec', () => {
-    const found = Object.fromEntries(
-      files
-        .map((f) => [f, readFileSync(join(src, f), 'utf8').match(/class:is-(right|wrong)=/g)])
-        .filter(([, m]) => m)
-        .map(([f, m]) => [f, (m as RegExpMatchArray).length]),
-    );
+  it('every state binding has its row in states.spec', () => {
+    const found: Record<string, Record<string, number>> = {};
+    for (const f of files)
+      for (const [, state] of readFileSync(join(src, f), 'utf8').matchAll(
+        /class:is-(right|wrong|chosen|off|typed|empty)=/g,
+      )) {
+        const counts = (found[f] ??= {});
+        counts[state] = (counts[state] ?? 0) + 1;
+      }
     expect(found).toEqual(CHECKED);
   });
 });

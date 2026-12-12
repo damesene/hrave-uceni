@@ -37,6 +37,9 @@
             class:is-right={cell.status === 'correct'}
             class:is-wrong={cell.status === 'wrong'}
             class:selected={selectedIdx === i}
+            class:is-chosen={selectedIdx === i}
+            class:is-empty={selectedIdx !== i && cell.status === 'idle' && !cell.input}
+            class:is-typed={selectedIdx !== i && cell.status === 'idle' && !!cell.input}
             onclick={() => onselect(i)}
           >
             <span class="cell-num">
@@ -75,13 +78,14 @@
     user-select: none;
   }
 
-  /* An empty cell looks tappable: dashed, on a ledge like the keys. */
+  /* A cell on a ledge like the keys; empty, typed, chosen, right and wrong are
+     the shared looks (global.css). */
   .cell {
     width: 64px;
     height: 64px;
     border-radius: var(--radius-sm);
     background: var(--card-solid);
-    border: 3px dashed var(--border-strong);
+    border: 3px solid var(--border);
     box-shadow: 0 4px 0 var(--border);
     display: flex;
     align-items: center;
@@ -105,35 +109,9 @@
     color: var(--subject-ink);
   }
 
-  @media (hover: hover) {
-    .cell:not(.given):not(.correct):hover:not(.selected) {
-      border-color: var(--hover-border);
-    }
-  }
-
   .cell.correct {
-    border-style: solid;
     box-shadow: none;
     cursor: default;
-  }
-
-  .cell.wrong {
-    border-style: solid;
-  }
-
-  .cell.selected {
-    border-style: solid;
-    border-color: var(--subject-accent);
-    background: var(--subject-tint);
-  }
-
-  /*
-   * The wrong cell the check selects keeps its red border; the selection is a
-   * neutral ring in the text colour, a gap away, so red and orange never blur.
-   */
-  .cell.selected.wrong {
-    outline: 3px solid var(--text);
-    outline-offset: 3px;
   }
 
   .cell-num {
