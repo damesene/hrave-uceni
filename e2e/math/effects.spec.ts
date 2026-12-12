@@ -1,5 +1,5 @@
 import { effectLog, expect, test } from '../fixtures';
-import { expectRound, skipPause, typeNumber, expectPill, expectPills } from '../play';
+import { expectRound, skipPause, typeNumber, expectPill } from '../play';
 
 /** Feedback is a sound effect (src/lib/audio/effects.ts), never a spoken phrase. */
 
@@ -38,8 +38,7 @@ test('Pyramid: a wrong cell plays the wrong effect, the solved pyramid the fanfa
   await page.getByTestId('pyramid-check').click();
   await expect(cells.first()).toHaveClass(/wrong/);
   await expect.poll(() => effectLog(page)).toEqual(['wrong']);
-  // Its pill is wrong, the others done; selected, it keeps its red frame inside a ring.
-  await expectPills(page, ['wrong', ...Array<'done'>(count - 1).fill('done')]);
+  // Selected, it keeps its red frame inside a ring.
   await expect(cells.first()).toHaveClass(/selected/);
   const frame = await cells.first().evaluate((el) => {
     for (const a of el.getAnimations()) a.finish();

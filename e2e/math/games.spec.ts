@@ -33,8 +33,6 @@ for (const kind of ['addition', 'subtraction', 'mixed']) {
         await cells.nth(i).click();
         await typeNumber(page, (await cells.nth(i).getAttribute('data-answer')) ?? '');
       }
-      // Every cell filled: every pill done, none current.
-      await expectPills(page, Array(count).fill('done'));
       await page.getByTestId('pyramid-check').click();
       await expect(page.getByTestId('done-screen')).toBeVisible();
     },

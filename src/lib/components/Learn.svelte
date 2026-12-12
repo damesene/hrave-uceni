@@ -7,16 +7,12 @@
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
-  import { SvelteSet } from 'svelte/reactivity';
-  import GameProgress from './GameProgress.svelte';
 
   interface Props {
     words: Word[];
   }
 
   let { words }: Props = $props();
-  /** Words the child has listened to: the progress bar fills as each is heard once. */
-  const heard = new SvelteSet<string>();
 
   const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -39,7 +35,6 @@
 
   function playCard(idx: number, w: Word) {
     if (cardReader.isReading(idx)) return;
-    heard.add(w.id);
     void cardReader.read(idx, [
       (signal) => speakWord(w, primaryLang, signal),
       (signal) => delay(500, signal),
@@ -47,14 +42,6 @@
     ]);
   }
 </script>
-
-<!-- A pill per card, filled once it is heard (in any order, so no current one). -->
-<GameProgress
-  results={words.map((w) => (heard.has(w.id) ? 'done' : undefined))}
-  count={words.length}
-  current={-1}
-  label="Poslechnuto"
-/>
 
 <div class="learn-title">📖 Ťukni na kartičku a uslyšíš slovíčko</div>
 
