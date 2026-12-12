@@ -152,6 +152,8 @@
    */
   --motif-opacity: 0.08;
   --motif-stroke: 2px;
+  /* The English words' outline: thin, so the letters stay readable. */
+  --motif-text-stroke: 0.75px;
   /*
    * Game progress pills (GameProgress): right light green, wrong darker red with
    * stripes, the current round outlined in the text colour (never a subject or

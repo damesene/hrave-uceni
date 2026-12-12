@@ -158,8 +158,13 @@
     stroke-width: var(--motif-stroke);
     stroke-linejoin: round;
   }
-  /* The English words: written text, centred on their places, in the display font. */
+  /*
+   * The English words: written text, centred on their places, in the display
+   * font. A thin outline only (--motif-text-stroke): the shapes' 2px stroke
+   * filled the letters' holes and the words blurred into blobs.
+   */
   .motif-shapes :global(text) {
+    stroke-width: var(--motif-text-stroke);
     font-family: var(--font-display);
     font-weight: 700;
     text-anchor: middle;
