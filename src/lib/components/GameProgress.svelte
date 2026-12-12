@@ -23,6 +23,10 @@
     scored?: boolean;
     /** The top of the card below it: a divider line instead of the bottom corners. */
     attached?: boolean;
+    /** Attached: the card's answer, so the strip's frame goes on in its colour. */
+    frame?: 'right' | 'wrong';
+    /** Attached: the card is read aloud, so the strip shares its look (global.css). */
+    speaking?: boolean;
   }
 
   let {
@@ -32,6 +36,8 @@
     label = 'Kolo',
     scored = false,
     attached = false,
+    frame,
+    speaking = false,
   }: Props = $props();
 
   const at = $derived(current ?? results.length);
@@ -40,7 +46,14 @@
   const done = $derived(results.filter((r) => r !== undefined).length);
 </script>
 
-<div class="progress glass" class:attached data-testid="game-progress">
+<div
+  class="progress glass"
+  class:attached
+  class:frame-right={attached && frame === 'right'}
+  class:frame-wrong={attached && frame === 'wrong'}
+  class:speaking={attached && speaking}
+  data-testid="game-progress"
+>
   <div
     class="pills"
     style:--per-row={perRow}
@@ -82,17 +95,20 @@
     box-shadow: none;
     transition: border-color 0.2s;
   }
-  /* One frame: the strip's border follows the card's (read aloud, right, wrong); the divider stays. */
-  /* Read aloud: the strip takes the card's speaking look (global.css, .speaking). */
+  /*
+   * One frame: the strip's border follows the card's (the props `frame` and
+   * `speaking`, never the card's class names); the divider stays. Read aloud,
+   * the strip takes the speaking look from global.css (.progress.attached.speaking).
+   */
   @media (hover: hover) {
-    .progress.attached:has(+ :global(.joined:hover:not(.speaking, .good, .bad))) {
+    .progress.attached:not(.frame-right, .frame-wrong, .speaking):has(+ :global(.joined:hover)) {
       border-color: var(--hover-border) var(--hover-border) var(--border);
     }
   }
-  .progress.attached:has(+ :global(.good)) {
+  .progress.frame-right {
     border-color: var(--success-frame) var(--success-frame) var(--border);
   }
-  .progress.attached:has(+ :global(.bad)) {
+  .progress.frame-wrong {
     border-color: var(--danger-frame) var(--danger-frame) var(--border);
   }
 

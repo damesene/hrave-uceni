@@ -6,6 +6,13 @@ import { answerQuiz, expectPills, expectRound, typeNumber } from '../play';
 
 const strip = (page: Page) => page.getByTestId('game-progress').getByRole('progressbar');
 
+/*
+ * Colours are compared with the body's text colour: a pinned theme, so the time
+ * of day (auto) can never change it between the page load and the reading.
+ */
+const THEME = { 'hrave-uceni:theme': 'morning' };
+test.use({ storage: { ...MINIMAL_SETTINGS, ...THEME } });
+
 test('Quiz: a right answer turns its pill green, a wrong one red, the current pill moves on', async ({
   page,
 }) => {
@@ -43,6 +50,7 @@ test.describe('Příklady', () => {
   test.use({
     storage: {
       ...MINIMAL_SETTINGS,
+      ...THEME,
       'hrave-uceni:grade': '2',
       ...gradeStorage('2', { 'math:problems-count': '3' }),
     },
@@ -66,7 +74,11 @@ test.describe('Příklady', () => {
 
 test.describe('20 rounds', () => {
   test.use({
-    storage: { ...MINIMAL_SETTINGS, ...gradeStorage('1', { 'math:learn-count': '20' }) },
+    storage: {
+      ...MINIMAL_SETTINGS,
+      ...THEME,
+      ...gradeStorage('1', { 'math:learn-count': '20' }),
+    },
   });
 
   for (const width of [360, 390]) {

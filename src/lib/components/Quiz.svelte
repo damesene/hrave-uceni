@@ -10,6 +10,7 @@
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
 
@@ -162,15 +163,22 @@
   }
 </script>
 
-<GameProgress {results} count={queue.length} current={idx} label="Otázka" scored attached />
+<GameProgress
+  {results}
+  count={queue.length}
+  current={idx}
+  label="Otázka"
+  scored
+  attached
+  frame={feedback ? (feedback.type === 'good' ? 'right' : 'wrong') : undefined}
+  speaking={cardReader.isReading('question')}
+/>
 
 {#if current}
   <button
     class="question-card glass joined"
     data-testid="quiz-question"
     data-word={current.id}
-    class:good={feedback?.type === 'good'}
-    class:bad={feedback?.type === 'bad'}
     class:is-right={feedback?.type === 'good'}
     class:is-wrong={feedback?.type === 'bad'}
     class:speaking={cardReader.isReading('question')}
@@ -223,14 +231,13 @@
   {/if}
 
   {#if feedback}
-    <div
-      class="feedback"
-      data-testid="quiz-feedback"
-      class:good={feedback.type === 'good'}
-      class:bad={feedback.type === 'bad'}
-    >
-      {feedback.text}
-      {#if feedback.word}<strong class="feedback-word">{feedback.word}</strong>{/if}
+    <div class="feedback-slot">
+      <Feedback
+        kind={feedback.type === 'good' ? 'right' : 'info'}
+        testid="quiz-feedback"
+        text={feedback.text}
+        answer={feedback.word}
+      />
     </div>
   {/if}
 {/if}
@@ -367,27 +374,13 @@
     margin-bottom: 8px;
   }
 
-  .feedback {
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 700;
+  /* The feedback chip (Feedback) under the options. */
+  .feedback-slot {
     min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
     margin-bottom: 10px;
-    animation: fadeIn 0.3s;
-  }
-  .feedback.good {
-    color: var(--success);
-  }
-  /* After a wrong answer: calm text, the right word in green (as its option). */
-  .feedback.bad {
-    color: var(--text);
-  }
-  .feedback-word {
-    color: var(--success);
   }
 
   @media (max-width: 500px) {

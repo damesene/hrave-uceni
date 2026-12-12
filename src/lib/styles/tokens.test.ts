@@ -205,6 +205,45 @@ describe('answer states are drawn once, in global.css', () => {
   });
 });
 
+/*
+ * The feedback line ("✓ Správně!", "Zkus to znovu") is one component,
+ * Feedback.svelte. A rule elsewhere that draws its chip (the success or danger
+ * text on the right or wrong fill), or a feedback/verdict rule in those text
+ * colours, fails here: use <Feedback kind=...>.
+ */
+describe('the feedback line is drawn once, in Feedback.svelte', () => {
+  const draws = (selector: string, body: string) =>
+    (/color: var\(--(success|danger)\)/.test(body) &&
+      /background: var\(--(correct|wrong)-bg\)/.test(body)) ||
+    (/feedback|verdict/i.test(selector) && /var\(--(success|danger)\)/.test(body));
+  const rules = (file: string) => {
+    const source = readFileSync(join(src, file), 'utf8');
+    const style = source.slice(source.indexOf('<style')).replace(/\/\*[\s\S]*?\*\//g, '');
+    return [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  };
+
+  it.each(files.filter((f) => f !== 'lib/components/Feedback.svelte'))(
+    '%s uses <Feedback>',
+    (file) => {
+      const own = rules(file)
+        .filter(([, selector, body]) => draws(selector, body))
+        .map(([, selector]) => selector.trim());
+      expect(own, 'use <Feedback kind=...>').toEqual([]);
+    },
+  );
+
+  it('Feedback.svelte draws right and wrong from the tokens', () => {
+    const found = rules('lib/components/Feedback.svelte').filter(([s, , b]) => draws(s, b));
+    expect(found.map(([, selector]) => selector.trim())).toEqual(['.right', '.wrong']);
+
+    // Info and the named answer use the colours glass.test.ts checks (4.5:1).
+    const body = (sel: string) =>
+      rules('lib/components/Feedback.svelte').find(([, s]) => s.trim() === sel)?.[2] ?? '';
+    expect(body('.info')).toMatch(/color: var\(--text\);\s*background: var\(--card-solid\)/);
+    expect(body('.answer')).toMatch(/color: var\(--success\)/);
+  });
+});
+
 describe('the shared states stay shared', () => {
   // `!important` on a shared state would beat the one definition (and its id weight).
   it.each(files)('%s puts no !important on a shared state', (file) => {

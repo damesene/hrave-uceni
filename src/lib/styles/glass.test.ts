@@ -105,6 +105,16 @@ describe('glass cards', () => {
       expectContrast(theme, layered(themeToken(theme, CHIPS['--wrong-bg']), glass), [
         ['--danger on --wrong-bg', themeToken(theme, '--danger'), 4.5],
       ]);
+      // The info chip (Feedback): calm text, and the right answer named after a
+      // wrong one in the success colour; on a card's glass or on the bare sky.
+      expectContrast(
+        theme,
+        layered(themeToken(theme, '--card-solid'), [...glass, ...skies(theme)]),
+        [
+          ['--text on --card-solid', themeToken(theme, '--text'), 4.5],
+          ['--success on --card-solid', themeToken(theme, '--success'), 4.5],
+        ],
+      );
       // A frame borders glass or, round a button, the bare sky.
       expectContrast(
         theme,

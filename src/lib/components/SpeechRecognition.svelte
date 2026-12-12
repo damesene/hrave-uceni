@@ -12,6 +12,7 @@
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
 
@@ -36,6 +37,8 @@
   let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
   let feedback = $state<string>('');
+  /** The right word, named after a wrong answer or a skip. */
+  let rightWord = $state('');
   let canRetry = $state(false);
   let scored = $state(false);
 
@@ -138,6 +141,7 @@
     cardReader.stop();
     transcript = '';
     feedback = '';
+    rightWord = '';
     listening = true;
     try {
       recognition.start();
@@ -174,7 +178,8 @@
         scored = true;
       }
       lastResult = 'bad';
-      feedback = `😕 Slyšel jsem: „${transcript}“. Správně je: „${word.en}“`;
+      feedback = `😕 Slyšel jsem: „${transcript}“. Správně je:`;
+      rightWord = `„${word.en}“`;
       const finished = await runSteps(destroyed, [
         () => delay(300, destroyed),
         () => playEffect('wrong', destroyed),
@@ -191,6 +196,7 @@
     canRetry = false;
     lastResult = null;
     feedback = '';
+    rightWord = '';
     transcript = '';
     startListening();
   }
@@ -211,7 +217,8 @@
 
     results = judged(results, idx, 'wrong');
     lastResult = 'bad';
-    feedback = `⏭️ Přeskočeno. Správně je: „${word.en}“`;
+    feedback = '⏭️ Přeskočeno. Správně je:';
+    rightWord = `„${word.en}“`;
 
     void runSteps(destroyed, [
       () => delay(300, destroyed),
@@ -228,6 +235,7 @@
     locked = false;
     lastResult = null;
     feedback = '';
+    rightWord = '';
     transcript = '';
     canRetry = false;
     scored = false;
@@ -252,6 +260,8 @@
   label="Slovíčko"
   scored
   attached={supported}
+  frame={lastResult ? (lastResult === 'good' ? 'right' : 'wrong') : undefined}
+  speaking={cardReader.isReading('card')}
 />
 
 {#if !supported}
@@ -265,8 +275,6 @@
     data-testid="speech-card"
     data-word={current.id}
     data-answer={current.en}
-    class:good={lastResult === 'good'}
-    class:bad={lastResult === 'bad'}
     class:is-right={lastResult === 'good'}
     class:is-wrong={lastResult === 'bad'}
     class:speaking={cardReader.isReading('card')}
@@ -316,14 +324,12 @@
   </div>
 
   {#if feedback}
-    <div
-      class="feedback"
-      data-testid="speech-feedback"
-      class:good={lastResult === 'good'}
-      class:bad={lastResult === 'bad'}
-    >
-      {feedback}
-    </div>
+    <Feedback
+      kind={lastResult === 'good' ? 'right' : 'info'}
+      testid="speech-feedback"
+      text={feedback}
+      answer={rightWord || undefined}
+    />
   {/if}
 {/if}
 
@@ -418,20 +424,6 @@
     50% {
       box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
     }
-  }
-
-  .feedback {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 700;
-    text-align: center;
-    animation: fadeIn 0.3s;
-  }
-  .feedback.good {
-    color: var(--success);
-  }
-  .feedback.bad {
-    color: var(--danger);
   }
 
   .unsupported {

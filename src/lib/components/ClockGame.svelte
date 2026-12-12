@@ -42,6 +42,7 @@
   import ClockWords from './ClockWords.svelte';
   import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
   import NumPad from './NumPad.svelte';
@@ -370,9 +371,9 @@
     <!-- One line for the task, a hint or the verdict: it keeps its height, nothing jumps. -->
     <div class="status" data-testid="clock-status">
       {#if phase === 'correct'}
-        <span class="verdict ok" data-testid="clock-feedback">✓ Správně!</span>
+        <Feedback kind="right" text="✓ Správně!" testid="clock-feedback" />
       {:else if tryAgain}
-        <span class="verdict nok" data-testid="clock-feedback">✗ Zkus to znovu</span>
+        <Feedback kind="wrong" text="✗ Zkus to znovu" testid="clock-feedback" />
       {:else if waitsForHour}
         <span class="hint" data-testid="clock-hint">Zmáčkni ✓ nebo ťukni na minuty</span>
       {:else if task === 'to-clock'}
@@ -537,24 +538,6 @@
     font-weight: 700;
     line-height: 1.2;
     color: var(--accent-ink);
-  }
-
-  .verdict {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 700;
-    line-height: 1.2;
-    padding: 4px 20px;
-    border-radius: 24px;
-  }
-
-  .verdict.ok {
-    color: var(--success);
-    background: var(--correct-bg);
-  }
-  .verdict.nok {
-    color: var(--danger);
-    background: var(--wrong-bg);
   }
 
   /* The dial with a hand's buttons under it, left hours and right minutes. */

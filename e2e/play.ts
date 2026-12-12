@@ -79,7 +79,7 @@ export async function answerQuiz(
     await expect(option).toHaveClass(wrong.includes(i) ? /wrong/ : /correct/);
     // The question card carries the result too (as True/False's card).
     await expect(page.getByTestId('quiz-question')).toHaveClass(
-      wrong.includes(i) ? /\bbad\b/ : /\bgood\b/,
+      wrong.includes(i) ? /\bis-wrong\b/ : /\bis-right\b/,
     );
     // The question's pill shows the answer at once.
     await expect(page.getByTestId('progress-pill').nth(i - 1)).toHaveAttribute(

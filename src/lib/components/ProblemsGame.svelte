@@ -14,6 +14,7 @@
   } from '#lib/games/math/problems.js';
   import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
   import NumPad from './NumPad.svelte';
@@ -154,7 +155,15 @@
 <div class="game" bind:this={gameEl} data-testid="problems-game" data-phase={phase}>
   {#if phase !== 'done'}
     <div class="task-stack">
-      <GameProgress {results} {count} current={round} label="Příklad" scored attached />
+      <GameProgress
+        {results}
+        {count}
+        current={round}
+        label="Příklad"
+        scored
+        attached
+        frame={phase === 'correct' ? 'right' : wrongFlash ? 'wrong' : undefined}
+      />
       <!-- The frame turns green when right, red for a moment when wrong; the number stays red. -->
       <div
         class="task glass joined"
@@ -167,9 +176,9 @@
         <!-- One line for the task or the verdict: it keeps its height, nothing jumps. -->
         <div class="status" role="status" aria-live="polite" data-testid="problems-status">
           {#if phase === 'correct'}
-            <span class="verdict ok">✓ Správně!</span>
+            <Feedback kind="right" text="✓ Správně!" />
           {:else if tryAgain}
-            <span class="verdict nok">✗ Zkus to znovu</span>
+            <Feedback kind="wrong" text="✗ Zkus to znovu" />
           {:else}
             <span class="instruction">Napiš výsledek</span>
           {/if}
@@ -239,24 +248,6 @@
     line-height: 1.2;
     color: var(--text);
     margin: 0;
-  }
-
-  .verdict {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 700;
-    line-height: 1.2;
-    padding: 4px 20px;
-    border-radius: 24px;
-  }
-
-  .verdict.ok {
-    color: var(--success);
-    background: var(--correct-bg);
-  }
-  .verdict.nok {
-    color: var(--danger);
-    background: var(--wrong-bg);
   }
 
   .controls {
