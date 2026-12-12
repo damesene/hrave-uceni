@@ -557,13 +557,56 @@ body.night [data-subject='world'] {
 }
 
 /*
- * Right and wrong: one look for an answered card, option, cell or field in
- * every game, the frame and the fill (text colours stay the component's). A
- * component sets `class:is-right` / `class:is-wrong`; :not(#\#) wins over its
- * own states (hover, selected, disabled). Written before .speaking: a card
- * read aloud after the answer shows it is being read. tokens.test.ts fails on
- * a component rule that sets the frame and the fill itself.
+ * Answer states: one look each, for every game. A component sets the class
+ * (class:is-empty, ...) on its card, option, cell or field and draws none of
+ * it; it keeps its sizes, shapes, ledges and (unless a state sets one) text
+ * colours. :not(#\#) gives an id's weight, so a state wins over a component's
+ * own rules (hover, base look). Order: empty, typed, chosen and off first,
+ * right and wrong after them (they win where both apply), .speaking (below)
+ * over all, as a card read after the answer must show it is read.
+ * tokens.test.ts fails on a component rule that draws one of them itself;
+ * e2e/app/states.spec.ts checks every element that carries one.
  */
+/* A place still to fill (a cell, a result, an amount): dashed. */
+.is-empty:not(#\#) {
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+@media (hover: hover) {
+  button.is-empty:not(:disabled):hover:not(#\#) {
+    border-color: var(--hover-border);
+  }
+}
+/* Filled in, not checked yet: a plain solid frame. */
+.is-typed:not(#\#) {
+  border-style: solid;
+  border-color: var(--border-strong);
+  background: var(--card-solid);
+  color: var(--text);
+}
+/*
+ * Picked, not confirmed (Quiz's first tap, a clock choice, the cell or field
+ * being written, a drop target): a frame in the text colour and a ring a gap
+ * away, on the element's own fill. Neutral like the progress strip's current
+ * pill: a subject colour reads as right or wrong (Prvouka's green).
+ */
+.is-chosen:not(#\#) {
+  border-style: solid;
+  border-color: var(--text);
+  box-shadow:
+    0 0 0 2px var(--card-solid),
+    0 0 0 5px var(--text);
+}
+/*
+ * Out of play after an answer (the options not chosen): the element's own
+ * look, dimmed, so it is quieter than a live one in every theme. On the
+ * element only: never fade a glass card or its ancestor.
+ */
+.is-off:not(#\#) {
+  opacity: 0.5;
+  box-shadow: none;
+}
+/* Right and wrong: the frame and the fill (text colours stay the component's). */
 .is-right:not(#\#) {
   border-color: var(--success-frame);
   background: var(--correct-bg);
@@ -571,6 +614,16 @@ body.night [data-subject='world'] {
 .is-wrong:not(#\#) {
   border-color: var(--danger-frame);
   background: var(--wrong-bg);
+}
+/*
+ * Wrong and picked (the pyramid cell the check selects, a wrong clock field or
+ * choice): it keeps its red frame; the pick is a neutral ring in the text
+ * colour a gap away, so red and the subject colour never blur.
+ */
+.is-wrong.is-chosen:not(#\#) {
+  box-shadow: none;
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
 }
 
 /*

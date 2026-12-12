@@ -22,7 +22,8 @@
   <span class="op-large">=</span>
   <div
     class="answer-box"
-    class:answer-filled={input !== '' && status === 'playing'}
+    class:is-empty={input === '' && status === 'playing'}
+    class:is-typed={input !== '' && status === 'playing'}
     class:answer-correct={status === 'correct'}
     class:answer-wrong={status === 'wrong'}
     class:is-right={status === 'correct'}
@@ -75,11 +76,6 @@
     border: 3px solid var(--border);
     background: var(--card);
     transition: all 0.2s;
-  }
-
-  .answer-box.answer-filled {
-    border-color: var(--hover-border);
-    background: var(--hover-bg);
   }
 
   .answer-val {

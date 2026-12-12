@@ -162,6 +162,7 @@
       class:wrong={chosen === true && lastResult === 'bad'}
       class:is-right={chosen === true && lastResult === 'good'}
       class:is-wrong={chosen === true && lastResult === 'bad'}
+      class:is-off={answered && chosen !== true}
       data-testid="truefalse-true"
       aria-pressed={chosen === true}
       onclick={() => answer(true)}
@@ -176,6 +177,7 @@
       class:wrong={chosen === false && lastResult === 'bad'}
       class:is-right={chosen === false && lastResult === 'good'}
       class:is-wrong={chosen === false && lastResult === 'bad'}
+      class:is-off={answered && chosen !== false}
       data-testid="truefalse-false"
       aria-pressed={chosen === false}
       onclick={() => answer(false)}
@@ -303,19 +305,12 @@
   }
 
   /*
-   * Answered (after the colour rules, so they win): the other button calm in the
-   * disabled colours, its emoji grey, opaque; the chosen one marked.
+   * Answered: the other button out of play (.is-off), the pressed one marked
+   * right or wrong (.is-right, .is-wrong).
    */
   .tf-btn:disabled {
     cursor: default;
-    color: var(--disabled-text);
-    background: var(--disabled-bg);
-    border-color: var(--border);
     box-shadow: none;
-  }
-  /* The other button: its emoji faded with it, not a grey slab. */
-  .tf-btn:disabled:not(.chosen) .glyph {
-    opacity: 0.45;
   }
   /*
    * The pressed button is coloured by the result, not by its label: a wrong

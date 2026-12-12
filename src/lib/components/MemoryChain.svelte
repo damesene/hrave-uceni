@@ -225,6 +225,7 @@
         data-testid="chain-sort-card"
         data-word={w.id}
         class:drag-over={dragOverIdx === i}
+        class:is-chosen={dragOverIdx === i}
         class:speaking={cardReader.isReading(`s:${w.id}`)}
         data-sort-idx={i}
         draggable="true"
@@ -394,9 +395,8 @@
     cursor: grabbing;
   }
 
+  /* The drop target: the shared .is-chosen, a little larger. */
   .chain-card.drag-over {
-    border-color: var(--subject-accent);
-    background: var(--subject-tint);
     transform: scale(1.05);
   }
 

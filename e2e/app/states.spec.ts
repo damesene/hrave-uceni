@@ -1,40 +1,78 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, gradeStorage, MINIMAL_SETTINGS, say, test } from '../fixtures';
-import { clockTask, skipPause, twelve, typeNumber } from '../play';
+import {
+  clockTask,
+  dayPartOf,
+  pressDigits,
+  SCHOOL_FORMS,
+  schoolHour,
+  skipPause,
+  twelve,
+  typeNumber,
+} from '../play';
 
 /*
- * Right and wrong (global.css .is-right, .is-wrong): every element that carries
- * one of the classes, in every game, is checked here. It must carry the class
- * and look exactly as the shared rule draws it (a probe with the class beside
- * it, so subject and theme are the same). A game that drops the class or draws
- * the state its own way fails. tokens.test.ts counts the bindings per component,
- * so a new element with the class needs a row here. The read-aloud look:
- * motion.spec (all eight games).
+ * The answer states (global.css .is-empty, .is-typed, .is-chosen, .is-off,
+ * .is-right, .is-wrong): every element that carries one of the classes, in
+ * every game, is checked here. It must carry the class and look exactly as the
+ * shared rule draws it (a probe with the class beside it, so subject and theme
+ * are the same). A game that drops the class or draws the state its own way
+ * fails. tokens.test.ts counts the bindings per component, so a new element
+ * with a class needs a row here. The read-aloud look: motion.spec (all eight games).
  */
 
-type State = 'right' | 'wrong';
+type State = 'right' | 'wrong' | 'chosen' | 'off' | 'typed' | 'empty' | 'wrong chosen';
+
+/** What each state draws (the properties compared with the probe). */
+const LOOK: Record<State, string[]> = {
+  right: ['border-top-color', 'background-color'],
+  wrong: ['border-top-color', 'background-color'],
+  chosen: ['border-top-color', 'border-top-style', 'box-shadow'],
+  off: ['opacity', 'box-shadow'],
+  typed: ['border-top-color', 'border-top-style', 'background-color', 'color'],
+  empty: ['border-top-color', 'border-top-style'],
+  'wrong chosen': [
+    'border-top-color',
+    'background-color',
+    'box-shadow',
+    'outline-color',
+    'outline-style',
+    'outline-offset',
+  ],
+};
 
 async function expectState(target: Locator, state: State): Promise<void> {
-  await expect(target).toHaveClass(new RegExp(`\\bis-${state}\\b`));
+  const classes = state.split(' ').map((s) => `is-${s}`);
+  for (const c of classes) await expect(target).toHaveClass(new RegExp(`\\b${c}\\b`));
   await expect(target).not.toHaveClass(/\bspeaking\b/);
   const differences = () =>
-    target.evaluate((el, state) => {
-      // The look at the end of its transition (the test clock holds transitions back).
-      for (const a of el.getAnimations()) a.finish();
-      const probe = document.createElement('div');
-      probe.className = `is-${state}`;
-      // Width only: an inline colour or style would win over the class.
-      probe.style.cssText = 'position: absolute; visibility: hidden; border-width: 3px;';
-      el.parentElement!.append(probe);
-      const [mine, shared] = [getComputedStyle(el), getComputedStyle(probe)];
-      const diff = (['border-top-color', 'background-color'] as const)
-        .map((p) => [p, mine.getPropertyValue(p), shared.getPropertyValue(p)])
-        .filter(([, a, b]) => a !== b)
-        .map(([p, a, b]) => `${p}: ${a} (shared: ${b})`);
-      probe.remove();
-      return diff;
-    }, state);
+    target.evaluate(
+      (el, [classes, props]) => {
+        // The look at the end of its transition (the test clock holds transitions back).
+        for (const a of el.getAnimations()) a.finish();
+        const probe = document.createElement('div');
+        probe.className = classes.join(' ');
+        // Width only: an inline colour or style would win over the class.
+        probe.style.cssText = 'position: absolute; visibility: hidden; border-width: 3px;';
+        el.parentElement!.append(probe);
+        const [mine, shared] = [getComputedStyle(el), getComputedStyle(probe)];
+        const diff = props
+          .map((p) => [p, mine.getPropertyValue(p), shared.getPropertyValue(p)])
+          .filter(([, a, b]) => a !== b)
+          .map(([p, a, b]) => `${p}: ${a} (shared: ${b})`);
+        probe.remove();
+        return diff;
+      },
+      [classes, LOOK[state]] as const,
+    );
   await expect.poll(differences).toEqual([]);
+}
+
+/** Every element of `all` in the state (at least one). */
+async function expectEach(all: Locator, state: State): Promise<void> {
+  const count = await all.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) await expectState(all.nth(i), state);
 }
 
 /**
@@ -61,11 +99,18 @@ test.describe('English', () => {
     const word = await page.getByTestId('quiz-question').getAttribute('data-word');
     const wrong = page.locator(`[data-testid="quiz-option"]:not([data-word="${word}"])`).first();
     await wrong.click();
+    await expectState(wrong, 'chosen');
+    // Chosen keeps the option's own fill (no tint that reads as right or wrong).
+    const fill = (l: Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const idle = page.locator('[data-testid="quiz-option"]:not(.is-chosen)').first();
+    expect(await fill(wrong)).toBe(await fill(idle));
     await hold(page);
     await wrong.click();
     await expectState(wrong, 'wrong');
     await expectState(page.locator(`[data-testid="quiz-option"][data-word="${word}"]`), 'right');
     await expectState(page.getByTestId('quiz-question'), 'wrong');
+    await expect(page.locator('[data-testid="quiz-option"].is-off')).toHaveCount(2);
+    await expectEach(page.locator('[data-testid="quiz-option"].is-off'), 'off');
   });
 
   test('Quiz: a right answer, the question card', async ({ page }) => {
@@ -76,6 +121,8 @@ test.describe('English', () => {
     await hold(page);
     await right.click();
     await expectState(page.getByTestId('quiz-question'), 'right');
+    await expect(page.locator('[data-testid="quiz-option"].is-off')).toHaveCount(3);
+    await expectEach(page.locator('[data-testid="quiz-option"].is-off'), 'off');
   });
 
   test('True/False: each button pressed, and the card', async ({ page }) => {
@@ -93,6 +140,8 @@ test.describe('English', () => {
       await page.getByTestId(button).click();
       await expectState(page.getByTestId(button), state);
       await expectState(card, state);
+      const other = says ? 'truefalse-false' : 'truefalse-true';
+      await expectState(page.getByTestId(other), 'off');
       if (round === 1) await skipPause(page);
     }
   });
@@ -147,6 +196,11 @@ test.describe('English', () => {
       await page.getByTestId('chain-start').click();
       const sorted = page.getByTestId('chain-sort-card');
       await expect(sorted).toHaveCount(3);
+      // A card dragged over another: the drop target is chosen.
+      await sorted.nth(1).dispatchEvent('dragover');
+      await expectState(sorted.nth(1), 'chosen');
+      await sorted.nth(1).dispatchEvent('dragleave');
+      await expect(page.locator('.chain-card.is-chosen')).toHaveCount(0);
       // The first card in place, the other two swapped: one right, two wrong.
       const target = [order[0], order[2], order[1]];
       for (let to = 0; to < 3; to++) {
@@ -164,6 +218,14 @@ test.describe('English', () => {
 });
 
 test.describe('Math', () => {
+  test('Learn: the answer box, empty then typed', async ({ page }) => {
+    await page.goto('/1/math/learn/addition');
+    const box = page.locator('.answer-box');
+    await expectState(box, 'empty');
+    await page.getByTestId('numpad-1').click();
+    await expectState(box, 'typed');
+  });
+
   for (const state of ['right', 'wrong'] as const)
     test(`Learn: the answer box, ${state}`, async ({ page }) => {
       await page.goto('/1/math/learn/addition');
@@ -178,24 +240,52 @@ test.describe('Math', () => {
     const cells = page.getByTestId('pyramid-cell');
     await expect(cells.first()).toBeVisible();
     const count = await cells.count();
-    // The first cell right, the others wrong.
-    for (let i = 0; i < count; i++) {
+    // Selected: chosen, the others empty; written (OK): typed.
+    await cells.nth(0).click();
+    await expectState(cells.nth(0), 'chosen');
+    await expectEach(page.locator('[data-testid="pyramid-cell"].is-empty'), 'empty');
+    // The first cell right (written now: typed), the others wrong.
+    await typeNumber(page, (await cells.nth(0).getAttribute('data-answer')) ?? '');
+    await expectState(cells.nth(0), 'typed');
+    for (let i = 1; i < count; i++) {
       await cells.nth(i).click();
-      const answer = await cells.nth(i).getAttribute('data-answer');
-      await typeNumber(page, i === 0 ? (answer ?? '') : other(answer));
+      await typeNumber(page, other(await cells.nth(i).getAttribute('data-answer')));
     }
     await hold(page);
     await page.getByTestId('pyramid-check').click();
     await expectState(cells.nth(0), 'right');
-    await expectState(page.locator('[data-testid="pyramid-cell"].is-wrong.selected'), 'wrong');
     await expectState(
-      page.locator('[data-testid="pyramid-cell"].is-wrong:not(.selected)').first(),
+      page.locator('[data-testid="pyramid-cell"].is-wrong.is-chosen'),
+      'wrong chosen',
+    );
+    await expectState(
+      page.locator('[data-testid="pyramid-cell"].is-wrong:not(.is-chosen)').first(),
       'wrong',
     );
   });
 
+  test('Cauldron: the amount, empty then weighed', async ({ page }) => {
+    await page.goto('/1/math/cauldron');
+    await page.getByTestId('menu-play').click();
+    const game = page.getByTestId('cauldron');
+    await expect(game).toBeVisible();
+    await skipPause(page);
+    await expect(game).toHaveAttribute('data-phase', 'playing');
+    const amount = page.getByTestId('cauldron-amount');
+    await expectState(amount, 'empty');
+    await page.getByTestId('spoon-1').click();
+    await expectState(amount, 'typed');
+  });
+
   test.describe('grade 2', () => {
     test.use({ storage: { ...MINIMAL_SETTINGS, 'hrave-uceni:grade': '2' } });
+    test('Příklady: the answer, empty then typed', async ({ page }) => {
+      await page.goto('/2/math/problems/play');
+      const box = page.getByTestId('problems-answer');
+      await expectState(box, 'empty');
+      await page.getByTestId('numpad-1').click();
+      await expectState(box, 'typed');
+    });
     for (const state of ['right', 'wrong'] as const)
       test(`Příklady: the answer, ${state}`, async ({ page }) => {
         await page.goto('/2/math/problems/play');
@@ -219,15 +309,69 @@ test.describe('Prvouka', () => {
     },
   });
 
-  test('Clock: the hours field', async ({ page }) => {
+  test('Clock: the fields, being written, typed, empty and wrong', async ({ page }) => {
     await page.goto('/2/world/clock/analog');
     const t = await clockTask(page);
+    const [hours, minutes] = [
+      page.getByTestId('clock-words-hours'),
+      page.getByTestId('clock-words-minutes'),
+    ];
+    await expectState(hours, 'chosen');
+    await expectState(minutes, 'empty');
     for (const d of String((twelve(t.hours) % 12) + 1))
       await page.getByTestId(`numpad-${d}`).click();
-    await page.getByTestId('clock-words-minutes').click();
+    await minutes.click();
+    await expectState(hours, 'typed');
+    await expectState(minutes, 'chosen');
     await page.getByTestId('numpad-0').click();
     await hold(page);
     await page.getByTestId('numpad-confirm').click();
-    await expectState(page.getByTestId('clock-words-hours'), 'wrong');
+    await expectState(hours, 'wrong');
+    await skipPause(page);
+    await hours.click();
+    await expectState(hours, 'wrong chosen');
+  });
+
+  test('Clock: the part of the day, chosen and wrong', async ({ page }) => {
+    await page.goto('/2/world/clock/digital');
+    const t = await clockTask(page);
+    const part = page.getByTestId(
+      `clock-part-${dayPartOf(t.hours).id === 'night' ? 'morning' : 'night'}`,
+    );
+    await part.click();
+    await expectState(part, 'chosen');
+    await pressDigits(page, String(twelve(t.hours)));
+    await page.getByTestId('clock-words-minutes').click();
+    await pressDigits(page, '0');
+    await hold(page);
+    await page.getByTestId('numpad-confirm').click();
+    await expectState(part, 'wrong chosen');
+  });
+
+  test.describe('school forms', () => {
+    test.use({
+      storage: {
+        ...MINIMAL_SETTINGS,
+        'hrave-uceni:grade': '2',
+        ...gradeStorage('2', {
+          'world:clock-direction': 'to-words',
+          'world:clock-wording': 'quarters',
+          'world:clock-precision': '15',
+        }),
+      },
+    });
+    test('Clock: the form, chosen and wrong', async ({ page }) => {
+      await page.goto('/2/world/clock/analog');
+      const t = await clockTask(page);
+      expect(t.school).toBe(true);
+      const right = SCHOOL_FORMS[t.minutes].id;
+      const form = page.getByTestId(`clock-form-${right === 'half' ? 'whole' : 'half'}`);
+      await form.click();
+      await expectState(form, 'chosen');
+      await pressDigits(page, String(schoolHour(t)));
+      await hold(page);
+      await page.getByTestId('numpad-confirm').click();
+      await expectState(form, 'wrong chosen');
+    });
   });
 });

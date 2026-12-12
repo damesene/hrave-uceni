@@ -59,7 +59,7 @@ test('True/False: one wrong answer', async ({ page }) => {
   await expect(page.getByTestId('done-medal')).toHaveText('🥈');
 });
 
-test('True/False: the pressed button stays marked, the other calm and opaque', async ({ page }) => {
+test('True/False: the pressed button stays marked, the other out of play', async ({ page }) => {
   await page.goto('/1/english/unit1/truefalse');
   const yes = page.getByTestId('truefalse-true');
   const no = page.getByTestId('truefalse-false');
@@ -70,8 +70,9 @@ test('True/False: the pressed button stays marked, the other calm and opaque', a
   await expect(no).toHaveClass(/chosen/);
   await expect(yes).toHaveAttribute('aria-pressed', 'false');
   await expect(yes).not.toHaveClass(/chosen/);
-  for (const button of [yes, no])
-    expect(await button.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  // The pressed one at full strength; the other dimmed (.is-off, states.spec).
+  expect(await no.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  await expect(yes).toHaveClass(/\bis-off\b/);
   await skipPause(page);
   await expect(no).toHaveAttribute('aria-pressed', 'false');
 });

@@ -36,6 +36,8 @@
     <span class="sign">=</span>
     <span
       class="answer"
+      class:is-empty={status === 'empty'}
+      class:is-typed={status === 'typed'}
       class:is-right={status === 'correct'}
       class:is-wrong={status === 'wrong'}
       data-testid="problems-answer"
@@ -98,10 +100,6 @@
 
   .answer[data-state='empty'] {
     color: var(--text-light);
-  }
-  .answer[data-state='typed'] {
-    border-color: var(--hover-border);
-    background: var(--hover-bg);
   }
   .answer[data-state='wrong'] {
     color: var(--danger);

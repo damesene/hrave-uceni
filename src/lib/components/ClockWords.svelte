@@ -67,6 +67,9 @@
       class:active={active === name}
       class:wrong={wrong.includes(name)}
       class:is-wrong={wrong.includes(name)}
+      class:is-chosen={active === name}
+      class:is-typed={active !== name && !wrong.includes(name) && value !== ''}
+      class:is-empty={active !== name && !wrong.includes(name) && value === ''}
       data-testid="clock-words-{name}"
       data-wrong={wrong.includes(name)}
       aria-label={name === 'hours' ? 'Hodiny' : 'Minuty'}
@@ -96,6 +99,8 @@
         <button
           class="choice"
           class:chosen={form === f}
+          class:is-chosen={form === f}
+          class:is-wrong={form === f && wrong.includes('form')}
           data-testid="clock-form-{f}"
           aria-pressed={form === f}
           aria-keyshortcuts={SCHOOL_FORM_INFO[f].key.toUpperCase()}
@@ -134,6 +139,8 @@
         <button
           class="choice part"
           class:chosen={part === p}
+          class:is-chosen={part === p}
+          class:is-wrong={part === p && wrong.includes('part')}
           data-testid="clock-part-{p}"
           aria-pressed={part === p}
           aria-keyshortcuts={DAY_PART_INFO[p].key.toUpperCase()}
@@ -184,12 +191,6 @@
     color: var(--subject-ink);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
-  }
-
-  /* Blue: purple marks speech. */
-  .field.active {
-    border-color: var(--hover-border);
-    background: var(--hover-bg);
   }
 
   .field:disabled {
@@ -247,19 +248,6 @@
     line-height: 1.15;
     color: var(--text);
     cursor: pointer;
-  }
-
-  /* Chosen: filled, with a light edge (no dark frame that reads like focus). */
-  .choice.chosen {
-    border-color: var(--subject-accent);
-    background: var(--subject-accent);
-    color: var(--on-accent);
-  }
-
-  /* The wrong part of the day or form: the child's choice framed in red. */
-  .choices.wrong .choice.chosen {
-    border-color: var(--danger-frame);
-    box-shadow: 0 0 0 3px var(--danger-frame);
   }
 
   /* A focus ring for the keyboard only (a click or a tap shows none: global.css). */
