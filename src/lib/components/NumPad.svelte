@@ -11,8 +11,19 @@
     canConfirm: boolean;
     /** Every key off (Pyramids: no cell selected). */
     disabled?: boolean;
+    /** The confirm key's text and name: Pyramids write a cell ("OK", "Zapsat"), not answer. */
+    confirmLabel?: string;
+    confirmName?: string;
   }
-  let { ondigit, onclear, onconfirm, canConfirm, disabled = false }: Props = $props();
+  let {
+    ondigit,
+    onclear,
+    onconfirm,
+    canConfirm,
+    disabled = false,
+    confirmLabel = '✓',
+    confirmName = 'Potvrdit',
+  }: Props = $props();
 </script>
 
 <div class="numpad">
@@ -21,87 +32,99 @@
       {n}
     </button>
   {/each}
-  <button class="npbtn back" data-testid="numpad-back" onclick={onclear} {disabled}> ⌫ </button>
+  <button
+    class="npbtn back"
+    data-testid="numpad-back"
+    aria-label="Smazat"
+    onclick={onclear}
+    {disabled}
+  >
+    ⌫
+  </button>
   <button class="npbtn" data-testid="numpad-0" onclick={() => ondigit(0)} {disabled}> 0 </button>
   <button
     class="npbtn confirm"
     data-testid="numpad-confirm"
+    aria-label={confirmName}
     onclick={onconfirm}
     disabled={disabled || !canConfirm}
   >
-    ✓
+    {confirmLabel}
   </button>
 </div>
 
 <style>
   /* Number pad */
+  /* A game short of height (Pyramids) sets --key-height and --key-gap. */
   .numpad {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    gap: var(--key-gap, 10px);
     width: 100%;
     max-width: 280px;
     margin: 0 auto;
   }
 
   .npbtn {
-    height: 64px;
+    height: var(--key-height, 64px);
     border: 2px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     background: var(--card);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.6rem;
     font-weight: 700;
     color: var(--text);
     cursor: pointer;
-    transition: all 0.12s;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+    transition:
+      transform 0.1s,
+      box-shadow 0.1s;
+    /* The same ledge as the buttons (global.css): a press pushes the key down. */
+    box-shadow: 0 4px 0 var(--key-edge, var(--border));
   }
 
-  .npbtn:hover:not(:disabled) {
-    background: var(--hover-bg);
-    transform: translateY(-2px);
+  @media (hover: hover) {
+    .npbtn:hover:not(:disabled) {
+      border-color: var(--hover-border);
+    }
   }
   .npbtn:active:not(:disabled) {
-    transform: scale(0.93);
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--key-edge, var(--border));
   }
 
-  .npbtn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-
+  /* Delete: a plain key with a quieter glyph (not a warning). */
   .npbtn.back {
-    background: #fff1f1;
-    color: var(--primary);
-    border-color: #fecaca;
+    color: var(--text-light);
     font-size: 1.4rem;
   }
 
-  .npbtn.back:disabled {
-    background: #fff1f1;
-  }
-
   .npbtn.confirm {
-    background: linear-gradient(135deg, #5ba88a, #34d399);
-    color: white;
+    background: var(--subject-accent);
+    color: var(--on-accent);
     border-color: transparent;
+    --key-edge: color-mix(in srgb, var(--subject-accent) 78%, black);
     font-size: 1.6rem;
   }
 
+  /* Off keys look off, ✓ and ⌫ included: after the key styles, so they win. */
+  .npbtn:disabled,
+  .npbtn.back:disabled,
   .npbtn.confirm:disabled {
-    opacity: 0.35;
+    background: var(--disabled-bg);
+    color: var(--disabled-text);
+    border-color: transparent;
+    box-shadow: none;
     cursor: not-allowed;
   }
 
   @media (max-width: 400px) {
     .npbtn {
-      height: 56px;
+      height: var(--key-height, 56px);
       font-size: 1.4rem;
     }
     .numpad {
       max-width: 240px;
-      gap: 8px;
+      gap: var(--key-gap, 8px);
     }
   }
 </style>

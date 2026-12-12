@@ -140,6 +140,14 @@
     filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.15));
     cursor: pointer;
     transition: transform 0.3s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* A keyboard focus gets the round ring (a tap shows no box: global.css). */
+  .owl:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 4px;
+    border-radius: 50%;
   }
 
   .owl.flying {

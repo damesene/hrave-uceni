@@ -9,6 +9,8 @@ import type { PageLoad } from './$types';
 export const load: PageLoad = async ({ params, fetch }) => {
   requireGame(params.grade, 'math', 'train');
   return {
+    // A game: the plain sky, no motif (SubjectLayout).
+    play: true,
     back: routes.math.section(params.grade, 'train'),
     incidents: await loadContent(
       fetch,

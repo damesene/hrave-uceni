@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { effectLog, expect, gradeStorage, MINIMAL_SETTINGS, synthLog, test } from '../fixtures';
 import {
+  expectRound,
   handleCentre,
   clockWords,
   dayPartOf,
@@ -19,6 +20,8 @@ import {
   twelve,
   writeClockWords,
   type ClockTask,
+  expectPill,
+  expectPills,
 } from '../play';
 
 /** Prvouka, "Kolik je hodin?" (docs/plans/clock.md): grade 2 only. */
@@ -44,7 +47,7 @@ async function playAll(
 ): Promise<ClockTask[]> {
   const seen: ClockTask[] = [];
   for (let i = 1; i <= rounds; i++) {
-    await expect(page.getByTestId('game-round')).toHaveText(`${i} / ${rounds}`);
+    await expectRound(page, i, rounds);
     const t = await clockTask(page);
     if (expectTask) expect(t.task).toBe(expectTask);
     seen.push(t);
@@ -66,6 +69,15 @@ test(
     await expect(page.getByTestId('header-title')).toContainText('Prvouka');
     await page.getByTestId('menu-clock').click();
     await expect(page).toHaveURL('/2/world/clock');
+    // Each face's card has its own icon: a small display, a clock with hands.
+    await expect(page.getByTestId('menu-digital').locator('[data-icon]')).toHaveAttribute(
+      'data-icon',
+      'clock-digital',
+    );
+    await expect(page.getByTestId('menu-analog').locator('[data-icon]')).toHaveAttribute(
+      'data-icon',
+      'clock-analog',
+    );
     await page.getByTestId('menu-digital').click();
     await expect(page).toHaveURL('/2/world/clock/digital');
     await page.getByTestId('header-back').click();
@@ -144,7 +156,7 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
   await pressDigits(page, String(first.hours));
   await expect(page.getByTestId('clock-digital-hours')).toHaveAttribute('data-wrong', 'false');
   await expect(feedback).toHaveCount(0);
-  await expect(page.getByTestId('game-round')).toHaveText('1 / 3');
+  await expectRound(page, 1, 3);
   if ((await page.getByTestId('clock-digital-hours').getAttribute('aria-pressed')) === 'true')
     await page.getByTestId('numpad-confirm').click();
   await page.getByTestId('numpad-confirm').click();
@@ -152,7 +164,7 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
   await skipPause(page);
   // Rounds 2 and 3, a one-digit hour typed with a leading zero.
   for (let i = 2; i <= 3; i++) {
-    await expect(page.getByTestId('game-round')).toHaveText(`${i} / 3`);
+    await expectRound(page, i, 3);
     const t = await clockTask(page);
     await setDigitalClock(page, t, String(t.hours).padStart(2, '0'));
     await expect(feedback).toHaveText('✓ Správně!');
@@ -163,6 +175,10 @@ test('to-clock, digital: a leading zero is optional; a wrong time is marked, nev
   await expect
     .poll(() => effectLog(page))
     .toEqual(['wrong', 'correct', 'correct', 'correct', 'finish']);
+  // Play again: the score starts afresh (three first tries now).
+  await page.getByTestId('done-restart').click();
+  await playAll(page, (t) => setDigitalClock(page, t));
+  await expect(page.getByTestId('done-score')).toHaveText('3 / 3');
 });
 
 test('to-clock, digital: ✓ moves from the hours to the minutes, ⌫ goes back', async ({ page }) => {
@@ -176,7 +192,7 @@ test('to-clock, digital: ✓ moves from the hours to the minutes, ⌫ goes back'
   await expect(digital).toHaveAttribute('data-time', '1:');
   await expect(page.getByTestId('clock-digital-hours')).toHaveAttribute('aria-pressed', 'true');
   // A lone 1 may become 10 to 19: the game says how to go on.
-  await expect(page.getByTestId('clock-hint')).toHaveText('Zmáčkni ✓ nebo klepni na minuty');
+  await expect(page.getByTestId('clock-hint')).toHaveText('Zmáčkni ✓ nebo ťukni na minuty');
   await page.getByTestId('numpad-confirm').click();
   await expect(page.getByTestId('clock-digital-minutes')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('clock-hint')).toHaveCount(0);
@@ -306,6 +322,9 @@ test("to-clock, analog: a wrong time keeps the child's hands and marks the wrong
   const childHour = String((twelve(t.hours) % 12) + 1);
   await page.getByTestId('clock-confirm').click();
   await expect(page.getByTestId('clock-feedback')).toHaveText('✗ Zkus to znovu');
+  // The round's pill turns wrong at once, and stays the round being played.
+  await expectPill(page, 1, 'wrong');
+  await expectRound(page, 1, 3);
   // The hands stay where the child left them; only the hour is marked, without the answer.
   await expect(dial).toHaveAttribute('data-hours', childHour);
   await expect(dial).toHaveAttribute('data-minutes', String(t.minutes));
@@ -330,6 +349,9 @@ test("to-clock, analog: a wrong time keeps the child's hands and marks the wrong
   await expect(page.getByTestId('clock-feedback')).toHaveText('✓ Správně!');
   expect((await dial.boundingBox())!.width).toBeCloseTo(before.width, 0);
   await expect(page.getByTestId('clock-hour-handle')).toBeAttached();
+  // Right on the second try: the first try counts, the pill stays wrong.
+  await skipPause(page);
+  await expectPills(page, ['wrong', 'current', 'future']);
 });
 
 test(
@@ -588,7 +610,7 @@ test('settings are kept and used by the game', async ({ page }) => {
   ).toBe('false');
 
   await page.getByTestId('menu-analog').click();
-  await expect(page.getByTestId('game-round')).toHaveText('1 / 4');
+  await expectRound(page, 1, 4);
   await playAll(
     page,
     async (t) => {
@@ -846,9 +868,19 @@ test.describe('a desktop screen', () => {
   }) => {
     await page.goto('/2/world/clock/analog');
     const dial = (await page.getByTestId('clock-dial').boundingBox())!;
-    expect(dial.width).toBeGreaterThanOrEqual(440);
+    // The screen height less the rest of the game (432px at 800): big, and nothing to scroll.
+    expect(dial.width).toBeGreaterThanOrEqual(420);
     const hour = (await page.getByTestId('clock-hour-control').boundingBox())!;
     expect(hour.x + hour.width).toBeLessThanOrEqual(dial.x + 1);
+    // − then + in a row, as on a phone; child-sized buttons.
+    for (const hand of ['hour', 'minute']) {
+      const dec = (await page.getByTestId(`clock-${hand}-dec`).boundingBox())!;
+      const inc = (await page.getByTestId(`clock-${hand}-inc`).boundingBox())!;
+      expect(dec.x + dec.width).toBeLessThanOrEqual(inc.x);
+      expect(Math.abs(dec.y - inc.y)).toBeLessThan(1);
+      for (const box of [dec, inc])
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+    }
     await expect(page.getByTestId('clock-confirm')).toBeInViewport({ ratio: 1 });
   });
 

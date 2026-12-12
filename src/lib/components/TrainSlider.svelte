@@ -4,13 +4,15 @@
     max: number;
     value: number;
     disabled: boolean;
+    /** The child moved the slider. */
+    onmove?: () => void;
   }
-  let { max, value = $bindable(), disabled }: Props = $props();
+  let { max, value = $bindable(), disabled, onmove }: Props = $props();
 </script>
 
 <div class="scale">
   <!-- Numbers above the slider, each centred over its thumb position -->
-  <div class="axis">
+  <div class="axis" class:dense={max > 12}>
     {#each { length: max + 1 }, i (i)}
       <span
         class="tick"
@@ -28,6 +30,7 @@
     {max}
     step="1"
     bind:value
+    oninput={() => onmove?.()}
     {disabled}
     class="train-slider"
     data-testid="train-slider"
@@ -52,8 +55,8 @@
     position: absolute;
     top: 0;
     transform: translateX(-50%);
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 0.7rem;
+    font-family: var(--font-display);
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--text-light);
     padding: 1px 4px;
@@ -64,14 +67,35 @@
     white-space: nowrap;
   }
   .tick.major {
-    font-size: 0.85rem;
     color: var(--text);
   }
   .tick.active {
-    background: var(--blue);
-    color: white;
-    font-size: 0.95rem;
-    box-shadow: 0 2px 6px rgba(96, 165, 250, 0.4);
+    z-index: 1;
+    background: var(--subject-accent);
+    color: var(--on-accent);
+    font-size: var(--fs-md);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--subject-accent) 40%, transparent);
+  }
+  /* A dense scale: the chosen number's bubble sits above the number row, pointing
+     at its place, so it never covers its neighbours (the fives stay readable). */
+  .axis.dense {
+    height: 50px;
+  }
+  .dense .tick {
+    top: 28px;
+  }
+  .dense .tick.active {
+    top: 0;
+  }
+  .dense .tick.active::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -5px;
+    translate: -50% 0;
+    border: 5px solid transparent;
+    border-bottom: 0;
+    border-top-color: var(--subject-accent);
   }
 
   .train-slider {
@@ -79,10 +103,9 @@
     appearance: none;
     width: 100%;
     height: 14px;
-    background: linear-gradient(90deg, #fee2e2 0%, #dbeafe 50%, #dcfce7 100%);
+    background: var(--sunken);
     border: 2px solid var(--border);
-    border-radius: 10px;
-    outline: none;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: opacity 0.2s;
   }
@@ -97,10 +120,10 @@
     width: var(--thumb-w);
     height: var(--thumb-w);
     background: white;
-    border: 3px solid var(--blue);
+    border: 3px solid var(--subject-accent);
     border-radius: 50%;
     cursor: grab;
-    box-shadow: 0 4px 14px rgba(96, 165, 250, 0.5);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--subject-accent) 45%, transparent);
     transition: transform 0.1s;
   }
   .train-slider::-webkit-slider-thumb:active {
@@ -112,21 +135,16 @@
     width: var(--thumb-w);
     height: var(--thumb-w);
     background: white;
-    border: 3px solid var(--blue);
+    border: 3px solid var(--subject-accent);
     border-radius: 50%;
     cursor: grab;
-    box-shadow: 0 4px 14px rgba(96, 165, 250, 0.5);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--subject-accent) 45%, transparent);
   }
 
   @media (max-width: 500px) {
-    .tick {
-      font-size: 0.65rem;
-    }
-    .tick.major {
-      font-size: 0.75rem;
-    }
-    .tick.active {
-      font-size: 0.85rem;
+    /* Many wagons on a phone: the fives and the chosen number, readable, not crammed. */
+    .dense .tick:not(.major):not(.active) {
+      visibility: hidden;
     }
   }
 </style>

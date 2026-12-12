@@ -14,11 +14,12 @@
   }
   let { unknownIng, measuredAmount, spoonSizes, onAdd, onClear, onBrew }: Props = $props();
 
+  /** Each spoon size its own colour (global.css), white text on all of them. */
   const SPOON_BG: Record<number, string> = {
-    1: 'linear-gradient(135deg, #34d399, #059669)',
-    2: 'linear-gradient(135deg, #60a5fa, #2563eb)',
-    5: 'linear-gradient(135deg, #a78bfa, #7c3aed)',
-    10: 'linear-gradient(135deg, #fb923c, #ea580c)',
+    1: 'var(--spoon-1)',
+    2: 'var(--spoon-2)',
+    5: 'var(--spoon-5)',
+    10: 'var(--spoon-10)',
   };
 </script>
 
@@ -40,6 +41,7 @@
     {#each spoonSizes as s (s)}
       <button
         class="spoon"
+        data-spoon
         data-testid="spoon-{s}"
         style="background: {SPOON_BG[s]}"
         onclick={() => onAdd(s)}
@@ -50,6 +52,7 @@
     <button
       class="spoon clear"
       data-testid="spoon-clear"
+      aria-label="Vysypat"
       onclick={onClear}
       disabled={measuredAmount === 0}
     >
@@ -59,7 +62,7 @@
 </div>
 
 <button
-  class="brew-btn"
+  class="btn btn-primary btn-lg btn-block"
   data-testid="cauldron-brew"
   onclick={onBrew}
   disabled={measuredAmount === 0}
@@ -87,6 +90,7 @@
     gap: 10px;
     width: 100%;
   }
+  /* The task wraps rather than being cut ("Odvaž Pavoučí síť"). */
   .weighing-label {
     font-size: 0.95rem;
     font-weight: 600;
@@ -95,15 +99,11 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .w-text {
     line-height: 1.25;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .weighing-label strong {
     color: var(--text);
@@ -116,25 +116,37 @@
 
   .scale {
     background: var(--hover-bg);
-    border: 3px solid var(--purple);
+    border: 3px solid var(--subject-accent);
     border-radius: 14px;
     padding: 4px 16px;
-    box-shadow: 0 0 18px rgba(167, 139, 250, 0.18);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--subject-accent) 18%, transparent);
     line-height: 1;
     grid-column: 2;
     justify-self: center;
   }
   .scale-num {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 2.2rem;
     font-weight: 800;
-    color: var(--purple);
+    color: var(--accent-ink);
   }
   .scale-unit {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.05rem;
     font-weight: 600;
     color: var(--text-light);
+  }
+
+  /* Phones: the task beside the scale (it wraps), one row less above the spoons. */
+  @media (max-width: 480px) {
+    .top-row {
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .scale {
+      grid-column: 2;
+      padding: 2px 12px;
+    }
   }
 
   .spoons {
@@ -143,11 +155,14 @@
     flex-wrap: wrap;
     justify-content: center;
   }
+  /* Child-facing: at least 48px; white text on every spoon colour is 5:1 or more. */
   .spoon {
+    min-width: 56px;
+    min-height: 48px;
     padding: 10px 16px;
     border: none;
     border-radius: 50px;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1rem;
     font-weight: 700;
     color: white;
@@ -155,49 +170,25 @@
     transition: all 0.13s;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
   }
-  .spoon:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  @media (hover: hover) {
+    .spoon:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+    }
   }
   .spoon:active {
     transform: scale(0.93);
   }
   .spoon.clear {
     background: var(--card) !important;
-    color: var(--primary);
-    border: 2px solid #fecaca;
+    color: var(--danger);
+    border: 2px solid var(--danger-frame);
     box-shadow: none;
   }
   .spoon.clear:disabled {
     opacity: 0.3;
     cursor: not-allowed;
     transform: none;
-  }
-
-  .brew-btn {
-    width: 100%;
-    padding: 14px;
-    background: linear-gradient(135deg, #a78bfa, #7c3aed);
-    border: none;
-    border-radius: 20px;
-    color: white;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.15rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 6px 20px rgba(124, 58, 237, 0.4);
-  }
-  .brew-btn:hover:not(:disabled) {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 28px rgba(124, 58, 237, 0.5);
-  }
-  .brew-btn:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-  .brew-btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
   }
 
   @media (max-width: 500px) {
@@ -211,15 +202,37 @@
       padding: 4px 12px;
     }
     .spoon {
-      padding: 9px 13px;
+      min-width: 48px;
+      padding: 9px 12px;
       font-size: 0.95rem;
-    }
-    .brew-btn {
-      font-size: 1.05rem;
-      padding: 12px;
     }
     .w-emoji {
       font-size: 1.4rem;
+    }
+  }
+
+  /* Phones (last, so it wins over the rules above): the whole panel on 360 × 740. */
+  @media (max-width: 600px) {
+    .weighing {
+      padding: 6px 10px 8px;
+      gap: 6px;
+    }
+    /* All spoons and ✕ in one row, also beside a desktop scrollbar at 360px. */
+    .spoons {
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+    .spoon {
+      min-width: 48px;
+      padding: 10px 9px;
+    }
+    /* The brew button at the default height (48px) here, not the large 56px. */
+    .btn-lg {
+      min-height: 48px;
+      padding-block: 6px;
+    }
+    .scale-num {
+      font-size: 1.6rem;
     }
   }
 </style>

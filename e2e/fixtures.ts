@@ -76,10 +76,11 @@ export const test = base.extend<Options & { context: BrowserContext }>({
     const problems: string[] = [];
     const allowed = (text: string) => allowedErrors.some((a) => text.includes(a));
 
-    // Fonts come from Google; tests must not depend on the network.
-    await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
-      route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
-    );
+    // The fonts are self-hosted (static/fonts): a request to Google Fonts is a regression.
+    await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => {
+      problems.push(`external font request: ${route.request().url()}`);
+      return route.abort();
+    });
     await context.addInitScript(installFakes);
     // Before any page loads. A test may install it again with a start time (Date.now()).
     // The page clock, before the app starts: time flows as usual, and a test skips the

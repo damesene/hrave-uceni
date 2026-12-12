@@ -1,21 +1,15 @@
 <script lang="ts">
   import { theme, type ThemePreference } from '#lib/state/theme.svelte.js';
+  import ThemeIcon from './ThemeIcon.svelte';
 
   let open = $state(false);
 
-  const ICONS: Record<string, string> = {
-    morning: '🌅',
-    afternoon: '☀️',
-    evening: '🌄',
-    night: '🌙',
-  };
-
-  const options: { value: ThemePreference; label: string; icon: string }[] = [
-    { value: 'auto', label: 'Automatické', icon: '🔄' },
-    { value: 'morning', label: 'Ráno', icon: '🌅' },
-    { value: 'afternoon', label: 'Odpoledne', icon: '☀️' },
-    { value: 'evening', label: 'Večer', icon: '🌄' },
-    { value: 'night', label: 'Noc', icon: '🌙' },
+  const options: { value: ThemePreference; label: string }[] = [
+    { value: 'auto', label: 'Automatické' },
+    { value: 'morning', label: 'Ráno' },
+    { value: 'afternoon', label: 'Odpoledne' },
+    { value: 'evening', label: 'Večer' },
+    { value: 'night', label: 'Noc' },
   ];
 
   function handleBackdrop(e: MouseEvent) {
@@ -35,7 +29,8 @@
   onclick={() => (open = !open)}
   aria-label="Téma"
 >
-  {ICONS[theme.timeOfDay]}
+  <!-- The time of day shown now (also with "Automatické"). -->
+  <span class="btn-icon"><ThemeIcon kind={theme.timeOfDay} /></span>
 </button>
 
 {#if open}
@@ -55,7 +50,7 @@
         }}
         role="menuitem"
       >
-        <span class="option-icon">{opt.icon}</span>
+        <span class="option-icon"><ThemeIcon kind={opt.value} /></span>
         <span class="option-label">{opt.label}</span>
       </button>
     {/each}
@@ -65,11 +60,11 @@
 <style>
   .theme-btn {
     position: fixed;
-    top: 8px;
-    right: 12px;
+    top: 6px;
+    right: 10px;
     z-index: 200;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     border: 2px solid var(--border);
     border-radius: 50%;
     background: var(--card);
@@ -83,8 +78,8 @@
   }
 
   .theme-btn:hover {
-    transform: scale(1.1);
-    border-color: var(--blue);
+    transform: scale(1.06);
+    border-color: var(--hover-border);
   }
 
   .backdrop {
@@ -95,14 +90,13 @@
 
   .dropdown {
     position: fixed;
-    top: 52px;
+    top: 56px;
     right: 12px;
     z-index: 301;
-    background: color-mix(in srgb, var(--card) 85%, var(--bg) 15%);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    /* Opaque in every theme: nothing behind shows through the options. */
+    background: var(--card-solid);
     border: 2px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
     overflow: hidden;
     min-width: 160px;
@@ -113,11 +107,12 @@
     align-items: center;
     gap: 10px;
     width: 100%;
+    min-height: 44px;
     padding: 10px 14px;
     border: none;
     background: none;
     cursor: pointer;
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 0.9rem;
     color: var(--text);
     transition: background 0.15s;
@@ -133,13 +128,18 @@
   }
 
   .option.active {
-    background: var(--speaking-bg);
-    color: var(--purple);
+    background: var(--accent-tint);
+    color: var(--accent-ink);
     font-weight: 700;
   }
 
   .option-icon {
-    font-size: 1.1rem;
+    width: 32px;
+    height: 32px;
     flex-shrink: 0;
+  }
+  .btn-icon {
+    width: 34px;
+    height: 34px;
   }
 </style>

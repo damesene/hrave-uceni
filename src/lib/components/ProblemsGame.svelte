@@ -11,8 +11,10 @@
     typeAnswer,
     type ProblemRange,
   } from '#lib/games/math/problems.js';
+  import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
   import GameProgress from './GameProgress.svelte';
+  import { judged, type RoundResult } from '#lib/progress.js';
   import NumPad from './NumPad.svelte';
   import ProblemLine from './ProblemLine.svelte';
 
@@ -39,10 +41,11 @@
   let rounds = $state.raw(newRounds());
   const digits = $derived(answerDigits(answerMax(range)));
   let round = $state(0);
-  let score = $state(0);
+  /** Each round's first answer, for the progress pills. */
+  let results = $state.raw<RoundResult[]>([]);
+  /** Right first tries: read from the pills, so the score and the pills cannot differ. */
+  const score = $derived(results.filter((r) => r === 'right').length);
   let phase = $state<Phase>('playing');
-  /** No wrong answer yet in this round: only first tries score. */
-  let firstTry = true;
 
   let input = $state('');
   /** The number in the box was confirmed wrong: it stays red until the child changes it. */
@@ -91,7 +94,7 @@
     if (phase !== 'playing' || !canConfirm) return;
     if (Number(input) === problem.answer) {
       void playEffect('correct', destroyed);
-      if (firstTry) score++;
+      results = judged(results, round, 'right');
       wrongFlash = false;
       phase = 'correct';
       after(1100, nextRound, feedback.start());
@@ -99,7 +102,7 @@
     }
     // Never the result: the child's number stays, red, and the round goes on.
     void playEffect('wrong', destroyed);
-    firstTry = false;
+    results = judged(results, round, 'wrong');
     wrong = true;
     tryAgain = true;
     fresh = true;
@@ -113,7 +116,6 @@
     tryAgain = false;
     fresh = false;
     wrongFlash = false;
-    firstTry = true;
     phase = 'playing';
   }
 
@@ -129,7 +131,7 @@
     feedback.stop();
     rounds = newRounds();
     round = 0;
-    score = 0;
+    results = [];
     startRound();
     timer.start();
   }
@@ -153,28 +155,30 @@
 
 <svelte:window onkeydown={handleKey} />
 
-<div
-  class="game"
-  bind:this={gameEl}
-  class:flash-correct={phase === 'correct'}
-  class:flash-wrong={wrongFlash}
-  data-testid="problems-game"
-  data-phase={phase}
->
+<div class="game" bind:this={gameEl} data-testid="problems-game" data-phase={phase}>
   {#if phase !== 'done'}
-    <GameProgress {round} {count} colors={['#f59e0b', '#fbbf24']} />
+    <div class="task-stack">
+      <GameProgress {results} {count} current={round} label="Příklad" scored attached />
+      <!-- The frame turns green when right, red for a moment when wrong; the number stays red. -->
+      <div
+        class="task joined"
+        class:good={phase === 'correct'}
+        class:bad={wrongFlash}
+        data-testid="task-card"
+      >
+        <ProblemLine {problem} {input} status={boxStatus} />
 
-    <ProblemLine {problem} {input} status={boxStatus} />
-
-    <!-- One line for the task or the verdict: it keeps its height, nothing jumps. -->
-    <div class="status" role="status" aria-live="polite" data-testid="problems-status">
-      {#if phase === 'correct'}
-        <span class="verdict ok">✓ Správně!</span>
-      {:else if tryAgain}
-        <span class="verdict nok">✗ Zkus to znovu</span>
-      {:else}
-        <span class="instruction">Napiš výsledek</span>
-      {/if}
+        <!-- One line for the task or the verdict: it keeps its height, nothing jumps. -->
+        <div class="status" role="status" aria-live="polite" data-testid="problems-status">
+          {#if phase === 'correct'}
+            <span class="verdict ok">✓ Správně!</span>
+          {:else if tryAgain}
+            <span class="verdict nok">✗ Zkus to znovu</span>
+          {:else}
+            <span class="instruction">Napiš výsledek</span>
+          {/if}
+        </div>
+      </div>
     </div>
 
     <!-- The keypad stays in place (hidden) while "Správně" shows: nothing jumps. -->
@@ -183,11 +187,8 @@
     </div>
   {:else}
     <GameDone
-      {score}
-      {count}
-      label="správně napoprvé"
-      exitLabel="📋 Výběr"
-      restartColors={['#fbbf24', '#d97706']}
+      summary={scoreSummary(score, count, 'správně napoprvé')}
+      exitLabel="📋 Výběr her"
       onrestart={restart}
       {onexit}
     />
@@ -202,15 +203,32 @@
     align-items: center;
     gap: 12px;
     padding-bottom: 24px;
-    transition: background 0.2s;
-    border-radius: 16px;
   }
 
-  .flash-correct {
-    background: rgba(52, 211, 153, 0.12);
+  /* The task card: glass, the progress strip its top; right and wrong show on its frame. */
+  .task-stack {
+    width: 100%;
   }
-  .flash-wrong {
-    background: rgba(255, 107, 107, 0.1);
+  .task {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px 16px;
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 3px solid var(--glass-border);
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+    box-shadow: var(--glass-shadow);
+    transition: border-color 0.2s;
+  }
+  .task.good {
+    border-color: var(--success-frame);
+  }
+  .task.bad {
+    border-color: var(--danger-frame);
   }
 
   .status {
@@ -222,7 +240,7 @@
   }
 
   .instruction {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.6rem;
     font-weight: 700;
     line-height: 1.2;
@@ -231,7 +249,7 @@
   }
 
   .verdict {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
     line-height: 1.2;
@@ -240,11 +258,11 @@
   }
 
   .verdict.ok {
-    color: #059669;
+    color: var(--success);
     background: var(--correct-bg);
   }
   .verdict.nok {
-    color: #dc2626;
+    color: var(--danger);
     background: var(--wrong-bg);
   }
 

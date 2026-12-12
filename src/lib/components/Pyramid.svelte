@@ -1,5 +1,7 @@
 <script lang="ts">
   import { gameKey } from '#lib/utils.js';
+  import { onDestroy, onMount } from 'svelte';
+  import { timer } from '#lib/state/timer.svelte.js';
   import {
     checkCells,
     firstOpenCell,
@@ -16,7 +18,8 @@
   import { answerDigits } from '#lib/games/math/arithmetic.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
-  import GameDoneButtons from './GameDoneButtons.svelte';
+  import GameDone from './GameDone.svelte';
+  import GameProgress from './GameProgress.svelte';
   import NumPad from './NumPad.svelte';
   import PyramidBoard from './PyramidBoard.svelte';
 
@@ -54,6 +57,14 @@
 
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
   generate();
+  onMount(() => timer.start());
+  onDestroy(() => timer.hide());
+
+  /** "Nová pyramida": a new board and a new time. */
+  function newPyramid() {
+    generate();
+    timer.start();
+  }
 
   /** Selects cell `i` and shows its confirmed input. */
   function select(i: number | null) {
@@ -101,13 +112,14 @@
     select(nextCell(cells, i));
   }
 
-  /** Solved: the done panel and its fanfare (it says "all right" too); else the wrong sound. */
+  /** Solved: the done screen (it plays the fanfare); else the wrong sound. */
   function checkAll() {
     cells = checkCells(cells);
     if (isSolved(cells)) {
+      effects.stop();
       phase = 'done';
+      timer.stop();
       select(null);
-      void playEffect('finish', effects.start());
       return;
     }
     void playEffect('wrong', effects.start());
@@ -115,6 +127,22 @@
     select(firstWrongCell(cells));
   }
 
+  /** The cells the child fills, and how many are filled in. */
+  const openCells = $derived(cells.filter((c) => !c.given).length);
+  /**
+   * One pill per open cell, in order: a cell found wrong by the check is a wrong
+   * pill until it changes, a filled one done, the selected one current.
+   */
+  const open = $derived(cells.flatMap((c, i) => (c.given ? [] : [{ c, i }])));
+  const pillResults = $derived(
+    open.map(({ c }) =>
+      c.status === 'wrong' ? ('wrong' as const) : c.input !== '' ? ('done' as const) : undefined,
+    ),
+  );
+  const pillCurrent = $derived.by(() => {
+    const at = open.findIndex(({ i }) => i === selectedIdx);
+    return at >= 0 ? at : undefined;
+  });
   const allFilled = $derived(cells.every((c) => c.given || c.input !== ''));
   const canCheck = $derived(allFilled && !cells.some((c) => c.status === 'wrong'));
 
@@ -123,7 +151,7 @@
   function handleKey(e: KeyboardEvent) {
     if (phase !== 'playing' || !gameKey(e, gameEl)) return;
     // Keys act only on a selected cell; otherwise they stay with the focused
-    // control (Tab to "Vyhodnotit", then Enter, once every cell is filled).
+    // control (Tab to "Zkontrolovat", then Enter, once every cell is filled).
     if (selectedIdx === null) return;
     if (e.key >= '0' && e.key <= '9') pressNum(+e.key);
     else if (e.key === 'Backspace') pressBack();
@@ -138,7 +166,7 @@
       ? 'Každé číslo = součet dvou čísel pod ním.'
       : kind === 'subtraction'
         ? 'Každé číslo = rozdíl dvou čísel pod ním.'
-        : 'Každé číslo = součet nebo rozdíl dvou čísel pod ním.',
+        : 'Každé číslo = součet nebo rozdíl dvou čísel pod ním: znaménko vlevo od řádku říká, které.',
   );
 </script>
 
@@ -146,97 +174,81 @@
 
 <!-- A box for the key handler only (gameKey): display: contents keeps the layout. -->
 <div class="game" bind:this={gameEl}>
+  <GameProgress results={pillResults} current={pillCurrent} count={openCells} label="Políčko" />
   <p class="hint">{hint}</p>
 
-  <PyramidBoard {cells} ops={levelOps} {selectedIdx} {inputVal} onselect={selectCell} />
+  <PyramidBoard
+    {cells}
+    ops={levelOps}
+    signs={kind === 'mixed'}
+    {selectedIdx}
+    {inputVal}
+    onselect={selectCell}
+  />
 
   {#if phase === 'done'}
-    <div class="done" data-testid="done-screen">
-      <div class="done-emoji">🎉</div>
-      <h2>Výborně!</h2>
-      <p>Pyramida je správně!</p>
-    </div>
-    <GameDoneButtons
+    <GameDone
+      summary={{ medal: '🏆', title: 'Výborně!', text: 'Pyramida je správně!' }}
       restartLabel="🔄 Nová pyramida"
-      exitLabel="📋 Výběr"
-      onrestart={generate}
+      exitLabel="📋 Výběr her"
+      onrestart={newPyramid}
       {onexit}
     />
   {:else}
-    <button class="btn-check" data-testid="pyramid-check" onclick={checkAll} disabled={!canCheck}>
-      ✓ Vyhodnotit
-    </button>
     <NumPad
       disabled={selectedIdx === null}
       canConfirm={!!inputVal}
       ondigit={pressNum}
       onclear={pressBack}
       onconfirm={pressConfirm}
+      confirmLabel="OK"
+      confirmName="Zapsat"
     />
+    <button
+      class="btn btn-primary btn-check"
+      data-testid="pyramid-check"
+      onclick={checkAll}
+      disabled={!canCheck}
+    >
+      🔍 Zkontrolovat
+    </button>
   {/if}
 </div>
 
 <style>
+  /* Pyramid, keypad and the check under it fit the screen without scrolling (e2e: 360 × 740, 1280 × 800). */
   .game {
     display: contents;
+    --key-height: 52px;
+    --key-gap: 8px;
   }
 
   .hint {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 0.9rem;
+    line-height: 1.3;
     color: var(--text-light);
     text-align: center;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
   }
 
-  /* Done screen */
-  .done {
-    text-align: center;
-    margin-bottom: 16px;
-  }
-
-  .done-emoji {
-    font-size: 3rem;
-  }
-
-  .done h2 {
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.8rem;
-    color: var(--text);
-    margin: 4px 0;
-  }
-
-  .done p {
-    color: var(--text-light);
-  }
-
+  /* Under the keypad: the last step, after the cells are written. */
   .btn-check {
+    display: flex;
     width: 100%;
     max-width: 280px;
-    margin: 0 auto 8px;
-    display: block;
-    padding: 14px 0;
-    border: none;
-    border-radius: 50px;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: white;
-    background: linear-gradient(135deg, #34d399, #10b981);
-    box-shadow: 0 4px 16px rgba(52, 211, 153, 0.3);
-    cursor: pointer;
-    transition: all 0.2s;
+    margin: 12px auto 0;
   }
 
-  .btn-check:not(:disabled):hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(52, 211, 153, 0.4);
+  @media (max-width: 400px) {
+    .game {
+      --key-height: 48px;
+      --key-gap: 6px;
+    }
   }
-  .btn-check:not(:disabled):active {
-    transform: scale(0.96);
-  }
-  .btn-check:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+  @media (min-height: 900px) {
+    .game {
+      --key-height: 60px;
+    }
   }
 </style>

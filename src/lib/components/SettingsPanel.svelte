@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { tick } from 'svelte';
+  import { prefersReducedMotion } from 'svelte/motion';
 
   interface Props {
     children: Snippet;
@@ -7,16 +9,33 @@
 
   let { children }: Props = $props();
   let open = $state(false);
+  let panel: HTMLElement | undefined = $state();
+
+  /** Opening shows the whole panel: it scrolls into view when it opens below the fold. */
+  async function toggle() {
+    open = !open;
+    if (!open) return;
+    await tick();
+    panel?.scrollIntoView({
+      block: 'nearest',
+      behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+    });
+  }
 </script>
 
 <div class="settings-wrap">
-  <button class="settings-toggle" data-testid="settings-toggle" onclick={() => (open = !open)}>
+  <button
+    class="btn btn-secondary btn-sm settings-toggle"
+    data-testid="settings-toggle"
+    aria-expanded={open}
+    onclick={toggle}
+  >
     ⚙ Nastavení
     <span class="chevron" class:open>▾</span>
   </button>
 
   {#if open}
-    <div class="settings-panel">
+    <div class="settings-panel" bind:this={panel}>
       {@render children()}
     </div>
   {/if}
@@ -31,25 +50,7 @@
   }
 
   .settings-toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 16px;
-    border: 2px solid var(--border);
-    border-radius: 50px;
-    background: var(--card);
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--text-light);
-    cursor: pointer;
-    transition: all 0.2s;
-    align-self: flex-end;
-  }
-
-  .settings-toggle:hover {
-    border-color: var(--blue);
-    color: var(--text);
+    align-self: center;
   }
 
   .chevron {
@@ -67,10 +68,11 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    background: var(--card);
-    border: 2px solid var(--border);
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--glass-shadow);
     overflow: hidden;
   }
 </style>

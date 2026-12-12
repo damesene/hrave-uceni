@@ -80,6 +80,8 @@
 
 <style>
   .digital {
+    /* The display is dark in every theme: a light ring shows on it (7:1 on #1e293b). */
+    --focus: #93c5fd;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -107,7 +109,7 @@
 
   .part,
   .colon {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 3.4rem;
     font-weight: 800;
     line-height: 1.1;
@@ -169,12 +171,12 @@
   }
 
   button.part:focus-visible {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 
   .label {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 0.85rem;
     font-weight: 700;
     line-height: 1.2;
@@ -185,10 +187,15 @@
     color: #bfdbfe;
   }
 
+  /* Narrow phones: smaller digits; a shown time also a lower frame, so the answer and
+     the keypad fit under it (fit.spec). */
   @media (max-width: 400px) {
     .part,
     .colon {
-      font-size: 2.8rem;
+      font-size: 2.6rem;
+    }
+    .digital:not(.settable) {
+      padding: 2px 16px;
     }
   }
 </style>

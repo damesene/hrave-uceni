@@ -9,8 +9,8 @@
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
-  import ScoreBar from './ScoreBar.svelte';
-  import ProgressBar from './ProgressBar.svelte';
+  import GameProgress from './GameProgress.svelte';
+  import { judged, type RoundResult } from '#lib/progress.js';
 
   interface Props {
     /** Cards in a round (setting `max-game`). */
@@ -24,14 +24,23 @@
 
   let queue = $state<TrueFalseCard[]>([]);
   let idx = $state(0);
-  let correct = $state(0);
-  let wrong = $state(0);
+  /** Each card's answer, for the progress pills. */
+  let results = $state.raw<RoundResult[]>([]);
+  /** Right first tries: read from the pills, so the score and the pills cannot differ. */
+  const correct = $derived(results.filter((r) => r === 'right').length);
   let answered = $state(false);
   let locked = $state(false);
   let lastResult = $state<'good' | 'bad' | null>(null);
+  /** The button the child pressed: it stays marked while the answer is shown. */
+  let chosen = $state<boolean | null>(null);
+  /**
+   * A button's emoji: its label (✅ Pravda, ❌ Lež), or once pressed the result,
+   * so a wrong "Pravda" shows ❌ on its red, a right "Lež" ✅ on its green.
+   */
+  const glyph = (value: boolean) =>
+    chosen === value && lastResult ? (lastResult === 'good' ? '✅' : '❌') : value ? '✅' : '❌';
 
   const current = $derived<TrueFalseCard | null>(idx < queue.length ? queue[idx] : null);
-  const progress = $derived(queue.length > 0 ? idx / queue.length : 0);
 
   const primaryLang = $derived(primaryLanguage.value);
 
@@ -83,16 +92,17 @@
     if (locked || !current) return;
     const card = current;
     answered = true;
+    chosen = userSaidTrue;
     locked = true;
     reading.stop();
     speaking = false;
 
     const isRight = userSaidTrue === card.isCorrect;
     if (isRight) {
-      correct++;
+      results = judged(results, idx, 'right');
       lastResult = 'good';
     } else {
-      wrong++;
+      results = judged(results, idx, 'wrong');
       lastResult = 'bad';
     }
     const finished = await runSteps(destroyed, [
@@ -110,6 +120,7 @@
     const nextIdx = idx + 1;
     idx = nextIdx;
     answered = false;
+    chosen = null;
     locked = false;
     lastResult = null;
 
@@ -122,24 +133,17 @@
   }
 </script>
 
-<ScoreBar>
-  <div class="score-item"><span class="emoji">✅</span> {correct}</div>
-  <div class="score-item"><span class="emoji">❌</span> {wrong}</div>
-  <div class="score-item" data-testid="score-progress">
-    <span class="emoji">📝</span>
-    {idx + 1}/{queue.length}
-  </div>
-</ScoreBar>
-
-<ProgressBar value={progress} />
+<GameProgress {results} count={queue.length} current={idx} label="Kartička" scored attached />
 
 {#if current}
   <button
-    class="card"
+    class="card joined"
     data-testid="truefalse-card"
     data-correct={current.isCorrect}
     class:good={lastResult === 'good'}
     class:bad={lastResult === 'bad'}
+    class:is-right={lastResult === 'good'}
+    class:is-wrong={lastResult === 'bad'}
     class:speaking
     onclick={() => !locked && !speaking && speakCard(current)}
   >
@@ -153,24 +157,41 @@
   <div class="buttons">
     <button
       class="tf-btn true"
+      class:chosen={chosen === true}
+      class:right={chosen === true && lastResult === 'good'}
+      class:wrong={chosen === true && lastResult === 'bad'}
+      class:is-right={chosen === true && lastResult === 'good'}
+      class:is-wrong={chosen === true && lastResult === 'bad'}
       data-testid="truefalse-true"
+      aria-pressed={chosen === true}
       onclick={() => answer(true)}
       disabled={answered}
     >
-      ✅ Pravda
+      <span class="glyph" aria-hidden="true">{glyph(true)}</span> Pravda
     </button>
     <button
       class="tf-btn false"
+      class:chosen={chosen === false}
+      class:right={chosen === false && lastResult === 'good'}
+      class:wrong={chosen === false && lastResult === 'bad'}
+      class:is-right={chosen === false && lastResult === 'good'}
+      class:is-wrong={chosen === false && lastResult === 'bad'}
       data-testid="truefalse-false"
+      aria-pressed={chosen === false}
       onclick={() => answer(false)}
       disabled={answered}
     >
-      ❌ Lež
+      <span class="glyph" aria-hidden="true">{glyph(false)}</span> Lež
     </button>
   </div>
 
   {#if lastResult}
-    <div class="feedback" class:good={lastResult === 'good'} class:bad={lastResult === 'bad'}>
+    <div
+      class="feedback"
+      data-testid="truefalse-feedback"
+      class:good={lastResult === 'good'}
+      class:bad={lastResult === 'bad'}
+    >
       {lastResult === 'good'
         ? '🎉 Správně!'
         : `😕 Špatně! Správně: ${primaryLang === 'cs' ? current.word.en : current.word.cz}`}
@@ -179,12 +200,19 @@
 {/if}
 
 <style>
+  /* Under the progress strip (GameProgress attached): one card, the strip its top. */
+  .card.joined {
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
   .card {
-    background: var(--card);
-    border: 3px solid var(--border);
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 3px solid var(--glass-border);
     border-radius: var(--radius);
     padding: 30px;
-    box-shadow: var(--shadow);
+    box-shadow: var(--glass-shadow);
     text-align: center;
     width: 100%;
     margin-bottom: 20px;
@@ -196,36 +224,25 @@
     font-family: inherit;
   }
 
-  .card:hover {
-    border-color: var(--blue);
-  }
-
-  .card.speaking {
-    border-color: var(--purple);
-    background: var(--speaking-bg);
-    animation: speakPulse 0.5s ease-in-out infinite alternate;
-  }
-
-  .card.good {
-    border-color: var(--green);
-    background: var(--correct-bg);
-  }
-  .card.bad {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
+  /* Hover only where there is a pointer that hovers: a tap leaves :hover on a
+     touch screen, and the card would keep a blue frame after its reading. */
+  @media (hover: hover) {
+    .card:hover {
+      border-color: var(--hover-border);
+    }
   }
 
   .card-question {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.8rem;
     font-weight: 700;
-    color: var(--primary);
+    color: var(--word-primary);
     text-transform: uppercase;
     letter-spacing: 1px;
     margin-bottom: 4px;
   }
   .card-answer {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 600;
     color: var(--text);
@@ -233,7 +250,7 @@
     margin-bottom: 8px;
   }
   .card-hint {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 0.9rem;
     color: var(--text-light);
   }
@@ -250,9 +267,9 @@
   .tf-btn {
     padding: 20px;
     border: 3px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-md);
     background: var(--card);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
     cursor: pointer;
@@ -260,45 +277,72 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
   }
 
-  .tf-btn:hover:not(:disabled) {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  }
   .tf-btn:active:not(:disabled) {
     transform: scale(0.96);
   }
-  .tf-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
   .tf-btn.true {
-    color: var(--green);
-  }
-  .tf-btn.true:hover:not(:disabled) {
-    border-color: var(--green);
-    background: var(--correct-bg);
+    color: var(--success);
   }
   .tf-btn.false {
-    color: var(--primary);
+    color: var(--danger);
   }
-  .tf-btn.false:hover:not(:disabled) {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
+  /*
+   * Hover only on hover devices: a tap leaves :hover on the pressed button of a
+   * touch screen, and on the next card it looked still chosen (green or red).
+   */
+  @media (hover: hover) {
+    .tf-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+    .tf-btn.true:hover:not(:disabled) {
+      border-color: var(--success-frame);
+      background: var(--correct-bg);
+    }
+    .tf-btn.false:hover:not(:disabled) {
+      border-color: var(--danger-frame);
+      background: var(--wrong-bg);
+    }
+  }
+
+  /*
+   * Answered (after the colour rules, so they win): the other button calm in the
+   * disabled colours, its emoji grey, opaque; the chosen one marked.
+   */
+  .tf-btn:disabled {
+    cursor: default;
+    color: var(--disabled-text);
+    background: var(--disabled-bg);
+    border-color: var(--border);
+    box-shadow: none;
+  }
+  /* The other button: its emoji faded with it, not a grey slab. */
+  .tf-btn:disabled:not(.chosen) .glyph {
+    opacity: 0.45;
+  }
+  /*
+   * The pressed button is coloured by the result, not by its label: a wrong
+   * "Pravda" turns red, a right "Lež" green, like the card and the feedback.
+   */
+  .tf-btn.chosen.right {
+    color: var(--success);
+  }
+  .tf-btn.chosen.wrong {
+    color: var(--danger);
   }
 
   .feedback {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
     text-align: center;
     animation: fadeIn 0.3s;
   }
   .feedback.good {
-    color: var(--green);
+    color: var(--success);
   }
   .feedback.bad {
-    color: var(--primary);
+    color: var(--danger);
   }
 
   @media (max-width: 500px) {

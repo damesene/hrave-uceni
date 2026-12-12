@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatDuration,
   getScoreTier,
   getTimeTier,
   getTimerIcon,
+  medalReaction,
+  resultSummary,
   scoreMedal,
+  scoreSummary,
   scoreScoring,
   scoring,
 } from './scoring.js';
@@ -66,5 +70,58 @@ describe('scoreMedal', () => {
       '🥉',
       '🥉',
     ]);
+  });
+});
+
+describe('done summaries', () => {
+  it('scores a scored game with the score tiers', () => {
+    expect(scoreSummary(2, 3, 'správných lektvarů')).toEqual({
+      medal: '🥈',
+      title: 'Dobrá práce!',
+      stars: 2,
+      score: '2 / 3',
+      label: 'správných lektvarů',
+      text: 'Ještě trochu trénuj!',
+    });
+    expect(scoreSummary(0, 0, 'x').medal).toBe(bronze);
+  });
+
+  it('shows the time of a time mode played without a mistake', () => {
+    expect(resultSummary({ correct: 4, total: 4, mode: 'pexeso', time: 65 })).toEqual({
+      medal: gold,
+      title: 'Skvělé!',
+      stars: 3,
+      score: '⏱ 1:05',
+      label: 'Všech 4 párů',
+      text: 'Jsi šampion!',
+    });
+  });
+
+  it('falls back to the score without a time', () => {
+    expect(resultSummary({ correct: 2, total: 3, mode: 'chain' })).toMatchObject({
+      medal: silver,
+      score: '2 / 3',
+      label: 'správných odpovědí',
+    });
+  });
+
+  it('formats durations as m:ss', () => {
+    expect(formatDuration(0)).toBe('0:00');
+    expect(formatDuration(29)).toBe('0:29');
+    expect(formatDuration(600)).toBe('10:00');
+  });
+});
+
+describe('the owl on the done screen', () => {
+  it('reacts to each medal', () => {
+    expect(medalReaction('🥇')).toBe('gold');
+    expect(medalReaction('🏆')).toBe('gold');
+    expect(medalReaction('🥈')).toBe('silver');
+    expect(medalReaction('🥉')).toBe('bronze');
+  });
+
+  it('reacts to every tier a game can reach', () => {
+    const tiers = [scoreSummary(10, 10, ''), scoreSummary(7, 10, ''), scoreSummary(1, 10, '')];
+    expect(tiers.map((t) => medalReaction(t.medal))).toEqual(['gold', 'silver', 'bronze']);
   });
 });

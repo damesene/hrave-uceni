@@ -3,7 +3,7 @@
   import LandingCard from '#lib/components/LandingCard.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
   import { describe } from '#lib/curriculum/games.js';
-  import { EMPTY_GRADE, getGrade, gradeSubjects } from '#lib/curriculum/index.js';
+  import { EMPTY_GRADE, getGrade, gradeSubjects, hubGames } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
 
   let { data }: PageProps = $props();
@@ -16,9 +16,13 @@
   <title>Hravé učení: {gradeName}</title>
 </svelte:head>
 
-<LandingScene prompt={subjects.length > 0 ? 'Vyber si, co chceš procvičovat:' : ''}>
+<LandingScene prompt={subjects.length > 0 ? 'Vyber si, co chceš procvičovat:' : ''} wide>
   {#snippet top()}
-    <a class="grade-badge" href={routes.grades()} data-testid="grade-badge">
+    <a
+      class="btn btn-secondary btn-sm grade-badge"
+      href={routes.grades()}
+      data-testid="grade-badge"
+    >
       🎒 {gradeName} · <span>změnit</span>
     </a>
   {/snippet}
@@ -29,41 +33,46 @@
       name={subject.name}
       description={describe(subject, 'cs')}
       testid="subject-{subject.id}"
+      subject={subject.id}
+      games={hubGames(data.grade, subject.id)}
     />
   {:else}
-    <!-- D3: a grade without subjects yet. -->
-    <p class="empty" data-testid="grade-empty">{EMPTY_GRADE}</p>
+    <!-- D3: a grade without subjects yet. The scene's owl is the only one. -->
+    <div class="empty" data-testid="grade-empty">
+      <p>{EMPTY_GRADE}</p>
+    </div>
   {/each}
 </LandingScene>
 
 <style>
+  /* On a glass card, as the 404 page's text. */
   .empty {
     grid-column: 1 / -1;
+    justify-self: center;
+    width: 100%;
+    max-width: 420px;
+    /* No prompt above it: its own space under the grade badge. */
+    margin-top: 20px;
+    padding: 24px;
     text-align: center;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.2rem;
-    color: var(--text-light);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--glass-shadow);
   }
 
   .grade-badge {
     margin-top: 8px;
-    padding: 6px 16px;
-    border-radius: 50px;
-    background: var(--card);
-    border: 2px solid var(--border);
-    font-family: 'Baloo 2', sans-serif;
-    font-weight: 600;
-    color: var(--text);
-    text-decoration: none;
-  }
-
-  .grade-badge:focus-visible {
-    outline: 3px solid var(--blue);
-    outline-offset: 3px;
   }
 
   .grade-badge span {
-    color: var(--primary);
+    color: var(--accent-ink);
     text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>

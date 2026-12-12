@@ -1,5 +1,5 @@
 import { audioLog, effectLog, expect, synthLog, test } from '../fixtures';
-import { matchPexeso, skipPause } from '../play';
+import { expectRound, matchPexeso, skipPause } from '../play';
 import type { Page } from '@playwright/test';
 
 /**
@@ -28,19 +28,26 @@ test('Quiz: right and wrong answers play their effects; a wrong one still says t
   page,
 }) => {
   await page.goto('/1/english/unit1/quiz');
-  await expect(page.getByTestId('score-progress')).toContainText('1/3');
+  await expectRound(page, 1, 3);
   await answerQuestion(page, true);
   await skipPause(page);
   await expect.poll(() => effectLog(page)).toEqual(['correct']);
 
-  await expect(page.getByTestId('score-progress')).toContainText('2/3');
+  await expectRound(page, 2, 3);
   const asked = await answerQuestion(page, false);
+  // The right word is named calmly, in its own colour: "😕 Správně je: PEN".
+  const right = (
+    (await page.locator(`[data-testid="quiz-option"][data-word="${asked}"]`).textContent()) ?? ''
+  )
+    .replace('🔊', '')
+    .trim();
+  await expect(page.getByTestId('quiz-feedback')).toHaveText(`😕 Správně je: ${right}`);
   const before = (await audioLog(page)).length;
   await skipPause(page);
   await expect.poll(() => effectLog(page)).toEqual(['correct', 'wrong']);
   // Czech is the primary language, so the right answer is said in English after the effect,
   // before the next question is read.
-  await expect(page.getByTestId('score-progress')).toContainText('3/3');
+  await expectRound(page, 3, 3);
   const next = (await page.getByTestId('quiz-question').getAttribute('data-word')) ?? '';
   await expect
     .poll(async () => (await audioLog(page)).slice(before))
@@ -64,7 +71,7 @@ test('Pexeso: every pair found plays the correct effect, the results the fanfare
 for (const query of ['correct=10&total=10', 'correct=3&total=10']) {
   test(`Results play one fanfare for every medal (${query})`, async ({ page }) => {
     await page.goto(`/1/english/unit1/results?${query}`);
-    await expect(page.getByTestId('results-medal')).toBeVisible();
+    await expect(page.getByTestId('done-medal')).toBeVisible();
     await expect.poll(() => effectLog(page)).toEqual(['finish']);
     await expectNoPhrases(page);
   });

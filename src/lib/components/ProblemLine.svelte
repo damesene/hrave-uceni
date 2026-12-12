@@ -34,17 +34,23 @@
     <span class="sign">{OP_SIGN[problem.op]}</span>
     <span class="num" data-testid="problems-b">{problem.b}</span>
     <span class="sign">=</span>
-    <span class="answer" data-testid="problems-answer" data-state={status}>{input || '?'}</span>
+    <span
+      class="answer"
+      class:is-right={status === 'correct'}
+      class:is-wrong={status === 'wrong'}
+      data-testid="problems-answer"
+      data-state={status}
+    >
+      {input || '?'}
+    </span>
   </div>
 </div>
 
 <style>
+  /* Part of the task card's glass: no box of its own. */
   .problem {
     width: 100%;
-    background: var(--card);
-    box-shadow: var(--shadow);
-    border-radius: 20px;
-    padding: 20px 24px;
+    padding: 16px 8px;
   }
 
   /* One row that never wraps, centred. */
@@ -56,7 +62,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -84,7 +90,7 @@
     width: calc(3ch + 24px);
     height: 1.4em;
     border: 3px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     transition:
       border-color 0.2s,
       background 0.2s;
@@ -94,17 +100,11 @@
     color: var(--text-light);
   }
   .answer[data-state='typed'] {
-    border-color: var(--blue);
+    border-color: var(--hover-border);
     background: var(--hover-bg);
   }
   .answer[data-state='wrong'] {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
-    color: var(--primary);
-  }
-  .answer[data-state='correct'] {
-    border-color: var(--green);
-    background: var(--correct-bg);
+    color: var(--danger);
   }
 
   /* Read by screen readers, not shown. */

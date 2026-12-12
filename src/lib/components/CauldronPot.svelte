@@ -67,6 +67,16 @@
     align-items: center;
     position: relative;
   }
+  /*
+   * Phones: a small pot beside the recipe (CauldronGame; zoom shrinks its
+   * layout box too), so the weighing, the spoons and the brew button fit
+   * 360 × 740 without scrolling (e2e).
+   */
+  @media (max-width: 600px) {
+    .wrap {
+      zoom: 0.42;
+    }
+  }
 
   /* Whole cauldron animates together */
   .cauldron {

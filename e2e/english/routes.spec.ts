@@ -46,7 +46,7 @@ const ENGLISH: RouteCase[] = [
   })),
   {
     path: '/1/english/unit1/results?correct=8&total=10',
-    key: 'results',
+    key: 'done-screen',
     title: 'Angličtina',
     subtitle: unit1Subtitle,
     back: '/1/english/unit1',
@@ -54,7 +54,7 @@ const ENGLISH: RouteCase[] = [
   },
   {
     path: '/1/english/custom/results?correct=3&total=3',
-    key: 'results',
+    key: 'done-screen',
     title: 'Angličtina',
     subtitle: '✨ Vlastní výběr',
     back: '/1/english/custom',

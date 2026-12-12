@@ -9,6 +9,12 @@ declare global {
       back?: import('$app/types').ResolvedPathname;
       /** Header line under the subject title (category, section); empty hides it. */
       subtitle?: string;
+      /** The section's own icon, drawn before the subtitle (a game's icon from the icon set). */
+      subtitleIcon?: import('#lib/icons/icons.js').IconId;
+      /** A game is played here (its results included): the plain sky, without the subject motif. */
+      play?: boolean;
+      /** The words the subject's motif is written from (English: every word of the grade). */
+      motifWords?: readonly string[];
     }
     // interface PageState {}
     // interface Platform {}

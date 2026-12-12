@@ -19,6 +19,7 @@ import {
   type WorldGrade,
 } from './grades.js';
 import type { SubjectId } from './types.js';
+import type { IconId } from '#lib/icons/icons.js';
 
 export const GRADE_IDS: readonly GradeId[] = GRADES.map((g) => g.id);
 
@@ -77,6 +78,13 @@ export function gradeGames<S extends SubjectId>(grade: GradeId, subject: S): Gam
   if (!entry) return [];
   return entry.games.map((g) => REGISTRY[subject].find((def) => def.slug === g.id)! as GameOf<S>);
 }
+
+/**
+ * The game chips of a subject's card on the grade hub: exactly the games the
+ * grade enables, in its menu order, each with its one icon.
+ */
+export const hubGames = (grade: GradeId, subject: SubjectId): { icon: IconId; name: string }[] =>
+  gradeGames(grade, subject).map((g) => ({ icon: g.icon, name: g.name }));
 
 /** The variants a grade enables for a game (all registry variants unless it lists some). */
 export function gradeVariants(grade: GradeId, subject: SubjectId, game: string): readonly string[] {

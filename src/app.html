@@ -4,9 +4,76 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/baloo-2-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
     %sveltekit.head%
+    <style>
+      /* What shows before the app starts (a first load waits for its content): a
+         header bar and card placeholders on the theme's sky; the root layout
+         removes it. Colours are the theme tokens of global.css. */
+      .boot {
+        position: relative;
+        z-index: 1;
+      }
+      .boot-bar {
+        height: 56px;
+        background: var(--header-bg);
+        border-bottom: 2px solid var(--border);
+      }
+      .boot-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        max-width: 700px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .boot-card {
+        min-height: 150px;
+        border-radius: var(--radius-md);
+        background: var(--glass-fill);
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+      }
+      .boot-card:first-child {
+        grid-column: 1 / -1;
+        min-height: 116px;
+      }
+    </style>
   </head>
   <body data-sveltekit-preload-data="hover">
+    <script>
+      // The theme before the first paint (theme.svelte.ts takes over): the stored
+      // choice as it is stored (a plain string), or the time of day.
+      (function () {
+        var stored = null;
+        try {
+          stored = localStorage.getItem('hrave-uceni:theme');
+        } catch (e) {}
+        var themes = ['morning', 'afternoon', 'evening', 'night'];
+        var h = new Date().getHours();
+        var auto =
+          h >= 5 && h < 12
+            ? 'morning'
+            : h < 17 && h >= 12
+              ? 'afternoon'
+              : h >= 17 && h < 19
+                ? 'evening'
+                : 'night';
+        document.body.classList.add(themes.indexOf(stored) >= 0 ? stored : auto);
+      })();
+    </script>
     <div style="display: contents">%sveltekit.body%</div>
+    <div id="boot" class="boot" aria-busy="true" data-testid="boot">
+      <span class="sr-only">Načítám…</span>
+      <div class="boot-bar"></div>
+      <div class="boot-grid" aria-hidden="true">
+        <div class="boot-card"></div>
+        <div class="boot-card"></div>
+        <div class="boot-card"></div>
+        <div class="boot-card"></div>
+        <div class="boot-card"></div>
+      </div>
+    </div>
   </body>
 </html>

@@ -19,6 +19,8 @@ export const load: PageLoad = async ({ params, parent, fetch }) => {
   const def = ENGLISH_GAME_DEFS.find((g) => g.slug === params.game)!;
   if (!isPlayable(def, words)) redirect(307, menu);
   return {
+    // A game: the plain sky, no motif (SubjectLayout).
+    play: true,
     game: params.game,
     back: menu,
     dictionary:

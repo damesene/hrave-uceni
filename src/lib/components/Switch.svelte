@@ -23,12 +23,14 @@
 </label>
 
 <style>
+  /* A 44px tall target around the 28px track. */
   .switch {
     position: relative;
     display: inline-block;
-    width: 52px;
-    height: 28px;
+    width: 56px;
+    height: 44px;
     flex-shrink: 0;
+    cursor: pointer;
   }
 
   .switch input {
@@ -39,7 +41,7 @@
 
   .slider {
     position: absolute;
-    inset: 0;
+    inset: 8px 2px;
     background: var(--border);
     border-radius: 28px;
     cursor: pointer;
@@ -60,14 +62,14 @@
   }
 
   .switch input:checked + .slider {
-    background: var(--green);
+    background: var(--subject-accent);
   }
   .switch input:checked + .slider::before {
     transform: translateX(24px);
   }
 
   .switch input:focus-visible + .slider {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 </style>

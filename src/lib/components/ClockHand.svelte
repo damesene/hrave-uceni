@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Hand } from '#lib/games/world/dial-drag.js';
-  import { HOUR_COLOR, MINUTE_COLOR } from './ClockDial.svelte';
 
   /** The − and + buttons of one hand of the dial to set, in the hand's colour. */
   interface Props {
@@ -14,8 +13,9 @@
   let { hand, onstep, wrong = false }: Props = $props();
 
   const LOOK = {
-    hour: { name: 'Hodinová', label: 'hodiny', color: HOUR_COLOR },
-    minute: { name: 'Minutová', label: 'minuty', color: MINUTE_COLOR },
+    // The hands' colours (ClockDial), lighter in the dark themes (global.css).
+    hour: { name: 'Hodinová', label: 'hodiny', color: 'var(--hand-hour)' },
+    minute: { name: 'Minutová', label: 'minuty', color: 'var(--hand-minute)' },
   } as const;
   const look = $derived(LOOK[hand]);
 </script>
@@ -77,22 +77,17 @@
     width: 48px;
     height: 48px;
     border: 3px solid var(--hand);
-    border-radius: 14px;
-    background: var(--card);
+    border-radius: var(--radius-md);
+    background: var(--card-solid);
     color: var(--hand);
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.6rem;
     font-weight: 800;
     line-height: 1;
     cursor: pointer;
   }
 
-  /* Beside the clock (wide screens): + above −. */
-  @media (min-width: 720px) {
-    .steps {
-      flex-direction: column-reverse;
-    }
-  }
+  /* − then + everywhere, beside the clock too: one order to learn. */
 
   .step:active {
     transform: scale(0.93);
@@ -103,8 +98,8 @@
     align-items: center;
     gap: 5px;
     padding: 0 8px;
-    border-radius: 12px;
-    font-family: 'Baloo 2', sans-serif;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display);
     font-size: 1rem;
     font-weight: 700;
     color: var(--text);
@@ -119,8 +114,8 @@
 
   /* A wrong hand: its label turns into a red ✗ tag. */
   .wrong .hand-label {
-    background: #dc2626;
-    color: #ffffff;
+    background: var(--danger-frame);
+    color: var(--card-solid);
   }
 
   .mark {

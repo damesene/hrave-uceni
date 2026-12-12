@@ -74,7 +74,10 @@ test.describe('settings survive a reload', () => {
 
   test('typed stepper value is clamped to its limits', async ({ page }) => {
     await page.goto('/1/english/unit1');
-    await page.getByTestId('settings-toggle').click();
+    const toggle = page.getByTestId('settings-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const input = page.getByTestId('setting-en-max-chain-value');
     await input.fill('99');
     await input.blur();
@@ -98,57 +101,88 @@ test.describe('settings survive a reload', () => {
 });
 
 test.describe('results page', () => {
+  // [query, medal, big score or time, what it counts, closing line]
   const CASES = [
-    { query: 'correct=10&total=10', medal: '🥇', text: 'Správně 10 z 10. Jsi šampion!' },
-    { query: 'correct=8&total=10', medal: '🥈', text: 'Správně 8 z 10. Ještě trochu trénuj!' },
-    { query: 'correct=3&total=10', medal: '🥉', text: 'Správně 3 z 10. Zkus to znovu!' },
-    {
-      query: 'correct=6&total=6&time=100&mode=pexeso',
-      medal: '🥇',
-      text: 'Všech 6 párů za 1:40. Jsi šampion!',
-    },
-    {
-      query: 'correct=6&total=6&time=200&mode=pexeso',
-      medal: '🥈',
-      text: 'Všech 6 párů za 3:20. Ještě trochu trénuj!',
-    },
-    {
-      query: 'correct=6&total=6&time=240&mode=pexeso',
-      medal: '🥉',
-      text: 'Všech 6 párů za 4:00. Zkus to znovu!',
-    },
-    {
-      query: 'correct=3&total=3&time=29&mode=chain',
-      medal: '🥇',
-      text: 'Správné pořadí za 0:29. Jsi šampion!',
-    },
-    {
-      query: 'correct=3&total=3&time=30&mode=chain',
-      medal: '🥈',
-      text: 'Správné pořadí za 0:30. Ještě trochu trénuj!',
-    },
-    {
-      query: 'correct=3&total=3&time=60&mode=chain',
-      medal: '🥉',
-      text: 'Správné pořadí za 1:00. Zkus to znovu!',
-    },
+    ['correct=10&total=10', '🥇', '10 / 10', 'správných odpovědí', 'Jsi šampion!'],
+    ['correct=8&total=10', '🥈', '8 / 10', 'správných odpovědí', 'Ještě trochu trénuj!'],
+    ['correct=3&total=10', '🥉', '3 / 10', 'správných odpovědí', 'Příště to bude ještě lepší.'],
+    ['correct=6&total=6&time=100&mode=pexeso', '🥇', '⏱ 1:40', 'Všech 6 párů', 'Jsi šampion!'],
+    [
+      'correct=6&total=6&time=200&mode=pexeso',
+      '🥈',
+      '⏱ 3:20',
+      'Všech 6 párů',
+      'Ještě trochu trénuj!',
+    ],
+    [
+      'correct=6&total=6&time=240&mode=pexeso',
+      '🥉',
+      '⏱ 4:00',
+      'Všech 6 párů',
+      'Příště to bude ještě lepší.',
+    ],
+    ['correct=3&total=3&time=29&mode=chain', '🥇', '⏱ 0:29', 'Správné pořadí', 'Jsi šampion!'],
+    [
+      'correct=3&total=3&time=30&mode=chain',
+      '🥈',
+      '⏱ 0:30',
+      'Správné pořadí',
+      'Ještě trochu trénuj!',
+    ],
+    [
+      'correct=3&total=3&time=60&mode=chain',
+      '🥉',
+      '⏱ 1:00',
+      'Správné pořadí',
+      'Příště to bude ještě lepší.',
+    ],
     // A time mode without a time falls back to the score tiers.
-    {
-      query: 'correct=2&total=3&mode=chain',
-      medal: '🥈',
-      text: 'Správně 2 z 3. Ještě trochu trénuj!',
-    },
-  ];
+    ['correct=2&total=3&mode=chain', '🥈', '2 / 3', 'správných odpovědí', 'Ještě trochu trénuj!'],
+  ] as const;
 
-  for (const c of CASES) {
-    test(`?${c.query}`, async ({ page }) => {
-      await page.goto(`/1/english/unit1/results?${c.query}`);
-      await expect(page.getByTestId('results-medal')).toHaveText(c.medal);
-      await expect(page.getByTestId('results-text')).toHaveText(c.text);
-      await page.getByTestId('results-menu').click();
+  for (const [query, medal, score, label, text] of CASES) {
+    test(`?${query}`, async ({ page }) => {
+      await page.goto(`/1/english/unit1/results?${query}`);
+      await expect(page.getByTestId('done-medal')).toHaveText(medal);
+      await expect(page.getByTestId('done-score')).toHaveText(score);
+      await expect(page.getByTestId('done-label')).toHaveText(label);
+      await expect(page.getByTestId('done-text')).toHaveText(text);
+      // A URL without the game (as games wrote before) offers the menu only.
+      await expect(page.getByTestId('done-restart')).toHaveCount(0);
+      await page.getByTestId('done-home').click();
       await expect(page).toHaveURL('/1/english/unit1');
     });
   }
+
+  test('play the game named in the URL again', async ({ page }) => {
+    await page.goto('/1/english/unit1/results?correct=8&total=10&game=quiz');
+    await expect(page.getByTestId('done-title')).toHaveText('Dobrá práce!');
+    await page.getByTestId('done-restart').click();
+    await expect(page).toHaveURL('/1/english/unit1/quiz');
+  });
+
+  test('an unknown game in the URL offers the menu only', async ({ page }) => {
+    await page.goto('/1/english/unit1/results?correct=8&total=10&game=chess');
+    await expect(page.getByTestId('done-medal')).toHaveText('🥈');
+    await expect(page.getByTestId('done-restart')).toHaveCount(0);
+  });
+
+  test('Learn (no score) offers the menu only', async ({ page }) => {
+    await page.goto('/1/english/unit1/results?correct=8&total=10&game=learn');
+    await expect(page.getByTestId('done-medal')).toHaveText('🥈');
+    await expect(page.getByTestId('done-restart')).toHaveCount(0);
+  });
+});
+
+test.describe('results of a game the word set can no longer fill', () => {
+  // One word: Quiz needs two, so playing it again would bounce back to the menu.
+  test.use({ storage: { ...MINIMAL_SETTINGS, ...customSelection(unit1.words.slice(0, 1)) } });
+
+  test('offer the menu only', async ({ page }) => {
+    await page.goto('/1/english/custom/results?correct=1&total=1&game=quiz');
+    await expect(page.getByTestId('done-medal')).toHaveText('🥇');
+    await expect(page.getByTestId('done-restart')).toHaveCount(0);
+  });
 });
 
 test.describe('custom selection results', () => {
@@ -156,8 +190,8 @@ test.describe('custom selection results', () => {
 
   test('lead back to the custom menu', async ({ page }) => {
     await page.goto('/1/english/custom/results?correct=3&total=3');
-    await expect(page.getByTestId('results-medal')).toHaveText('🥇');
-    await page.getByTestId('results-menu').click();
+    await expect(page.getByTestId('done-medal')).toHaveText('🥇');
+    await page.getByTestId('done-home').click();
     await expect(page).toHaveURL('/1/english/custom');
   });
 });
@@ -197,3 +231,36 @@ test('the quiz card description follows the card language', async ({ page }) => 
   await page.getByTestId('setting-en-language').click();
   await expect(page.getByTestId('menu-quiz')).toContainText('Vyber správné české slovo');
 });
+
+// The gold medal's confetti fell over the sticky header (both z-index 100, the pieces on <body>).
+test('confetti falls under the header', async ({ page }) => {
+  await page.goto('/1/english/unit1/results?correct=3&total=3&game=quiz');
+  await expect(page.getByTestId('done-medal')).toHaveText('🥇');
+  const piece = page.locator('.confetti-piece').first();
+  await expect(piece).toBeAttached();
+  const layers = await piece.evaluate((el) => {
+    const header = document.querySelector('.sticky-header')!;
+    return {
+      // Same stacking context: the shell holds both.
+      sameShell: el.parentElement === header.closest('.app'),
+      piece: Number(getComputedStyle(el).zIndex),
+      header: Number(getComputedStyle(header).zIndex),
+    };
+  });
+  expect(layers.sameShell).toBe(true);
+  expect(layers.piece).toBeLessThan(layers.header);
+});
+
+// Three stars always, the ones not earned drawn empty (not one ⭐ for bronze).
+for (const [correct, earned] of [
+  [3, 3],
+  [2, 2],
+  [1, 1],
+] as const)
+  test(`${correct} of 3 right: three stars, ${earned} earned`, async ({ page }) => {
+    await page.goto(`/1/english/unit1/results?correct=${correct}&total=3&game=quiz`);
+    const stars = page.getByTestId('done-stars');
+    await expect(stars).toHaveAttribute('aria-label', `${earned} z 3 hvězd`);
+    await expect(stars.locator('svg')).toHaveCount(3);
+    await expect(stars.locator('svg.earned')).toHaveCount(earned);
+  });

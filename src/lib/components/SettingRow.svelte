@@ -44,14 +44,14 @@
   }
 
   .setting-label {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 1rem;
     font-weight: 600;
     color: var(--text);
   }
 
   .setting-desc {
-    font-family: 'Nunito', sans-serif;
+    font-family: var(--font-body);
     font-size: 0.8rem;
     color: var(--text-light);
   }

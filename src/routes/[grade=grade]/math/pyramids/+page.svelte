@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { PageProps } from './$types';
+  import MenuCard from '#lib/components/MenuCard.svelte';
+  import { KIND_ICONS } from '#lib/curriculum/games.js';
   import { gradeVariants } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
@@ -24,7 +26,37 @@
   ];
 </script>
 
-<div class="selector">
+<div class="menu">
+  <div class="menu-grid">
+    {#if variants.includes('addition')}
+      <MenuCard
+        href={routes.math.pyramid(data.grade, 'addition')}
+        icon={KIND_ICONS.addition}
+        name="Sčítání"
+        description="Doplň pyramidu odspoda nahoru"
+        testid="menu-addition"
+      />
+    {/if}
+    {#if variants.includes('subtraction')}
+      <MenuCard
+        href={routes.math.pyramid(data.grade, 'subtraction')}
+        icon={KIND_ICONS.subtraction}
+        name="Odčítání"
+        description="Doplň pyramidu shora dolů"
+        testid="menu-subtraction"
+      />
+    {/if}
+    {#if variants.includes('mixed')}
+      <MenuCard
+        href={routes.math.pyramid(data.grade, 'mixed')}
+        icon={KIND_ICONS.mixed}
+        name="Smíšená"
+        description="Náhodně sčítání i odčítání"
+        testid="menu-mixed"
+      />
+    {/if}
+  </div>
+
   <SettingsPanel>
     <SettingRow label="Maximální číslo:">
       <Stepper
@@ -56,113 +88,14 @@
       />
     </SettingRow>
   </SettingsPanel>
-
-  <div class="type-grid">
-    {#if variants.includes('addition')}
-      <a
-        class="type-card addition"
-        data-testid="menu-addition"
-        href={routes.math.pyramid(data.grade, 'addition')}
-      >
-        <div class="type-icon">➕</div>
-        <div class="type-name">Sčítací</div>
-        <small>Doplň pyramidu odspoda nahoru</small>
-      </a>
-    {/if}
-    {#if variants.includes('subtraction')}
-      <a
-        class="type-card subtraction"
-        data-testid="menu-subtraction"
-        href={routes.math.pyramid(data.grade, 'subtraction')}
-      >
-        <div class="type-icon">➖</div>
-        <div class="type-name">Odečítací</div>
-        <small>Doplň pyramidu shora dolů</small>
-      </a>
-    {/if}
-    {#if variants.includes('mixed')}
-      <a
-        class="type-card mixed"
-        data-testid="menu-mixed"
-        href={routes.math.pyramid(data.grade, 'mixed')}
-      >
-        <div class="type-icon">➕➖</div>
-        <div class="type-name">Smíšená</div>
-        <small>Náhodně sčítání i odečítání</small>
-      </a>
-    {/if}
-  </div>
 </div>
 
 <style>
-  .selector {
+  /* The cards first: opening the settings never pushes them down. */
+  .menu {
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-  }
-
-  .type-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-
-  .type-card {
-    display: block;
-    text-decoration: none;
-    border: 3px solid transparent;
-    border-radius: 18px;
-    padding: 28px 12px;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-    font-family: inherit;
-    color: white;
-  }
-
-  .type-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  }
-  .type-card:active {
-    transform: scale(0.96);
-  }
-
-  .type-card.addition {
-    background: linear-gradient(135deg, #5ba88a, #7fbfa6);
-  }
-  .type-card.subtraction {
-    background: linear-gradient(135deg, #d4726b, #e09a95);
-  }
-  .type-card.mixed {
-    background: linear-gradient(135deg, #8b7bbf, #a89ad4);
-  }
-
-  .type-icon {
-    font-size: 2.5rem;
-    margin-bottom: 8px;
-  }
-  .type-name {
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.2rem;
-    font-weight: 700;
-  }
-
-  .type-card small {
-    display: block;
-    font-size: 0.8rem;
-    opacity: 0.9;
-    margin-top: 4px;
-  }
-
-  @media (max-width: 500px) {
-    .type-card {
-      padding: 20px 8px;
-    }
-    .type-icon {
-      font-size: 2rem;
-    }
+    gap: 16px;
   }
 </style>

@@ -3,6 +3,7 @@ import { SUBJECT_SETTINGS } from '#lib/curriculum/settings.js';
 import {
   boxWidth,
   CANVAS,
+  boxWidths,
   dotPicture,
   placeDots,
   splitWidths,
@@ -83,6 +84,22 @@ describe('splitWidths', () => {
     expect(boxWidth(16)).toBeGreaterThan(116);
     expect(wA).toBe(boxWidth(16));
     expect(wA + wB).toBe(232);
+  });
+});
+
+describe('boxWidths', () => {
+  it('gives two equal boxes whenever both counts fit in half', () => {
+    for (const [a, b] of [
+      [3, 4],
+      [7, 2],
+      [10, 10],
+      [1, 9],
+    ])
+      expect(boxWidths(a, b, 232)).toEqual([116, 116]);
+  });
+
+  it('splits by the counts when a box would clip at half', () => {
+    expect(boxWidths(15, 1, 232)).toEqual(splitWidths(15, 1, 232));
   });
 });
 

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { after, gameKey } from '#lib/utils.js';
+  import { onDestroy, onMount } from 'svelte';
+  import { timer } from '#lib/state/timer.svelte.js';
   import {
     answerDigits,
     arithmeticProblem,
@@ -9,8 +11,10 @@
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import MathLearnDots from './MathLearnDots.svelte';
   import MathLearnEquation from './MathLearnEquation.svelte';
+  import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
   import GameProgress from './GameProgress.svelte';
+  import { judged, type RoundResult } from '#lib/progress.js';
   import NumPad from './NumPad.svelte';
 
   interface Props {
@@ -29,7 +33,10 @@
   const newProblem = () => arithmeticProblem(kind, maxNum);
 
   let round = $state(0);
-  let score = $state(0);
+  /** Each round's first answer, for the progress pills. */
+  let results = $state.raw<RoundResult[]>([]);
+  /** Right first tries: read from the pills, so the score and the pills cannot differ. */
+  const score = $derived(results.filter((r) => r === 'right').length);
   // The first problem exists before the first render (no empty 0 + 0 frame).
   let problem = $state.raw(newProblem());
   let input = $state('');
@@ -61,15 +68,17 @@
   function confirm() {
     if (phase !== 'playing' || !input) return;
     const correct = parseInt(input, 10) === problem.answer;
-    if (correct) score++;
+    results = judged(results, round, correct ? 'right' : 'wrong');
     phase = correct ? 'correct' : 'wrong';
     void playEffect(correct ? 'correct' : 'wrong', destroyed);
     after(
       correct ? 1100 : 2200,
       () => {
         round++;
-        if (round >= count) phase = 'done';
-        else nextProblem();
+        if (round >= count) {
+          phase = 'done';
+          timer.stop();
+        } else nextProblem();
       },
       feedback.start(),
     );
@@ -78,9 +87,13 @@
   function restart() {
     feedback.stop();
     round = 0;
-    score = 0;
+    results = [];
     nextProblem();
+    timer.start();
   }
+
+  onMount(() => timer.start());
+  onDestroy(() => timer.hide());
 
   let gameEl = $state<HTMLElement>();
 
@@ -97,18 +110,20 @@
 
 <svelte:window onkeydown={handleKey} />
 
-<div
-  class="game"
-  bind:this={gameEl}
-  class:flash-correct={phase === 'correct'}
-  class:flash-wrong={phase === 'wrong'}
->
+<div class="game" bind:this={gameEl}>
   {#if phase !== 'done'}
-    <GameProgress {round} {count} colors={['#5ba88a', '#34d399']} />
-
-    <MathLearnEquation {kind} {problem} {input} status={phase} />
-
-    <MathLearnDots {kind} a={problem.a} b={problem.b} />
+    <div class="task-stack">
+      <GameProgress {results} {count} current={round} scored attached />
+      <div
+        class="task joined"
+        class:good={phase === 'correct'}
+        class:bad={phase === 'wrong'}
+        data-testid="task-card"
+      >
+        <MathLearnEquation {kind} {problem} {input} status={phase} />
+        <MathLearnDots {kind} a={problem.a} b={problem.b} />
+      </div>
+    </div>
 
     {#if phase === 'playing'}
       <NumPad
@@ -124,10 +139,8 @@
     {/if}
   {:else}
     <GameDone
-      {score}
-      {count}
-      label="správných odpovědí"
-      exitLabel="📋 Výběr"
+      summary={scoreSummary(score, count, 'správných odpovědí')}
+      exitLabel="📋 Výběr her"
       onrestart={restart}
       {onexit}
     />
@@ -141,33 +154,74 @@
     flex-direction: column;
     align-items: center;
     gap: 14px;
-    padding-bottom: 24px;
-    transition: background 0.2s;
-    border-radius: 16px;
+    padding-bottom: 12px;
+  }
+  /* Wide screens and phones on their side: the keypad beside the task, so the whole
+     game is in view. */
+  @media (min-width: 760px), (orientation: landscape) and (max-height: 500px) {
+    .game:has(> .task-stack) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      /* The keypad's top level with the task card's. */
+      align-items: start;
+      column-gap: 24px;
+    }
   }
 
-  .flash-correct {
-    background: rgba(52, 211, 153, 0.12);
+  /* The task card: glass, the progress strip its top; right and wrong show on its frame. */
+  .task-stack {
+    width: 100%;
   }
-  .flash-wrong {
-    background: rgba(255, 107, 107, 0.1);
+  .task {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px 16px;
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 3px solid var(--glass-border);
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+    box-shadow: var(--glass-shadow);
+    transition: border-color 0.2s;
+  }
+  .task.good {
+    border-color: var(--success-frame);
+  }
+  .task.bad {
+    border-color: var(--danger-frame);
   }
 
   /* Feedback banner */
   .feedback-banner {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.4rem;
     font-weight: 700;
     padding: 10px 28px;
-    border-radius: 50px;
+    border-radius: var(--radius-pill);
   }
 
   .feedback-banner.ok {
-    color: #059669;
+    color: var(--success);
     background: var(--correct-bg);
   }
   .feedback-banner.nok {
-    color: #dc2626;
+    color: var(--danger);
     background: var(--wrong-bg);
+  }
+
+  /* A phone on its side: a narrower keypad with lower keys beside the task. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .game:has(> .task-stack) {
+      grid-template-columns: minmax(0, 1fr) 240px;
+      column-gap: 16px;
+    }
+    .game {
+      --key-height: 54px;
+      --key-gap: 8px;
+      padding-bottom: 0;
+    }
   }
 </style>

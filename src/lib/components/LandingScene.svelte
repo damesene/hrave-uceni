@@ -10,9 +10,11 @@
     top?: Snippet;
     /** The cards. */
     children: Snippet;
+    /** Up to three cards in a row on wide screens (the grade hub). */
+    wide?: boolean;
   }
 
-  let { prompt = '', top, children }: Props = $props();
+  let { prompt = '', top, children, wide = false }: Props = $props();
 
   let mouseX = $state(0);
   let mouseY = $state(0);
@@ -25,7 +27,7 @@
 
 <svelte:window onmousemove={handleMouseMove} />
 
-<div class="landing">
+<div class="landing" class:wide>
   <SkyScene>
     <Owl {mouseX} {mouseY} />
   </SkyScene>
@@ -55,7 +57,7 @@
   }
 
   h1 {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 2.4rem;
     color: var(--text);
     text-align: center;
@@ -75,11 +77,22 @@
     text-align: center;
   }
 
+  .landing.wide {
+    max-width: 1000px;
+  }
+  @media (min-width: 641px) {
+    .wide .app-grid {
+      grid-template-columns: repeat(auto-fit, minmax(260px, 300px));
+      justify-content: center;
+    }
+  }
   .app-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
     gap: 16px;
     width: 100%;
+    /* Room under the last card, so scrolled to the end it is never clipped. */
+    padding-bottom: 24px;
   }
 
   @media (max-width: 500px) {

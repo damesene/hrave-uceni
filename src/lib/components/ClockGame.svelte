@@ -38,8 +38,10 @@
   import ClockDigital from './ClockDigital.svelte';
   import ClockHand from './ClockHand.svelte';
   import ClockWords from './ClockWords.svelte';
+  import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
   import GameProgress from './GameProgress.svelte';
+  import { judged, type RoundResult } from '#lib/progress.js';
   import NumPad from './NumPad.svelte';
 
   interface Props {
@@ -69,10 +71,11 @@
   // Every game starts once from its props (the route remounts it with {#key}).
   let rounds = $state.raw(newRounds());
   let round = $state(0);
-  let score = $state(0);
+  /** Each round's first answer, for the progress pills. */
+  let results = $state.raw<RoundResult[]>([]);
+  /** Right first tries: read from the pills, so the score and the pills cannot differ. */
+  const score = $derived(results.filter((r) => r === 'right').length);
   let phase = $state<Phase>('playing');
-  /** No wrong answer yet in this round: only first tries score. */
-  let firstTry = true;
 
   // The typed answer (digital clock to set, or the time in words).
   let hours = $state('');
@@ -92,7 +95,7 @@
   let mistakes = $state<ClockPart[]>([]);
   /** "Zkus to znovu" shows until the child changes something. */
   let tryAgain = $state(false);
-  /** The short red flash of a wrong answer. */
+  /** A wrong answer just now: the dial and the wrong parts turn red for a moment. */
   let wrongFlash = $state(false);
 
   const current = $derived(rounds[Math.min(round, rounds.length - 1)]);
@@ -170,7 +173,6 @@
     mistakes = [];
     tryAgain = false;
     wrongFlash = false;
-    firstTry = true;
     phase = 'playing';
   }
 
@@ -252,7 +254,7 @@
     const wrong = wrongParts();
     void playEffect(wrong.length ? 'wrong' : 'correct', destroyed);
     if (!wrong.length) {
-      if (firstTry) score++;
+      results = judged(results, round, 'right');
       mistakes = [];
       tryAgain = false;
       wrongFlash = false;
@@ -261,7 +263,7 @@
       return;
     }
     // Never the right answer: the child's stays, its wrong parts turn red, the round goes on.
-    firstTry = false;
+    results = judged(results, round, 'wrong');
     mistakes = wrong;
     tryAgain = true;
     wrongFlash = true;
@@ -284,7 +286,7 @@
     feedback.stop();
     rounds = newRounds();
     round = 0;
-    score = 0;
+    results = [];
     startRound();
     timer.start();
   }
@@ -330,16 +332,16 @@
 
 <div
   class="game"
+  class:keys={keypad}
+  class:reads-digital={kind === 'digital' && task === 'to-words'}
   bind:this={gameEl}
-  class:flash-correct={phase === 'correct'}
-  class:flash-wrong={wrongFlash}
   data-testid="clock-game"
   data-task={task}
   data-time="{time.hours}:{time.minutes}"
   data-school={school}
 >
   {#if phase !== 'done'}
-    <GameProgress {round} {count} colors={['#6a96cc', '#8fb3db']} />
+    <GameProgress {results} {count} current={round} scored />
 
     {#if task === 'to-clock'}
       <button
@@ -367,7 +369,7 @@
       {:else if tryAgain}
         <span class="verdict nok" data-testid="clock-feedback">✗ Zkus to znovu</span>
       {:else if waitsForHour}
-        <span class="hint" data-testid="clock-hint">Zmáčkni ✓ nebo klepni na minuty</span>
+        <span class="hint" data-testid="clock-hint">Zmáčkni ✓ nebo ťukni na minuty</span>
       {:else if task === 'to-clock'}
         <span class="instruction" data-testid="clock-instruction">
           {kind === 'analog' ? 'Nastav hodiny:' : 'Napiš čas:'}
@@ -434,15 +436,19 @@
       {#if keypad}
         <NumPad ondigit={pressDigit} onclear={pressBack} onconfirm={confirm} {canConfirm} />
       {:else}
-        <button class="btn-confirm" data-testid="clock-confirm" onclick={confirm}>✓ Hotovo</button>
+        <button
+          class="btn btn-primary btn-lg btn-confirm"
+          data-testid="clock-confirm"
+          onclick={confirm}
+        >
+          ✓ Hotovo
+        </button>
       {/if}
     </div>
   {:else}
     <GameDone
-      {score}
-      {count}
-      label="správně napoprvé"
-      exitLabel="📋 Výběr"
+      summary={scoreSummary(score, count, 'správně napoprvé')}
+      exitLabel="📋 Výběr her"
       onrestart={restart}
       {onexit}
     />
@@ -456,16 +462,7 @@
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    padding-bottom: 24px;
-    transition: background 0.2s;
-    border-radius: 16px;
-  }
-
-  .flash-correct {
-    background: rgba(52, 211, 153, 0.12);
-  }
-  .flash-wrong {
-    background: rgba(255, 107, 107, 0.1);
+    padding-bottom: 12px;
   }
 
   .prompt {
@@ -478,20 +475,15 @@
     width: 100%;
     min-height: 64px;
     padding: 10px 48px;
-    border: 3px solid var(--border);
-    border-radius: 20px;
-    background: var(--card);
-    box-shadow: var(--shadow);
+    border: 3px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
     cursor: pointer;
     transition:
       border-color 0.2s,
       background 0.2s;
-  }
-
-  .prompt.speaking {
-    border-color: var(--speaking-border);
-    background: var(--speaking-bg);
-    animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
   .prompt-icon {
@@ -501,11 +493,11 @@
   }
 
   .prompt-text {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.7rem;
     font-weight: 800;
     line-height: 1.2;
-    color: var(--orange);
+    color: var(--subject-ink);
     text-align: center;
   }
 
@@ -529,7 +521,7 @@
   }
 
   .instruction {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.6rem;
     font-weight: 700;
     line-height: 1.2;
@@ -538,15 +530,15 @@
   }
 
   .hint {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 700;
     line-height: 1.2;
-    color: var(--blue);
+    color: var(--accent-ink);
   }
 
   .verdict {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
     line-height: 1.2;
@@ -555,11 +547,11 @@
   }
 
   .verdict.ok {
-    color: #059669;
+    color: var(--success);
     background: var(--correct-bg);
   }
   .verdict.nok {
-    color: #dc2626;
+    color: var(--danger);
     background: var(--wrong-bg);
   }
 
@@ -572,7 +564,7 @@
     grid-template-columns: 1fr 1fr;
     align-items: center;
     justify-items: center;
-    gap: 10px 0;
+    gap: 6px 0;
     width: 100%;
   }
 
@@ -608,20 +600,6 @@
   .btn-confirm {
     width: 100%;
     max-width: 280px;
-    min-height: 56px;
-    border: none;
-    border-radius: 50px;
-    background: linear-gradient(135deg, #5ba88a, #34d399);
-    color: white;
-    font-family: 'Baloo 2', sans-serif;
-    font-size: 1.3rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
-  }
-
-  .btn-confirm:active {
-    transform: scale(0.96);
   }
 
   @media (max-width: 400px) {
@@ -633,6 +611,99 @@
     }
     .instruction {
       font-size: 1.4rem;
+    }
+    /* A 360 × 740 phone shows the whole game, ✓ included (fit.spec). */
+    .game {
+      gap: 8px;
+      padding-bottom: 0;
+      /* Writing the time: lower keys (NumPad). */
+      --key-height: 48px;
+      --key-gap: 8px;
+    }
+    .status {
+      min-height: 2.2rem;
+    }
+  }
+
+  /*
+   * A phone on its side: the words and the status left, the clock beside them
+   * at the free height, the keypad (when there is one) on the right. Only while
+   * playing (the done screen keeps one column).
+   */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .game:has(> .status) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-auto-rows: min-content;
+      align-content: start;
+      align-items: start;
+      gap: 8px 20px;
+      padding-bottom: 0;
+      /* Wider than the page column (700px): the screen's width is what it has. */
+      --wide: min(100vw - 32px, 820px);
+      width: var(--wide);
+      margin-inline: calc((100% - var(--wide)) / 2);
+      --key-height: 48px;
+      --key-gap: 6px;
+    }
+    .game.keys:has(> .status) {
+      grid-template-columns: minmax(200px, 1fr) auto minmax(0, 230px);
+    }
+    /* Smaller words, so the left column holds the task on a 375px high phone. */
+    .instruction {
+      font-size: 1.3rem;
+    }
+    .prompt {
+      min-height: 0;
+      padding: 6px 40px;
+    }
+    .prompt-text {
+      font-size: 1.4rem;
+    }
+    .status {
+      min-height: 2.2rem;
+    }
+    /* The hand buttons left of the clock, hours over minutes: the words keep their width. */
+    .stage {
+      grid-template-areas:
+        'hour dial'
+        'minute dial';
+      grid-template-columns: auto auto;
+      gap: 8px 12px;
+    }
+    .game:has(> .status) > :global(*) {
+      grid-column: 1;
+    }
+    .game:has(> .status) > .stage,
+    .game:has(> .status) > :global(.dial),
+    .game:has(> .status) > :global(.digital) {
+      grid-column: 2;
+      grid-row: 1 / span 6;
+      align-self: center;
+    }
+    .game.keys:has(> .status) > .controls {
+      grid-column: 3;
+      grid-row: 1 / span 6;
+      align-self: center;
+    }
+    /* Reading the digital clock: the part of the day under the display, the forms or
+       the hours and minutes left, so nothing piles up in one column. */
+    .game.reads-digital:has(> .status) {
+      grid-template-columns: minmax(180px, 1fr) minmax(0, 260px) minmax(0, 230px);
+    }
+    .game.reads-digital:has(> .status) > :global(.words) {
+      display: contents;
+    }
+    .game.reads-digital:has(> .status) :global(.words > *) {
+      grid-column: 1;
+    }
+    .game.reads-digital:has(> .status) > :global(.digital) {
+      grid-row: 1 / span 2;
+    }
+    .game.reads-digital:has(> .status) :global(.words > .parts) {
+      grid-column: 2;
+      grid-row: 3 / span 4;
+      align-self: start;
     }
   }
 </style>

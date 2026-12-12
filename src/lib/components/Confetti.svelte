@@ -14,8 +14,15 @@
   const PARTICLE_COUNT = 40;
 
   let pieces: HTMLDivElement[] = [];
+  let anchor: HTMLSpanElement;
 
   onMount(() => {
+    /*
+     * Into the subject shell (its own stacking context), under its sticky header:
+     * appended to <body> the pieces fell over the header. Not inside a glass card
+     * either: its backdrop-filter would hold position: fixed to the card.
+     */
+    const host = anchor.closest('.app') ?? document.body;
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const el = document.createElement('div');
       el.className = 'confetti-piece';
@@ -24,7 +31,7 @@
       el.style.background = COLORS[Math.floor(Math.random() * COLORS.length)];
       el.style.animationDelay = `${Math.random() * 0.6}s`;
       el.style.animationDuration = `${1.5 + Math.random()}s`;
-      document.body.appendChild(el);
+      host.appendChild(el);
       pieces.push(el);
     }
   });
@@ -35,10 +42,13 @@
   });
 </script>
 
+<span bind:this={anchor} hidden></span>
+
 <style>
   :global(.confetti-piece) {
     position: fixed;
-    z-index: 100;
+    /* Below the header (z-index 100 in the same shell). */
+    z-index: 50;
     width: 10px;
     height: 10px;
     border-radius: 2px;

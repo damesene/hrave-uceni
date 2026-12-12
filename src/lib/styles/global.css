@@ -1,31 +1,195 @@
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap');
+/*
+ * Self-hosted fonts (static/fonts, SIL OFL 1.1: OFL-*.txt beside them), variable
+ * weights, Latin and Latin Extended (Czech) subsets. The browser fetches a subset
+ * only when the page uses a character in its unicode-range.
+ */
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/fonts/nunito-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
 
+/*
+ * Design tokens. Components use these, never their own hex colours
+ * (src/lib/styles/tokens.test.ts; illustrations keep local palettes).
+ * Contrast: text tokens reach 4.5:1 on cards and on the sky in every theme,
+ * large bold text (titles, buttons) at least 3:1.
+ */
 :root {
+  /* Type */
+  --font-display: 'Baloo 2', 'Nunito', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, sans-serif;
+  --fs-xs: 0.8rem;
+  --fs-sm: 0.9rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.2rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+  --fs-3xl: 3rem;
+
+  /* Shape */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --radius: var(--radius-lg);
+
+  /* Depth */
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 10px 28px rgba(15, 23, 42, 0.14);
+  --shadow: var(--shadow-md);
+
+  /* Surfaces and text */
   --bg: #fff8e7;
   --card: #ffffff;
-  --primary: #ff6b6b;
+  --card-solid: #ffffff;
+  --sunken: rgba(15, 23, 42, 0.05);
+  --text: #2d3436;
+  --text-light: #474e5c;
+  --border: #e2e8f0;
+  --border-strong: #94a3b8;
+  --header-bg: rgba(255, 248, 231, 0.97);
+
+  /* Brand and semantic colours */
+  --primary: #e03131;
+  --success: #046348;
+  --success-bg: #ecfdf5;
+  --success-border: #34d399;
+  --danger: #991b1b;
+  --danger-bg: #fff1f1;
+  --danger-border: #f87171;
+  /* A right or wrong frame or fill without text: 3:1 against the glass and the sky. */
+  --success-frame: #046e4e;
+  --danger-frame: #bb2020;
+  --warning: #c2410c;
+  --accent: #6d28d9;
+  --accent-ink: #6d28d9;
+  --accent-tint: #f5f3ff;
+  --on-accent: #ffffff;
+  --focus: #1d4ed8;
+  --hover-border: #60a5fa;
+  --disabled-bg: #e2e8f0;
+  --disabled-text: #64748b;
+
+  /* A card being read aloud (every game) */
+  --speaking-bg: #f5f3ff;
+  --speaking-border: #8b5cf6;
+  --speaking-ink: #6d28d9;
+  --speaking-shadow: rgba(139, 92, 246, 0.2);
+  --speaking-shadow-strong: rgba(139, 92, 246, 0.4);
+  /* A ring outside the frame (dark themes, where the violet frame alone reads like hover). */
+  --speaking-ring: 0 0 0 0 transparent;
+  --speaking-ring-above: 0 0 0 0 transparent;
+  --speaking-ring-below: 0 0 0 0 transparent;
+
+  /* Older names, kept for illustrations and borders */
   --secondary: #4ecdc4;
-  --purple: #a78bfa;
+  --purple: #8b5cf6;
   --blue: #60a5fa;
   --green: #34d399;
   --orange: #fb923c;
-  --text: #2d3436;
-  --text-light: #636e72;
-  --border: #e8e8e8;
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-  --radius: 20px;
-  --header-bg: rgba(255, 248, 231, 0.92);
-  --speaking-bg: #f5f3ff;
-  --speaking-border: #a78bfa;
-  --speaking-shadow: rgba(167, 139, 250, 0.2);
-  --speaking-shadow-strong: rgba(167, 139, 250, 0.4);
-  --correct-bg: #ecfdf5;
-  --wrong-bg: #fff1f1;
   --hover-bg: #eff6ff;
-  --notice-bg: linear-gradient(135deg, rgba(239, 246, 255, 0.7), rgba(240, 249, 255, 0.7));
-  --notice-shadow: rgba(96, 165, 250, 0.15);
   --card-front-from: #60a5fa;
   --card-front-to: #a78bfa;
+  /* Primary-language words in the games (orange, never the red of a wrong answer). */
+  --word-primary: #b23c0c;
+  /*
+   * Own icons (Icon.svelte, src/lib/icons): the disc colours come from icons.ts
+   * in the light themes; the dark themes set --icon-bg-<subject>, a lighter rim
+   * and a faint veil, so the icons sit calmly on the dark cards.
+   */
+  --icon-rim: rgba(15, 23, 42, 0.15);
+  /*
+   * A unit's emoji sits on white in the light themes (a pale shirt or ball
+   * vanishes on the pale subject disc), ringed in the disc colour; the dark
+   * themes unset it, so the emoji keeps the subject disc (MenuCard, AppHeader).
+   */
+  --emoji-disc: #ffffff;
+  --icon-veil: transparent;
+  /*
+   * The subject motif (SubjectShell): how strongly the pattern shows on the sky.
+   * 8 % in the light themes, 7 % in the dark ones, bold (a stroke round each
+   * shape), so it shows as smudges behind the glass; text, muted text included,
+   * keeps 4.5:1 on it (motif.test.ts).
+   */
+  --motif-opacity: 0.08;
+  --motif-stroke: 2px;
+  /*
+   * Game progress pills (GameProgress): right light green, wrong darker red with
+   * stripes, the current round outlined in the text colour (never a subject or
+   * the read-aloud violet), rounds to come a neutral track.
+   */
+  /*
+   * Frosted glass for the cards on the sky (MenuCard, LandingCard, game cards,
+   * StoryIntro, GameDone, settings panels): a see-through tint, a sheen at the
+   * top, a bright edge and a soft shadow, blurred behind (--glass-fill on body).
+   * Without backdrop-filter or with reduced transparency the opaque card (below).
+   */
+  --glass-tint: rgba(255, 255, 255, 0.36);
+  --glass-sheen: rgba(255, 255, 255, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-shadow: 0 8px 24px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  /*
+   * Light enough that the motif behind shows as soft smudges of colour, not nothing.
+   */
+  --glass-blur: blur(6px) saturate(160%);
+  /* The clock's hands (ClockDial draws #e11d48 and #2563eb): their +/- buttons. */
+  /* GameDone's earned stars. */
+  --star: #fbbf24;
+  --star-edge: #d97706;
+  --hand-hour: #e11d48;
+  --hand-minute: #2563eb;
+  --progress-right: #22c55e;
+  --progress-wrong: #b91c1c;
+  --progress-wrong-stripe: #dc2626;
+  /* Dark on the light glass, so the rounds to come show on cream as well as on blue. */
+  --progress-future: rgba(15, 23, 42, 0.13);
+  /* Loading placeholders (PageSkeleton) and the shine passing over them. */
+  --skeleton: rgba(15, 23, 42, 0.07);
+  --skeleton-shine: rgba(255, 255, 255, 0.75);
+  /* Cauldron spoons (+1, +2, +5, +10 g): solid fills with white text (5:1 or more), every theme. */
+  --spoon-1: #047857;
+  --spoon-2: #1d4ed8;
+  --spoon-5: #6d28d9;
+  --spoon-10: #c2410c;
   --recipe-bg: #fffbef;
   --recipe-border: #d4a853;
   --recipe-text: #92400e;
@@ -45,8 +209,24 @@ body {
   min-height: 100%;
 }
 
+/*
+ * Aliases resolve on body, where the time-of-day class sets the tokens they
+ * point to (a var() in :root would keep the morning value).
+ */
 body {
-  font-family: 'Nunito', sans-serif;
+  --correct-bg: var(--success-bg);
+  --wrong-bg: var(--danger-bg);
+  /* Subject accent: SubjectShell sets the subject's (data-subject below). */
+  --subject-accent: var(--accent);
+  --subject-ink: var(--accent-ink);
+  --subject-tint: var(--accent-tint);
+  /* A ring around tinted tiles (dark themes only). */
+  --subject-ring: 0 0 0 0 transparent;
+  --glass-fill: linear-gradient(180deg, var(--glass-sheen), transparent 45%), var(--glass-tint);
+}
+
+body {
+  font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
   overflow-x: hidden;
@@ -54,6 +234,16 @@ body {
   transition:
     background 1s ease,
     color 0.5s ease;
+}
+
+/* One keyboard focus ring everywhere (mouse and touch clicks do not show it):
+   no browser box on an element focused by a tap or click. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
 }
 
 body::before {
@@ -84,92 +274,207 @@ body::before {
 /* Time of day themes */
 body.morning {
   --bg: #e0f2fe;
-  --header-bg: rgba(224, 242, 254, 0.92);
+  --header-bg: rgba(224, 242, 254, 0.97);
   background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 50%, #7dd3fc 100%);
-  --wave-1: rgba(96, 165, 250, 0.25);
-  --wave-2: rgba(56, 189, 248, 0.3);
-  --wave-3: rgba(59, 130, 246, 0.2);
-  --wave-4: rgba(96, 165, 250, 0.35);
+  --wave-1: rgba(89, 153, 250, 0.12);
+  --wave-2: rgba(62, 191, 248, 0.2);
+  --wave-3: rgba(90, 175, 249, 0.32);
+  --wave-4: rgba(100, 181, 250, 0.5);
 }
 
 body.afternoon {
   --bg: #fff8e7;
-  --header-bg: rgba(255, 248, 231, 0.92);
+  --header-bg: rgba(255, 248, 231, 0.97);
   background: linear-gradient(180deg, #fff8e7 0%, #ffecd2 50%, #fce4b8 100%);
-  --wave-1: rgba(251, 191, 36, 0.25);
-  --wave-2: rgba(252, 211, 77, 0.3);
-  --wave-3: rgba(245, 158, 11, 0.2);
-  --wave-4: rgba(251, 191, 36, 0.35);
+  --glass-tint: rgba(255, 253, 248, 0.35);
+  --wave-1: rgba(251, 182, 0, 0.12);
+  --wave-2: rgba(252, 212, 85, 0.2);
+  --wave-3: rgba(249, 197, 96, 0.32);
+  --wave-4: rgba(251, 204, 91, 0.5);
 }
 
-body.evening {
-  --bg: #4a5586;
-  --header-bg: rgba(46, 58, 110, 0.92);
-  --recipe-bg: #4a2810;
-  --recipe-border: #7a5018;
+/* Evening and night share the dark tokens; each has its own sky. */
+body.evening,
+body.night {
+  --text: #eef2ff;
+  --card: rgba(46, 58, 110, 0.6);
+  --card-solid: #2e3a6e;
+  --sunken: rgba(255, 255, 255, 0.08);
+  --border: rgba(129, 140, 248, 0.35);
+  --border-strong: #b6bfcf;
+  --primary: #fca5a5;
+  --success: #a7f3d0;
+  --success-bg: rgba(16, 185, 129, 0.2);
+  --success-border: #34d399;
+  /* A real red, on a warm dense fill: far from the violet of a card being read. */
+  --danger: #fdbdbd;
+  /* Opaque warm dark red: see-through, the violet glass under it turned it plum. */
+  --danger-bg: #521e27;
+  --danger-border: #f87171;
+  --success-frame: #34d399;
+  --danger-frame: #f89696;
+  --warning: #fdba74;
+  --accent: #6d28d9;
+  --accent-ink: #c4b5fd;
+  --word-primary: #fdba74;
+  --accent-tint: rgba(167, 139, 250, 0.22);
+  --focus: #fde68a;
+  /* Neutral, so hover never looks like the violet of a card being read. */
+  --hover-border: #b6bfcf;
+  --disabled-bg: rgba(148, 163, 184, 0.25);
+  --disabled-text: #cbd5e1;
+  --speaking-bg: rgba(88, 80, 152, 0.55);
+  --speaking-border: #c4b5fd;
+  --speaking-ink: #ddd6fe;
+  --speaking-shadow: rgba(196, 181, 253, 0.35);
+  --speaking-shadow-strong: rgba(196, 181, 253, 0.6);
+  /* Solid (#8b84d6): a joined card's ring is several shadows that overlap. */
+  --speaking-ring: 0 0 0 4px #8b84d6;
+  --speaking-ring-above:
+    -4px 0 0 0 #8b84d6, 4px 0 0 0 #8b84d6, 0 -4px 0 0 #8b84d6, -3px -3px 0 0 #8b84d6,
+    3px -3px 0 0 #8b84d6;
+  --speaking-ring-below:
+    -4px 0 0 0 #8b84d6, 4px 0 0 0 #8b84d6, 0 4px 0 0 #8b84d6, -3px 3px 0 0 #8b84d6,
+    3px 3px 0 0 #8b84d6;
+  --purple: #c4b5fd;
+  --blue: #a5b4fc;
+  --green: #6ee7b7;
+  --orange: #fdba74;
+  --hover-bg: rgba(129, 140, 248, 0.22);
   --recipe-text: #d4a853;
   --recipe-divider: rgba(212, 168, 83, 0.3);
   --recipe-row-border: rgba(212, 168, 83, 0.18);
-  --text: #cbd5e1;
-  --text-light: #93a3d1;
-  --card: rgba(46, 58, 110, 0.6);
-  --border: rgba(99, 102, 178, 0.3);
-  --primary: #fca5a5;
-  --blue: #93a3d1;
-  --green: #6ee7b7;
-  --orange: #fdba74;
-  --purple: #c4b5fd;
-  --speaking-bg: rgba(88, 80, 152, 0.5);
-  --speaking-border: #c4b5fd;
-  --speaking-shadow: rgba(167, 139, 250, 0.3);
-  --speaking-shadow-strong: rgba(167, 139, 250, 0.5);
-  --correct-bg: rgba(16, 185, 129, 0.2);
-  --wrong-bg: rgba(239, 68, 68, 0.2);
-  --hover-bg: rgba(99, 102, 178, 0.3);
-  --notice-bg: rgba(46, 58, 110, 0.7);
-  --notice-shadow: rgba(99, 102, 178, 0.2);
+  /* Muted icon discs (one per subject), a light rim and a veil over the drawing. */
+  /* Lighter discs and lighter inks: dark strokes (a mic stand, a pot, a chain link) stay visible. */
+  --icon-bg-english: #5266a8;
+  --icon-bg-math: #7a4a2a;
+  --icon-bg-world: #3f7a84;
+  --icon-rim: rgba(255, 255, 255, 0.2);
+  --emoji-disc: initial;
+  --icon-veil: rgba(30, 27, 75, 0.12);
+  --icon-veil-loud: rgba(30, 27, 75, 0.32);
+  --icon-ink-ink: #94a3b8;
+  --icon-ink-slate: #cbd5e1;
+  --icon-ink-steel: #e2e8f0;
+  --icon-ink-blue: #93c5fd;
+  --icon-ink-brown: #fbbf24;
+  --icon-ink-rust: #fdba74;
+  --skeleton: rgba(255, 255, 255, 0.08);
+  --skeleton-shine: rgba(255, 255, 255, 0.16);
+  /* A navy tint lit by 6 % white (one colour: white .06 over rgba(22, 26, 70, .42)). */
+  --glass-tint: rgba(40, 44, 92, 0.36);
+  --glass-sheen: rgba(255, 255, 255, 0.1);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --hand-hour: #fb7185;
+  --hand-minute: #60a5fa;
+  --progress-right: #4ade80;
+  --progress-wrong: #dc2626;
+  --progress-wrong-stripe: #f87171;
+  --progress-future: rgba(255, 255, 255, 0.14);
+  --motif-opacity: 0.07;
+}
+
+body.evening {
+  --bg: #3d4878;
+  --header-bg: rgba(46, 58, 110, 0.97);
+  --text: #e2e8f0;
+  --text-light: #ccd3dd;
+  --recipe-bg: #4a2810;
+  --recipe-border: #7a5018;
   --card-front-from: #5b7ab5;
   --card-front-to: #7b6baf;
-  background: linear-gradient(180deg, #4a5586 0%, #2e3a6e 40%, #1e2a5e 70%, #162050 100%);
-  --wave-1: rgba(71, 85, 150, 0.35);
-  --wave-2: rgba(99, 102, 178, 0.3);
-  --wave-3: rgba(55, 65, 130, 0.3);
-  --wave-4: rgba(80, 90, 160, 0.35);
+  background: linear-gradient(180deg, #3d4878 0%, #2e3a6e 40%, #1e2a5e 70%, #162050 100%);
+  --wave-1: rgba(108, 125, 202, 0.12);
+  --wave-2: rgba(92, 96, 170, 0.2);
+  --wave-3: rgba(50, 60, 121, 0.32);
+  --wave-4: rgba(61, 70, 133, 0.5);
 }
 
 body.night {
   --bg: #1e1b4b;
-  --header-bg: rgba(30, 27, 75, 0.92);
+  --header-bg: rgba(30, 27, 75, 0.97);
+  --text-light: #c0cbfd;
+  --card: rgba(49, 46, 129, 0.6);
+  --card-solid: #312e81;
   --recipe-bg: #3a1a08;
   --recipe-border: #6b4414;
-  --recipe-text: #d4a853;
   --recipe-divider: rgba(212, 168, 83, 0.25);
   --recipe-row-border: rgba(212, 168, 83, 0.14);
-  --text: #e0e7ff;
-  --text-light: #a5b4fc;
-  --card: rgba(49, 46, 129, 0.6);
-  --border: rgba(129, 140, 248, 0.3);
-  --primary: #fca5a5;
-  --blue: #a5b4fc;
-  --green: #6ee7b7;
-  --orange: #fdba74;
-  --purple: #c4b5fd;
-  --speaking-bg: rgba(67, 56, 202, 0.4);
-  --speaking-border: #c4b5fd;
-  --speaking-shadow: rgba(167, 139, 250, 0.3);
-  --speaking-shadow-strong: rgba(167, 139, 250, 0.5);
-  --correct-bg: rgba(16, 185, 129, 0.2);
-  --wrong-bg: rgba(239, 68, 68, 0.2);
-  --hover-bg: rgba(129, 140, 248, 0.2);
-  --notice-bg: rgba(30, 27, 75, 0.7);
-  --notice-shadow: rgba(99, 102, 241, 0.2);
+  --speaking-bg: rgba(67, 56, 202, 0.45);
   --card-front-from: #4f46a8;
   --card-front-to: #6d5cb8;
   background: linear-gradient(180deg, #1e1b4b 0%, #312e81 50%, #3730a3 100%);
-  --wave-1: rgba(99, 102, 241, 0.3);
-  --wave-2: rgba(129, 140, 248, 0.25);
-  --wave-3: rgba(67, 56, 202, 0.3);
-  --wave-4: rgba(99, 102, 241, 0.35);
+  --wave-1: rgba(121, 129, 255, 0.12);
+  --wave-2: rgba(112, 119, 242, 0.2);
+  --wave-3: rgba(70, 62, 196, 0.32);
+  --wave-4: rgba(83, 82, 212, 0.5);
+}
+
+/*
+ * Subject accents (SubjectShell sets data-subject): the accent fills primary
+ * buttons, progress bars and toggles with white text (5:1 or more); the ink is
+ * accent text on cards and tints (4.5:1 or more in every theme; directly on the
+ * morning sky only large bold text, 4:1 or more); the tint backs icon tiles and
+ * chips, with a ring in the dark themes so a tile reads as the subject's colour.
+ */
+[data-subject='english'] {
+  /* The icon discs' colour (icons.ts ICON_BG; dark themes: --icon-bg-english). */
+  --subject-icon-bg: var(--icon-bg-english, #bfdbfe);
+  --subject-accent: #2563eb;
+  --subject-ink: #1e40af;
+  --subject-tint: #dbeafe;
+  --subject-motif: #1d4ed8;
+}
+[data-subject='math'] {
+  /* The icon discs' colour (icons.ts ICON_BG; dark themes: --icon-bg-math). */
+  --subject-icon-bg: var(--icon-bg-math, #fed7aa);
+  --subject-accent: #c2410c;
+  --subject-ink: #97320a;
+  --subject-tint: #ffedd5;
+  --subject-motif: #c2410c;
+}
+[data-subject='world'] {
+  /* The icon discs' colour (icons.ts ICON_BG; dark themes: --icon-bg-world). */
+  --subject-icon-bg: var(--icon-bg-world, #bbf7d0);
+  --subject-accent: #15803d;
+  --subject-ink: #0e612f;
+  --subject-tint: #dcfce7;
+  --subject-motif: #15803d;
+}
+body.evening [data-subject='english'],
+body.night [data-subject='english'] {
+  --subject-motif: #dbeafe;
+  --subject-ink: #b0d2fd;
+  --subject-tint: rgba(96, 165, 250, 0.18);
+  --subject-ring: inset 0 0 0 2px rgba(147, 197, 253, 0.5);
+}
+body.evening [data-subject='math'],
+body.night [data-subject='math'] {
+  --subject-motif: #ffedd5;
+  --subject-ink: #fdc598;
+  --subject-tint: rgba(234, 108, 40, 0.3);
+  --subject-ring: inset 0 0 0 2px rgba(253, 186, 116, 0.5);
+}
+body.evening [data-subject='world'],
+body.night [data-subject='world'] {
+  --subject-motif: #dcfce7;
+  --subject-ink: #95e3b2;
+  --subject-tint: rgba(74, 222, 128, 0.16);
+  --subject-ring: inset 0 0 0 2px rgba(134, 239, 172, 0.5);
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Shared animations */
@@ -242,11 +547,61 @@ body.night {
 
 @keyframes speakPulse {
   from {
-    box-shadow: 0 4px 14px var(--speaking-shadow);
+    box-shadow: var(--speaking-ring), var(--speaking-glow, 0 4px 14px var(--speaking-shadow));
   }
   to {
-    box-shadow: 0 8px 28px var(--speaking-shadow-strong);
+    box-shadow:
+      var(--speaking-ring), var(--speaking-glow-strong, 0 8px 28px var(--speaking-shadow-strong));
   }
+}
+
+/*
+ * Right and wrong: one look for an answered card, option, cell or field in
+ * every game, the frame and the fill (text colours stay the component's). A
+ * component sets `class:is-right` / `class:is-wrong`; :not(#\#) wins over its
+ * own states (hover, selected, disabled). Written before .speaking: a card
+ * read aloud after the answer shows it is being read. tokens.test.ts fails on
+ * a component rule that sets the frame and the fill itself.
+ */
+.is-right:not(#\#) {
+  border-color: var(--success-frame);
+  background: var(--correct-bg);
+}
+.is-wrong:not(#\#) {
+  border-color: var(--danger-frame);
+  background: var(--wrong-bg);
+}
+
+/*
+ * The read-aloud highlight: the one definition for every game. A component puts
+ * `class:speaking` on the card being read (its framed element) and styles
+ * nothing of it: border, background, the ring (dark themes) and the pulse come
+ * from here. Reduced motion ends the pulse at once; the ring and the glow stay.
+ * A component may add to the glow (--speaking-glow, --speaking-glow-strong:
+ * Memory Chain's lifted card), never replace the look. :not(#\#) gives it an
+ * id's weight: it wins over a component's own states (hover, sorted), as a
+ * card being read must show it is read. tokens.test.ts fails on a component
+ * that sets the speaking tokens or speakPulse itself.
+ */
+.speaking:not(#\#) {
+  border-color: var(--speaking-border);
+  background: var(--speaking-bg);
+  box-shadow: var(--speaking-ring), var(--speaking-glow, 0 4px 14px var(--speaking-shadow));
+  animation: speakPulse 0.5s ease-in-out infinite alternate;
+}
+/*
+ * A card joined under its progress strip (Quiz, True/False, Speech): the strip shares
+ * the look, and the two rings meet without a band across the joint.
+ */
+.joined.speaking:not(#\#) {
+  --speaking-ring: var(--speaking-ring-below);
+}
+.progress.attached:has(+ .speaking:not(#\#)) {
+  --speaking-ring: var(--speaking-ring-above);
+  border-color: var(--speaking-border) var(--speaking-border) var(--border);
+  background: var(--speaking-bg);
+  box-shadow: var(--speaking-ring), var(--speaking-glow, 0 4px 14px var(--speaking-shadow));
+  animation: speakPulse 0.5s ease-in-out infinite alternate;
 }
 
 @keyframes confettiFall {
@@ -260,12 +615,116 @@ body.night {
   }
 }
 
-/* Menus of MenuCard links: two columns, wide cards span both. */
+/*
+ * Buttons: one system for every action (done screens, intros, confirms, the back
+ * pill). `btn` plus a kind (`btn-primary`: the subject accent, one per screen;
+ * `btn-secondary`: white with a border; `btn-quiet`: text only) and an optional
+ * size (`btn-sm` 44px, default 48px, `btn-lg` 56px; `btn-block` fills the row).
+ * Pressing pushes the button down onto its ledge.
+ */
+.btn {
+  --btn-bg: var(--card-solid);
+  --btn-fg: var(--text);
+  --btn-edge: var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 24px;
+  border: 2px solid var(--btn-edge);
+  border-radius: var(--radius-pill);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  box-shadow: 0 4px 0 var(--btn-edge);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s,
+    filter 0.12s;
+}
+.btn-primary {
+  --btn-bg: var(--subject-accent);
+  --btn-fg: var(--on-accent);
+  --btn-edge: color-mix(in srgb, var(--subject-accent) 78%, black);
+}
+.btn-secondary {
+  --btn-bg: var(--card-solid);
+  --btn-fg: var(--text);
+  --btn-edge: var(--border);
+}
+.btn-quiet {
+  --btn-bg: transparent;
+  --btn-fg: var(--subject-ink);
+  --btn-edge: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn-sm {
+  min-height: 44px;
+  padding: 6px 16px;
+  font-size: var(--fs-md);
+}
+.btn-lg {
+  min-height: 56px;
+  padding: 10px 32px;
+  font-size: var(--fs-xl);
+}
+.btn-block {
+  display: flex;
+  width: 100%;
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled, [aria-disabled='true']) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow: 0 5px 0 var(--btn-edge);
+  }
+}
+.btn:active:not(:disabled, [aria-disabled='true']) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--btn-edge);
+}
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  --btn-bg: var(--disabled-bg);
+  --btn-fg: var(--disabled-text);
+  --btn-edge: transparent;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/*
+ * Menus of MenuCard links: two per row, wide cards take the whole row, and a
+ * lone last card sits in the middle instead of the left half.
+ */
 .menu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
   width: 100%;
+}
+.menu-grid > * {
+  flex: 0 1 calc(50% - 6px);
+  min-width: 0;
+}
+.menu-grid > .wide {
+  flex-basis: 100%;
+}
+/* Phones: a lone last card takes the whole row (half a phone is too narrow for it). */
+@media (max-width: 600px) {
+  .menu-grid > * {
+    flex-grow: 1;
+  }
 }
 
 /*
@@ -286,4 +745,37 @@ body.night {
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * Glass needs a backdrop blur: without one, or when the system asks for less
+ * transparency, the cards are opaque as before (html body beats every theme).
+ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html body,
+  html body:is(.morning, .afternoon, .evening, .night) {
+    --glass-fill: var(--card);
+    --glass-border: var(--border);
+    --glass-shadow: var(--shadow-md);
+    --glass-blur: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html body,
+  html body:is(.morning, .afternoon, .evening, .night) {
+    --glass-fill: var(--card);
+    --glass-border: var(--border);
+    --glass-shadow: var(--shadow-md);
+    --glass-blur: none;
+  }
+}
+
+/*
+ * A length computed where it is declared (AppHeader's --cap-mid: half the cap
+ * height of the header text, used on an icon with another font size).
+ */
+@property --cap-mid {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
 }

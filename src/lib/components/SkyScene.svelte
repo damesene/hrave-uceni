@@ -35,7 +35,7 @@
     </svg>
   {/if}
 
-  <!-- Afternoon: full sun above -->
+  <!-- Afternoon: full sun high on the right -->
   {#if tod === 'afternoon'}
     <svg class="sky-body noon-sun" viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -150,11 +150,11 @@
     animation: sunBob 4s ease-in-out infinite;
   }
 
+  /* High beside the owl, inside the page: above it, the top edge cut it off. */
   .noon-sun {
     width: 70px;
-    top: -55px;
-    left: 50%;
-    transform: translateX(-50%);
+    top: -6px;
+    right: -66px;
     animation: sunBob 5s ease-in-out infinite;
   }
 
@@ -243,7 +243,8 @@
     }
     .noon-sun {
       width: 55px;
-      top: -45px;
+      top: -2px;
+      right: -50px;
     }
     .moon {
       width: 45px;

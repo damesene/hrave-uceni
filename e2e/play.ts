@@ -32,6 +32,31 @@ const PEXESO_MATCH_PAUSE = 600;
 /** The Cauldron waits this long after a brew before it tells how it went (CauldronGame.svelte). */
 export const CAULDRON_BREW_PAUSE = 500;
 
+/** A progress pill's look (GameProgress): a result, the round being played, or one to come. */
+export type Pill = 'right' | 'wrong' | 'done' | 'current' | 'future';
+
+/** The game's progress shows `total` pills, the `n`-th (1-based) the round being played. */
+export async function expectRound(page: Page, n: number, total: number): Promise<void> {
+  const pills = page.getByTestId('progress-pill');
+  await expect(pills).toHaveCount(total);
+  await expect(pills.nth(n - 1)).toHaveAttribute('data-current', 'true');
+  await expect(page.locator('[data-testid="progress-pill"][data-current]')).toHaveCount(1);
+}
+
+/** The `n`-th (1-based) progress pill's state. */
+export async function expectPill(page: Page, n: number, state: Pill): Promise<void> {
+  await expect(page.getByTestId('progress-pill').nth(n - 1)).toHaveAttribute('data-state', state);
+}
+
+/** Every progress pill's state, in order. */
+export async function expectPills(page: Page, states: Pill[]): Promise<void> {
+  const pills = page.getByTestId('progress-pill');
+  await expect(pills).toHaveCount(states.length);
+  await expect
+    .poll(() => pills.evaluateAll((els) => els.map((el) => el.getAttribute('data-state'))))
+    .toEqual(states);
+}
+
 /**
  * Answers the first `answers` of `total` questions. Questions whose 1-based
  * number is in `wrong` get a wrong option.
@@ -42,7 +67,7 @@ export async function answerQuiz(
   { total = answers, wrong = [] as number[] } = {},
 ): Promise<void> {
   for (let i = 1; i <= answers; i++) {
-    await expect(page.getByTestId('score-progress')).toContainText(`${i}/${total}`);
+    await expectRound(page, i, total);
     const word = await page.getByTestId('quiz-question').getAttribute('data-word');
     const options = page.getByTestId('quiz-option');
     const option = wrong.includes(i)
@@ -52,6 +77,15 @@ export async function answerQuiz(
     await option.click();
     await option.click();
     await expect(option).toHaveClass(wrong.includes(i) ? /wrong/ : /correct/);
+    // The question card carries the result too (as True/False's card).
+    await expect(page.getByTestId('quiz-question')).toHaveClass(
+      wrong.includes(i) ? /\bbad\b/ : /\bgood\b/,
+    );
+    // The question's pill shows the answer at once.
+    await expect(page.getByTestId('progress-pill').nth(i - 1)).toHaveAttribute(
+      'data-state',
+      wrong.includes(i) ? 'wrong' : 'right',
+    );
     await skipPause(page);
   }
 }
@@ -63,13 +97,17 @@ export async function answerTrueFalse(
   wrong: number[] = [],
 ): Promise<void> {
   for (let i = 1; i <= cards; i++) {
-    await expect(page.getByTestId('score-progress')).toContainText(`${i}/${cards}`);
+    await expectRound(page, i, cards);
     await expect(page.getByTestId('truefalse-true')).toBeEnabled();
     const correct =
       (await page.getByTestId('truefalse-card').getAttribute('data-correct')) === 'true';
     const sayTrue = wrong.includes(i) ? !correct : correct;
     await page.getByTestId(sayTrue ? 'truefalse-true' : 'truefalse-false').click();
     await expect(page.getByTestId('truefalse-true')).toBeDisabled();
+    await expect(page.getByTestId('progress-pill').nth(i - 1)).toHaveAttribute(
+      'data-state',
+      wrong.includes(i) ? 'wrong' : 'right',
+    );
     await skipPause(page);
   }
 }

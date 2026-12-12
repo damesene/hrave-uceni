@@ -14,6 +14,7 @@
 <div class="stepper" data-testid={testid}>
   <button
     data-testid={testid && `${testid}-dec`}
+    aria-label="Méně"
     onclick={() => onchange(Math.max(min, value - 1))}
   >
     −
@@ -34,6 +35,7 @@
   />
   <button
     data-testid={testid && `${testid}-inc`}
+    aria-label="Více"
     onclick={() => onchange(Math.min(max, value + 1))}
   >
     +
@@ -45,14 +47,21 @@
     display: flex;
     align-items: center;
     border: 2px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--card-solid);
     overflow: hidden;
     flex-shrink: 0;
   }
 
+  /* Inside the clipped box the ring sits on the inner edge. */
+  .stepper button:focus-visible,
+  .stepper-input:focus-visible {
+    outline-offset: -3px;
+  }
+
   .stepper button {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     border: none;
     background: none;
     cursor: pointer;
@@ -66,13 +75,16 @@
   }
 
   .stepper button:hover {
-    background: rgba(128, 128, 128, 0.12);
+    background: var(--hover-bg);
+  }
+  .stepper button:active {
+    background: var(--subject-tint);
   }
 
   .stepper-input {
     width: 52px;
     text-align: center;
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--text);
@@ -80,7 +92,7 @@
     border: none;
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
-    outline: none;
+    align-self: stretch;
     padding: 4px 0;
   }
 

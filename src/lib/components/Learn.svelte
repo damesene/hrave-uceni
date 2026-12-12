@@ -6,6 +6,8 @@
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
+  import { SvelteSet } from 'svelte/reactivity';
+  import GameProgress from './GameProgress.svelte';
 
   interface Props {
     words: Word[];
@@ -13,6 +15,8 @@
 
   let { words }: Props = $props();
   let speakingIdx = $state<number | null>(null);
+  /** Words the child has listened to: the progress bar fills as each is heard once. */
+  const heard = new SvelteSet<string>();
 
   const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -36,6 +40,7 @@
   async function playCard(idx: number, w: Word) {
     const signal = reading.start();
     speakingIdx = idx;
+    heard.add(w.id);
     if ((await speakWord(w, primaryLang, signal)) !== 'cancelled') {
       if ((await delay(500, signal)) === 'done') await speakWord(w, targetLang, signal);
     }
@@ -43,7 +48,15 @@
   }
 </script>
 
-<div class="learn-title">📖 Klikni na kartičku a uslyšíš slovíčko</div>
+<!-- A pill per card, filled once it is heard (in any order, so no current one). -->
+<GameProgress
+  results={words.map((w) => (heard.has(w.id) ? 'done' : undefined))}
+  count={words.length}
+  current={-1}
+  label="Poslechnuto"
+/>
+
+<div class="learn-title">📖 Ťukni na kartičku a uslyšíš slovíčko</div>
 
 <div class="learn-grid">
   {#each words as w, i (w.id)}
@@ -58,7 +71,7 @@
       <div class="learn-card-body">
         <div class="learn-card-primary">{primaryText(w)}</div>
         <div class="learn-card-secondary">{targetText(w)}</div>
-        <div class="learn-card-sound">🔊 klikni</div>
+        <div class="learn-card-sound">🔊 Ťukni</div>
       </div>
     </button>
   {/each}
@@ -66,7 +79,7 @@
 
 <style>
   .learn-title {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.1rem;
     color: var(--text-light);
     text-align: center;
@@ -82,9 +95,10 @@
   }
 
   .learn-card {
-    background: var(--card);
-    border: 3px solid var(--border);
-    border-radius: 18px;
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-blur);
+    border: 3px solid var(--glass-border);
+    border-radius: var(--radius-lg);
     padding: 10px 14px;
     display: flex;
     align-items: center;
@@ -92,25 +106,23 @@
     text-align: left;
     cursor: pointer;
     transition: all 0.2s;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--glass-shadow);
     user-select: none;
     font-family: inherit;
   }
 
-  .learn-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-    border-color: var(--blue);
+  /* Hover only where there is a pointer that hovers: a tap leaves :hover on a
+     touch screen, and the card would keep a blue frame after its reading. */
+  @media (hover: hover) {
+    .learn-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+      border-color: var(--hover-border);
+    }
   }
 
   .learn-card:active {
     transform: scale(0.96);
-  }
-
-  .learn-card.speaking {
-    border-color: var(--purple);
-    background: var(--speaking-bg);
-    animation: speakPulse 0.5s ease-in-out infinite alternate;
   }
 
   .learn-card-emoji {
@@ -125,16 +137,16 @@
     min-width: 0;
   }
   .learn-card-primary {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.1rem;
     font-weight: 700;
-    color: var(--primary);
+    color: var(--word-primary);
     text-transform: uppercase;
     letter-spacing: 1px;
     overflow-wrap: anywhere;
   }
   .learn-card-secondary {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 0.95rem;
     font-weight: 600;
     color: var(--text);
@@ -142,7 +154,6 @@
   .learn-card-sound {
     font-size: 0.75rem;
     color: var(--text-light);
-    opacity: 0.6;
   }
 
   @media (max-width: 500px) {

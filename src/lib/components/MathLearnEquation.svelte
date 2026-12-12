@@ -25,6 +25,8 @@
     class:answer-filled={input !== '' && status === 'playing'}
     class:answer-correct={status === 'correct'}
     class:answer-wrong={status === 'wrong'}
+    class:is-right={status === 'correct'}
+    class:is-wrong={status === 'wrong'}
   >
     {#if status === 'wrong'}
       <span class="answer-typed-wrong">{input}</span>
@@ -46,7 +48,7 @@
   }
 
   .num-large {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 2.4rem;
     font-weight: 700;
     color: var(--text);
@@ -55,7 +57,7 @@
   }
 
   .op-large {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 2rem;
     font-weight: 600;
     color: var(--text-light);
@@ -69,45 +71,37 @@
     min-width: 64px;
     height: 56px;
     padding: 0 12px;
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     border: 3px solid var(--border);
     background: var(--card);
     transition: all 0.2s;
   }
 
   .answer-box.answer-filled {
-    border-color: var(--blue);
+    border-color: var(--hover-border);
     background: var(--hover-bg);
-  }
-  .answer-box.answer-correct {
-    border-color: var(--green);
-    background: var(--correct-bg);
-  }
-  .answer-box.answer-wrong {
-    border-color: var(--primary);
-    background: var(--wrong-bg);
   }
 
   .answer-val {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 2rem;
     font-weight: 700;
     color: var(--text);
   }
 
   .answer-typed-wrong {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.4rem;
     font-weight: 700;
-    color: var(--primary);
+    color: var(--danger);
     text-decoration: line-through;
   }
 
   .answer-reveal {
-    font-family: 'Baloo 2', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.4rem;
     font-weight: 700;
-    color: var(--green);
+    color: var(--success);
   }
 
   @media (max-width: 500px) {
