@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { after, gameKey } from '#lib/utils.js';
+  import { after } from '#lib/utils.js';
+  import { gameKeys } from '#lib/keys.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { cancelSpeech, speakText } from '#lib/speech/tts.js';
   import { timer } from '#lib/state/timer.svelte.js';
   import {
@@ -132,8 +134,7 @@
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
   /** Reading the time aloud; a new round or another reading stops it. */
-  const reading = sequence(destroyed);
-  let speaking = $state(false);
+  const timeReader = reader<'time'>(destroyed);
 
   onMount(() => timer.start());
   onDestroy(() => {
@@ -141,17 +142,14 @@
     timer.hide();
   });
 
-  async function readTime() {
-    if (speaking) return;
-    const signal = reading.start();
-    speaking = true;
-    await speakText(spokenTime(time, kind, wording), 'cs', signal);
-    if (!signal.aborted) speaking = false;
+  function readTime() {
+    void timeReader.read('time', [
+      (signal) => speakText(spokenTime(time, kind, wording), 'cs', signal),
+    ]);
   }
 
   function stopReading() {
-    reading.stop();
-    speaking = false;
+    timeReader.stop();
   }
 
   /** The child changed `changed`: its red mark and "Zkus to znovu" go. */
@@ -297,34 +295,41 @@
   let gameEl = $state<HTMLElement>();
 
   function handleKey(e: KeyboardEvent) {
-    if (phase !== 'playing' || !gameKey(e, gameEl)) return;
-    if (e.key === 'Enter') {
+    gameKeys(e, gameEl, {
+      active: phase === 'playing',
       // A focused button (a digit, +, a part of the day) keeps its Enter: only with nothing
       // in the game focused does Enter answer.
-      if (e.target !== document.body) return;
-      if (keypad && !canConfirm) return;
-      confirm();
-    } else if (keypad) {
-      const letter = e.ctrlKey || e.metaKey || e.altKey ? '' : e.key.toLowerCase();
-      const byKey =
-        task === 'to-words' && kind === 'digital'
-          ? DAY_PARTS.find((p) => DAY_PART_INFO[p].key === letter)
-          : undefined;
-      const formByKey = school
-        ? SCHOOL_FORMS.find((f) => SCHOOL_FORM_INFO[f].key === letter)
+      confirm: keypad && !canConfirm ? undefined : confirm,
+      digit: keypad ? pressDigit : undefined,
+      clear: keypad ? pressBack : undefined,
+      other: keypad ? letterKey : handKey,
+    });
+  }
+
+  /** The part of the day and the school form, by their letters. */
+  function letterKey(e: KeyboardEvent): boolean {
+    const letter = e.ctrlKey || e.metaKey || e.altKey ? '' : e.key.toLowerCase();
+    const byKey =
+      task === 'to-words' && kind === 'digital'
+        ? DAY_PARTS.find((p) => DAY_PART_INFO[p].key === letter)
         : undefined;
-      if (e.key >= '0' && e.key <= '9') pressDigit(+e.key);
-      else if (e.key === 'Backspace') pressBack();
-      else if (byKey) choosePart(byKey);
-      else if (formByKey) chooseForm(formByKey);
-      else return;
-    } else if (e.key === 'ArrowUp') stepHand('hour', 1);
+    const formByKey = school
+      ? SCHOOL_FORMS.find((f) => SCHOOL_FORM_INFO[f].key === letter)
+      : undefined;
+    if (byKey) choosePart(byKey);
+    else if (formByKey) chooseForm(formByKey);
+    else return false;
+    return true;
+  }
+
+  /** The hands, by the arrow keys. */
+  function handKey(e: KeyboardEvent): boolean {
+    if (e.key === 'ArrowUp') stepHand('hour', 1);
     else if (e.key === 'ArrowDown') stepHand('hour', -1);
     else if (e.key === 'ArrowRight') stepHand('minute', 1);
     else if (e.key === 'ArrowLeft') stepHand('minute', -1);
-    else return;
-    // The key is the game's: a focused button is not clicked as well.
-    e.preventDefault();
+    else return false;
+    return true;
   }
 </script>
 
@@ -346,7 +351,7 @@
     {#if task === 'to-clock'}
       <button
         class="prompt glass"
-        class:speaking
+        class:speaking={timeReader.isReading('time')}
         data-testid="clock-prompt"
         aria-label="{words}. Přečíst nahlas"
         onclick={readTime}

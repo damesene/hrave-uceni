@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { after, gameKey } from '#lib/utils.js';
+  import { after } from '#lib/utils.js';
+  import { gameKeys } from '#lib/keys.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { timer } from '#lib/state/timer.svelte.js';
@@ -139,17 +140,12 @@
   let gameEl = $state<HTMLElement>();
 
   function handleKey(e: KeyboardEvent) {
-    if (phase !== 'playing' || !gameKey(e, gameEl)) return;
-    if (e.key === 'Enter') {
-      // A focused keypad button keeps its Enter (it clicks the button): only with
-      // nothing in the game focused does Enter answer.
-      if (e.target !== document.body || !canConfirm) return;
-      confirm();
-    } else if (e.key >= '0' && e.key <= '9') pressDigit(+e.key);
-    else if (e.key === 'Backspace') pressBack();
-    else return;
-    // The key is the game's: a focused button is not clicked as well.
-    e.preventDefault();
+    gameKeys(e, gameEl, {
+      active: phase === 'playing',
+      digit: pressDigit,
+      clear: pressBack,
+      confirm: canConfirm ? confirm : undefined,
+    });
   }
 </script>
 

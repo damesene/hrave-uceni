@@ -2,7 +2,8 @@
   import type { Word } from '#lib/content/types.js';
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { delay } from '#lib/utils.js';
-  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { destroySignal } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
@@ -14,7 +15,6 @@
   }
 
   let { words }: Props = $props();
-  let speakingIdx = $state<number | null>(null);
   /** Words the child has listened to: the progress bar fills as each is heard once. */
   const heard = new SvelteSet<string>();
 
@@ -34,17 +34,17 @@
     timer.hide();
   });
 
-  /** Reading a card: clicking another card stops the older reading. */
-  const reading = sequence(destroySignal());
+  /** Reading a card (by its index): the primary word, then the target one. */
+  const cardReader = reader<number>(destroySignal());
 
-  async function playCard(idx: number, w: Word) {
-    const signal = reading.start();
-    speakingIdx = idx;
+  function playCard(idx: number, w: Word) {
+    if (cardReader.isReading(idx)) return;
     heard.add(w.id);
-    if ((await speakWord(w, primaryLang, signal)) !== 'cancelled') {
-      if ((await delay(500, signal)) === 'done') await speakWord(w, targetLang, signal);
-    }
-    if (!signal.aborted) speakingIdx = null;
+    void cardReader.read(idx, [
+      (signal) => speakWord(w, primaryLang, signal),
+      (signal) => delay(500, signal),
+      (signal) => speakWord(w, targetLang, signal),
+    ]);
   }
 </script>
 
@@ -64,8 +64,8 @@
       class="learn-card glass"
       data-testid="learn-card"
       data-word={w.id}
-      class:speaking={speakingIdx === i}
-      onclick={() => speakingIdx !== i && playCard(i, w)}
+      class:speaking={cardReader.isReading(i)}
+      onclick={() => playCard(i, w)}
     >
       <div class="learn-card-emoji">{w.emoji}</div>
       <div class="learn-card-body">

@@ -5,7 +5,8 @@
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { delay } from '#lib/utils.js';
-  import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
+  import { destroySignal, runSteps } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
@@ -44,11 +45,9 @@
 
   const primaryLang = $derived(primaryLanguage.value);
 
-  let speaking = $state(false);
-
   const destroyed = destroySignal();
-  /** Reading a card: a newer reading (or an answer) stops the older. */
-  const reading = sequence(destroyed);
+  /** Reading the card: a newer reading (or an answer) stops the older. */
+  const cardReader = reader<'card'>(destroyed);
 
   onMount(() => timer.start());
   onDestroy(() => {
@@ -65,16 +64,18 @@
   // svelte-ignore state_referenced_locally
   queue = buildQueue(words);
 
-  async function speakCard(card: TrueFalseCard) {
-    const signal = reading.start();
-    speaking = true;
+  function speakCard(card: TrueFalseCard) {
     const tLang = primaryLang === 'cs' ? ('en' as const) : ('cs' as const);
     // The word, then the shown translation in the target language; stops when interrupted.
-    if ((await speakWord(card.word, primaryLang, signal)) !== 'cancelled') {
-      if ((await delay(200, signal)) === 'done')
-        await speakWord(card.decoy ?? card.word, tLang, signal);
-    }
-    if (!signal.aborted) speaking = false;
+    void cardReader.read(
+      'card',
+      [
+        (signal) => speakWord(card.word, primaryLang, signal),
+        (signal) => delay(200, signal),
+        (signal) => speakWord(card.decoy ?? card.word, tLang, signal),
+      ],
+      { restart: true },
+    );
   }
 
   onMount(() => {
@@ -94,8 +95,7 @@
     answered = true;
     chosen = userSaidTrue;
     locked = true;
-    reading.stop();
-    speaking = false;
+    cardReader.stop();
 
     const isRight = userSaidTrue === card.isCorrect;
     if (isRight) {
@@ -144,8 +144,8 @@
     class:bad={lastResult === 'bad'}
     class:is-right={lastResult === 'good'}
     class:is-wrong={lastResult === 'bad'}
-    class:speaking
-    onclick={() => !locked && !speaking && speakCard(current)}
+    class:speaking={cardReader.isReading('card')}
+    onclick={() => !locked && !cardReader.isReading('card') && speakCard(current)}
   >
     <div class="card-question">{questionWord(current)}</div>
     <div class="card-answer">{current.shownText}</div>

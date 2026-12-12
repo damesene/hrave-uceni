@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { destroySignal } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { speakText } from '#lib/speech/tts.js';
 
   /**
@@ -24,34 +25,26 @@
 
   let { text, testid, turn, look = 'plain', children }: Props = $props();
 
-  const reading = sequence(destroySignal());
-  let speaking = $state(false);
+  const textReader = reader<'text'>(destroySignal());
 
-  async function read() {
-    if (speaking) return;
-    const signal = reading.start();
-    speaking = true;
-    await speakText(text, 'cs', signal);
-    if (!signal.aborted) speaking = false;
+  function read() {
+    void textReader.read('text', [(signal) => speakText(text, 'cs', signal)]);
   }
 
   // A new text or turn (the next customer): the old one is not read on.
   $effect(() => {
     void text;
     void turn;
-    return () => {
-      reading.stop();
-      speaking = false;
-    };
+    return () => textReader.stop();
   });
 </script>
 
 <button
   type="button"
   class="read-aloud {look}"
-  class:speaking
+  class:speaking={textReader.isReading('text')}
   data-testid={testid}
-  data-speaking={speaking}
+  data-speaking={textReader.isReading('text')}
   onclick={read}
 >
   <span class="content">{@render children()}</span>

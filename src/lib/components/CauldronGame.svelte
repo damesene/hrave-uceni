@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
-  import { after, gameKey } from '#lib/utils.js';
+  import { after } from '#lib/utils.js';
+  import { gameKeys } from '#lib/keys.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { cancelSpeech } from '#lib/speech/tts.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
@@ -186,15 +187,12 @@
   let gameEl = $state<HTMLElement>();
 
   function handleKey(e: KeyboardEvent) {
-    if (e.key !== 'Enter' || !gameKey(e, gameEl)) return;
-    // A focused button keeps its Enter (the customer read aloud, ✕, brew); spoons still brew.
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('button') && !target.closest('[data-spoon]')) return;
-    // Nothing weighed yet: no brew, Enter stays with the focused button.
-    if (phase !== 'playing' || measuredAmount === 0) return;
-    // The key is the game's: a focused button is not clicked as well.
-    e.preventDefault();
-    brew();
+    gameKeys(e, gameEl, {
+      // Nothing weighed yet: no brew, Enter stays with the focused button.
+      confirm: phase === 'playing' && measuredAmount > 0 ? brew : undefined,
+      // A focused button keeps its Enter (the customer read aloud, ✕, brew); spoons still brew.
+      enterFrom: (target) => !target.closest('button') || !!target.closest('[data-spoon]'),
+    });
   }
 
   onMount(() => {

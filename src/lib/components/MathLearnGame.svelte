@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { after, gameKey } from '#lib/utils.js';
+  import { after } from '#lib/utils.js';
+  import { gameKeys } from '#lib/keys.js';
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import {
@@ -98,13 +99,12 @@
   let gameEl = $state<HTMLElement>();
 
   function handleKey(e: KeyboardEvent) {
-    if (!gameKey(e, gameEl)) return;
-    if (e.key >= '0' && e.key <= '9') pressDigit(+e.key);
-    else if (e.key === 'Backspace') clearInput();
-    else if (e.key === 'Enter' && phase === 'playing') confirm();
-    else return;
-    // The key is the game's: a focused keypad button is not clicked as well.
-    e.preventDefault();
+    gameKeys(e, gameEl, {
+      digit: pressDigit,
+      clear: clearInput,
+      confirm: phase === 'playing' ? confirm : undefined,
+      enterFrom: 'game',
+    });
   }
 </script>
 

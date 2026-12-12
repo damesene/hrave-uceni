@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { gameKey } from '#lib/utils.js';
+  import { gameKeys } from '#lib/keys.js';
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import {
@@ -149,16 +149,15 @@
   let gameEl = $state<HTMLElement>();
 
   function handleKey(e: KeyboardEvent) {
-    if (phase !== 'playing' || !gameKey(e, gameEl)) return;
     // Keys act only on a selected cell; otherwise they stay with the focused
     // control (Tab to "Zkontrolovat", then Enter, once every cell is filled).
-    if (selectedIdx === null) return;
-    if (e.key >= '0' && e.key <= '9') pressNum(+e.key);
-    else if (e.key === 'Backspace') pressBack();
-    else if (e.key === 'Enter' && inputVal) pressConfirm();
-    else return;
-    // The key is the game's: a focused button is not clicked as well.
-    e.preventDefault();
+    gameKeys(e, gameEl, {
+      active: phase === 'playing' && selectedIdx !== null,
+      digit: pressNum,
+      clear: pressBack,
+      confirm: inputVal ? pressConfirm : undefined,
+      enterFrom: 'game',
+    });
   }
 
   const hint = $derived(
@@ -172,7 +171,7 @@
 
 <svelte:window onkeydown={handleKey} />
 
-<!-- A box for the key handler only (gameKey): display: contents keeps the layout. -->
+<!-- A box for the key handler only (gameKeys): display: contents keeps the layout. -->
 <div class="game" bind:this={gameEl}>
   <GameProgress results={pillResults} current={pillCurrent} count={openCells} label="Políčko" />
   <p class="hint">{hint}</p>
