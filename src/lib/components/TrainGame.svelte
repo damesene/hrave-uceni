@@ -16,13 +16,12 @@
   import { timer } from '#lib/state/timer.svelte.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
-  import { motion } from '#lib/motion.js';
-  import { fade } from 'svelte/transition';
   import TrainScene from './TrainScene.svelte';
   import TrainBubble from './TrainBubble.svelte';
   import TrainSlider from './TrainSlider.svelte';
   import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
 
@@ -194,10 +193,12 @@
       </button>
 
       {#if phase === 'correct'}
-        <div class="cheer-msg" in:fade={motion({ duration: 200 })}>
-          ✨ Bravo, vlaku {leftVerb(cur.answer)}
-          {cur.answer}
-          {wagonWord(cur.answer)}.
+        <div class="cheer">
+          <Feedback kind="right">
+            ✨ Bravo, vlaku {leftVerb(cur.answer)}
+            {cur.answer}
+            {wagonWord(cur.answer)}.
+          </Feedback>
         </div>
       {/if}
     </div>
@@ -229,16 +230,8 @@
     padding: 6px 16px 0;
   }
 
-  .cheer-msg {
+  .cheer {
     margin-top: 6px;
-    text-align: center;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--success);
-    background: var(--correct-bg);
-    border-radius: var(--radius-md);
-    padding: 10px 16px;
   }
 
   .btn-submit {

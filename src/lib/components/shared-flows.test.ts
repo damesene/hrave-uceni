@@ -63,9 +63,15 @@ describe('components', () => {
 
   // The read-aloud highlight comes from a reader, so the "same card ignored,
   // another card interrupts, cleared when done" rules are the reader's.
+  // GameProgress takes it as a prop (`speaking`) from the game's reader.
   it.each(components)('$file: a card read aloud takes its highlight from a reader', (c) => {
-    for (const [directive] of c.source.matchAll(/class:speaking\b(=\{[^}]*\})?/g)) {
-      expect(directive, `${c.file}: ${directive}`).toMatch(/^class:speaking=\{\w+\.isReading\(/);
+    for (const [directive] of c.source.matchAll(
+      /(?:class:)?\bspeaking\b(=\{[^}]*\})?(?=[\s/>])/g,
+    )) {
+      if (!directive.includes('=')) continue;
+      if (c.file === 'GameProgress.svelte' && directive === 'class:speaking={attached && speaking}')
+        continue;
+      expect(directive, `${c.file}: ${directive}`).toMatch(/^(class:)?speaking=\{\w+\.isReading\(/);
     }
   });
 

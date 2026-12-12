@@ -644,12 +644,12 @@ body.night [data-subject='world'] {
 }
 /*
  * A card joined under its progress strip (Quiz, True/False, Speech): the strip shares
- * the look, and the two rings meet without a band across the joint.
+ * the look (GameProgress `speaking`), and the two rings meet without a band across the joint.
  */
 .joined.speaking:not(#\#) {
   --speaking-ring: var(--speaking-ring-below);
 }
-.progress.attached:has(+ .speaking:not(#\#)) {
+.progress.attached.speaking:not(#\#) {
   --speaking-ring: var(--speaking-ring-above);
   border-color: var(--speaking-border) var(--speaking-border) var(--border);
   background: var(--speaking-bg);

@@ -14,6 +14,7 @@
   import MathLearnEquation from './MathLearnEquation.svelte';
   import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
   import NumPad from './NumPad.svelte';
@@ -113,7 +114,14 @@
 <div class="game" bind:this={gameEl}>
   {#if phase !== 'done'}
     <div class="task-stack">
-      <GameProgress {results} {count} current={round} scored attached />
+      <GameProgress
+        {results}
+        {count}
+        current={round}
+        scored
+        attached
+        frame={phase === 'correct' ? 'right' : phase === 'wrong' ? 'wrong' : undefined}
+      />
       <div
         class="task glass joined"
         class:good={phase === 'correct'}
@@ -133,9 +141,11 @@
         canConfirm={input !== ''}
       />
     {:else}
-      <div class="feedback-banner" class:ok={phase === 'correct'} class:nok={phase === 'wrong'}>
-        {phase === 'correct' ? '✓ Správně!' : `✗ Správně bylo ${problem.answer}`}
-      </div>
+      <Feedback
+        kind={phase === 'correct' ? 'right' : 'info'}
+        text={phase === 'correct' ? '✓ Správně!' : '✗ Správně bylo'}
+        answer={phase === 'correct' ? undefined : String(problem.answer)}
+      />
     {/if}
   {:else}
     <GameDone
@@ -189,24 +199,6 @@
   }
   .task.bad {
     border-color: var(--danger-frame);
-  }
-
-  /* Feedback banner */
-  .feedback-banner {
-    font-family: var(--font-display);
-    font-size: 1.4rem;
-    font-weight: 700;
-    padding: 10px 28px;
-    border-radius: var(--radius-pill);
-  }
-
-  .feedback-banner.ok {
-    color: var(--success);
-    background: var(--correct-bg);
-  }
-  .feedback-banner.nok {
-    color: var(--danger);
-    background: var(--wrong-bg);
   }
 
   /* A phone on its side: a narrower keypad with lower keys beside the task. */

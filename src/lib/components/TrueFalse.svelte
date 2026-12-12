@@ -10,6 +10,7 @@
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
 
@@ -133,15 +134,22 @@
   }
 </script>
 
-<GameProgress {results} count={queue.length} current={idx} label="Kartička" scored attached />
+<GameProgress
+  {results}
+  count={queue.length}
+  current={idx}
+  label="Kartička"
+  scored
+  attached
+  frame={lastResult ? (lastResult === 'good' ? 'right' : 'wrong') : undefined}
+  speaking={cardReader.isReading('card')}
+/>
 
 {#if current}
   <button
     class="card glass joined"
     data-testid="truefalse-card"
     data-correct={current.isCorrect}
-    class:good={lastResult === 'good'}
-    class:bad={lastResult === 'bad'}
     class:is-right={lastResult === 'good'}
     class:is-wrong={lastResult === 'bad'}
     class:speaking={cardReader.isReading('card')}
@@ -188,16 +196,16 @@
   </div>
 
   {#if lastResult}
-    <div
-      class="feedback"
-      data-testid="truefalse-feedback"
-      class:good={lastResult === 'good'}
-      class:bad={lastResult === 'bad'}
-    >
-      {lastResult === 'good'
-        ? '🎉 Správně!'
-        : `😕 Špatně! Správně: ${primaryLang === 'cs' ? current.word.en : current.word.cz}`}
-    </div>
+    <Feedback
+      kind={lastResult === 'good' ? 'right' : 'info'}
+      testid="truefalse-feedback"
+      text={lastResult === 'good' ? '🎉 Správně!' : '😕 Špatně! Správně:'}
+      answer={lastResult === 'good'
+        ? undefined
+        : primaryLang === 'cs'
+          ? current.word.en
+          : current.word.cz}
+    />
   {/if}
 {/if}
 
@@ -320,20 +328,6 @@
     color: var(--success);
   }
   .tf-btn.chosen.wrong {
-    color: var(--danger);
-  }
-
-  .feedback {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 700;
-    text-align: center;
-    animation: fadeIn 0.3s;
-  }
-  .feedback.good {
-    color: var(--success);
-  }
-  .feedback.bad {
     color: var(--danger);
   }
 

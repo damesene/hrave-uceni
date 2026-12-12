@@ -24,6 +24,7 @@
   import CauldronWeighing from './CauldronWeighing.svelte';
   import { scoreSummary } from '#lib/data/scoring.js';
   import GameDone from './GameDone.svelte';
+  import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
 
@@ -262,14 +263,10 @@
         />
 
         {#if phase === 'feedback'}
-          <div
-            class="feedback-msg"
-            class:f-perfect={kind === 'perfect'}
-            class:f-weak={kind === 'weak'}
-            class:f-explode={kind === 'explosion'}
-          >
-            {feedbackMsg}
-          </div>
+          <Feedback
+            kind={kind === 'perfect' ? 'right' : kind === 'weak' ? 'info' : 'wrong'}
+            text={feedbackMsg}
+          />
         {/if}
 
         {#if phase === 'intro' || phase === 'playing'}
@@ -332,38 +329,6 @@
       gap: 12px;
       min-width: 0;
     }
-  }
-
-  .feedback-msg {
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-weight: 700;
-    padding: 10px 22px;
-    border-radius: var(--radius-pill);
-    text-align: center;
-    animation: fadeUp 0.3s ease-out;
-  }
-  @keyframes fadeUp {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  .f-perfect {
-    color: var(--success);
-    background: var(--correct-bg);
-  }
-  .f-weak {
-    color: var(--warning);
-    background: var(--hover-bg);
-  }
-  .f-explode {
-    color: var(--danger);
-    background: var(--wrong-bg);
   }
 
   /*

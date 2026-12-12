@@ -268,17 +268,34 @@ test('Quiz: every question starts with idle options', { tag: '@touch' }, async (
   await expect(page).toHaveURL(/\/1\/english\/unit1\/results\?/);
 });
 
-test('Quiz: after an answer the other options are calm, never see-through', async ({ page }) => {
+// The options not chosen are out of play (.is-off, dimmed); the answer stays opaque.
+// Polled: the options' opacity transition (0.01ms with reduced motion) still runs
+// right after the answer.
+test('Quiz: after an answer the other options are out of play', async ({ page }) => {
   await page.goto('/1/english/unit1/quiz');
   const word = await page.getByTestId('quiz-question').getAttribute('data-word');
   const right = page.locator(`[data-testid="quiz-option"][data-word="${word}"]`);
   await right.click();
   await right.click();
   await expect(right).toHaveClass(/correct/);
-  const opacities = await page
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('quiz-option')
+        .evaluateAll((els) =>
+          els.map((el) => [el.classList.contains('is-off'), getComputedStyle(el).opacity]),
+        ),
+    )
+    .toEqual(
+      expect.arrayContaining([
+        [false, '1'],
+        [true, '0.5'],
+      ]),
+    );
+  const states = await page
     .getByTestId('quiz-option')
-    .evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
-  expect(opacities).toEqual(['1', '1', '1', '1']);
+    .evaluateAll((els) => els.map((el) => el.classList.contains('is-off')));
+  expect(states.filter((off) => off)).toHaveLength(3);
 });
 
 test('True/False: all answers right', { tag: '@touch' }, async ({ page }) => {
