@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SUBJECTS } from '#lib/curriculum/games.js';
 import {
+  block,
   colour,
+  declared,
   contrast,
   css,
   over,
@@ -95,6 +97,27 @@ describe('glass cards', () => {
         ]);
       });
     }
+
+  /*
+   * A tint has about the lightness of the light skies (1.0 to 1.2:1): a given
+   * pyramid cell vanished (owner). Its ring in the subject's ink, one rule for
+   * every theme, is the tile's edge: 3:1 on every sky stop, bare and under the waves.
+   */
+  for (const { id } of SUBJECTS) {
+    it(`${id}: tinted tiles have the ink ring in every theme`, () => {
+      expect(declared(block(`[data-subject='${id}']`), '--subject-ring')).toBe(
+        'inset 0 0 0 2px var(--subject-ink)',
+      );
+      const dark = block(`body.evening [data-subject='${id}'],\nbody.night [data-subject='${id}']`);
+      expect(declared(dark, '--subject-ring')).toBeUndefined();
+    });
+    for (const theme of THEMES)
+      it(`${theme}, ${id}: the ring of a tinted tile shows on the sky`, () => {
+        const ink = colour(subjectToken(theme, id, '--subject-ink'))[0];
+        for (const sky of skies(theme))
+          expect(contrast(ink, sky), `${theme} ${id}`).toBeGreaterThanOrEqual(3);
+      });
+  }
 
   for (const theme of THEMES) {
     const glass = glassColours(theme, null);
