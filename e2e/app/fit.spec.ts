@@ -53,9 +53,15 @@ test('a lone last menu card spans the row on a phone', { tag: '@touch' }, async 
 // Games whose whole task must be in view: nothing to scroll and every control inside
 // the screen, on phones held upright (narrow, tall, wide) or on their side, and on a laptop.
 const TO_WORDS = { 'hrave-uceni:grade-2:world:clock-direction': 'to-words' };
-const GAMES: [string, string, string, Record<string, string>][] = [
+/**
+ * `Math.random` pinned to the longest words of the analog clock to set: the 36th of
+ * its 48 times at the default precision (15 minutes) is 9:45, "tři čtvrtě na 10".
+ * A random round showed them in a quarter of the runs only.
+ */
+const LONGEST_ANALOG_TIME = 35.5 / 48;
+const GAMES: [string, string, string, Record<string, string>, number?][] = [
   ['Math Learn', '/1/math/learn/addition', 'numpad-0', {}],
-  ['analog clock to set', '/2/world/clock/analog', 'clock-confirm', {}],
+  ['analog clock to set', '/2/world/clock/analog', 'clock-confirm', {}, LONGEST_ANALOG_TIME],
   ['analog clock to read', '/2/world/clock/analog', 'numpad-0', TO_WORDS],
   ['digital clock to set', '/2/world/clock/digital', 'numpad-0', {}],
   ['digital clock to read', '/2/world/clock/digital', 'numpad-0', TO_WORDS],
@@ -77,7 +83,7 @@ for (const [width, height] of [
   [844, 390],
   [1280, 800],
 ] as const)
-  for (const [name, url, last, storage] of GAMES)
+  for (const [name, url, last, storage, random] of GAMES)
     test(
       `${name} at ${width} × ${height}: nothing to scroll`,
       { tag: '@touch' },
@@ -85,9 +91,15 @@ for (const [width, height] of [
         await page.addInitScript((entries) => {
           for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
         }, storage);
+        if (random !== undefined)
+          await page.addInitScript((value) => {
+            Math.random = () => value;
+          }, random);
         await page.setViewportSize({ width, height });
         await page.goto(url);
         await expect(page.getByTestId(last)).toBeVisible();
+        if (random !== undefined)
+          await expect(page.getByTestId('clock-prompt-text')).toHaveText('tři čtvrtě na 10');
         const fits = await page.evaluate(() => {
           const area = document.querySelector<HTMLElement>('[data-testid="scroll-area"]');
           return {

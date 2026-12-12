@@ -6,7 +6,8 @@
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { delay } from '#lib/utils.js';
-  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { destroySignal } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
@@ -40,17 +41,18 @@
     timer.hide();
   });
 
-  let speakingCardId = $state<number | null>(null);
-
   const destroyed = destroySignal();
-  /** Reading a card: another card stops the older reading. */
-  const reading = sequence(destroyed);
+  /** Reading a card (by its id): another card stops the older reading. */
+  const cardReader = reader<number>(destroyed);
 
-  async function speakCard(c: PexesoCard) {
-    const signal = reading.start();
-    speakingCardId = c.id;
-    await speakWord(c.word, c.type === 'en' ? 'en' : 'cs', signal);
-    if (!signal.aborted) speakingCardId = null;
+  function speakCard(c: PexesoCard, restart = false) {
+    void cardReader.read(
+      c.id,
+      [(signal) => speakWord(c.word, c.type === 'en' ? 'en' : 'cs', signal)],
+      {
+        restart,
+      },
+    );
   }
 
   function findCard(id: number): PexesoCard {
@@ -59,7 +61,7 @@
 
   async function handleClick(card: PexesoCard) {
     if (card.flipped || card.matched) {
-      if (speakingCardId !== card.id) speakCard(card);
+      speakCard(card);
       return;
     }
 
@@ -67,7 +69,7 @@
 
     card.flipped = true;
     flipped = [...flipped, card.id];
-    speakCard(card);
+    speakCard(card, true);
 
     if (flipped.length < 2) return;
 
@@ -85,8 +87,7 @@
       first.matchedEmoji = first.word.emoji;
       second.matchedEmoji = first.word.emoji;
       matched++;
-      reading.stop();
-      speakingCardId = null;
+      cardReader.stop();
       // The board stays open while it plays: reading a card does not stop an effect.
       const effect = playEffect('correct', destroyed);
 
@@ -166,7 +167,7 @@
           class:is-primary={card.type === primaryType}
           class:is-right={card.matched}
           class:is-wrong={card.wrong}
-          class:speaking={speakingCardId === card.id}
+          class:speaking={cardReader.isReading(card.id)}
         >
           {#if card.matchedEmoji}
             <div class="pex-emoji">{card.matchedEmoji}</div>

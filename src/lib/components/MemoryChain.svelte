@@ -4,7 +4,8 @@
   import type { Word } from '#lib/content/types.js';
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { playEffect } from '#lib/audio/effects.js';
-  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { destroySignal } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { shuffle } from '#lib/utils.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
@@ -48,17 +49,12 @@
     return targetLang === 'cs' ? w.cz : w.en;
   }
 
-  let speakingKey = $state<string | null>(null);
   const destroyed = destroySignal();
-  /** Reading a card: another card stops the older reading. */
-  const reading = sequence(destroyed);
+  /** Reading a card (`m:`, `s:`, `r:`, `o:` and the word id): another card stops the older reading. */
+  const cardReader = reader<string>(destroyed);
 
-  async function speakCardWord(w: Word, lang: 'en' | 'cs', key: string) {
-    if (speakingKey === key) return;
-    const signal = reading.start();
-    speakingKey = key;
-    await speakWord(w, lang, signal);
-    if (!signal.aborted) speakingKey = null;
+  function speakCardWord(w: Word, lang: 'en' | 'cs', key: string) {
+    void cardReader.read(key, [(signal) => speakWord(w, lang, signal)]);
   }
 
   onMount(() => timer.start());
@@ -193,7 +189,7 @@
         class="chain-card memorize"
         data-testid="chain-memorize-card"
         data-word={w.id}
-        class:speaking={speakingKey === `m:${w.id}`}
+        class:speaking={cardReader.isReading(`m:${w.id}`)}
         onclick={() => speakCardWord(w, primaryLang, `m:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>
@@ -229,7 +225,7 @@
         data-testid="chain-sort-card"
         data-word={w.id}
         class:drag-over={dragOverIdx === i}
-        class:speaking={speakingKey === `s:${w.id}`}
+        class:speaking={cardReader.isReading(`s:${w.id}`)}
         data-sort-idx={i}
         draggable="true"
         ondragstart={(e) => onDragStart(i, e)}
@@ -265,7 +261,7 @@
         class="chain-card result"
         class:is-right={isRight}
         class:is-wrong={!isRight}
-        class:speaking={speakingKey === `r:${w.id}`}
+        class:speaking={cardReader.isReading(`r:${w.id}`)}
         onclick={() => speakCardWord(w, targetLang, `r:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>
@@ -285,7 +281,7 @@
     {#each original as w, i (w.id)}
       <button
         class="chain-card original-reveal"
-        class:speaking={speakingKey === `o:${w.id}`}
+        class:speaking={cardReader.isReading(`o:${w.id}`)}
         onclick={() => speakCardWord(w, primaryLang, `o:${w.id}`)}
       >
         <div class="card-number">{i + 1}</div>

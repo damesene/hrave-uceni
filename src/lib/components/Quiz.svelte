@@ -6,6 +6,7 @@
   import { playEffect } from '#lib/audio/effects.js';
   import { delay, after } from '#lib/utils.js';
   import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
@@ -38,17 +39,14 @@
 
   const destroyed = destroySignal();
   /** Reading the question or previewing an option: a newer one stops the older. */
-  const reading = sequence(destroyed);
+  const cardReader = reader<string>(destroyed);
   /** The 10 s preselection reset. */
   const preselection = sequence(destroyed);
 
-  let speaking = $state(false);
-
-  async function speakQuestion(word: Word) {
-    const signal = reading.start();
-    speaking = true;
-    await speakWord(word, primaryLang, signal);
-    if (!signal.aborted) speaking = false;
+  function speakQuestion(word: Word) {
+    void cardReader.read('question', [(signal) => speakWord(word, primaryLang, signal)], {
+      restart: true,
+    });
   }
 
   // Primary = question language, target = answer language
@@ -76,8 +74,9 @@
       // First click/tap or different option → preselect + preview
       clearPreselection();
       preselected = key;
-      speaking = false;
-      void speakWord(word, targetLang, reading.start());
+      void cardReader.read(`option:${word.id}`, [(signal) => speakWord(word, targetLang, signal)], {
+        restart: true,
+      });
       after(10000, () => (preselected = null), preselection.start());
     }
   }
@@ -142,8 +141,7 @@
     if (answered || !current) return;
     const question = current;
     answered = true;
-    reading.stop();
-    speaking = false;
+    cardReader.stop();
     selected = answerKey(word);
 
     if (word.id === question.id) {
@@ -175,9 +173,9 @@
     class:bad={feedback?.type === 'bad'}
     class:is-right={feedback?.type === 'good'}
     class:is-wrong={feedback?.type === 'bad'}
-    class:speaking
+    class:speaking={cardReader.isReading('question')}
     onclick={() => {
-      if (current && !speaking && !answered) {
+      if (current && !cardReader.isReading('question') && !answered) {
         clearPreselection();
         speakQuestion(current);
       }

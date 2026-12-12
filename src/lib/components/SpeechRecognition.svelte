@@ -6,7 +6,8 @@
   import { speakWord, cancelSpeech } from '#lib/speech/tts.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { delay } from '#lib/utils.js';
-  import { destroySignal, runSteps, sequence } from '#lib/lifecycle.js';
+  import { destroySignal, runSteps } from '#lib/lifecycle.js';
+  import { reader } from '#lib/speech/reader.svelte.js';
   import { getRecognitionConstructor, type Recognition } from '#lib/speech/recognition.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
@@ -42,11 +43,9 @@
 
   const primaryLang = $derived(primaryLanguage.value);
 
-  let speaking = $state(false);
-
   const destroyed = destroySignal();
   /** Reading the card: listening or an answer stops it. */
-  const reading = sequence(destroyed);
+  const cardReader = reader<'card'>(destroyed);
 
   // Speech recognition state
   let listening = $state(false);
@@ -115,11 +114,10 @@
     }
   });
 
-  async function speakCard(word: Word) {
-    const signal = reading.start();
-    speaking = true;
-    await speakWord(word, primaryLang, signal);
-    if (!signal.aborted) speaking = false;
+  function speakCard(word: Word) {
+    void cardReader.read('card', [(signal) => speakWord(word, primaryLang, signal)], {
+      restart: true,
+    });
   }
 
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
@@ -137,8 +135,7 @@
 
   function startListening() {
     if (!recognition || listening || locked) return;
-    reading.stop();
-    speaking = false;
+    cardReader.stop();
     transcript = '';
     feedback = '';
     listening = true;
@@ -206,8 +203,7 @@
     if (locked || !current) return;
     const word = current;
     locked = true;
-    reading.stop();
-    speaking = false;
+    cardReader.stop();
     if (recognition && listening) {
       recognition.abort();
       listening = false;
@@ -273,8 +269,8 @@
     class:bad={lastResult === 'bad'}
     class:is-right={lastResult === 'good'}
     class:is-wrong={lastResult === 'bad'}
-    class:speaking
-    onclick={() => !locked && !speaking && speakCard(current)}
+    class:speaking={cardReader.isReading('card')}
+    onclick={() => !locked && !cardReader.isReading('card') && speakCard(current)}
   >
     <div class="card-emoji">{current.emoji}</div>
     <div class="card-question">{questionText(current)}</div>

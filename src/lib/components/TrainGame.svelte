@@ -10,7 +10,8 @@
     wagonWord,
   } from '#lib/games/math/train.js';
   import { storyPicker } from '#lib/games/math/stories.js';
-  import { after, gameKey } from '#lib/utils.js';
+  import { after } from '#lib/utils.js';
+  import { gameKeys } from '#lib/keys.js';
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { playEffect } from '#lib/audio/effects.js';
@@ -119,24 +120,19 @@
   let gameEl = $state<HTMLElement>();
 
   function handleKey(e: KeyboardEvent) {
-    if (!gameKey(e, gameEl)) return;
-    if (e.key === 'Enter') {
-      if (phase === 'playing') submit(slideVal);
-      else if (phase === 'correct') nextRound();
-      else return;
-      e.preventDefault();
-      return;
-    }
-    if (phase !== 'playing') return;
-    if (e.key === 'ArrowLeft') {
-      slideVal = Math.max(0, slideVal - 1);
-      moved = true;
-      e.preventDefault();
-    } else if (e.key === 'ArrowRight') {
-      slideVal = Math.min(cur.total, slideVal + 1);
-      moved = true;
-      e.preventDefault();
-    }
+    gameKeys(e, gameEl, {
+      confirm:
+        phase === 'playing' ? () => submit(slideVal) : phase === 'correct' ? nextRound : undefined,
+      enterFrom: 'game',
+      other: (e) => {
+        if (phase !== 'playing') return false;
+        if (e.key === 'ArrowLeft') slideVal = Math.max(0, slideVal - 1);
+        else if (e.key === 'ArrowRight') slideVal = Math.min(cur.total, slideVal + 1);
+        else return false;
+        moved = true;
+        return true;
+      },
+    });
   }
 </script>
 

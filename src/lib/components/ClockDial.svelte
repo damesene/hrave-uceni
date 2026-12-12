@@ -447,10 +447,14 @@
     stroke-width: 4;
   }
 
-  /* A phone on its side: the clock at the free height beside the words (ClockGame). */
+  /* A phone on its side: the clock at the free height beside the words (ClockGame).
+     The settable one has a definite width (no 100%): a percentage made its grid
+     column as wide as a 300px clock, which took the words' room. Beside its hand
+     buttons it leaves the words 200px, so the longest time ("tři čtvrtě na 10")
+     takes two lines, not three, on a 640 × 360 phone (fit.spec). */
   @media (orientation: landscape) and (max-height: 500px) {
     .dial.settable {
-      width: min(100%, calc(100svh - 125px));
+      width: min(calc(100svh - 125px), calc(100vw - 366px));
     }
     .dial:not(.settable) {
       width: min(100%, calc(100svh - 170px));
