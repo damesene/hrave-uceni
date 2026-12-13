@@ -12,6 +12,7 @@ import {
   type HistoryGame,
   type ItemProgress,
   type ProgressFile,
+  type RecentGame,
 } from './files.js';
 
 export const MAX_LEVEL = 4;
@@ -24,6 +25,14 @@ export const APPLIED_KEPT = 200;
  * counted (history keeps them). Far more than a grade has (about 2,000).
  */
 export const MAX_ITEMS = 5000;
+
+/**
+ * Games kept in `recent` (progress.json): this many days back from the last
+ * write, so "Tento týden" (since Monday, local time, in any time zone) is
+ * always inside, and at most `RECENT_KEPT` of them.
+ */
+export const RECENT_DAYS = 10;
+export const RECENT_KEPT = 500;
 
 const DAY_MS = 86_400_000;
 
@@ -62,8 +71,26 @@ function isBetter(next: BestResult, old: BestResult | undefined): boolean {
   return false;
 }
 
+/** Notes a game in `recent` (in place): a game sent in parts adds to its entry. */
+function noteRecent(recent: RecentGame[], game: BatchGame): void {
+  const n = game.answers.length + game.practised.length;
+  const i = recent.findIndex((r) => r.id === game.id);
+  if (i === -1) recent.push({ id: game.id, g: game.game, at: game.started, n });
+  else recent[i] = { ...recent[i], n: recent[i].n + n };
+}
+
+/** `recent` in order, without games older than `RECENT_DAYS` before `now`. */
+function trimRecent(recent: RecentGame[], now: string): RecentGame[] {
+  const from = Date.parse(now) - RECENT_DAYS * DAY_MS;
+  return recent
+    .filter((r) => Date.parse(r.at) >= from)
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .slice(-RECENT_KEPT);
+}
+
 /** Applies one game to `progress` in place; `count` is the number of items so far. */
 function applyGame(progress: ProgressFile, game: BatchGame, count: { items: number }): void {
+  noteRecent((progress.recent ??= []), game);
   const item = (key: string): ItemProgress | null => {
     const known = progress.items[key];
     if (known) return known;
@@ -117,9 +144,11 @@ export function applyToProgress(
     ...progress,
     items: reuse ? progress.items : { ...progress.items },
     best: reuse ? progress.best : { ...progress.best },
+    recent: [...(progress.recent ?? [])],
   };
   const count = { items: Object.keys(next.items).length };
   for (const game of batch.games) applyGame(next, game, count);
+  next.recent = trimRecent(next.recent ?? [], now);
   next.applied = [...progress.applied, batch.id].slice(-APPLIED_KEPT);
   next.updated = now;
   return next;

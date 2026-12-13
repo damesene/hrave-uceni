@@ -84,13 +84,34 @@ export interface BestResult extends BatchResult {
   at: string;
 }
 
+/**
+ * A game of the last days ("Tento týden" on "Můj pokrok", the owl's last
+ * subject): `id` the game's id (a game sent in parts stays one entry), `g`
+ * the game, `at` when it started (ISO time), `n` answers and practised items
+ * in it.
+ */
+export interface RecentGame {
+  id: string;
+  g: GameId;
+  at: string;
+  n: number;
+}
+
 export interface ProgressFile {
   version: 1;
   grade: string;
   updated: string;
   items: Record<ItemKey, ItemProgress>;
-  /** Best result per game (`english:quiz`, `math:learn:addition`). */
+  /**
+   * Best result per game (`english:quiz:unit1`, `math:learn:addition`): an
+   * English game's variant is the word set played.
+   */
   best: Record<string, BestResult>;
+  /**
+   * The games of the last `RECENT_DAYS` days, oldest first (added in F2; a
+   * file without it reads as none, and `user:rebuild` writes it again).
+   */
+  recent?: RecentGame[];
   /** The last batch ids stored, so a batch sent twice is stored once. */
   applied: string[];
 }
@@ -137,6 +158,7 @@ export const emptyProgress = (grade: string, now: string): ProgressFile => ({
   updated: now,
   items: {},
   best: {},
+  recent: [],
   applied: [],
 });
 
@@ -185,6 +207,13 @@ export function parseProgress(value: unknown): ProgressFile | null {
   if (!isRecord(value) || value.version !== 1 || !isString(value.grade)) return null;
   if (!isRecord(value.items) || !isRecord(value.best)) return null;
   if (!Array.isArray(value.applied) || !value.applied.every(isString)) return null;
+  if (value.recent !== undefined) {
+    if (!Array.isArray(value.recent)) return null;
+    for (const game of value.recent) {
+      if (!isRecord(game) || !isString(game.id) || !isString(game.g)) return null;
+      if (!isString(game.at) || !isCount(game.n)) return null;
+    }
+  }
   for (const item of Object.values(value.items)) {
     if (!isRecord(item) || !isCount(item.l) || (item.l as number) > 4) return null;
     if (!isCount(item.r) || !isCount(item.w)) return null;

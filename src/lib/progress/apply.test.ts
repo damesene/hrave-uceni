@@ -4,6 +4,7 @@ import {
   applyToProgress,
   batchDays,
   MAX_ITEMS,
+  RECENT_DAYS,
   currentLevel,
   nextLevel,
   rebuildProgress,
@@ -167,6 +168,39 @@ describe('rebuildProgress', () => {
     const rebuilt = rebuildProgress('2', [dec, nov], NOW);
     expect(rebuilt.items).toEqual(progress.items);
     expect(rebuilt.best).toEqual(progress.best);
+    expect(rebuilt.recent).toEqual(progress.recent);
     expect([...rebuilt.applied].sort()).toEqual([...progress.applied].sort());
+  });
+});
+
+describe('recent games (Tento týden)', () => {
+  it('notes each game once, adding the parts of a game sent in parts', () => {
+    const first = game({ finished: false, result: undefined });
+    const rest = game({
+      answers: [{ item: 'en:cap:cs-en', right: true, at: '2026-12-13T09:51:00.000Z' }],
+      practised: [],
+    });
+    const learn = game({
+      id: 'game-0002',
+      game: 'english:learn',
+      started: '2026-12-13T09:40:00.000Z',
+      result: undefined,
+      answers: [],
+      practised: ['en:cap:cs-en', 'en:hat:cs-en'],
+    });
+    let p = applyToProgress(emptyProgress('2', NOW), batch('batch-0001', first), NOW);
+    p = applyToProgress(p, batch('batch-0002', rest, learn), NOW);
+    expect(p.recent).toEqual([
+      { id: 'game-0002', g: 'english:learn', at: '2026-12-13T09:40:00.000Z', n: 2 },
+      { id: 'game-0001', g: 'english:quiz', at: '2026-12-13T09:50:00.000Z', n: 3 },
+    ]);
+  });
+
+  it(`keeps only the last ${RECENT_DAYS} days; a file without recent reads as none`, () => {
+    const old = game({ id: 'game-0003', started: '2026-12-01T09:00:00.000Z' });
+    const withoutRecent = emptyProgress('2', NOW);
+    delete withoutRecent.recent;
+    const p = applyToProgress(withoutRecent, batch('batch-0001', old, game()), NOW);
+    expect(p.recent?.map((r) => r.id)).toEqual(['game-0001']);
   });
 });

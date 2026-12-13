@@ -1,0 +1,147 @@
+/**
+ * What "Můj pokrok" and the menu cards show of a grade's progress (accounts
+ * plan, A11, A12). Pure: computed in the browser from the progress loaded at
+ * the app start (and the games played since), never a request of its own.
+ *
+ * Mastery is shown in words, never numbers (A10): level 4 "umím", 2 and 3
+ * "učím se" (3 is also a known item due again), 1 "nejde mi", 0 not played.
+ */
+import { currentLevel, MAX_LEVEL } from './apply.js';
+import type { GameId } from './batch.js';
+import type { ProgressFile } from './files.js';
+import { ENGLISH_DIRECTIONS } from './items.js';
+
+export type Mastery = 'known' | 'learning' | 'struggling';
+
+/** The words of a level; null for 0 (not played). */
+export function mastery(level: number): Mastery | null {
+  if (level >= MAX_LEVEL) return 'known';
+  if (level >= 2) return 'learning';
+  if (level === 1) return 'struggling';
+  return null;
+}
+
+/**
+ * Games whose done screen shows no stars (English Learn has no result, the
+ * Pyramid ends with its trophy): their cards show none either, so a card
+ * never shows stars the child has not seen.
+ */
+export const STARLESS_GAMES: readonly GameId[] = ['english:learn', 'math:pyramids'];
+
+/**
+ * The stars of a game's best result in the grade (0 to 3, as `GameDone`
+ * showed them; 0 when not played yet), or null for a game without stars.
+ * With `variants`, the best of them: a card leading to a choice of variants
+ * (Pyramids, the clock) shows the best of the variants it offers.
+ */
+export function bestStars(
+  progress: Pick<ProgressFile, 'best'>,
+  game: GameId,
+  variants?: readonly string[],
+): number | null {
+  if (STARLESS_GAMES.includes(game)) return null;
+  const keys = variants === undefined ? [game] : variants.map((v) => `${game}:${v}`);
+  return Math.max(0, ...keys.map((k) => progress.best[k]?.stars ?? 0));
+}
+
+/**
+ * A word's level: the lowest current level of the directions it was played
+ * in (`cs-en`, `en-cs`, `say`), 0 when never played. So a word is known
+ * ("umím") when every direction played is at 4: one played way round is
+ * enough, a second way round played and not known yet makes it "učím se".
+ */
+export function wordLevel(
+  progress: Pick<ProgressFile, 'items'>,
+  wordId: string,
+  now: number,
+): number {
+  let level = 0;
+  for (const direction of ENGLISH_DIRECTIONS) {
+    const item = progress.items[`en:${wordId}:${direction}`];
+    if (!item || item.l === 0) continue;
+    const l = currentLevel(item, now);
+    level = level === 0 ? l : Math.min(level, l);
+  }
+  return level;
+}
+
+/** A unit card's "umím 6 z 10": words known of the unit's words. */
+export function unitKnown(
+  progress: Pick<ProgressFile, 'items'>,
+  wordIds: readonly string[],
+  now: number,
+): { known: number; total: number } {
+  const ids = [...new Set(wordIds)];
+  const known = ids.filter((id) => wordLevel(progress, id, now) >= MAX_LEVEL).length;
+  return { known, total: ids.length };
+}
+
+export const PROGRESS_SUBJECTS = ['english', 'math', 'world'] as const;
+export type ProgressSubject = (typeof PROGRESS_SUBJECTS)[number];
+
+export interface MasteryCounts {
+  known: number;
+  learning: number;
+  struggling: number;
+}
+
+/**
+ * Per subject, how many things the child knows, is learning and finds hard:
+ * English by word (`wordLevel`, both directions together), math by fact
+ * (`math:7+8`), the clock by kind of task (`clock:analog:to-words:quarter`).
+ */
+export function subjectCounts(
+  progress: Pick<ProgressFile, 'items'>,
+  now: number,
+): Record<ProgressSubject, MasteryCounts> {
+  const counts = Object.fromEntries(
+    PROGRESS_SUBJECTS.map((s) => [s, { known: 0, learning: 0, struggling: 0 }]),
+  ) as Record<ProgressSubject, MasteryCounts>;
+  const words = new Set<string>();
+  for (const [key, item] of Object.entries(progress.items)) {
+    const [kind, id] = key.split(':');
+    if (kind === 'en') {
+      words.add(id);
+      continue;
+    }
+    const subject: ProgressSubject | null =
+      kind === 'math' ? 'math' : kind === 'clock' ? 'world' : null;
+    const m = subject && mastery(item.l === 0 ? 0 : currentLevel(item, now));
+    if (subject && m) counts[subject][m]++;
+  }
+  for (const id of words) {
+    const m = mastery(wordLevel(progress, id, now));
+    if (m) counts.english[m]++;
+  }
+  return counts;
+}
+
+/** Monday 0:00 of the week of `now`, local time. */
+export function weekStart(now: Date): Date {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  return day;
+}
+
+/**
+ * "Tento týden": games played since Monday (local time) and the answers and
+ * practised items in them. Only this week, never compared with another.
+ */
+export function thisWeek(
+  progress: Pick<ProgressFile, 'recent'>,
+  now: Date,
+): { games: number; items: number } {
+  const from = weekStart(now).getTime();
+  const games = (progress.recent ?? []).filter((g) => Date.parse(g.at) >= from);
+  return { games: games.length, items: games.reduce((n, g) => n + g.n, 0) };
+}
+
+/** The subject of the last game played (the owl dresses for it), or null. */
+export function lastSubject(progress: Pick<ProgressFile, 'recent'>): ProgressSubject | null {
+  const last = progress.recent?.at(-1);
+  if (!last) return null;
+  const subject = last.g.split(':')[0];
+  return (PROGRESS_SUBJECTS as readonly string[]).includes(subject)
+    ? (subject as ProgressSubject)
+    : null;
+}

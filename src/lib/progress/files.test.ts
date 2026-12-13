@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatFile } from './files.js';
+import { emptyProgress, formatFile, parseProgress } from './files.js';
 
 describe('formatFile', () => {
   it('indents, with flat objects as one compact line', () => {
@@ -24,5 +24,24 @@ describe('formatFile', () => {
 }
 `);
     expect(JSON.parse(text)).toBeTruthy();
+  });
+});
+
+describe('parseProgress', () => {
+  const NOW = '2026-12-13T10:00:00.000Z';
+  const game = { id: 'game-0001', g: 'english:quiz', at: NOW, n: 3 };
+
+  it('takes a file with or without recent games (F2 added them)', () => {
+    const before = emptyProgress('1', NOW);
+    delete before.recent;
+    expect(parseProgress(before)).not.toBeNull();
+    expect(parseProgress({ ...before, recent: [game] })).not.toBeNull();
+  });
+
+  it('refuses broken recent games', () => {
+    const p = emptyProgress('1', NOW);
+    expect(parseProgress({ ...p, recent: {} })).toBeNull();
+    expect(parseProgress({ ...p, recent: [{ ...game, n: -1 }] })).toBeNull();
+    expect(parseProgress({ ...p, recent: [{ ...game, at: 5 }] })).toBeNull();
   });
 });
