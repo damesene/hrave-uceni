@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { SUBJECTS } from '#lib/curriculum/games.js';
 import { medalReaction } from '#lib/data/scoring.js';
-import { BASE_POSE, OWL_REACTIONS, OWL_SUBJECTS, owlOutfit, SLOTS, WING_ANGLES } from './owl.js';
+import { ITEMS, WEAR_SLOTS } from '#lib/nest/catalogue.js';
+import {
+  BASE_POSE,
+  MARKER_SLOTS,
+  OWL_REACTIONS,
+  OWL_SUBJECTS,
+  owlOutfit,
+  SLOTS,
+  WING_ANGLES,
+} from './owl.js';
 
 describe('owl guide', () => {
   it('has props for every subject, in known slots', () => {
@@ -14,6 +23,23 @@ describe('owl guide', () => {
       const slots = outfit.props.map((p) => p.slot);
       expect(new Set(slots).size, subject.id).toBe(slots.length);
     }
+  });
+
+  it('marks every subject in a slot no shop item takes', () => {
+    // Math waits for the owner's choice among the drafted markers (2026-12-13);
+    // the test fails once it has one, so this list is emptied then.
+    const pending: string[] = ['math'];
+    for (const subject of SUBJECTS) {
+      const slots = OWL_SUBJECTS[subject.id].props.map((p) => p.slot);
+      expect(
+        slots.some((slot) => MARKER_SLOTS.includes(slot)),
+        subject.id,
+      ).toBe(!pending.includes(subject.id));
+    }
+    for (const slot of MARKER_SLOTS) expect(WEAR_SLOTS as readonly string[]).not.toContain(slot);
+    for (const item of ITEMS)
+      if ('slot' in item)
+        expect(MARKER_SLOTS as readonly string[], item.id).not.toContain(item.slot);
   });
 
   it('reacts to every medal with its own face', () => {

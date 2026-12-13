@@ -17,7 +17,8 @@ import type { SubjectId } from '#lib/curriculum/types.js';
 import type { Reaction } from '#lib/data/scoring.js';
 import Abacus from './props/Abacus.svelte';
 import HelloBubble from './props/HelloBubble.svelte';
-import Book from './props/Book.svelte';
+import Bus from './props/Bus.svelte';
+import FlagGround from './props/FlagGround.svelte';
 import GoldSparks from './props/GoldSparks.svelte';
 import Heart from './props/Heart.svelte';
 import Ladybird from './props/Ladybird.svelte';
@@ -90,6 +91,13 @@ export const SLOTS = {
   back: { x: 100, y: 130, layer: 'behind' },
 } as const;
 export type Slot = keyof typeof SLOTS;
+
+/**
+ * Slots kept for a subject's marker (owner): every subject's outfit has a prop
+ * in one of them and no shop item uses them, so the subject reads whatever
+ * the owl wears (owl.test.ts).
+ */
+export const MARKER_SLOTS: readonly Slot[] = ['ground', 'beside'];
 export type Layer = (typeof SLOTS)[Slot]['layer'];
 
 export interface OwlProp {
@@ -116,12 +124,16 @@ export const BASE_POSE: Pose = {
   animations: ['blink', 'bob'],
 };
 
-/** What the owl carries on each subject's menu. Every subject has one (owl.test.ts). */
+/**
+ * What the owl carries on each subject's menu. Every subject has one, with a
+ * marker in a `MARKER_SLOTS` slot (owl.test.ts).
+ */
 export const OWL_SUBJECTS: Record<SubjectId, Outfit> = {
   english: {
     pose: { wings: ['hold', 'hold'], look: [2, -2] },
     props: [
-      { slot: 'hand', prop: Book },
+      { slot: 'hand', prop: Bus },
+      { slot: 'ground', prop: FlagGround },
       { slot: 'bubble', prop: HelloBubble },
     ],
   },
