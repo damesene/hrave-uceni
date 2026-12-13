@@ -31,6 +31,16 @@
   const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
     `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
+  /** "3 hry a 28 úkolů"; never a zero ("3 hry" after games with nothing answered). */
+  const weekText = $derived(
+    [
+      plural(week.games, ['hra', 'hry', 'her']),
+      week.items > 0 ? plural(week.items, ['úkol', 'úkoly', 'úkolů']) : '',
+    ]
+      .filter(Boolean)
+      .join(' a '),
+  );
+
   /** What a subject's items are called ("umím 42 slovíček"). */
   const NOUNS = {
     english: ['slovíčko', 'slovíčka', 'slovíček'],
@@ -78,8 +88,7 @@
           <h2>Ahoj, {profile.name}!</h2>
           <p class="week" data-testid="me-week">
             {#if week.games > 0}
-              Tento týden: {plural(week.games, ['hra', 'hry', 'her'])} a
-              {plural(week.items, ['úkol', 'úkoly', 'úkolů'])}&nbsp;💪
+              Tento týden: {weekText}&nbsp;💪
             {:else}
               Nový týden právě začal&nbsp;🌱
             {/if}
@@ -113,11 +122,12 @@
                 {/each}
               </span>
               <span class="rows">
-                {#each ROWS as row, i (row.key)}
+                <!-- Never a zero: only the parts with something in them. -->
+                {#each ROWS.filter((r) => c[r.key] > 0) as row (row.key)}
                   <span class="row" data-testid="me-{subject.id}-{row.key}" data-count={c[row.key]}>
                     <span class="dot {row.key}" aria-hidden="true"></span>
                     {row.label}
-                    {i === 0 ? plural(c[row.key], NOUNS[subject.id]) : c[row.key]}
+                    {row.key === 'known' ? plural(c[row.key], NOUNS[subject.id]) : c[row.key]}
                   </span>
                 {/each}
               </span>

@@ -31,12 +31,13 @@ interface FakeApi {
 
 /**
  * Answers /api/ as the Functions do; `status` overrides a path's status,
- * `progress` is what the app start loads.
+ * `progress` and `profile` are what the app start loads.
  */
 async function fakeApi(
   page: Page,
   status: Record<string, number> = {},
   progress: object = PROGRESS,
+  profile: object = PROFILE,
 ): Promise<FakeApi> {
   const requests: Request[] = [];
   await page.route('**/api/**', async (route) => {
@@ -53,8 +54,7 @@ async function fakeApi(
       return route.fulfill({ json: { profile: PROFILE } });
     }
     if (path === '/api/logout') return route.fulfill({ status: 204, body: '' });
-    if (path.startsWith('/api/progress/'))
-      return route.fulfill({ json: { profile: PROFILE, progress } });
+    if (path.startsWith('/api/progress/')) return route.fulfill({ json: { profile, progress } });
     if (path === '/api/results') {
       const { id } = JSON.parse(request.postData() ?? '{}') as { id?: string };
       return route.fulfill({ json: { applied: [id] } });
@@ -406,6 +406,20 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await expect(page.getByTestId('menu-learn-stars')).toHaveAttribute('data-stars', '3');
     });
 
+    test('the custom selection has no stars (it changes)', async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem(
+          'hrave-uceni:grade-1:custom-words',
+          JSON.stringify(['pencil', 'book', 'bag']),
+        ),
+      );
+      const api = await fakeApi(page);
+      await page.goto('/1/english/custom');
+      await expect(page.getByTestId('menu-quiz')).toBeVisible();
+      await expect(progressOnCards(page)).toHaveCount(0);
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+    });
+
     test("another grade than the account's shows nothing", async ({ page }) => {
       const api = await fakeApi(page);
       await page.goto('/2/english/unit1');
@@ -434,6 +448,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
         'en:pen:cs-en': item(1),
         'math:3+4': item(4),
         'math:7-2': item(3),
+        'clock:analog:to-words:quarter': item(2),
       },
       best: {
         'english:quiz:unit1': {
@@ -491,7 +506,10 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await expect(page.getByTestId('me-english-known')).toHaveText('umím 2 slovíčka');
       await expect(page.getByTestId('me-english-learning')).toHaveText('učím se 1');
       await expect(page.getByTestId('me-english-struggling')).toHaveText('nejde mi 1');
-      expect(await counts('math')).toEqual(['1', '1', '0']);
+      // Never a zero: math has nothing it finds hard, so no "nejde mi".
+      await expect(page.getByTestId('me-math-struggling')).toHaveCount(0);
+      await expect(page.getByTestId('me-math-known')).toHaveAttribute('data-count', '1');
+      await expect(page.getByTestId('me-math-learning')).toHaveAttribute('data-count', '1');
       await expect(page.getByTestId('me-math-known')).toHaveText('umím 1 příklad');
       // No percentages anywhere.
       await expect(me).not.toContainText('%');
@@ -526,9 +544,14 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
           { tag: '@touch' },
           async ({ page }) => {
             await page.setViewportSize({ width, height });
-            await fakeApi(page, {}, { ...STORED, grade: '2' });
+            await fakeApi(page, {}, { ...STORED, grade: '2' }, { ...PROFILE, grade: '2' });
             await page.goto('/2/me');
             await expect(page.getByTestId('me-subject-world')).toBeVisible();
+            // Never a zero: Prvouka shows only what it has.
+            await expect(page.getByTestId('me-world-learning')).toHaveText('učím se 1');
+            await expect(page.getByTestId('me-world-known')).toHaveCount(0);
+            await expect(page.getByTestId('me-world-struggling')).toHaveCount(0);
+            await expect(page.getByTestId('me-subject-world')).not.toContainText(/\b0\b/);
             const logout = page.getByTestId('me-logout');
             await expect(logout).toBeInViewport({ ratio: 1 });
             expect((await logout.boundingBox())!.height).toBeGreaterThanOrEqual(48);
