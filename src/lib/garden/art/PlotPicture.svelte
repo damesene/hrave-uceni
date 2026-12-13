@@ -26,7 +26,7 @@
   data-stage={plant ? stage(plant) : 'empty'}
 >
   {#if plant}
-    <Plant seed={getSeed(plant.seed)} stage={stage(plant)} produce={plant.produce} {still} />
+    <Plant seed={getSeed(plant.seed)!} stage={stage(plant)} produce={plant.produce} {still} />
   {:else}
     <ellipse cx="0" cy="0" rx="28" ry="7" fill="#7c4a24" />
     <path d="M-16 -1h8M-3 1h8M10 -1h7" stroke="#5b3417" stroke-width="2" stroke-linecap="round" />

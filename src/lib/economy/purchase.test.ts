@@ -55,6 +55,7 @@ describe('the purchase pipeline (F6)', () => {
       'give-fruit',
       'harvest',
       'move-plant',
+      'pour',
       'remove-plant',
     ]);
     for (const registry of [PURCHASES, FREE_CHANGES])
@@ -153,19 +154,19 @@ describe('the purchase pipeline (F6)', () => {
   });
 
   it(`recolours an owned thing for ${RECOLOR_PRICE}, back and forth, never the same colour twice in a row`, () => {
-    const start = buy(wallet({ acorns: 20 }), 'item', { item: 'ladybird' });
-    if (!start.ok) throw new Error('ladybird');
-    const red = buy(start.wallet, 'recolor', { item: 'ladybird', hue: 2 });
+    const start = buy(wallet({ acorns: 20 }), 'item', { item: 'bow' });
+    if (!start.ok) throw new Error('bow');
+    const red = buy(start.wallet, 'recolor', { item: 'bow', hue: 2 });
     if (!red.ok) throw new Error('recolor');
     expect(red.wallet.acorns).toBe(start.wallet.acorns - RECOLOR_PRICE);
-    expect(red.wallet.nest.colors).toEqual({ ladybird: 2 });
-    expect(buy(red.wallet, 'recolor', { item: 'ladybird', hue: 2 })).toEqual({
+    expect(red.wallet.nest.colors).toEqual({ bow: 2 });
+    expect(buy(red.wallet, 'recolor', { item: 'bow', hue: 2 })).toEqual({
       ok: false,
       reason: 'same',
     });
-    const back = buy(red.wallet, 'recolor', { item: 'ladybird', hue: 0 });
+    const back = buy(red.wallet, 'recolor', { item: 'bow', hue: 0 });
     expect(back.ok && back.wallet.nest.colors).toEqual({});
-    expect(buy(start.wallet, 'recolor', { item: 'snail', hue: 1 })).toEqual({
+    expect(buy(start.wallet, 'recolor', { item: 'cape', hue: 1 })).toEqual({
       ok: false,
       reason: 'not-owned',
     });

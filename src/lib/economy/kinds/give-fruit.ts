@@ -6,14 +6,13 @@
 import { takeFromBasket } from '../../garden/garden.js';
 import type { PurchaseKind } from '../purchase.js';
 import { gardenOf, withGarden } from '../yard.js';
-import { isAreaArg } from '../garden-args.js';
+import { isProduce } from '../../garden/seeds.js';
 
 export const giveFruitChange: PurchaseKind<{ fruit: string }> = {
   kind: 'give-fruit',
   parse(args) {
     const { fruit, ...rest } = args;
-    // An id like an area's: produce no longer in the data can still be given.
-    return isAreaArg(fruit) && !Object.keys(rest).length ? { fruit } : null;
+    return isProduce(fruit) && !Object.keys(rest).length ? { fruit } : null;
   },
   price(wallet, { fruit }) {
     return gardenOf(wallet).basket[fruit] ? { ok: true, price: 0 } : { ok: false, reason: 'empty' };

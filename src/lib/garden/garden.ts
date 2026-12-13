@@ -12,17 +12,20 @@
  * - The first area opens free with the first game of its grade
  *   (`openFirstArea`); further areas and columns are bought (`kinds/area.ts`,
  *   `kinds/column.ts`).
- * - Plants grow in half steps: a full can (a watering) is one step, every
- *   game the child plays elsewhere half a step ("sunshine"), in every area. A
- *   flower is grown after 1 step, a bush 2, a tree 4. Nothing wilts, dies or
- *   shrinks.
+ * - Plants grow by drops (`GARDEN.dropsToGrow`: a flower 2, a bush 4, a
+ *   tree 8): the child pours the can on a plant of their choice, a drop at a
+ *   time (`pour`, a free change), and every game played elsewhere is one
+ *   drop's growth on every plant ("sunshine"). The can fills only with right
+ *   answers of a watering round (`water`). Nothing wilts, dies or shrinks.
  * - Every 4th game a weed comes up (at most 3); which known item it asks
  *   about is chosen when it is shown (`weedCandidates`).
  * - A grown plant with produce bears it every 5th game (at most 3 waiting);
  *   a tree watered since its last harvest gives one more. Picked produce goes
  *   to the basket (at most 10 of a kind, never spoils).
- * - Never take away (`normalizeGarden`): a stored garden is adapted to the
- *   current data without losing a plant, a column or an area.
+ * - `normalizeGarden` parses a stored garden strictly: what the data does not
+ *   know (an area, a seed, a produce) or what does not fit is dropped. (The
+ *   app is in development and nobody has data yet; once real children use it,
+ *   changes to this data must keep what is stored.)
  */
 import { GARDEN } from '../economy/numbers.js';
 import {
@@ -30,7 +33,6 @@ import {
   areaOfGrade,
   FOOTPRINT,
   getSeed,
-  isAreaId,
   isProduce,
   type AreaId,
   type PlantKind,
@@ -43,11 +45,11 @@ export interface Plant {
   /** Its top left cell (a bush and a tree start in row 0). */
   col: number;
   row: number;
-  /** Half steps grown (0 a seed in the ground; `2 × waterings to grow` fully grown). */
+  /** Drops grown (0 a seed in the ground; `GARDEN.dropsToGrow` of its kind fully grown). */
   growth: number;
   /** Produce waiting to be picked (a plant with produce, grown). */
   produce: number;
-  /** Watered since the last harvest: a tree gives one more. */
+  /** Poured on since the last harvest: a tree gives one more. */
   cared: boolean;
 }
 
@@ -59,9 +61,9 @@ export interface AreaState {
 
 export interface GardenState {
   version: 2;
-  /** The areas open, by area id (an id no longer in the data is kept as it is). */
+  /** The areas open, by area id. */
   areas: Record<string, AreaState>;
-  /** Drops in the can (0 to `canSize` − 1: a full can waters at once). */
+  /** Drops in the can (0 to `canSize`), poured by the child. */
   water: number;
   /** Games counted as sunshine (weeds and produce follow this count). */
   games: number;
@@ -77,7 +79,7 @@ export function emptyGarden(): GardenState {
   return { version: 2, areas: {}, water: 0, games: 0, weeds: 0, basket: {} };
 }
 
-/** A plant's kind; a seed no longer in the data counts as a flower (one cell). */
+/** A plant's kind (a seed the data does not know never gets into a garden). */
 export const plantKind = (plant: Pick<Plant, 'seed'>): PlantKind =>
   getSeed(plant.seed)?.kind ?? 'flower';
 
@@ -95,18 +97,16 @@ export function plantAt(area: AreaState, col: number, row: number): number {
   return area.plants.findIndex((p) => cellsOf(p).some(([c, r]) => c === col && r === row));
 }
 
-/** The areas open, in data order (ids the data no longer has last). */
-export function openAreas(state: GardenState): string[] {
-  const known = AREA_IDS.filter((id) => state.areas[id]);
-  return [...known, ...Object.keys(state.areas).filter((id) => !isAreaId(id))];
+/** The areas open, in data order. */
+export function openAreas(state: GardenState): AreaId[] {
+  return AREA_IDS.filter((id) => state.areas[id]);
 }
 
 export const hasArea = (state: GardenState, area: string): boolean =>
   Object.hasOwn(state.areas, area);
 
-/** Half steps a plant of this seed needs to be grown. */
-export const fullGrowth = (seed: Pick<Seed, 'kind'>): number =>
-  2 * GARDEN.wateringsToGrow[seed.kind];
+/** Drops a plant of this seed needs to be grown. */
+export const fullGrowth = (seed: Pick<Seed, 'kind'>): number => GARDEN.dropsToGrow[seed.kind];
 
 export function stage(plant: Pick<Plant, 'seed' | 'growth'>): Stage {
   const full = fullGrowth({ kind: plantKind(plant) });
@@ -115,9 +115,9 @@ export function stage(plant: Pick<Plant, 'seed' | 'growth'>): Stage {
   return plant.growth * 2 <= full ? 'sprout' : 'young';
 }
 
-/** Waterings still needed (sunshine counts half), 0 when grown. */
-export const wateringsLeft = (plant: Pick<Plant, 'seed' | 'growth'>): number =>
-  Math.max(0, fullGrowth({ kind: plantKind(plant) }) - plant.growth) / 2;
+/** Drops still needed (a game's sunshine counts as one), 0 when grown. */
+export const dropsLeft = (plant: Pick<Plant, 'seed' | 'growth'>): number =>
+  Math.max(0, fullGrowth({ kind: plantKind(plant) }) - plant.growth);
 
 const cloneArea = (a: AreaState): AreaState => ({
   columns: a.columns,
@@ -131,11 +131,11 @@ const clone = (s: GardenState): GardenState => ({
 
 const allPlants = (s: GardenState): Plant[] => Object.values(s.areas).flatMap((a) => a.plants);
 
-/** Every plant `half` half steps on, never past grown. */
-function grow(state: GardenState, half: number): void {
+/** Every plant `drops` on, never past grown. */
+function grow(state: GardenState, drops: number): void {
   for (const plant of allPlants(state)) {
     const full = fullGrowth({ kind: plantKind(plant) });
-    if (plant.growth < full) plant.growth = Math.min(full, plant.growth + half);
+    if (plant.growth < full) plant.growth = Math.min(full, plant.growth + drops);
   }
 }
 
@@ -167,7 +167,7 @@ export function addColumn(state: GardenState, area: string): GardenState {
 }
 
 /**
- * One game played elsewhere: the sun shines and every plant grows half a step; every 4th
+ * One game played elsewhere: the sun shines and every plant grows a drop's worth; every 4th
  * game a weed comes up (at most 3), every 5th produce on every grown plant
  * that bears it (at most 3 waiting).
  */
@@ -197,23 +197,49 @@ export const fruitWaiting = (state: GardenState): number =>
   allPlants(state).reduce((n, p) => n + harvestYield(p), 0);
 
 /**
- * Water from a watering round: a drop per question answered, right or wrong.
- * Each full can grows every plant one step and marks it cared for.
+ * Water from a watering round: a drop per right answer (a wrong one adds
+ * nothing), up to a full can. The child pours it (`pour`).
  */
-export function water(
-  state: GardenState,
-  drops: number,
-): { state: GardenState; waterings: number } {
-  const next = clone(state);
-  const total = next.water + Math.max(0, Math.floor(drops));
-  const waterings = Math.floor(total / GARDEN.canSize);
-  next.water = total % GARDEN.canSize;
-  for (let i = 0; i < waterings; i++) grow(next, 2);
-  if (waterings > 0) for (const plant of allPlants(next)) plant.cared = true;
-  return { state: next, waterings };
+export function water(state: GardenState, right: number): GardenState {
+  const drops = Math.max(0, Math.floor(right));
+  if (drops === 0 || state.water >= GARDEN.canSize) return state;
+  return { ...clone(state), water: Math.min(GARDEN.canSize, state.water + drops) };
 }
 
-/** One step for every plant (the dev panel's "🌱 Vyrůst" waters a full can through the API). */
+/** Why a drop cannot be poured on a place (`canPour`). */
+export type PourRefusal = 'empty' | 'none' | 'grown';
+
+/** Whether a drop can go on the plant covering (col, row): the can has water and the plant still grows. */
+export function canPour(
+  state: GardenState,
+  area: string,
+  col: number,
+  row: number,
+): { ok: true } | { ok: false; reason: PourRefusal } {
+  const a = state.areas[area];
+  const i = a ? plantAt(a, col, row) : -1;
+  if (!a || i < 0) return { ok: false, reason: 'none' };
+  if (state.water <= 0) return { ok: false, reason: 'empty' };
+  if (stage(a.plants[i]) === 'grown') return { ok: false, reason: 'grown' };
+  return { ok: true };
+}
+
+/**
+ * One drop from the can on the plant covering (col, row) (free, the child's
+ * choice): it grows a drop and is cared for (a tree gives one more at harvest).
+ */
+export function pour(state: GardenState, area: string, col: number, row: number): GardenState {
+  if (!canPour(state, area, col, row).ok) return state;
+  const next = clone(state);
+  const a = next.areas[area];
+  const plant = a.plants[plantAt(a, col, row)];
+  plant.growth = Math.min(fullGrowth({ kind: plantKind(plant) }), plant.growth + 1);
+  plant.cared = true;
+  next.water--;
+  return next;
+}
+
+/** Every plant a step of two drops (the dev panel's "🌱 Vyrůst"). */
 export const growStep = (state: GardenState): GardenState => {
   const next = clone(state);
   grow(next, 2);
@@ -393,7 +419,6 @@ export function moveTarget(
   const i = a ? plantAt(a, col, row) : -1;
   if (!a || i < 0) return { ok: false, reason: 'none' };
   const p = a.plants[i];
-  if (!getSeed(p.seed)) return { ok: false, reason: 'none' };
   if (!Number.isInteger(toCol) || !Number.isInteger(toRow)) return { ok: false, reason: 'outside' };
   const { cols, rows } = FOOTPRINT[plantKind(p)];
   if (p.col === toCol && p.row === toRow) return { ok: false, reason: 'here' };
@@ -486,110 +511,50 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const isCount = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
-const ID = /^[a-z0-9-]{1,40}$/;
-/** A bound on what is read back, against a broken or hostile file (far past any real garden). */
-const SANE = { columns: 64, plants: 256, count: 1_000_000 };
 
 function parsePlant(raw: unknown): Plant | null {
-  if (!isRecord(raw) || typeof raw.seed !== 'string' || !ID.test(raw.seed)) return null;
-  const col = isCount(raw.col) && raw.col < SANE.columns ? raw.col : 0;
-  const row = isCount(raw.row) && raw.row < SANE.columns ? raw.row : 0;
+  if (!isRecord(raw) || typeof raw.seed !== 'string') return null;
   const seed = getSeed(raw.seed);
-  const full = fullGrowth({ kind: plantKind({ seed: raw.seed }) });
+  if (!seed || !isCount(raw.col) || !isCount(raw.row)) return null;
   return {
     seed: raw.seed,
-    col,
-    row,
-    growth: isCount(raw.growth) ? Math.min(raw.growth, full) : 0,
-    produce: seed?.produce && isCount(raw.produce) ? Math.min(raw.produce, GARDEN.maxFruit) : 0,
+    col: raw.col,
+    row: raw.row,
+    growth: isCount(raw.growth) ? Math.min(raw.growth, fullGrowth(seed)) : 0,
+    produce: seed.produce && isCount(raw.produce) ? Math.min(raw.produce, GARDEN.maxFruit) : 0,
     cared: raw.cared === true,
   };
 }
 
-/** The columns an area's plants need (a plant past a column count is never cut off). */
-const columnsNeeded = (plants: readonly Plant[]): number =>
-  Math.max(0, ...plants.flatMap((p) => cellsOf(p).map(([c]) => c + 1)));
-
-function parseArea(raw: unknown): AreaState | null {
-  if (!isRecord(raw)) return null;
-  const plants = Array.isArray(raw.plants)
-    ? raw.plants
-        .slice(0, SANE.plants)
-        .map(parsePlant)
-        .filter((p): p is Plant => p !== null)
-    : [];
-  const stored = isCount(raw.columns) ? Math.min(raw.columns, SANE.columns) : 0;
-  return { columns: Math.max(GARDEN.startColumns, stored, columnsNeeded(plants)), plants };
-}
-
-/** The first free place for a plant moved over from the first garden (columns added as needed). */
-function placeLegacy(area: AreaState, plant: Omit<Plant, 'col' | 'row'>): void {
-  const probe: GardenState = { ...emptyGarden(), areas: { a: area } };
-  for (;;) {
-    for (let c = 0; c < area.columns; c++)
-      for (let r = 0; r < GARDEN.rows; r++)
-        if (getSeed(plant.seed) && fits(probe, 'a', plant.seed, c, r)) {
-          area.plants.push({ ...plant, col: c, row: r });
-          return;
-        }
-    area.columns++;
-    if (area.columns > SANE.columns) return;
+/** An area's plants that are its own seeds and fit its bed, in order (a later overlap dropped). */
+function parseArea(id: AreaId, raw: unknown): AreaState | null {
+  if (!isRecord(raw) || !isCount(raw.columns)) return null;
+  const columns = Math.min(GARDEN.maxColumns, Math.max(GARDEN.startColumns, raw.columns));
+  const area: AreaState = { columns, plants: [] };
+  const probe = (): GardenState => ({ ...emptyGarden(), areas: { [id]: area } });
+  for (const raw2 of Array.isArray(raw.plants) ? raw.plants : []) {
+    const p = parsePlant(raw2);
+    if (p && getSeed(p.seed)!.area === id && fits(probe(), id, p.seed, p.col, p.row))
+      area.plants.push(p);
   }
+  return area;
 }
 
-/**
- * The first garden (F6b, version 1: a garden per grade, `gardens` by grade
- * id, plots in a row) moved over: each grade's plants into its grade's area
- * in plot order, columns added as they need; the baskets put together;
- * water, games and weeds the largest. Nothing is lost.
- */
-export function fromFirstGardens(raw: unknown): GardenState {
-  const state = emptyGarden();
-  if (!isRecord(raw)) return state;
-  for (const [grade, old] of Object.entries(raw)) {
-    if (!isRecord(old) || old.version !== 1) continue;
-    const id = areaOfGrade(grade) ?? AREA_IDS[0];
-    const area = (state.areas[id] ??= { columns: GARDEN.startColumns, plants: [] });
-    for (const p of Array.isArray(old.plots) ? old.plots.slice(0, SANE.plants) : []) {
-      if (!isRecord(p) || typeof p.seed !== 'string' || !getSeed(p.seed)) continue;
-      const parsed = parsePlant({ ...p, produce: p.fruit, col: 0, row: 0 })!;
-      placeLegacy(area, parsed);
-    }
-    if (isCount(old.water))
-      state.water = Math.max(state.water, Math.min(old.water, GARDEN.canSize - 1));
-    if (isCount(old.games)) state.games = Math.max(state.games, Math.min(old.games, SANE.count));
-    if (isCount(old.weeds))
-      state.weeds = Math.max(state.weeds, Math.min(old.weeds, GARDEN.maxWeeds));
-    if (isRecord(old.basket))
-      for (const [p, n] of Object.entries(old.basket))
-        if (isProduce(p) && isCount(n) && n > 0)
-          state.basket[p] = Math.min(SANE.count, (state.basket[p] ?? 0) + n);
-  }
-  return state;
-}
-
-/**
- * A stored garden adapted to the current data (version 2), never losing
- * anything the child has: a plant whose seed is no longer sold or known
- * stays where it is (drawn as a plain plant when unknown), an area no longer
- * listed stays, columns never shrink below what was opened or what the
- * plants need, the basket keeps what is in it even past today's limit.
- * Only what cannot be read is dropped (a broken entry). Never throws.
- */
+/** A stored garden parsed strictly (what the data does not know or what does not fit is dropped); never throws. */
 export function normalizeGarden(raw: unknown): GardenState {
   const state = emptyGarden();
   if (!isRecord(raw) || raw.version !== 2) return state;
   if (isRecord(raw.areas))
-    for (const [id, area] of Object.entries(raw.areas)) {
-      const parsed = ID.test(id) ? parseArea(area) : null;
+    for (const id of AREA_IDS) {
+      const parsed = parseArea(id, raw.areas[id]);
       if (parsed) state.areas[id] = parsed;
     }
-  if (isCount(raw.water)) state.water = Math.min(raw.water, GARDEN.canSize - 1);
-  if (isCount(raw.games)) state.games = Math.min(raw.games, SANE.count);
+  if (isCount(raw.water)) state.water = Math.min(raw.water, GARDEN.canSize);
+  if (isCount(raw.games)) state.games = raw.games;
   if (isCount(raw.weeds)) state.weeds = Math.min(raw.weeds, GARDEN.maxWeeds);
   if (isRecord(raw.basket))
     for (const [id, n] of Object.entries(raw.basket))
-      if (ID.test(id) && isCount(n) && n > 0) state.basket[id] = Math.min(n, SANE.count);
+      if (isProduce(id) && isCount(n) && n > 0) state.basket[id] = Math.min(n, GARDEN.basketMax);
   return state;
 }
 

@@ -3,20 +3,12 @@
  * (one per grade), the plants that grow in each, and the produce they bear
  * for the basket. Plain data, so a new plant, area or produce is an entry
  * here; prices and every tuning number are in `src/lib/economy/numbers.ts`
- * (`SEED_PRICE`, `SEED_UNLOCKS`, `GARDEN`, `COLUMN_TERMS`, `AREA_TERMS`).
+ * (`SEED_PRICE`, `GARDEN`, `COLUMN_TERMS`, `AREA_TERMS`).
  * Relative imports only (the API runs it).
- *
- * Changing this data never takes anything from a child: a plant whose seed
- * is gone, an area no longer listed or a seed moved to another area stay in
- * the stored garden as they are (`normalizeGarden`, CLAUDE.md "How to change
- * garden data safely").
  */
-import { GARDEN, SEED_PRICE, SEED_UNLOCKS, type Unlock } from '../economy/numbers.js';
+import { GARDEN, SEED_PRICE } from '../economy/numbers.js';
 
 export type PlantKind = 'flower' | 'bush' | 'tree';
-
-/** Waterings (full cans) a plant needs to be fully grown. */
-export const WATERINGS_TO_GROW: Readonly<Record<PlantKind, number>> = GARDEN.wateringsToGrow;
 
 export { SEED_PRICE };
 
@@ -50,8 +42,7 @@ export type ProduceId =
   | 'currant'
   | 'blueberry'
   | 'apple'
-  | 'pear'
-  | 'raspberry';
+  | 'pear';
 
 export interface Produce {
   /** "Mrkev". */
@@ -77,7 +68,6 @@ export const PRODUCE: Record<ProduceId, Produce> = {
   blueberry: { name: 'Borůvky', accusative: 'borůvky', emoji: '🫐' },
   apple: { name: 'Jablíčko', accusative: 'jablíčko', emoji: '🍎' },
   pear: { name: 'Hruška', accusative: 'hrušku', emoji: '🍐' },
-  raspberry: { name: 'Maliny', accusative: 'maliny', emoji: '🍓' },
 };
 
 export const isProduce = (v: unknown): v is ProduceId =>
@@ -108,20 +98,16 @@ export interface Seed {
   name: string;
   /** After "Zasadit" and "Vytrhnout" ("Vytrhnout jabloň?"). */
   accusative: string;
-  /** The area it grows in; none for a plant no longer sold (it stays where it was planted). */
-  area: AreaId | null;
+  /** The area it grows in. */
+  area: AreaId;
   /** What a grown plant bears about every 5 games. */
   produce?: ProduceId;
   shape: PlantShape;
-  /** From `SEED_UNLOCKS`. */
-  unlock: Unlock;
   /** The drawing's colours (illustration hexes, like the nest's art). */
   colors: { bloom: string; leaf: string; centre?: string };
 }
 
-type RawSeed = Omit<Seed, 'unlock'>;
-
-const RAW: readonly RawSeed[] = [
+const RAW: readonly Seed[] = [
   // 🌷 Záhonek (grade 1)
   {
     id: 'tulip',
@@ -307,32 +293,9 @@ const RAW: readonly RawSeed[] = [
     shape: 'round-tree',
     colors: { bloom: '#a3b818', leaf: '#3f8a34' },
   },
-  // No longer sold (the first garden had them): they keep growing where they are.
-  {
-    id: 'rose',
-    kind: 'bush',
-    name: 'Růže',
-    accusative: 'růži',
-    area: null,
-    shape: 'round-bush',
-    colors: { bloom: '#f472b6', leaf: '#2f7d3a' },
-  },
-  {
-    id: 'raspberry',
-    kind: 'bush',
-    name: 'Malina',
-    accusative: 'malinu',
-    area: null,
-    produce: 'raspberry',
-    shape: 'round-bush',
-    colors: { bloom: '#dc2626', leaf: '#3c8a3c' },
-  },
 ];
 
-export const SEEDS: readonly Seed[] = RAW.map((seed) => ({
-  ...seed,
-  unlock: SEED_UNLOCKS[seed.id] ?? { kind: 'none' },
-}));
+export const SEEDS: readonly Seed[] = RAW;
 
 const BY_ID = new Map(SEEDS.map((s) => [s.id, s]));
 export const getSeed = (id: string): Seed | undefined => BY_ID.get(id);

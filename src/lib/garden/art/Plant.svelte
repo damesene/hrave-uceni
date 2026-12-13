@@ -11,19 +11,18 @@
    * 96 units (one cell), a bush 84 × 176 (a column of two cells), a tree is
    * drawn at the flower's size and scaled to 2 × 2 cells. A grown plant sways
    * on `.move`; `still` leaves it off (reduced motion ends it on the same
-   * picture). `seed` undefined: a plant whose seed the data no longer has,
-   * drawn as a plain green plant (it is never taken away).
+   * picture).
    */
   let {
     seed,
     stage,
     produce = 0,
     still = false,
-  }: { seed: Seed | undefined; stage: Stage; produce?: number; still?: boolean } = $props();
+  }: { seed: Seed; stage: Stage; produce?: number; still?: boolean } = $props();
 
-  const kind = $derived(seed?.kind ?? 'flower');
-  const shape = $derived(seed?.shape ?? 'daisy');
-  const c = $derived(seed?.colors ?? { bloom: '#86c06a', leaf: '#4d9a3a', centre: '#4d9a3a' });
+  const kind = $derived(seed.kind);
+  const shape = $derived(seed.shape);
+  const c = $derived(seed.colors);
   /** Bushes are taller (a column), trees bigger (2 × 2): the seed and sprout grow with them. */
   const scale = $derived(kind === 'tree' ? 1.8 : kind === 'bush' ? 1.25 : 1);
   const n = $derived(Math.min(3, Math.max(0, produce)));
@@ -101,7 +100,7 @@
           <circle cx="-12" cy="-70" r="8" fill="#ffffff" opacity="0.18" />
         {/if}
         {#each TREE_FRUIT.slice(0, n) as [x, y], i (i)}
-          {#if seed?.produce === 'cherry'}
+          {#if seed.produce === 'cherry'}
             <path
               d="M{x} {y - 9}L{x - 3} {y}M{x} {y - 9}L{x + 4} {y}"
               stroke="#3f6212"
@@ -109,7 +108,7 @@
             />
             <circle cx={x - 3} cy={y} r="4" fill={c.bloom} />
             <circle cx={x + 4} cy={y + 1} r="4" fill={c.bloom} />
-          {:else if seed?.produce === 'pear'}
+          {:else if seed.produce === 'pear'}
             <path d="M{x} {y - 8}q5 4 4 10q-4 5 -8 0q-1 -6 4 -10Z" fill={c.bloom} />
           {:else}
             <circle cx={x} cy={y} r="6.5" fill={c.bloom} />
@@ -150,7 +149,7 @@
       <circle cx="14" cy="-78" r="20" fill={c.leaf} />
       <circle cx="-4" cy="-106" r="22" fill={c.leaf} />
       <circle cx="-14" cy="-110" r="7" fill="#ffffff" opacity="0.16" />
-      {#if seed?.produce}
+      {#if seed.produce}
         {#each BUSH_FRUIT.slice(0, n) as [x, y], i (i)}
           <circle cx={x - 3} cy={y} r="4.6" fill={c.bloom} />
           <circle cx={x + 4} cy={y + 1} r="4.6" fill={c.bloom} />

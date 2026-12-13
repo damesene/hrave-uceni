@@ -2,12 +2,11 @@
  * The pieces of a garden cell in a kind's arguments, read strictly: an area
  * id and a cell inside the largest bed. Shared by the garden's kinds.
  */
+import { isAreaId } from '../garden/seeds.js';
 import { GARDEN } from './numbers.js';
 
-const AREA = /^[a-z0-9-]{1,40}$/;
-
-/** An area id as a request names it (an id the data no longer has stays usable for what is in it). */
-export const isAreaArg = (v: unknown): v is string => typeof v === 'string' && AREA.test(v);
+/** An area id of the data. */
+export const isAreaArg = (v: unknown): v is string => isAreaId(v);
 
 /** A column of the largest bed. */
 export const isCol = (v: unknown): v is number =>
