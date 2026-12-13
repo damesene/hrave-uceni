@@ -1,0 +1,302 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  FAILED_LOGINS_BEFORE_WAIT,
+  LOGIN_WAIT_SECONDS,
+  login,
+  logout,
+  progress,
+  results,
+  type Env,
+} from '../../../functions/_lib/api.js';
+import { WRITE_TRIES, updateFile } from '../../../functions/_lib/bucket.js';
+import { hashPassword } from '../../../functions/_lib/password.js';
+import { signSession } from '../../../functions/_lib/session.js';
+import type { ResultsBatch } from '../../../src/lib/progress/batch.js';
+import {
+  historyKey,
+  progressKey,
+  userKey,
+  usersKey,
+  type UserFile,
+} from '../../../src/lib/progress/files.js';
+import { MemoryBucket } from './memory-bucket.js';
+
+const NOW = Date.parse('2026-12-13T10:00:00.000Z');
+const KEY = 'test-session-key';
+let bucket: MemoryBucket;
+let env: Env;
+
+async function addUser(login: string, password: string, over: Partial<UserFile> = {}) {
+  const user: UserFile = {
+    version: 1,
+    login,
+    name: 'Anička',
+    avatar: '',
+    grade: '2',
+    created: '2026-12-01T00:00:00.000Z',
+    password: await hashPassword(password),
+    pin: null,
+    sessionVersion: 1,
+    failedLogins: 0,
+    lockedUntil: null,
+    ...over,
+  };
+  const users = (bucket.json(usersKey) as { version: 1; users: object }) ?? {
+    version: 1,
+    users: {},
+  };
+  bucket.set(usersKey, {
+    ...users,
+    users: { ...users.users, [login]: { folder: login, active: true } },
+  });
+  bucket.set(userKey(login), user);
+  return user;
+}
+
+const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+  new Request(`https://hrave-uceni.test${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+const cookieOf = (res: Response) => res.headers.get('set-cookie')?.split(';')[0] ?? '';
+
+async function loggedIn(login = 'anicka'): Promise<string> {
+  const res = await login_(login, 'tajne-heslo');
+  expect(res.status).toBe(200);
+  return cookieOf(res);
+}
+const login_ = (name: string, password: string, remember?: boolean) =>
+  login(post('/api/login', { login: name, password, remember }), env, NOW);
+
+const batch = (id = 'batch-0001'): ResultsBatch => ({
+  version: 1,
+  id,
+  games: [
+    {
+      id: 'game-0001',
+      game: 'english:quiz',
+      started: '2026-12-13T09:50:00.000Z',
+      finished: true,
+      result: { correct: 1, total: 2, mode: 'score' },
+      seconds: 40,
+      answers: [
+        { item: 'en:jacket:cs-en', right: true, at: '2026-12-13T09:50:10.000Z' },
+        { item: 'en:hat:cs-en', right: false, at: '2026-12-13T09:50:20.000Z' },
+      ],
+      practised: [],
+    },
+  ],
+});
+
+beforeEach(async () => {
+  bucket = new MemoryBucket();
+  env = { DATA: bucket, SESSION_KEY: KEY };
+  await addUser('anicka', 'tajne-heslo');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('POST /api/login', () => {
+  it('logs in with the right password and sets a signed, httpOnly cookie for 60 days', async () => {
+    const res = await login_(' Anicka ', 'tajne-heslo');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      profile: { login: 'anicka', name: 'Anička', avatar: '', grade: '2' },
+    });
+    const cookie = res.headers.get('set-cookie')!;
+    expect(cookie).toMatch(
+      /^hu_session=[\w-]+\.[\w-]+; Path=\/api; HttpOnly; Secure; SameSite=Lax/,
+    );
+    expect(cookie).toContain(`Max-Age=${60 * 86400}`);
+  });
+
+  it('without "Zůstat přihlášený" the cookie ends with the browser', async () => {
+    const res = await login_('anicka', 'tajne-heslo', false);
+    expect(res.headers.get('set-cookie')).not.toContain('Max-Age');
+  });
+
+  it('refuses a wrong password, an unknown or inactive name alike', async () => {
+    await addUser('pepa', 'heslo-pepy');
+    const users = bucket.json(usersKey) as { users: Record<string, { active: boolean }> };
+    users.users.pepa.active = false;
+    bucket.set(usersKey, users);
+    for (const [name, password] of [
+      ['anicka', 'spatne'],
+      ['nikdo', 'tajne-heslo'],
+      ['pepa', 'heslo-pepy'],
+      ['../x', 'tajne-heslo'],
+    ]) {
+      const res = await login_(name, password);
+      expect(res.status).toBe(401);
+      expect(res.headers.get('set-cookie')).toBeNull();
+    }
+  });
+
+  it('waits after 5 failed logins, then lets the right password in and resets the count', async () => {
+    for (let i = 0; i < FAILED_LOGINS_BEFORE_WAIT; i++)
+      expect((await login_('anicka', 'spatne')).status).toBe(401);
+    const user = bucket.json(userKey('anicka')) as UserFile;
+    expect(user.failedLogins).toBe(5);
+    const locked = await login_('anicka', 'tajne-heslo');
+    expect(locked.status).toBe(429);
+    expect(locked.headers.get('retry-after')).toBe(String(LOGIN_WAIT_SECONDS));
+    const later = NOW + LOGIN_WAIT_SECONDS * 1000;
+    const res = await login(
+      post('/api/login', { login: 'anicka', password: 'tajne-heslo' }),
+      env,
+      later,
+    );
+    expect(res.status).toBe(200);
+    expect(bucket.json(userKey('anicka'))).toMatchObject({ failedLogins: 0, lockedUntil: null });
+  });
+
+  it('rejects requests that are not a login', async () => {
+    for (const body of ['not json', '[]', '{"login":"anicka"}', 'x'.repeat(2000)])
+      expect((await login(post('/api/login', body), env, NOW)).status).toBe(400);
+  });
+
+  it('refuses to log in without a session key', async () => {
+    const res = await login(
+      post('/api/login', { login: 'anicka', password: 'tajne-heslo' }),
+      { ...env, SESSION_KEY: '' },
+      NOW,
+    );
+    expect(res.status).toBe(500);
+  });
+});
+
+describe('POST /api/logout', () => {
+  it('clears the cookie', async () => {
+    const res = await logout();
+    expect(res.status).toBe(204);
+    expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+});
+
+describe('GET /api/progress/:grade', () => {
+  const get = (cookie: string, grade = '2', now = NOW) =>
+    progress(
+      new Request('https://hrave-uceni.test/api/progress/2', { headers: { cookie } }),
+      env,
+      grade,
+      now,
+    );
+
+  it('gives the profile and an empty progress to a new user', async () => {
+    const res = await get(await loggedIn());
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { profile: { name: string }; progress: { items: object } };
+    expect(body.profile.name).toBe('Anička');
+    expect(body.progress).toMatchObject({ version: 1, grade: '2', items: {} });
+  });
+
+  it('refuses a missing, forged, ended or older session', async () => {
+    const cookie = await loggedIn();
+    expect((await get('')).status).toBe(401);
+    expect((await get(cookie.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')))).status).toBe(401);
+    const forged = await signSession(
+      { user: 'anicka', version: 1, expires: NOW + 1000 },
+      'other-key',
+    );
+    expect((await get(`hu_session=${forged}`)).status).toBe(401);
+    expect((await get(cookie, '2', NOW + 61 * 86_400_000)).status).toBe(401);
+    // "Log out everywhere": sessionVersion bumped in user.json.
+    const user = bucket.json(userKey('anicka')) as UserFile;
+    bucket.set(userKey('anicka'), { ...user, sessionVersion: 2 });
+    expect((await get(cookie)).status).toBe(401);
+  });
+
+  it('answers 500 for a broken user file and logs it', async () => {
+    const cookie = await loggedIn();
+    bucket.set(progressKey('anicka', '2'), '{ broken');
+    expect((await get(cookie)).status).toBe(500);
+    expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/results', () => {
+  const send = (cookie: string, body: unknown) =>
+    results(post('/api/results', body, { cookie }), env, NOW);
+
+  it("stores the games in the history month and the progress of the user's grade", async () => {
+    const res = await send(await loggedIn(), batch());
+    expect(res.status).toBe(200);
+    const history = bucket.json(historyKey('anicka', '2', '2026-12')) as { games: unknown[] };
+    expect(history.games).toHaveLength(1);
+    const stored = bucket.json(progressKey('anicka', '2')) as { items: object; best: object };
+    expect(Object.keys(stored.items)).toEqual(['en:jacket:cs-en', 'en:hat:cs-en']);
+    expect(stored.best).toHaveProperty('english:quiz');
+    // Pretty-printed for hand edits.
+    expect(bucket.files.get(progressKey('anicka', '2'))!.text).toContain('\n  "version": 1');
+  });
+
+  it('stores a batch sent twice once', async () => {
+    const cookie = await loggedIn();
+    await send(cookie, batch());
+    await send(cookie, batch());
+    const history = bucket.json(historyKey('anicka', '2', '2026-12')) as {
+      games: { answers: unknown[] }[];
+    };
+    expect(history.games[0].answers).toHaveLength(2);
+    const stored = bucket.json(progressKey('anicka', '2')) as {
+      items: Record<string, { right: number }>;
+    };
+    expect(stored.items['en:jacket:cs-en'].right).toBe(1);
+  });
+
+  it('takes the user and grade from the cookie, never from the body', async () => {
+    await addUser('pepa', 'heslo-pepy', { grade: '1' });
+    const cookie = cookieOf(await login_('pepa', 'heslo-pepy'));
+    expect((await send(cookie, { ...batch(), user: 'anicka', grade: '2' })).status).toBe(400);
+    expect((await send(cookie, batch())).status).toBe(200);
+    expect(bucket.files.has(progressKey('pepa', '1'))).toBe(true);
+    expect(bucket.files.has(progressKey('anicka', '2'))).toBe(false);
+  });
+
+  it('refuses a logged-out request and an invalid batch', async () => {
+    expect((await send('', batch())).status).toBe(401);
+    const cookie = await loggedIn();
+    const bad = batch();
+    bad.games[0].answers[0].item = 'en:<script>:cs-en';
+    expect((await send(cookie, bad)).status).toBe(400);
+    expect((await send(cookie, 'x'.repeat(70_000))).status).toBe(400);
+    expect(bucket.files.has(progressKey('anicka', '2'))).toBe(false);
+  });
+
+  it('retries when another device wrote in between', async () => {
+    const cookie = await loggedIn();
+    await send(cookie, batch('batch-0001'));
+    let raced = false;
+    bucket.beforePut = (key) => {
+      if (raced || !key.endsWith('progress.json')) return;
+      raced = true;
+      // Another device stores its batch first.
+      const other = bucket.json(key) as { applied: string[] };
+      bucket.set(key, { ...other, applied: [...other.applied, 'batch-other'] });
+    };
+    const second = batch('batch-0002');
+    second.games[0].id = 'game-0002';
+    expect((await send(cookie, second)).status).toBe(200);
+    const stored = bucket.json(progressKey('anicka', '2')) as { applied: string[] };
+    expect(stored.applied).toEqual(['batch-0001', 'batch-other', 'batch-0002']);
+  });
+});
+
+describe('updateFile', () => {
+  it('gives up after a few tries when another writer always wins', async () => {
+    const b = new MemoryBucket();
+    b.set('x.json', { n: 0 });
+    b.beforePut = () => b.set('x.json', { n: 0 });
+    await expect(
+      updateFile(
+        b,
+        'x.json',
+        (v) => v as { n: number },
+        () => ({ n: 0 }),
+        (v) => ({ n: v.n + 1 }),
+      ),
+    ).rejects.toThrow('write conflict');
+    expect(b.puts).toBe(WRITE_TRIES);
+  });
+});

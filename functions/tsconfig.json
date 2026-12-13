@@ -1,0 +1,15 @@
+{
+  // Pages Functions run in workerd: Workers types, no DOM. The shared logic in
+  // src/lib/progress/ is checked here too, as the API bundles it.
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "target": "es2022",
+    "lib": ["es2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["**/*.ts"]
+}

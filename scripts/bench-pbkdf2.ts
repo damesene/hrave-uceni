@@ -28,7 +28,8 @@ export default {
   },
 };`;
 
-const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const median = (values: number[]) =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 async function derive(iterations: number): Promise<void> {
   const key = await crypto.subtle.importKey(

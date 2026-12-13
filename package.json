@@ -16,13 +16,21 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "benchmark": "tsx scripts/benchmark-pyramid.ts",
     "bench:pbkdf2": "tsx scripts/bench-pbkdf2.ts",
+    "user:add": "tsx scripts/accounts.ts user:add",
+    "user:passwd": "tsx scripts/accounts.ts user:passwd",
+    "user:remove": "tsx scripts/accounts.ts user:remove",
+    "user:rebuild": "tsx scripts/accounts.ts user:rebuild",
+    "data:pull": "tsx scripts/accounts.ts data:pull",
+    "data:push": "tsx scripts/accounts.ts data:push",
+    "data:backup": "tsx scripts/accounts.ts data:backup",
+    "dev:api": "pnpm build && wrangler pages dev --port 4319",
     "lint": "prettier --check . && eslint . --max-warnings 0",
     "format": "prettier --write .",
     "test:unit": "vitest run",
     "test": "vitest",
     "verify": "pnpm check && pnpm check:node && pnpm lint && pnpm test:unit && pnpm test:e2e",
     "test:e2e": "playwright test",
-    "check:node": "tsc -p scripts && tsc -p e2e"
+    "check:node": "tsc -p scripts && tsc -p e2e && tsc -p functions"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261210.1",
