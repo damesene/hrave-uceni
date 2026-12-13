@@ -38,6 +38,8 @@ function game(i: number) {
   return {
     id: `game-${String(i).padStart(8, '0')}`,
     game: 'math:problems' as const,
+    // One account, both grades: their games alternate.
+    grade: i % 2 === 0 ? '2' : '1',
     started: at(i * 5),
     finished: true,
     result: { correct: 18, total: 20, mode: 'score' as const },
@@ -64,10 +66,14 @@ export function files(): Map<string, string> {
     };
   const progress: ProgressFile = {
     version: 1,
-    grade: '2',
     updated: at(0),
     items,
-    best: { 'math:problems': { correct: 20, total: 20, mode: 'score', stars: 3, at: at(0) } },
+    best: Object.fromEntries(
+      ['1', '2'].map((grade) => [
+        grade,
+        { 'math:problems': { correct: 20, total: 20, mode: 'score', stars: 3, at: at(0) } },
+      ]),
+    ),
     applied: Array.from({ length: 200 }, (_, i) => `batch-${String(i).padStart(8, '0')}`),
   };
   const history: HistoryFile = {
@@ -80,7 +86,6 @@ export function files(): Map<string, string> {
     login,
     name: 'Anička',
     avatar: '',
-    grade: '2',
     created: at(0),
     password: { algorithm: 'PBKDF2-SHA256', iterations: 10_000, salt: 'AAAA', hash: 'AAAA' },
     pin: null,
@@ -99,7 +104,8 @@ export function files(): Map<string, string> {
         `2026-12-${String(4 + i).padStart(2, '0')}`,
         {
           g: 15,
-          c: ['games', 'right', 'gold'],
+          // Each grade's three challenges, paid under `<grade>:<id>`.
+          c: ['1:games', '1:right', '1:gold', '2:games', '2:right', '2:gold'],
         },
       ]),
     ),
@@ -142,9 +148,9 @@ export function files(): Map<string, string> {
   return new Map([
     [userKey(login), formatFile(user)],
     [walletKey(login), formatFile(wallet)],
-    [progressKey(login, '2'), formatFile(progress)],
-    [historyKey(login, '2', '2026-12-13'), formatFile(history)],
-    [historyIndexKey(login, '2'), formatFile({ version: 1, days: ['2026-12-13'] })],
+    [progressKey(login), formatFile(progress)],
+    [historyKey(login, '2026-12-13'), formatFile(history)],
+    [historyIndexKey(login), formatFile({ version: 1, days: ['2026-12-13'] })],
   ]);
 }
 
@@ -155,6 +161,7 @@ export function batch(games: number, n: number): ResultsBatch {
     games: Array.from({ length: games }, (_, i) => game(40 + i)),
     changes: Array.from({ length: MAX_CHANGES }, (_, i) => ({
       kind: 'move-plant',
+      grade: i % 2 === 0 ? '2' : '1',
       args: { from: i % GARDEN.maxPlots, to: (i + 1) % GARDEN.maxPlots },
     })),
   };

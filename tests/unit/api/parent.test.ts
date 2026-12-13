@@ -39,7 +39,6 @@ async function addUser(over: Partial<UserFile> = {}) {
     login: 'anicka',
     name: 'Anička',
     avatar: '',
-    grade: '2',
     created: '2026-11-01T00:00:00.000Z',
     password: await hashPassword('tajne-heslo'),
     pin: null,
@@ -68,16 +67,16 @@ async function token(pin?: string): Promise<string> {
   return ((await res.json()) as { token: string }).token;
 }
 
-const month = (t: string, query = 'month=2026-12&progress=1', grade = '2', now = NOW) =>
+const month = (t: string, query = 'month=2026-12&progress=1', now = NOW) =>
   handle(
-    new Request(`${ORIGIN}/api/parent/${grade}?${query}`, {
+    new Request(`${ORIGIN}/api/parent?${query}`, {
       headers: { cookie, 'x-parent-token': t },
     }),
     at(now),
   );
 
 const item = (t: string, body: unknown, now = NOW, headers: Record<string, string> = {}) =>
-  handle(post('/api/parent/2/items', body, { 'x-parent-token': t, ...headers }), at(now));
+  handle(post('/api/parent/items', body, { 'x-parent-token': t, ...headers }), at(now));
 
 const batch = (id: string, started: string): ResultsBatch => ({
   version: 1,
@@ -86,6 +85,7 @@ const batch = (id: string, started: string): ResultsBatch => ({
     {
       id: `game-${id}`,
       game: 'math:problems',
+      grade: '2',
       started,
       finished: true,
       result: { correct: 1, total: 2, mode: 'score' },
@@ -168,7 +168,7 @@ describe('POST /api/parent/unlock', () => {
   });
 });
 
-describe('GET /api/parent/:grade', () => {
+describe('GET /api/parent', () => {
   it('needs the parent token of this user and session', async () => {
     expect(await (await month('')).json()).toEqual({ error: 'locked' });
     // The session cookie's value is signed differently: no stand-in for the token.
@@ -176,7 +176,7 @@ describe('GET /api/parent/:grade', () => {
     const old = await signParentToken({ user: 'anicka', version: 0, expires: NOW + 60_000 }, KEY);
     expect((await month(old)).status).toBe(403);
     const t = await token();
-    expect((await month(t, undefined, '2', NOW + PARENT_TOKEN_MINUTES * 60_000)).status).toBe(403);
+    expect((await month(t, undefined, NOW + PARENT_TOKEN_MINUTES * 60_000)).status).toBe(403);
     expect((await month(t)).status).toBe(200);
   });
 
@@ -188,7 +188,7 @@ describe('GET /api/parent/:grade', () => {
     bucket.set(userKey('anicka'), { ...user, pin: await hashPassword('2468'), pinVersion: 1 });
     expect(await (await month(t)).json()).toEqual({ error: 'locked' });
     const progress = await handle(
-      new Request(`${ORIGIN}/api/progress/2`, { headers: { cookie } }),
+      new Request(`${ORIGIN}/api/progress`, { headers: { cookie } }),
       at(NOW),
     );
     expect(progress.status).toBe(200);
@@ -206,9 +206,9 @@ describe('GET /api/parent/:grade', () => {
     await play('batch-0002', '2026-12-01T08:00:00.000Z');
     await play('batch-0003', '2026-12-12T08:00:00.000Z');
     // A broken hand edit of a day is passed on: the browser shows the other days.
-    bucket.set(historyKey('anicka', '2', '2026-12-05'), '{ broken');
-    const index = bucket.json(historyIndexKey('anicka', '2')) as { days: string[] };
-    bucket.set(historyIndexKey('anicka', '2'), {
+    bucket.set(historyKey('anicka', '2026-12-05'), '{ broken');
+    const index = bucket.json(historyIndexKey('anicka')) as { days: string[] };
+    bucket.set(historyIndexKey('anicka'), {
       version: 1,
       days: [...index.days, '2026-12-05', '2026-12-07'].sort(),
     });
@@ -246,15 +246,30 @@ describe('GET /api/parent/:grade', () => {
     expect([...bundle.parts.keys()]).toEqual(['2026-11-30']);
   });
 
-  it('refuses a bad month and another grade', async () => {
+  it('refuses a bad month', async () => {
     const t = await token();
     expect((await month(t, 'month=2026-13')).status).toBe(400);
     expect((await month(t, '')).status).toBe(400);
-    expect((await month(t, 'month=2026-12', '1')).status).toBe(404);
+  });
+
+  it('gives the history of every grade in one month (the account has one)', async () => {
+    await play('batch-0001', '2026-12-12T08:00:00.000Z');
+    const other = batch('batch-0002', '2026-12-12T09:00:00.000Z');
+    other.games[0].grade = '1';
+    expect((await handle(post('/api/results', other), at(NOW))).status).toBe(200);
+    const bundle = decodeBundle(new Uint8Array(await (await month(await token())).arrayBuffer()))!;
+    const day = parseHistory(JSON.parse(bundle.parts.get('2026-12-12')!)) as HistoryFile;
+    expect(day.games.map((g) => g.grade)).toEqual(['2', '1']);
+    // The old route with a grade is gone.
+    const old = await handle(
+      new Request(`${ORIGIN}/api/parent/2?month=2026-12`, { headers: { cookie } }),
+      at(NOW),
+    );
+    expect(old.status).toBe(404);
   });
 });
 
-describe('POST /api/parent/:grade/items', () => {
+describe('POST /api/parent/items', () => {
   it('"known" and "reset" change progress.json and are kept in the day', async () => {
     await play('batch-0001', '2026-12-13T08:00:00.000Z');
     const t = await token();
@@ -264,14 +279,14 @@ describe('POST /api/parent/:grade/items', () => {
     expect(((await known.json()) as Answer).items['math:15-9']).toMatchObject({ l: 4, w: 1 });
     const reset = await item(t, { items: ['math:7+8'], action: 'reset' }, NOW + 1000);
     expect(((await reset.json()) as Answer).items).toEqual({ 'math:7+8': null });
-    const progress = bucket.json(progressKey('anicka', '2')) as ProgressFile;
+    const progress = bucket.json(progressKey('anicka')) as ProgressFile;
     expect(progress.items['math:15-9'].l).toBe(4);
     expect(progress.items).not.toHaveProperty('math:7+8');
-    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    const day = bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile;
     expect(day.actions?.map((a) => a.action)).toEqual(['known', 'reset']);
 
     // user:rebuild makes the same progress from the history.
-    const rebuilt = rebuildProgress('2', [day], new Date(NOW).toISOString());
+    const rebuilt = rebuildProgress([day], new Date(NOW).toISOString());
     expect(rebuilt.items).toEqual(progress.items);
   });
 
@@ -287,14 +302,14 @@ describe('POST /api/parent/:grade/items', () => {
     expect(Object.values(body.items).map((i) => i.l)).toEqual([4, 4, 4]);
     // The day and progress.json once each (the index already lists the day).
     expect(bucket.writes - writes).toBe(2);
-    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    const day = bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile;
     expect(day.actions?.map((a) => a.item)).toEqual(expect.arrayContaining(items));
   });
 
   it('a change on a day without games lists the day', async () => {
     const t = await token();
     await item(t, { items: ['en:hat:cs-en'], action: 'known' });
-    expect(bucket.json(historyIndexKey('anicka', '2'))).toEqual({
+    expect(bucket.json(historyIndexKey('anicka'))).toEqual({
       version: 1,
       days: ['2026-12-13'],
     });
@@ -321,7 +336,7 @@ describe('POST /api/parent/:grade/items', () => {
       { item: 'math:7+8', action: 'known' },
     ])
       expect((await item(t, body)).status, JSON.stringify(body).slice(0, 60)).toBe(400);
-    expect(bucket.json(progressKey('anicka', '2'))).toBeUndefined();
+    expect(bucket.json(progressKey('anicka'))).toBeUndefined();
   });
 });
 
@@ -329,11 +344,10 @@ describe('user:rebuild makes what the API made, in arrival order', () => {
   const T = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
   const rebuilt = () =>
     rebuildProgress(
-      '2',
-      [bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile],
+      [bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile],
       new Date(NOW).toISOString(),
     ).items;
-  const stored = () => (bucket.json(progressKey('anicka', '2')) as ProgressFile).items;
+  const stored = () => (bucket.json(progressKey('anicka')) as ProgressFile).items;
 
   it('a batch sent offline arrives after "Vynulovat" of a game played before it', async () => {
     await play('batch-0001', T(-120));
@@ -354,6 +368,7 @@ describe('user:rebuild makes what the API made, in arrival order', () => {
         {
           id: 'game-long',
           game: 'math:problems',
+          grade: '2',
           started: T(-5),
           finished,
           ...(finished ? { result: { correct: 0, total: 2, mode: 'score' }, seconds: 600 } : {}),
@@ -378,7 +393,7 @@ describe('user:rebuild makes what the API made, in arrival order', () => {
     // Known, then a wrong answer: down from 4 (live), and the same rebuilt.
     expect(stored()['math:15-9'].l).toBeLessThan(4);
     expect(rebuilt()).toEqual(stored());
-    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    const day = bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile;
     expect(day.games[0].parts).toEqual([
       { rcv: T(-3), a: 1, p: 0 },
       { rcv: T(1), a: 1, p: 0 },

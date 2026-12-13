@@ -5,12 +5,13 @@
  * once when the account has none), so the PIN is derived once per visit.
  *
  * - `POST /api/parent/unlock` `{ pin? }`: the token, valid 30 minutes.
- * - `GET /api/parent/:grade?month=YYYY-MM[&progress=1]`: the month's history
- *   days and, with `progress=1`, progress.json, as stored (a bundle, see
+ * - `GET /api/parent?month=YYYY-MM[&progress=1]`: the month's history days
+ *   (every grade: the account has one history) and, with `progress=1`,
+ *   progress.json, as stored (a bundle, see
  *   `src/lib/progress/bundle.ts`): the API parses none of it, so its CPU stays
  *   flat however heavy the month. R2 reads: user.json, history/index.json,
  *   progress.json and one per day played that month (at most 34).
- * - `POST /api/parent/:grade/items` `{ items, action }`: `known` or `reset` for
+ * - `POST /api/parent/items` `{ items, action }`: `known` or `reset` for
  *   1 to 100 items at once, written to progress.json and kept in the day's history (so
  *   `user:rebuild` makes it again), each with a conditional write.
  */
@@ -18,7 +19,6 @@ import { addParentAction, applyParentActions } from '../../src/lib/progress/appl
 import { dayOf } from '../../src/lib/progress/batch.js';
 import { MONTH_PATTERN, bundleHead } from '../../src/lib/progress/bundle.js';
 import {
-  GRADE_PATTERN,
   PARENT_ACTIONS,
   emptyHistory,
   emptyIndex,
@@ -123,13 +123,12 @@ export const parentUnlock: Handler = (request, ctx) =>
 
 /**
  * The session's user when the request also carries a parent token of the
- * same user and session version, and the grade is the user's; otherwise the
- * answer to send (401 logged out, 403 `locked`, 404 `other-grade`).
+ * same user and session version; otherwise the answer to send (401 logged
+ * out, 403 `locked`).
  */
 async function parentUser(
   request: Request,
   ctx: Context,
-  grade: string,
 ): Promise<{ folder: string; user: UserFile } | Response> {
   const session = await sessionUser(request, ctx);
   if (!session) return error(401, 'logged-out', { 'set-cookie': clearedCookie() });
@@ -144,9 +143,6 @@ async function parentUser(
     token.pin !== (session.user.pinVersion ?? 0)
   )
     return error(403, 'locked');
-  if (!GRADE_PATTERN.test(grade)) return error(400, 'bad-request');
-  // Games are stored in the account's grade only (F1): no other grade to show or change.
-  if (grade !== session.user.grade) return error(404, 'other-grade');
   return { folder: session.folder, user: session.user };
 }
 
@@ -176,16 +172,16 @@ function bundleStream(
   return readable;
 }
 
-/** `GET /api/parent/:grade?month=YYYY-MM[&progress=1]`: the month as stored, unparsed. */
-export const parentMonth: Handler = (request, ctx, { grade = '' }) =>
+/** `GET /api/parent?month=YYYY-MM[&progress=1]`: the month as stored, unparsed. */
+export const parentMonth: Handler = (request, ctx) =>
   guarded(ctx, async () => {
-    const auth = await parentUser(request, ctx, grade);
+    const auth = await parentUser(request, ctx);
     if (auth instanceof Response) return auth;
     const url = new URL(request.url);
     const month = url.searchParams.get('month') ?? '';
     if (!MONTH_PATTERN.test(month)) return error(400, 'bad-request');
     const withProgress = url.searchParams.get('progress') === '1';
-    const index = await readFile(ctx.store, historyIndexKey(auth.folder, grade), parseIndex);
+    const index = await readFile(ctx.store, historyIndexKey(auth.folder), parseIndex);
     const days = index?.value.days ?? [];
     const inMonth = days.filter((d) => d.startsWith(`${month}-`));
     // In parallel: storage waits are not CPU; Workers queue more than 6 at a time.
@@ -194,9 +190,7 @@ export const parentMonth: Handler = (request, ctx, { grade = '' }) =>
       names.map((name) =>
         readBytes(
           ctx.store,
-          name === 'progress'
-            ? progressKey(auth.folder, grade)
-            : historyKey(auth.folder, grade, name),
+          name === 'progress' ? progressKey(auth.folder) : historyKey(auth.folder, name),
         ),
       ),
     );
@@ -221,17 +215,17 @@ export const parentMonth: Handler = (request, ctx, { grade = '' }) =>
   });
 
 /**
- * `POST /api/parent/:grade/items` `{ items, action }`: the parent marks 1 to
+ * `POST /api/parent/items` `{ items, action }`: the parent marks 1 to
  * `MAX_CHANGE_ITEMS` items known or resets them (all valid and different, or
  * nothing happens). Kept in the day's history first (index, then the day),
  * then progress.json, each one conditional write for all items, retried as a
  * results batch is. Answers the actions stored and each item as it is now.
  */
-export const parentItems: Handler = (request, ctx, { grade = '' }) =>
+export const parentItems: Handler = (request, ctx) =>
   guarded(ctx, async () => {
     const { now } = ctx;
     if (foreign(request)) return error(403, 'origin');
-    const auth = await parentUser(request, ctx, grade);
+    const auth = await parentUser(request, ctx);
     if (auth instanceof Response) return auth;
     const body = await readJson(request, MAX_CHANGE_BYTES);
     if (typeof body !== 'object' || body === null) return error(400, 'bad-request');
@@ -253,21 +247,21 @@ export const parentItems: Handler = (request, ctx, { grade = '' }) =>
     }));
     const day = dayOf(at);
     const { folder } = auth;
-    await updateFile(ctx.store, historyIndexKey(folder, grade), parseIndex, emptyIndex, (index) =>
+    await updateFile(ctx.store, historyIndexKey(folder), parseIndex, emptyIndex, (index) =>
       index.days.includes(day) ? index : { ...index, days: [...index.days, day].sort() },
     );
     await updateFile(
       ctx.store,
-      historyKey(folder, grade, day),
+      historyKey(folder, day),
       parseHistory,
       () => emptyHistory(day),
       (history) => actions.reduce(addParentAction, history),
     );
     const { value } = await updateFile(
       ctx.store,
-      progressKey(folder, grade),
+      progressKey(folder),
       parseProgress,
-      () => emptyProgress(grade, at),
+      () => emptyProgress(at),
       (p) => applyParentActions(p, actions),
     );
     // Each item as it is now (null: not there, after a reset or when the

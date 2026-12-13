@@ -56,7 +56,7 @@ const alive = async () => expect((await fetch(`${base}/1/english`)).status).toBe
 
 describe('the Node host', () => {
   it('builds every URL on the public origin, whatever the Host or path', () => {
-    expect(requestUrl(PUBLIC, '/api/progress/1?x=1').href).toBe(`${PUBLIC}/api/progress/1?x=1`);
+    expect(requestUrl(PUBLIC, '/api/progress?x=1').href).toBe(`${PUBLIC}/api/progress?x=1`);
     expect(requestUrl(PUBLIC, '//evil.example/api/login').origin).toBe(PUBLIC);
     expect(requestUrl(PUBLIC, 'http://evil.example/').href).toBe(`${PUBLIC}/`);
     expect(requestUrl(PUBLIC, undefined).href).toBe(`${PUBLIC}/`);
@@ -64,7 +64,7 @@ describe('the Node host', () => {
 
   it('survives a Host header that is not a host', async () => {
     const answer = await raw(
-      'GET /api/progress/1 HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n',
+      'GET /api/progress HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n',
     );
     expect(answer).toMatch(/^HTTP\/1\.1 (400|401)/);
     await raw('GET /%zz HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');

@@ -1,13 +1,13 @@
 /**
  * Accounts and data in R2 (docs/plans/accounts.md, docs/accounts-setup.md):
  *
- *   pnpm user:add <login> --name "Anička" --grade 2 [--avatar 🦊]
+ *   pnpm user:add <login> --name "Anička" [--avatar 🦊]
  *   pnpm user:passwd <login>          new password, logs out every device
  *   pnpm user:deactivate <login>      cannot log in, every device logged out
  *   pnpm user:activate <login>        can log in again
  *   pnpm user:remove <login>          the user's files and entry
  *   pnpm user:pin <login> [--clear]   the parent view's 4-digit PIN, or none
- *   pnpm user:rebuild <login> [--grade 2]   progress.json and nest.json again from history
+ *   pnpm user:rebuild <login>         progress.json and nest.json again from history
  *   pnpm data:pull [--out r2-data]    everything to a local folder, same layout
  *   pnpm data:push <file> [--root r2-data]  one file back, validated first
  *   pnpm data:backup                  a dated copy in backups/
@@ -21,7 +21,7 @@
  * run the commands while no child is playing.
  *
  * R2 cannot be listed through wrangler (wrangler 4 has `r2 object get`, `put`
- * and `delete`, no `list`), so the history days come from each grade's
+ * and `delete`, no `list`), so the history days come from the user's
  * `history/index.json`, which the API writes; without one, the scripts probe
  * every day since the account was created (slow: a wrangler call a day). A
  * store that lists (`--dir`) lists a user's files instead.
@@ -53,7 +53,6 @@ import {
   type UserFile,
   type UsersFile,
 } from '../src/lib/progress/files.ts';
-import { GRADE_SLUGS } from '../src/params.ts';
 import { BUCKETS, wranglerStore, type Target } from './r2.ts';
 
 /** Long enough for the 10,000 PBKDF2 iterations to matter (plan, F0); two words are easy for a child. */
@@ -70,7 +69,6 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     name: { type: 'string' },
-    grade: { type: 'string' },
     avatar: { type: 'string' },
     out: { type: 'string' },
     root: { type: 'string' },
@@ -145,13 +143,6 @@ function loginArg(): string {
   return login;
 }
 
-function gradeArg(fallback?: string): string {
-  const grade = values.grade ?? fallback;
-  if (!grade || !(GRADE_SLUGS as readonly string[]).includes(grade))
-    fail(`Give --grade, one of ${GRADE_SLUGS.join(', ')}.`);
-  return grade;
-}
-
 async function readUsers(): Promise<UsersFile> {
   const raw = await getJson(usersKey);
   if (raw === null) return { version: 1, users: {} };
@@ -178,14 +169,15 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
 - \`users.json\`: login name -> folder, active (false: cannot log in). Use
   \`pnpm user:deactivate\` / \`user:activate\`; if you edit \`active\` by hand, also raise
   \`sessionVersion\` in the user's user.json, or a device logged in stays logged in.
-- \`users/<login>/user.json\`: name, avatar, grade, password hash, sessionVersion
+- \`users/<login>/user.json\`: name, avatar, password hash, sessionVersion
   (raise it to log out every device), failedLogins and lastAttempt (the login wait),
   \`pin\` the parent view's PIN hash (null: no PIN, the parent view opens behind a
   "Pro rodiče" step) with failedPins and lastPinAttempt (the PIN wait) and pinVersion
-  (raised with every PIN change: an open parent view locks, the child stays logged in). Edit name,
-  avatar and grade by hand; the password only with \`pnpm user:passwd\`, the PIN only
+  (raised with every PIN change: an open parent view locks, the child stays logged in). Edit name
+  and avatar by hand; the password only with \`pnpm user:passwd\`, the PIN only
   with \`pnpm user:pin\` (\`--clear\` removes it).
-- \`users/<login>/grade-<id>/progress.json\`: item levels and best results; rebuild it
+- \`users/<login>/progress.json\`: item levels and best results, one file for every grade
+  the child plays in (an account has no grade); rebuild it
   from history with \`pnpm user:rebuild <login>\` after a hand edit goes wrong. Each item
   is one line with short names: \`l\` level (0 never played, 1 "nejde mi", 2 "učím se",
   3 "připomenout", 4 "umím"), \`r\` right and \`w\` wrong answers, \`p\` times practised
@@ -193,23 +185,25 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
   since when it is at level 4 (the parent's "Vývoj"; left out below 4), \`s\` the album
   sticker (1 was "nejde mi", 2 reached "umím", 3 reached it after "nejde mi":
   Odvážlivec; left out before any of these).
-  \`best\` holds the best result per game and variant (an English game's variant is the
-  unit, \`english:quiz:unit1\`), \`stars\` as the done screen showed them. \`recent\` lists
+  Items are the same in every grade (a word known is known everywhere). \`best\` holds the
+  best result per grade, game and variant (\`best["1"]["english:quiz:unit1"]\`: an English
+  game's variant is the unit), \`stars\` as the done screen showed them. \`recent\` lists
   the games of the last 10 days for "Tento týden", one line each: \`id\` the game, \`g\`
-  which game, \`at\` when it started, \`n\` answers and practised items in it.
-- \`users/<login>/grade-<id>/history/<YYYY-MM-DD>.json\`: every game of that day (UTC),
-  each answer one line (\`item\`, \`right\`, \`at\`, and \`g\` what the child answered, on
+  which game, \`gr\` its grade, \`at\` when it started, \`n\` answers and practised items.
+- \`users/<login>/history/<YYYY-MM-DD>.json\`: every game of that day (UTC), with its
+  \`grade\`, each answer one line (\`item\`, \`right\`, \`at\`, and \`g\` what the child answered, on
   some wrong answers); \`parts\` says when each batch of the game reached the API (\`rcv\`,
   with its \`a\` answers and \`p\` practised items); and \`actions\`: the parent's changes
   that day (\`known\` sets an item to level 4, \`reset\` forgets it). \`pnpm user:rebuild\`
   replays games and changes in the order they arrived.
-- \`users/<login>/grade-<id>/history/index.json\`: the days that have a file.
+- \`users/<login>/history/index.json\`: the days that have a file.
 - \`users/<login>/nest.json\`: the owl's nest and the acorns (one for all grades).
   \`acorns\` the balance, \`games\` games finished (unlocks), \`nest\` what is owned,
   worn (\`worn\`), placed (\`placed\`), its colours (\`colors\`, 1 to 5: another
   colour), today's spells (\`spells\`) and meals; \`days\` per local day the acorns
-  from games (\`g\`, at most 15) and the challenges paid (\`c\`); \`applied\` the
-  batches and purchases counted (each counts once); \`spent\` the last purchases;
+  from games (\`g\`, at most 15, all grades together) and the challenges paid (\`c\`,
+  each with its grade: \`2:games\`); \`applied\` the batches and purchases counted (each
+  counts once); \`spent\` the last purchases;
   \`parts\` the garden per grade (\`gardens\`), the feeder and the friends' wishes.
   Every acorn is also a line in the day's history (\`ledger\`: \`n\` acorns, \`why\`
   game, challenge, shop or change (a free garden change), \`d\` the child's local
@@ -224,7 +218,6 @@ Every file has "version": 1. Edit a local copy (\`pnpm data:pull\`) and send it 
 async function userAdd() {
   const login = loginArg();
   const name = values.name?.trim() || fail('Give --name, the name the child sees ("Anička").');
-  const grade = gradeArg();
   const users = await readUsers();
   if (users.users[login]) fail(`User ${login} exists already.`);
   const password = await askPassword();
@@ -233,7 +226,6 @@ async function userAdd() {
     login,
     name,
     avatar: values.avatar ?? '',
-    grade,
     created: new Date().toISOString(),
     password: await hashPassword(password),
     pin: null,
@@ -248,7 +240,7 @@ async function userAdd() {
     users: { ...users.users, [login]: { folder: login, active: true } },
   });
   if ((await getText(README_KEY)) === null) await putText(README_KEY, README);
-  console.log(`Added ${login} (${name}, grade ${grade}) to ${where}.`);
+  console.log(`Added ${login} (${name}) to ${where}.`);
 }
 
 async function userPasswd() {
@@ -327,30 +319,28 @@ function daysSince(created: string): string[] {
   return days;
 }
 
-/** The history days of a grade: its index, or every day since `created` to probe. */
-async function historyDays(folder: string, grade: string, created: string): Promise<string[]> {
-  const index = parseIndex(await getJson(historyIndexKey(folder, grade)));
+/** The user's history days: the index, or every day since `created` to probe. */
+async function historyDays(folder: string, created: string): Promise<string[]> {
+  const index = parseIndex(await getJson(historyIndexKey(folder)));
   if (index) return index.days;
-  console.warn(`No ${historyIndexKey(folder, grade)}: probing every day since ${created}.`);
+  console.warn(`No ${historyIndexKey(folder)}: probing every day since ${created}.`);
   return daysSince(created);
 }
 
-/** The user has data in this grade (its history index or its progress). */
-const playedIn = async (folder: string, grade: string): Promise<boolean> =>
-  (await getText(historyIndexKey(folder, grade))) !== null ||
-  (await getText(progressKey(folder, grade))) !== null;
+/** The user has played (a history index or a progress file). */
+const hasPlayed = async (folder: string): Promise<boolean> =>
+  (await getText(historyIndexKey(folder))) !== null ||
+  (await getText(progressKey(folder))) !== null;
 
 /** Every key of a user's data: listed when the store can, else what the layout names. */
 async function userKeys(folder: string): Promise<string[]> {
   if (store.list) return store.list(`users/${folder}/`);
   const keys = [userKey(folder), walletKey(folder)];
+  if (!(await hasPlayed(folder))) return keys;
   const user = parseUser(await getJson(userKey(folder)));
-  for (const grade of GRADE_SLUGS) {
-    if (!(await playedIn(folder, grade))) continue;
-    keys.push(progressKey(folder, grade), historyIndexKey(folder, grade));
-    const days = await historyDays(folder, grade, user?.created ?? new Date().toISOString());
-    for (const day of days) keys.push(historyKey(folder, grade, day));
-  }
+  keys.push(progressKey(folder), historyIndexKey(folder));
+  const days = await historyDays(folder, user?.created ?? new Date().toISOString());
+  for (const day of days) keys.push(historyKey(folder, day));
   return keys;
 }
 
@@ -372,41 +362,34 @@ async function userRemove() {
   console.log(`Removed ${login}.`);
 }
 
-/** Every history day of a grade, read and checked. */
-async function gradeHistories(folder: string, grade: string, created: string) {
+/** Every history day of the user, read and checked. */
+async function userHistories(folder: string, created: string) {
   const histories: HistoryFile[] = [];
-  for (const day of await historyDays(folder, grade, created)) {
-    const raw = await getJson(historyKey(folder, grade, day));
+  for (const day of await historyDays(folder, created)) {
+    const raw = await getJson(historyKey(folder, day));
     if (raw === null) continue;
-    histories.push(parseHistory(raw) ?? fail(`${historyKey(folder, grade, day)} is not valid.`));
+    histories.push(parseHistory(raw) ?? fail(`${historyKey(folder, day)} is not valid.`));
   }
   return histories;
 }
 
 /**
- * progress.json of a grade from its history, and nest.json (acorns, the
- * nest) from the ledger lines of every grade's history: the wallet is the
- * account's. Rebuilt is what was earned and bought, the garden, the feeder
- * and the wishes (games and free changes are ledger lines too); what was
- * worn is what each purchase put on.
+ * progress.json (every grade) from the history, and nest.json (acorns, the
+ * nest) from its ledger lines. Rebuilt is what was earned and bought, the
+ * garden, the feeder and the wishes (games and free changes are ledger
+ * lines too); what was worn is what each purchase put on.
  */
 async function userRebuild() {
   const folder = await folderOf(loginArg());
   const user = await readUser(folder);
-  const grade = gradeArg(user.grade);
   const now = new Date().toISOString();
-  const histories = await gradeHistories(folder, grade, user.created);
-  const progress = rebuildProgress(grade, histories, now);
-  await put(progressKey(folder, grade), progress);
+  const histories = await userHistories(folder, user.created);
+  const progress = rebuildProgress(histories, now);
+  await put(progressKey(folder), progress);
   console.log(
-    `Rebuilt ${progressKey(folder, grade)} from ${histories.length} day(s): ${Object.keys(progress.items).length} items.`,
+    `Rebuilt ${progressKey(folder)} from ${histories.length} day(s): ${Object.keys(progress.items).length} items.`,
   );
-  const all: HistoryFile[] = [...histories];
-  for (const g of GRADE_SLUGS) {
-    if (g === grade || !(await playedIn(folder, g))) continue;
-    all.push(...(await gradeHistories(folder, g, user.created)));
-  }
-  const wallet = rebuildWallet(all, now);
+  const wallet = rebuildWallet(histories, now);
   await put(walletKey(folder), wallet);
   console.log(`Rebuilt ${walletKey(folder)}: ${wallet.acorns} acorns, ${wallet.games} games.`);
 }
@@ -443,10 +426,9 @@ function parserFor(key: string): ((value: unknown) => unknown) | null {
   if (key === usersKey) return parseUsers;
   if (/^users\/[^/]+\/user\.json$/.test(key)) return parseUser;
   if (/^users\/[^/]+\/nest\.json$/.test(key)) return parseWallet;
-  if (/^users\/[^/]+\/grade-[^/]+\/progress\.json$/.test(key)) return parseProgress;
-  if (/^users\/[^/]+\/grade-[^/]+\/history\/index\.json$/.test(key)) return parseIndex;
-  if (/^users\/[^/]+\/grade-[^/]+\/history\/\d{4}-\d{2}-\d{2}\.json$/.test(key))
-    return parseHistory;
+  if (/^users\/[^/]+\/progress\.json$/.test(key)) return parseProgress;
+  if (/^users\/[^/]+\/history\/index\.json$/.test(key)) return parseIndex;
+  if (/^users\/[^/]+\/history\/\d{4}-\d{2}-\d{2}\.json$/.test(key)) return parseHistory;
   return null;
 }
 

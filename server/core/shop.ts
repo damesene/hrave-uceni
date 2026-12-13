@@ -1,10 +1,10 @@
 /**
- * The shop's API (F6): `POST /api/shop` `{ id, kind, tz, ...args }`, one
- * request per purchase. Any purchase kind registered in
- * src/lib/economy/purchases.ts, run by the same pure pipeline the browser
- * runs (`purchase`), against the account's wallet (`users/<login>/nest.json`,
- * a conditional write). The ledger line goes into the day's history of the
- * account's grade (so `user:rebuild` makes the wallet again). Answers the
+ * The shop's API (F6): `POST /api/shop` `{ id, kind, tz, grade, ...args }`,
+ * one request per purchase; `grade` is the page's (a seed's garden). Any
+ * purchase kind registered in src/lib/economy/purchases.ts, run by the same
+ * pure pipeline the browser runs (`purchase`), against the account's wallet
+ * (`users/<login>/nest.json`, a conditional write). The ledger line goes
+ * into the day's history (so `user:rebuild` makes the wallet again). Answers the
  * wallet as stored, 409 with the reason (and the wallet) when it cannot be
  * bought, 400 for a request that is not one.
  */
@@ -40,11 +40,11 @@ export const shop: Handler = (request, ctx) =>
     if (!session) return error(401, 'logged-out', { 'set-cookie': clearedCookie() });
     const req = parsePurchase(await readJson(request, MAX_SHOP_BYTES));
     if (!req) return error(400, 'bad-request');
-    const { folder, user } = session;
+    const { folder } = session;
     const stamp = new Date(now).toISOString();
     // Only a kind that unlocks by learning reads the progress.
     const progress = PURCHASES[req.kind]?.stats
-      ? ((await readFile(ctx.store, progressKey(folder, user.grade), parseProgress))?.value ?? null)
+      ? ((await readFile(ctx.store, progressKey(folder), parseProgress))?.value ?? null)
       : null;
     let refused: Refusal | null = null;
     let line: LedgerEntry | null = null;
@@ -58,7 +58,7 @@ export const shop: Handler = (request, ctx) =>
           PURCHASES,
           w,
           req,
-          purchaseContext(now, req.tz, user.grade, progress, w),
+          purchaseContext(now, req.tz, req.grade, progress, w),
         );
         refused = done.ok ? null : done;
         line = done.ok ? done.entry : null;
@@ -66,24 +66,23 @@ export const shop: Handler = (request, ctx) =>
       },
     );
     if (refused) return json({ error: 'refused', ...(refused as Refusal), wallet }, 409);
-    if (line) await writeLine(ctx, folder, user.grade, line);
+    if (line) await writeLine(ctx, folder, line);
     return json({ wallet });
   });
 
-/** The purchase's line in today's history (UTC) of the account's grade; again is harmless. */
+/** The purchase's line in today's history (UTC); again is harmless. */
 async function writeLine(
   ctx: Parameters<Handler>[1],
   folder: string,
-  grade: string,
   line: LedgerEntry,
 ): Promise<void> {
   const day = dayOf(line.at);
-  await updateFile(ctx.store, historyIndexKey(folder, grade), parseIndex, emptyIndex, (index) =>
+  await updateFile(ctx.store, historyIndexKey(folder), parseIndex, emptyIndex, (index) =>
     index.days.includes(day) ? index : { ...index, days: [...index.days, day].sort() },
   );
   await updateFile(
     ctx.store,
-    historyKey(folder, grade, day),
+    historyKey(folder, day),
     parseHistory,
     () => emptyHistory(day),
     (history) => addLedger(history, [line]),

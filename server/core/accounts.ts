@@ -2,9 +2,11 @@
  * The account API (accounts plan, Code): logging in and out, the progress at
  * the app start, storing results. Handlers of router.ts, framework-free.
  *
- * The user is only ever the one in the signed cookie, and the grade written
- * is the user's grade from user.json: nothing in a request body names either.
- * Every POST must come from the site itself (`Origin`), against CSRF.
+ * The user is only ever the one in the signed cookie: nothing in a request
+ * body names them. An account has no grade: each game of a batch names the
+ * grade it was played in (checked by `parseBatch`), and the account keeps
+ * one progress and one history for all of them. Every POST must come from
+ * the site itself (`Origin`), against CSRF.
  */
 import { applyEarnings, earnBatch } from '../../src/lib/economy/earn.js';
 import { addLedger, linesOf } from '../../src/lib/economy/ledger.js';
@@ -12,7 +14,6 @@ import { emptyWallet, parseWallet, walletKey } from '../../src/lib/economy/walle
 import { applyToHistory, applyToProgress, batchDays } from '../../src/lib/progress/apply.js';
 import { BATCH_LIMITS, dayOf, parseBatch } from '../../src/lib/progress/batch.js';
 import {
-  GRADE_PATTERN,
   emptyHistory,
   emptyIndex,
   emptyProgress,
@@ -59,7 +60,6 @@ export interface Profile {
   login: string;
   name: string;
   avatar: string;
-  grade: string;
   /** The parent view asks for a PIN (F3): the app shows the PIN pad at once. */
   pin: boolean;
 }
@@ -68,7 +68,6 @@ const profileOf = (user: UserFile): Profile => ({
   login: user.login,
   name: user.name,
   avatar: user.avatar,
-  grade: user.grade,
   pin: user.pin !== null,
 });
 
@@ -174,21 +173,20 @@ export const logout: Handler = async (request) => {
 };
 
 /**
- * `GET /api/progress/:grade`: everything the app needs at its start, in one
- * request: the profile, the grade's progress and the wallet (acorns and the
- * nest, F6).
+ * `GET /api/progress`: everything the app needs at its start, in one
+ * request: the profile, the progress (every grade) and the wallet (acorns
+ * and the nest, F6).
  */
-export const progress: Handler = (request, ctx, { grade = '' }) =>
+export const progress: Handler = (request, ctx) =>
   guarded(ctx, async () => {
     const session = await sessionUser(request, ctx);
     if (!session) return error(401, 'logged-out', { 'set-cookie': clearedCookie() });
-    if (!GRADE_PATTERN.test(grade)) return error(400, 'bad-request');
     const stamp = new Date(ctx.now).toISOString();
     const [loaded, wallet] = await Promise.all([
-      readFile(ctx.store, progressKey(session.folder, grade), parseProgress),
+      readFile(ctx.store, progressKey(session.folder), parseProgress),
       readFile(ctx.store, walletKey(session.folder), parseWallet),
     ]);
-    const value = loaded?.value ?? emptyProgress(grade, stamp);
+    const value = loaded?.value ?? emptyProgress(stamp);
     return json({
       profile: profileOf(session.user),
       progress: value,
@@ -197,8 +195,9 @@ export const progress: Handler = (request, ctx, { grade = '' }) =>
   });
 
 /**
- * `POST /api/results`: a batch of games and answers, stored in the user's
- * grade: its days in history/index.json first (written only when a day is
+ * `POST /api/results`: a batch of games and answers (each naming its grade),
+ * stored in the account's history and progress: its days in
+ * history/index.json first (written only when a day is
  * new; a day listed without a file is skipped by the scripts, a file never
  * missing from the list), each game in its history day with the acorns it
  * earned (the ledger, F6; free changes of the garden as lines of today's
@@ -219,36 +218,30 @@ export const results: Handler = (request, ctx) =>
     if (!session) return error(401, 'logged-out', { 'set-cookie': clearedCookie() });
     const batch = parseBatch(await readJson(request, BATCH_LIMITS.bytes), now);
     if (!batch) return error(422, 'bad-batch');
-    const { folder, user } = session;
+    const { folder } = session;
     const stamp = new Date(now).toISOString();
-    const pKey = progressKey(folder, user.grade);
+    const pKey = progressKey(folder);
     const [walletRead, loaded] = await Promise.all([
       readFile(ctx.store, walletKey(folder), parseWallet),
       readFile(ctx.store, pKey, parseProgress),
     ]);
-    const before = loaded?.value ?? emptyProgress(user.grade, stamp);
+    const before = loaded?.value ?? emptyProgress(stamp);
     const { progress: after, entries } = earnBatch({
       wallet: walletRead?.value ?? emptyWallet(stamp),
       progress: before,
       batch,
       now,
       login: folder,
-      grade: user.grade,
       reuse: true,
     });
     // Free changes (F6b) have no game: their lines go to today's file (UTC).
     const changeDay = dayOf(stamp);
     const days = [...new Set([...batchDays(batch), ...(batch.changes ? [changeDay] : [])])].sort();
     if (days.length)
-      await updateFile(
-        ctx.store,
-        historyIndexKey(folder, user.grade),
-        parseIndex,
-        emptyIndex,
-        (index) =>
-          days.every((d) => index.days.includes(d))
-            ? index
-            : { ...index, days: [...new Set([...index.days, ...days])].sort() },
+      await updateFile(ctx.store, historyIndexKey(folder), parseIndex, emptyIndex, (index) =>
+        days.every((d) => index.days.includes(d))
+          ? index
+          : { ...index, days: [...new Set([...index.days, ...days])].sort() },
       );
     const dayOfGame = new Map(batch.games.map((g) => [g.id, dayOf(g.started)]));
     const stored: HistoryFile[] = [];
@@ -258,7 +251,7 @@ export const results: Handler = (request, ctx) =>
       );
       const { value } = await updateFile(
         ctx.store,
-        historyKey(folder, user.grade, day),
+        historyKey(folder, day),
         parseHistory,
         () => emptyHistory(day),
         (history) => addLedger(applyToHistory(history, batch, stamp), lines),
@@ -274,7 +267,7 @@ export const results: Handler = (request, ctx) =>
           ctx.store,
           pKey,
           parseProgress,
-          () => emptyProgress(user.grade, stamp),
+          () => emptyProgress(stamp),
           (p) => applyToProgress(p, batch, stamp, { reuse: true }),
         );
         applied = value.applied;

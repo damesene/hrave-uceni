@@ -18,12 +18,12 @@ export interface Route {
 export const ROUTES: readonly Route[] = [
   { method: 'POST', path: '/api/login', handler: login },
   { method: 'POST', path: '/api/logout', handler: logout },
-  { method: 'GET', path: '/api/progress/:grade', handler: progress },
+  { method: 'GET', path: '/api/progress', handler: progress },
   { method: 'POST', path: '/api/results', handler: results },
   { method: 'POST', path: '/api/shop', handler: shop },
   { method: 'POST', path: '/api/parent/unlock', handler: parentUnlock },
-  { method: 'GET', path: '/api/parent/:grade', handler: parentMonth },
-  { method: 'POST', path: '/api/parent/:grade/items', handler: parentItems },
+  { method: 'GET', path: '/api/parent', handler: parentMonth },
+  { method: 'POST', path: '/api/parent/items', handler: parentItems },
 ];
 
 /** The route's params when `pathname` matches `path`, else null. */

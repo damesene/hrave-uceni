@@ -118,10 +118,10 @@ describe.each(STORES)('%s store', (_, make) => {
   it('lists keys under a prefix, when it can', async () => {
     if (!store.list) return;
     await store.write('users/a/user.json', '1');
-    await store.write('users/a/grade-2/progress.json', '1');
+    await store.write('users/a/history/2026-12-13.json', '1');
     await store.write('users/b/user.json', '1');
     expect(await store.list('users/a/')).toEqual([
-      'users/a/grade-2/progress.json',
+      'users/a/history/2026-12-13.json',
       'users/a/user.json',
     ]);
   });
@@ -157,7 +157,6 @@ describe.each(STORES)('%s store', (_, make) => {
         login: 'anicka',
         name: 'Anička',
         avatar: '',
-        grade: '2',
         created: '2026-12-01T00:00:00.000Z',
         password: await hashPassword('tajne-heslo'),
         pin: null,
@@ -188,6 +187,7 @@ describe.each(STORES)('%s store', (_, make) => {
           {
             id: 'game-0001',
             game: 'math:problems',
+            grade: '2',
             started: '2026-12-13T09:50:00.000Z',
             finished: true,
             result: { correct: 1, total: 1, mode: 'score' },
@@ -201,18 +201,18 @@ describe.each(STORES)('%s store', (_, make) => {
     );
     expect(((await stored.json()) as { applied: string[] }).applied).toEqual(['batch-0001']);
     const progress = await handle(
-      new Request(`${origin}/api/progress/2`, { headers: { cookie } }),
+      new Request(`${origin}/api/progress`, { headers: { cookie } }),
       ctx,
     );
     const body = (await progress.json()) as { progress: { items: object } };
     expect(body.progress.items).toEqual({
       'math:7+8': { l: 2, r: 1, w: 0, t: '2026-12-13T09:50:10.000Z' },
     });
-    expect((await store.read(progressKey('anicka', '2')))?.text).toContain('"math:7+8"');
+    expect((await store.read(progressKey('anicka')))?.text).toContain('"math:7+8"');
     // F6: the game's acorn in the wallet (nest.json), spent in the shop with a conditional write.
     const bought = await post(
       '/api/shop',
-      { id: 'buy-0000001', kind: 'food', tz: 60, item: 'food-apple' },
+      { id: 'buy-0000001', kind: 'food', tz: 60, grade: '2', item: 'food-apple' },
       cookie,
     );
     expect(bought.status).toBe(200);

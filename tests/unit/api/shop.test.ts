@@ -48,7 +48,11 @@ const post = (path: string, body: unknown, headers: Record<string, string> = {})
 let ids = 0;
 const shop = (body: Record<string, unknown>, now = NOW, headers: Record<string, string> = {}) =>
   handle(
-    post('/api/shop', { id: `buy-${String(++ids).padStart(6, '0')}`, tz: 60, ...body }, headers),
+    post(
+      '/api/shop',
+      { id: `buy-${String(++ids).padStart(6, '0')}`, tz: 60, grade: '2', ...body },
+      headers,
+    ),
     at(now),
   );
 const results = (batch: ResultsBatch, now = NOW) => handle(post('/api/results', batch), at(now));
@@ -64,6 +68,7 @@ function game(over: Partial<BatchGame> = {}): BatchGame {
   return {
     id,
     game: 'english:quiz',
+    grade: '2',
     started: '2026-12-13T09:50:00.000Z',
     finished: true,
     result: { correct: 2, total: 2, mode: 'score' },
@@ -87,7 +92,6 @@ beforeEach(async () => {
     login: 'anicka',
     name: 'Anička',
     avatar: '',
-    grade: '2',
     created: '2026-11-01T00:00:00.000Z',
     password: await hashPassword('tajne-heslo'),
     pin: null,
@@ -107,7 +111,7 @@ describe('acorns from POST /api/results (F6)', () => {
     const { wallet } = await answer(res);
     expect(wallet.acorns).toBeGreaterThanOrEqual(EARN.finished + EARN.good);
     expect(stored()).toEqual(wallet);
-    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    const day = bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile;
     expect(day.ledger?.find((e) => e.why === 'game')).toMatchObject({
       n: EARN.finished + EARN.good,
       d: '2026-12-13',
@@ -115,7 +119,7 @@ describe('acorns from POST /api/results (F6)', () => {
     });
     // The app start gets it with the progress, in the same request.
     const start = await handle(
-      new Request(`${ORIGIN}/api/progress/2`, { headers: { cookie } }),
+      new Request(`${ORIGIN}/api/progress`, { headers: { cookie } }),
       at(),
     );
     expect(((await start.json()) as { wallet: WalletFile }).wallet).toEqual(wallet);
@@ -142,7 +146,7 @@ describe('acorns from POST /api/results (F6)', () => {
     const w = stored();
     expect(w.days['2026-12-13'].g).toBe(DAILY_GAME_CAP);
     expect(w.games).toBe(10);
-    const day = parseHistory(bucket.json(historyKey('anicka', '2', '2026-12-13')))!;
+    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
     expect(day.games).toHaveLength(10);
     expect(day.ledger?.some((e) => e.capped === 1)).toBe(true);
   });
@@ -170,11 +174,11 @@ describe('POST /api/shop (F6)', () => {
     expect(wallet.acorns).toBe(4);
     expect(wallet.nest.worn.head).toBe('beanie');
     expect(stored()).toEqual(wallet);
-    expect(bucket.json(historyIndexKey('anicka', '2'))).toEqual({
+    expect(bucket.json(historyIndexKey('anicka'))).toEqual({
       version: 1,
       days: ['2026-12-13'],
     });
-    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    const day = bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile;
     expect(day.ledger).toEqual([
       expect.objectContaining({ n: -8, why: 'shop', kind: 'item', args: { item: 'beanie' } }),
     ]);
@@ -182,7 +186,7 @@ describe('POST /api/shop (F6)', () => {
 
   it('pays a purchase sent twice once, and writes its line even after the history write failed', async () => {
     setWallet({ acorns: 12 });
-    const body = { id: 'buy-repeat-1', tz: 60, kind: 'item', item: 'bow' };
+    const body = { id: 'buy-repeat-1', tz: 60, grade: '2', kind: 'item', item: 'bow' };
     bucket.beforeWrite = (key) => {
       if (key.includes('/history/2026-')) throw new Error('R2 down');
     };
@@ -190,7 +194,7 @@ describe('POST /api/shop (F6)', () => {
     bucket.beforeWrite = null;
     const again = await answer(await handle(post('/api/shop', body), at()));
     expect(again.wallet.acorns).toBe(7);
-    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    const day = bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile;
     expect(day.ledger).toHaveLength(1);
   });
 
@@ -221,9 +225,8 @@ describe('POST /api/shop (F6)', () => {
         { l: 4, r: 4, w: 0, t: '2026-12-12T10:00:00.000Z' },
       ]),
     );
-    bucket.set(progressKey('anicka', '2'), {
+    bucket.set(progressKey('anicka'), {
       version: 1,
-      grade: '2',
       updated: '2026-12-12T10:00:00.000Z',
       items,
       best: {},
@@ -278,7 +281,7 @@ describe('POST /api/shop (F6)', () => {
     for (let i = 0; i < 4; i++) await results(batch(`batch-l-${i}`, game()), NOW + i * 1000);
     await shop({ kind: 'item', item: 'bow' }, NOW + 10_000);
     await shop({ kind: 'recolor', item: 'bow', hue: 1 }, NOW + 11_000);
-    const day = parseHistory(bucket.json(historyKey('anicka', '2', '2026-12-13')))!;
+    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
     const rebuilt = rebuildWallet([day], stored().updated);
     expect(rebuilt.acorns).toBe(stored().acorns);
     expect(rebuilt.games).toBe(4);
@@ -290,13 +293,13 @@ describe('POST /api/shop (F6)', () => {
 describe('the garden, the feeder and the wishes on the API (F6b)', () => {
   const garden = () => gardenOf(stored(), '2');
 
-  it('sows a seed in the account grade’s garden: one request, the line in today’s history', async () => {
+  it('sows a seed in the garden of the page’s grade: one request, the line in today’s history', async () => {
     setWallet({ acorns: 12 });
     const res = await shop({ kind: 'seed', seed: 'apple', plot: 1 });
     expect(res.status).toBe(200);
     expect(garden().plots[1]).toMatchObject({ seed: 'apple', growth: 0 });
     expect(stored().acorns).toBe(12 - SEED_PRICE.tree);
-    const day = parseHistory(bucket.json(historyKey('anicka', '2', '2026-12-13')))!;
+    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
     expect(day.ledger?.at(-1)).toMatchObject({ why: 'shop', kind: 'seed', gr: '2' });
     // Taken, closed, locked, or not a seed.
     expect(await answer(await shop({ kind: 'seed', seed: 'daisy', plot: 1 }))).toMatchObject({
@@ -311,6 +314,13 @@ describe('the garden, the feeder and the wishes on the API (F6b)', () => {
     expect(await answer(await shop({ kind: 'seed', seed: 'cactus', plot: 2 }))).toMatchObject({
       reason: 'unknown',
     });
+    // Another grade's page: that grade's garden, the same wallet.
+    expect((await shop({ kind: 'seed', seed: 'daisy', plot: 0, grade: '1' })).status).toBe(200);
+    expect(gardenOf(stored(), '1').plots[0]).toMatchObject({ seed: 'daisy' });
+    expect(garden().plots[0]).toBeNull();
+    // A request without a grade the app has is not one.
+    for (const grade of [undefined, '9'])
+      expect((await shop({ kind: 'seed', seed: 'daisy', plot: 2, grade })).status).toBe(400);
   });
 
   it('fills the feeder; its visitor comes with the next game on the game’s local day', async () => {
@@ -354,8 +364,8 @@ describe('the garden, the feeder and the wishes on the API (F6b)', () => {
       id: 'batch-g-3',
       games: [],
       changes: [
-        { kind: 'move-plant', args: { from: 0, to: 3 } },
-        { kind: 'remove-plant', args: { plot: 3 } },
+        { kind: 'move-plant', grade: '2', args: { from: 0, to: 3 } },
+        { kind: 'remove-plant', grade: '2', args: { plot: 3 } },
       ],
     });
     expect(moved.status).toBe(200);
@@ -364,11 +374,11 @@ describe('the garden, the feeder and the wishes on the API (F6b)', () => {
       version: 1,
       id: 'batch-g-4',
       games: [],
-      changes: [{ kind: 'seed', args: { seed: 'daisy', plot: 0 } }],
+      changes: [{ kind: 'seed', grade: '2', args: { seed: 'daisy', plot: 0 } }],
     } as ResultsBatch);
     expect(bad.status).toBe(422);
     // The changes' lines are in today's history, so a rebuild makes the same garden.
-    const day = parseHistory(bucket.json(historyKey('anicka', '2', '2026-12-13')))!;
+    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
     expect(day.ledger?.filter((e) => e.why === 'change').map((e) => e.i)).toEqual([0, 1]);
     const rebuilt = rebuildWallet([day], stored().updated);
     // (Acorns are not compared: the 10 set by hand at the start are no ledger line.)

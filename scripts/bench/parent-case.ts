@@ -80,6 +80,8 @@ function day(d: number): HistoryFile {
       return {
         id: `game-${name}-${String(i).padStart(4, '0')}`,
         game: 'math:problems' as const,
+        // One history for the account: games of both grades in it.
+        grade: i % 2 === 0 ? '2' : '1',
         started: at,
         finished: true,
         result: { correct: 15, total: 20, mode: 'score' as const },
@@ -114,7 +116,6 @@ export async function files(pin: boolean): Promise<Map<string, string>> {
     };
   const progress: ProgressFile = {
     version: 1,
-    grade: '2',
     updated: '2026-12-30T10:00:00.000Z',
     items,
     best: {},
@@ -125,7 +126,6 @@ export async function files(pin: boolean): Promise<Map<string, string>> {
     login,
     name: 'Anička',
     avatar: '',
-    grade: '2',
     created: '2026-11-01T00:00:00.000Z',
     password: { algorithm: 'PBKDF2-SHA256', iterations: 10_000, salt: 'AAAA', hash: 'AAAA' },
     pin: pin ? await hashPassword('2468') : null,
@@ -135,13 +135,13 @@ export async function files(pin: boolean): Promise<Map<string, string>> {
   };
   const map = new Map([
     [userKey(login), formatFile(user)],
-    [progressKey(login, '2'), formatFile(progress)],
+    [progressKey(login), formatFile(progress)],
     [
-      historyIndexKey(login, '2'),
+      historyIndexKey(login),
       formatFile({ version: 1, days: Array.from({ length: DAYS }, (_, d) => dayName(d)) }),
     ],
   ]);
-  for (let d = 0; d < DAYS; d++) map.set(historyKey(login, '2', dayName(d)), formatFile(day(d)));
+  for (let d = 0; d < DAYS; d++) map.set(historyKey(login, dayName(d)), formatFile(day(d)));
   return map;
 }
 
@@ -169,15 +169,15 @@ export async function run(kind: Case, count: number): Promise<number[]> {
     const headers = { cookie, origin: ORIGIN, 'x-parent-token': token };
     if (kind === 'month' || kind === 'month-parsed') {
       const res = await handle(
-        new Request(`${ORIGIN}/api/parent/2?month=2026-12&progress=1`, { headers }),
+        new Request(`${ORIGIN}/api/parent?month=2026-12&progress=1`, { headers }),
         ctx,
       );
       if (kind === 'month-parsed') {
         // What parsing the month in the API would cost (the design not taken).
         const days = [];
         for (let d = 0; d < DAYS; d++)
-          days.push(parseHistory(JSON.parse(texts.get(historyKey('anicka', '2', dayName(d)))!)));
-        const progress = parseProgress(JSON.parse(texts.get(progressKey('anicka', '2'))!));
+          days.push(parseHistory(JSON.parse(texts.get(historyKey('anicka', dayName(d)))!)));
+        const progress = parseProgress(JSON.parse(texts.get(progressKey('anicka'))!));
         JSON.stringify({ days, progress });
       }
       await res.arrayBuffer();
@@ -194,7 +194,7 @@ export async function run(kind: Case, count: number): Promise<number[]> {
       statuses.push(res.status);
     } else {
       const res = await handle(
-        new Request(`${ORIGIN}/api/parent/2/items`, {
+        new Request(`${ORIGIN}/api/parent/items`, {
           method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },
           body: JSON.stringify({ items: ['math:7+8'], action: 'known' }),
@@ -210,9 +210,9 @@ export async function run(kind: Case, count: number): Promise<number[]> {
 /** Sizes of the files, for the record. */
 export async function sizes(): Promise<Record<string, number>> {
   const all = await files(true);
-  const day0 = all.get(historyKey('anicka', '2', dayName(0)))!.length;
+  const day0 = all.get(historyKey('anicka', dayName(0)))!.length;
   return {
-    'progress.json': all.get(progressKey('anicka', '2'))!.length,
+    'progress.json': all.get(progressKey('anicka'))!.length,
     'one day': day0,
     month: [...all]
       .filter(([k]) => k.includes('/history/2026'))
