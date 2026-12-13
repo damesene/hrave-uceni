@@ -277,6 +277,23 @@ describe('given answers (F3)', () => {
     expect(sent).toEqual([]);
   });
 
+  it('free garden changes ride with the next batch in order, 50 a batch (F6b)', async () => {
+    const { queue, send, sent } = setup();
+    const move = { kind: 'move-plant', args: { from: 0, to: 1 } };
+    for (let i = 0; i < 51; i++) queue.change(move);
+    queue.change({ kind: 'harvest', args: { plot: 1 } });
+    expect(queue.pending).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    await play(queue, '1');
+    expect(sent).toHaveLength(2);
+    expect(sent[0].games).toHaveLength(1);
+    expect(sent[0].changes).toHaveLength(50);
+    expect(sent[1]).toMatchObject({ games: [] });
+    expect(sent[1].changes).toEqual([move, { kind: 'harvest', args: { plot: 1 } }]);
+    for (const b of sent) expect(parseBatch(b, START)).toEqual(b);
+    expect(queue.pending).toBe(false);
+  });
+
   it("a recorded game notes its time zone, the child's local day (F6)", async () => {
     const { queue, sent } = setup();
     const r = { ...run('1'), tz: 60 };
