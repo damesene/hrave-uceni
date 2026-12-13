@@ -14,9 +14,9 @@ test.use({ allowedErrors: ['/api/'] });
 
 const OPENED = [
   'POST /api/parent/unlock',
-  'GET /api/parent/1?month=2026-12&progress=1',
+  'GET /api/parent?month=2026-12&progress=1',
   // The last 30 days reach into November, which has days played.
-  'GET /api/parent/1?month=2026-11',
+  'GET /api/parent?month=2026-11',
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -47,11 +47,11 @@ test.describe('without a PIN', () => {
       await expect(page).toHaveURL('/1/me/parent');
       await expect(page.getByTestId('parent-no-pin')).toContainText('pnpm user:pin anicka');
       // Nothing asked before the parent opens it.
-      expect(api.calls()).toEqual(['GET /api/progress/1']);
+      expect(api.calls()).toEqual(['GET /api/progress']);
 
       await page.getByTestId('parent-open').click();
       await expect(page.getByTestId('parent-struggles')).toBeVisible();
-      expect(api.calls()).toEqual(['GET /api/progress/1', ...OPENED]);
+      expect(api.calls()).toEqual(['GET /api/progress', ...OPENED]);
 
       // The last 30 days: the dots of the days played, games and time.
       const played = page.locator('[data-testid="parent-calendar-day"][data-played="true"]');
@@ -113,9 +113,9 @@ test.describe('without a PIN', () => {
       await expect(page.locator('[data-day="2026-10-05"]')).toBeVisible();
       await expect(page.getByTestId('parent-older')).toHaveCount(0);
       expect(api.calls()).toEqual([
-        'GET /api/progress/1',
+        'GET /api/progress',
         ...OPENED,
-        'GET /api/parent/1?month=2026-10',
+        'GET /api/parent?month=2026-10',
       ]);
 
       // Nothing wider than the screen.
@@ -158,7 +158,7 @@ test.describe('without a PIN', () => {
     await expect(page.locator('[data-item="en:pen:cs-en"]')).toHaveCount(0);
     await expect(page.getByTestId('parent-bar')).toHaveCount(0);
     expect(api.calls()).toHaveLength(5);
-    expect(api.calls()[4]).toBe('POST /api/parent/1/items');
+    expect(api.calls()[4]).toBe('POST /api/parent/items');
     expect(api.requests[4].postDataJSON()).toEqual({ items: ['en:pen:cs-en'], action: 'known' });
 
     // Two rows of two subjects, reset in one request.
@@ -233,7 +233,7 @@ test.describe('without a PIN', () => {
     await expect(page.getByTestId('parent-confirm')).toHaveText('Označit 5 položek, že je umí?');
     await page.getByTestId('parent-confirm-yes').click();
     await expect(rows).toHaveCount(55);
-    expect(api.calls().filter((c) => c.startsWith('POST /api/parent/1/items'))).toHaveLength(1);
+    expect(api.calls().filter((c) => c.startsWith('POST /api/parent/items'))).toHaveLength(1);
     expect(api.requests.at(-1)!.postDataJSON()).toEqual({ items: keys, action: 'known' });
 
     // Printed: every row, also those behind "Zobrazit všech".
@@ -285,7 +285,7 @@ test.describe('with a PIN', () => {
     await expect(page.getByTestId('parent-pin-dots')).toHaveAttribute('data-count', '0');
     await page.keyboard.type('2468');
     await expect(page.getByTestId('parent-struggles')).toBeVisible();
-    expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/parent/unlock', ...OPENED]);
+    expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/parent/unlock', ...OPENED]);
     expect(api.requests[1].postDataJSON()).toEqual({ pin: '1111' });
   });
 
@@ -294,16 +294,58 @@ test.describe('with a PIN', () => {
       // The cached profile says no PIN; the API knows better.
       localStorage.setItem(
         'hrave-uceni:account',
-        JSON.stringify({ login: 'anicka', name: 'Anička', avatar: '', grade: '1' }),
+        JSON.stringify({ login: 'anicka', name: 'Anička', avatar: '' }),
       );
     });
     await fakeApi(page, '2468');
-    await page.route('**/api/progress/**', (route) => route.abort());
+    await page.route('**/api/progress', (route) => route.abort());
     await page.goto('/1/me/parent');
     await page.getByTestId('parent-open').click();
     await expect(page.getByTestId('parent-pin-dots')).toBeVisible();
     await page.keyboard.type('2468');
     await expect(page.getByTestId('parent-struggles')).toBeVisible();
+  });
+});
+
+test.describe('one history for every grade', () => {
+  test.use({ storage: loggedIn() });
+
+  test('a game of another grade is in the history, named with its grade', async ({ page }) => {
+    const started = '2026-12-03T09:00:00.000Z';
+    await fakeApi(page, null, {
+      days: {
+        '2026-12-03': {
+          version: 1,
+          day: '2026-12-03',
+          games: [
+            {
+              id: 'game-grade-2',
+              game: 'math:problems',
+              grade: '2',
+              started,
+              finished: true,
+              result: { correct: 1, total: 1, mode: 'score' },
+              seconds: 60,
+              answers: [{ item: 'math:47+28', right: true, at: started }],
+              practised: [],
+              batches: ['batch-grade-2'],
+            },
+          ],
+        },
+      },
+    });
+    await page.goto('/1/me/parent');
+    await page.getByTestId('parent-open').click();
+    const day = page.locator('[data-testid="parent-day"][data-day="2026-12-03"]');
+    await day.getByTestId('parent-day-summary').click();
+    await expect(day.locator('[data-game="math:problems"]')).toContainText('Příklady · 2. třída');
+    // The same history in grade 2, the game there without the label.
+    await page.goto('/2/me/parent');
+    await page.getByTestId('parent-open').click();
+    const there = page.locator('[data-testid="parent-day"][data-day="2026-12-03"]');
+    await there.getByTestId('parent-day-summary').click();
+    await expect(there.locator('[data-game="math:problems"]')).not.toContainText('2. třída');
+    await expect(there.locator('[data-game="math:problems"]')).toContainText('Příklady');
   });
 });
 
@@ -321,6 +363,7 @@ test.describe('local days', () => {
             {
               id: 'game-late',
               game: 'math:problems',
+              grade: '1',
               started: late,
               finished: true,
               result: { correct: 1, total: 1, mode: 'score' },

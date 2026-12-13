@@ -1,4 +1,4 @@
-import { fakeApi, LOGGED_IN, PROFILE, PROGRESS } from '../accounts-fake';
+import { fakeApi, LOGGED_IN, PROGRESS } from '../accounts-fake';
 import { expect, test } from '../fixtures';
 import { answerQuiz, clockTask, expectRound, skipPause, writeClockWords } from '../play';
 
@@ -29,12 +29,14 @@ const STORED = {
     'math:9-5': item(4),
   },
   best: {
-    'english:quiz:unit1': {
-      correct: 7,
-      total: 10,
-      mode: 'score',
-      stars: 2,
-      at: at(12, 8),
+    '1': {
+      'english:quiz:unit1': {
+        correct: 7,
+        total: 10,
+        mode: 'score',
+        stars: 2,
+        at: at(12, 8),
+      },
     },
   },
 };
@@ -84,7 +86,7 @@ test.describe('logged in', () => {
     // Never a zero, never a tone of failure.
     await expect(tile).not.toContainText(/\b0\b/);
     await expect(page.getByTestId('me')).not.toContainText(/neumíš|chyb|prohrál/i);
-    expect(api.calls()).toEqual(['GET /api/progress/1']);
+    expect(api.calls()).toEqual(['GET /api/progress']);
   });
 
   test('a math round by keyboard: the facts waiting, one batch at its end', async ({ page }) => {
@@ -153,7 +155,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('me-practice-what')).toHaveText(
       'Na procvičení: 2 slovíčka a 1 příklad',
     );
-    expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+    expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
   });
 
   test(
@@ -225,9 +227,15 @@ test.describe('logged in', () => {
   });
 
   test.describe('in grade 2', () => {
-    const PROFILE_2 = { ...PROFILE, grade: '2' };
-    test.use({
-      storage: { ...LOGGED_IN, 'hrave-uceni:account': JSON.stringify(PROFILE_2) },
+    test('the same progress: only what grade 2 has waits (a fact anywhere, words of its own)', async ({
+      page,
+    }) => {
+      await fakeApi(page, {}, STORED);
+      await page.goto('/2/me');
+      await expect(page.getByTestId('me-practice-what')).toHaveText('Na procvičení: 1 příklad');
+      await expect(page.getByTestId('me-practice-english')).toHaveCount(0);
+      await page.goto('/2/english/practice');
+      await expect(page).toHaveURL('/2/me');
     });
 
     test('a clock round: the kinds of task waiting, each with its own clock', async ({ page }) => {
@@ -236,13 +244,11 @@ test.describe('logged in', () => {
         {},
         {
           ...PROGRESS,
-          grade: '2',
           items: {
             'clock:digital:to-words:half': item(1),
             'clock:analog:to-words:hour': item(2),
           },
         },
-        PROFILE_2,
       );
       await page.goto('/2/me');
       await expect(page.getByTestId('me-practice-what')).toHaveText('Na procvičení: 1 úloha');

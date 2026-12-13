@@ -88,7 +88,7 @@ test.describe('nest', () => {
       await expect(page.getByTestId('nest-items').locator('li').first()).toBeVisible();
     }
     // The app start's progress, nothing for the nest.
-    expect(api.calls()).toEqual(['GET /api/progress/1']);
+    expect(api.calls()).toEqual(['GET /api/progress']);
   });
 
   test(
@@ -116,7 +116,7 @@ test.describe('nest', () => {
       await expect(card).toHaveAttribute('data-state', 'owned');
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(0);
       await expect(page.getByTestId('nest-balance')).toHaveText('🌰 95');
-      expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/shop']);
+      expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/shop']);
 
       // It rides with the next results batch (here the one the next start sends).
       await page.reload();
@@ -293,7 +293,7 @@ test.describe('nest', () => {
       await expect(neck).toHaveAttribute('data-hue', '4');
     }
     // Each a reload here (an app start): the progress each time, nothing more.
-    expect(api.calls()).toEqual(Array(3).fill('GET /api/progress/1'));
+    expect(api.calls()).toEqual(Array(3).fill('GET /api/progress'));
     // "Můj pokrok": the nest tile with the balance.
     await expect(page.getByTestId('me-nest-acorns')).toHaveText('🌰 100');
     await page.getByTestId('me-nest').click();

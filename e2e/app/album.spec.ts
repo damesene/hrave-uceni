@@ -1,4 +1,4 @@
-import { fakeApi, LOGGED_IN, PROFILE, PROGRESS } from '../accounts-fake';
+import { fakeApi, LOGGED_IN, PROGRESS } from '../accounts-fake';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { expectRound, skipPause } from '../play';
@@ -28,7 +28,7 @@ const STORED = {
     'math:3+4': item(4, 2),
     'math:15-9': item(1, 1),
   },
-  best: { 'english:quiz:unit1': best },
+  best: { '1': { 'english:quiz:unit1': best } },
 };
 
 const sticker = (page: Page, id: string) =>
@@ -111,7 +111,7 @@ test.describe('logged in', () => {
     await expect(page).toHaveURL('/1/me');
     await page.getByTestId('me-new').click();
     await expect(page).toHaveURL('/1/english/unit1/learn');
-    expect(api.calls()).toEqual(['GET /api/progress/1']);
+    expect(api.calls()).toEqual(['GET /api/progress']);
   });
 
   test('an English sticker reads its word, with the speaking look', async ({ page }) => {
@@ -186,7 +186,7 @@ test.describe('logged in', () => {
     await page.getByTestId('album-page-back').click();
     await page.getByTestId('album-page-math-sub-10').click();
     await expect(sticker(page, 'math:5-2')).toHaveAttribute('data-state', 'learning');
-    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
   });
 
   test('every game played: the next unit not played yet', async ({ page }) => {
@@ -197,15 +197,17 @@ test.describe('logged in', () => {
       {
         ...STORED,
         best: {
-          ...Object.fromEntries(games.map((g) => [`english:${g}:unit1`, best])),
-          ...Object.fromEntries(
-            ['learn:addition', 'pyramids:addition', 'cauldron', 'train'].map((g) => [
-              `math:${g}`,
-              best,
-            ]),
-          ),
+          '1': {
+            ...Object.fromEntries(games.map((g) => [`english:${g}:unit1`, best])),
+            ...Object.fromEntries(
+              ['learn:addition', 'pyramids:addition', 'cauldron', 'train'].map((g) => [
+                `math:${g}`,
+                best,
+              ]),
+            ),
+          },
         },
-        recent: [{ id: 'game-0001', g: 'english:learn', at: at(12, 8), n: 10 }],
+        recent: [{ id: 'game-0001', g: 'english:learn', gr: '1', at: at(12, 8), n: 10 }],
       },
     );
     await page.goto('/1/me');
@@ -214,22 +216,24 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('me-new')).toHaveAttribute('href', '/1/english/unit2');
   });
 
-  test('another grade than the account\'s: no tiles, the album goes to "Můj pokrok"', async ({
+  test("the same progress in grade 2: its own suggestion and album, none of grade 1's words", async ({
     page,
   }) => {
     await fakeApi(page, {}, STORED);
     await page.goto('/2/me');
-    await expect(page.getByTestId('me')).toBeVisible();
-    await expect(page.getByTestId('me-new')).toHaveCount(0);
-    await expect(page.getByTestId('me-album')).toHaveCount(0);
-    await page.goto('/2/me/album');
-    await expect(page).toHaveURL('/2/me');
+    // Grade 1's games do not count as played in grade 2: its first game is new there.
+    await expect(page.getByTestId('me-new')).toHaveAttribute('href', /^\/2\/english\/unit1/);
+    await page.getByTestId('me-album').click();
+    await expect(page).toHaveURL('/2/me/album');
+    await page.getByTestId('album-page-english-unit1').click();
+    await expect(page.getByTestId('album-sticker').first()).toBeVisible();
+    await expect(sticker(page, 'en:pen')).toHaveCount(0);
+    // A fact is a fact in any grade: 3 + 4 known in grade 1 is known here.
+    await page.goto('/2/me/album/math-add-10');
+    await expect(sticker(page, 'math:4+3')).toHaveAttribute('data-state', 'known');
   });
 
   test.describe('in grade 2', () => {
-    const PROFILE_2 = { ...PROFILE, grade: '2' };
-    test.use({ storage: { ...LOGGED_IN, 'hrave-uceni:account': JSON.stringify(PROFILE_2) } });
-
     for (const [width, height] of [
       [360, 740],
       [844, 390],
@@ -245,14 +249,12 @@ test.describe('logged in', () => {
             {},
             {
               ...PROGRESS,
-              grade: '2',
               items: {
                 'en:jacket:cs-en': item(1, 1),
                 'math:37+45': item(4, 3),
                 'clock:analog:to-words:quarter': item(4, 2),
               },
             },
-            PROFILE_2,
           );
           await page.goto('/2/me');
           const across = () =>

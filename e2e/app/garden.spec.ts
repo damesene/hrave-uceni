@@ -54,6 +54,8 @@ const MATH_KNOWN = {
 };
 
 const daisy = { seed: 'daisy', growth: 0, fruit: 0, cared: false };
+/** The grade the specs play in (the account has none; the garden is the grade's). */
+const GRADE = '1';
 /** A wallet of 100 acorns with grade 1's garden (and anything else in its parts). */
 function purse(garden: Partial<GardenState> = {}, parts: Record<string, unknown> = {}): WalletFile {
   const w = wallet({ acorns: 100 });
@@ -61,7 +63,7 @@ function purse(garden: Partial<GardenState> = {}, parts: Record<string, unknown>
     ...w,
     parts: {
       ...w.parts,
-      [GARDENS.key]: { [PROFILE.grade]: { ...emptyGarden(PROFILE.grade), ...garden } },
+      [GARDENS.key]: { [GRADE]: { ...emptyGarden(GRADE), ...garden } },
       ...parts,
     },
   };
@@ -70,7 +72,7 @@ function purse(garden: Partial<GardenState> = {}, parts: Record<string, unknown>
 const seenGarden = (games: number, weeds = 0) => ({
   'hrave-uceni:yard-seen': JSON.stringify({
     login: PROFILE.login,
-    gardens: { [PROFILE.grade]: { games, weeds, fruit: 0 } },
+    gardens: { [GRADE]: { games, weeds, fruit: 0 } },
   }),
 });
 
@@ -83,7 +85,7 @@ async function open(page: Page, w: WalletFile, progress: object = STORED): Promi
 const count = (api: FakeApi, call: string) => api.calls().filter((c) => c === call).length;
 const results = (api: FakeApi) => count(api, 'POST /api/results');
 const shops = (api: FakeApi) => count(api, 'POST /api/shop');
-const beyondStart = (api: FakeApi) => api.calls().filter((c) => c !== 'GET /api/progress/1');
+const beyondStart = (api: FakeApi) => api.calls().filter((c) => c !== 'GET /api/progress');
 
 interface SentBatch {
   games: {
@@ -92,7 +94,7 @@ interface SentBatch {
     finished: boolean;
     answers: { item: string; right: boolean }[];
   }[];
-  changes?: { kind: string; args: object }[];
+  changes?: { kind: string; grade: string; args: object }[];
 }
 const sent = (api: FakeApi): SentBatch[] =>
   api.requests
@@ -332,6 +334,8 @@ test.describe('logged in', () => {
       'harvest',
       'remove-plant',
     ]);
+    // Each change names the garden's grade (the page it was made on).
+    expect(sent(api)[0].changes?.every((c) => c.grade === GRADE)).toBe(true);
     expect(api.wallet().parts?.[GARDENS.key]).toMatchObject({ '1': { basket: { apple: 2 } } });
   });
 

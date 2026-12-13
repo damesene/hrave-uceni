@@ -12,17 +12,16 @@ import type { ProgressFile, RecentGame } from '../src/lib/progress/files';
 import { MINIMAL_SETTINGS } from './fixtures';
 
 /**
- * A fake accounts API (Playwright `route`) for the account specs: a child of
- * grade 1 (`PROFILE`, `LOGGED_IN` storage) whose progress and wallet the app
- * start loads; results earn acorns and purchases are made with the same pure
- * code as the API (src/lib/economy), against the fake's own state. It counts
- * the requests.
+ * A fake accounts API (Playwright `route`) for the account specs: a child
+ * (`PROFILE`, `LOGGED_IN` storage; the account has no grade) whose progress
+ * and wallet the app start loads; results earn acorns and purchases are made
+ * with the same pure code as the API (src/lib/economy), against the fake's own
+ * state. It counts the requests.
  */
 
-export const PROFILE = { login: 'anicka', name: 'Anička', avatar: '', grade: '1' };
+export const PROFILE = { login: 'anicka', name: 'Anička', avatar: '' };
 export const PROGRESS = {
   version: 1,
-  grade: '1',
   updated: '2026-12-13T10:00:00.000Z',
   items: {},
   best: {},
@@ -36,18 +35,20 @@ export const wallet = (over: Partial<WalletFile> = {}): WalletFile => ({
   ...over,
 });
 
-/** The child's challenges on the local day of `now` (as the app and the API pick them). */
-export const challengesAt = (now: number): Challenge[] =>
-  dailyChallenges(localDayAt(now, deviceOffset(new Date(now))), PROFILE.login, PROFILE.grade);
+/** The child's challenges in `grade` on the local day of `now` (as the app and the API pick them). */
+export const challengesAt = (now: number, grade = '1'): Challenge[] =>
+  dailyChallenges(localDayAt(now, deviceOffset(new Date(now))), PROFILE.login, grade);
 
-/** Games finished at `now` as the progress records them (`recent`, F6 fields). */
+/** Games finished at `now` in `grade` as the progress records them (`recent`, F6 fields). */
 export const finishedAt = (
   now: number,
   games: { g: GameId; r?: number; s?: number }[],
+  grade = '1',
 ): RecentGame[] =>
   games.map((game, i) => ({
     id: `done-${i}`,
     g: game.g,
+    gr: grade,
     at: new Date(now).toISOString(),
     n: game.r ?? 0,
     f: 1,
@@ -100,14 +101,15 @@ export async function fakeApi(
       return route.fulfill({ json: { profile: PROFILE } });
     }
     if (path === '/api/logout') return route.fulfill({ status: 204, body: '' });
-    if (path.startsWith('/api/progress/'))
-      return route.fulfill({ json: { profile, progress, wallet: purse } });
+    if (path === '/api/progress')
+      // What the fake stored, as the API answers it (the start's `progress`, then the games).
+      return route.fulfill({ json: { profile, progress: stored, wallet: purse } });
     if (path === '/api/results') {
       const batch = parseBatch(JSON.parse(request.postData() ?? '{}'), clock());
       if (!batch) return route.fulfill({ status: 400, body: '{}' });
       const now = clock();
-      const { login, grade } = PROFILE;
-      const earned = earnBatch({ wallet: purse, progress: stored, batch, now, login, grade });
+      const { login } = PROFILE;
+      const earned = earnBatch({ wallet: purse, progress: stored, batch, now, login });
       stored = earned.progress;
       const at = new Date(now).toISOString();
       purse = applyEarnings(purse, earned.entries, batch.id, at, batch.nest);
@@ -121,7 +123,7 @@ export async function fakeApi(
         PURCHASES,
         purse,
         req,
-        purchaseContext(now, req.tz, PROFILE.grade, stored, purse),
+        purchaseContext(now, req.tz, req.grade, stored, purse),
       );
       if (!done.ok)
         return route.fulfill({ status: 409, json: { error: 'refused', ...done, wallet: purse } });

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { fakeApi, LOGGED_IN, PROFILE, PROGRESS } from '../accounts-fake';
-import { expect, test } from '../fixtures';
+import { fakeApi, LOGGED_IN, PROGRESS } from '../accounts-fake';
+import { expect, gradeStorage, test } from '../fixtures';
 import { answerQuiz, skipPause, typeNumber } from '../play';
 
 /**
@@ -9,6 +9,9 @@ import { answerQuiz, skipPause, typeNumber } from '../play';
  * Cloudflare. Without a fake API every other test fails on any /api/ request
  * (fixtures.ts), so logged-out play is checked everywhere.
  */
+
+/** `SEND_EVERY_MS` (src/lib/state/results-queue.ts): a game end sends at most this often. */
+const SEND_EVERY_MS = 2 * 60_000;
 
 // The fake API answers 401, 429 and 503 on purpose; each test asserts its calls exactly.
 test.use({ allowedErrors: ['/api/'] });
@@ -61,7 +64,7 @@ test.describe('logging in', () => {
     // The login answers the profile only; the progress follows in one request.
     await expect
       .poll(() => api.calls())
-      .toEqual(['POST /api/login', 'POST /api/login', 'GET /api/progress/1']);
+      .toEqual(['POST /api/login', 'POST /api/login', 'GET /api/progress']);
     const body = api.requests[1].postDataJSON() as Record<string, unknown>;
     expect(body).toEqual({ login: 'anicka', password: 'tajne-heslo', remember: true });
 
@@ -102,15 +105,15 @@ test.describe('logged in', () => {
     const api = await fakeApi(page);
     await page.goto('/1');
     await expect(page.getByTestId('account-chip')).toContainText('Anička');
-    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
 
     await page.getByTestId('subject-english').click();
     await expect(page).toHaveURL('/1/english');
-    expect(api.calls()).toEqual(['GET /api/progress/1']);
+    expect(api.calls()).toEqual(['GET /api/progress']);
     await page.goto('/1/english/unit1/quiz');
     await expect(page.getByTestId('quiz-question')).toBeVisible();
     // A reload is an app start: the progress once more, nothing else.
-    expect(api.calls()).toEqual(['GET /api/progress/1', 'GET /api/progress/1']);
+    expect(api.calls()).toEqual(['GET /api/progress', 'GET /api/progress']);
 
     await answerQuiz(page, 3, { wrong: [2] });
     await expect(page).toHaveURL(/results/);
@@ -144,7 +147,7 @@ test.describe('logged in', () => {
   test('a math game sends its facts once at the end', async ({ page }) => {
     const api = await fakeApi(page);
     await page.goto('/1/math/learn/addition');
-    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
     for (let i = 0; i < 3; i++) {
       await expect(page.getByTestId('numpad-confirm')).toBeVisible();
       const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
@@ -163,13 +166,81 @@ test.describe('logged in', () => {
       expect(a).toMatchObject({ item: /^math:\d+\+\d+$/, right: true });
   });
 
-  test("a game in another grade than the account's is not recorded", async ({ page }) => {
-    const api = await fakeApi(page);
-    await page.goto('/2/english/unit1/quiz');
-    await answerQuiz(page, 10);
-    await expect(page).toHaveURL(/results/);
-    await page.waitForLoadState('networkidle');
-    expect(api.calls()).toEqual(['GET /api/progress/1']);
+  test.describe('in every grade (the account has none)', () => {
+    test.use({ storage: { ...LOGGED_IN, ...gradeStorage('2', { 'en:max-game': '3' }) } });
+
+    test('games of grade 1 and grade 2 are both recorded, each with its grade and its stars', async ({
+      page,
+    }) => {
+      const api = await fakeApi(page);
+      await page.goto('/1/english/unit1/quiz');
+      await answerQuiz(page, 3);
+      await expect(page).toHaveURL(/results/);
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
+      const first = api.requests[1].postDataJSON() as { games: { grade: string }[] };
+      expect(first.games[0]).toMatchObject({ game: 'english:quiz', grade: '1', variant: 'unit1' });
+
+      // The next send waits 2 minutes after the last one (A2).
+      await page.clock.runFor(SEND_EVERY_MS);
+      await page.goto('/2/english/unit1/quiz');
+      await answerQuiz(page, 3, { wrong: [2] });
+      await expect(page).toHaveURL(/results/);
+      await expect
+        .poll(() => api.calls())
+        .toEqual([
+          'GET /api/progress',
+          'POST /api/results',
+          'GET /api/progress',
+          'POST /api/results',
+        ]);
+      const second = api.requests[3].postDataJSON() as { games: { grade: string }[] };
+      expect(second.games[0]).toMatchObject({ game: 'english:quiz', grade: '2', variant: 'unit1' });
+
+      // The same unit id in both grades, each grade its own best.
+      await page.getByTestId('done-home').click();
+      await expect(page).toHaveURL('/2/english/unit1');
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '2');
+      await page.goto('/1/english/unit1');
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '3');
+      expect(api.calls()).toHaveLength(5);
+    });
+
+    test('a fact learnt in grade 1 counts in grade 2; a word only where the grade has it', async ({
+      page,
+    }) => {
+      const api = await fakeApi(page);
+      await page.goto('/1/math/learn/addition');
+      for (let i = 0; i < 3; i++) {
+        await expect(page.getByTestId('numpad-confirm')).toBeVisible();
+        const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
+        await typeNumber(page, answer ?? '');
+        await skipPause(page);
+      }
+      await expect(page.getByTestId('done-stars')).toHaveAttribute('data-stars', '3');
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
+      const facts = new Set(
+        (
+          api.requests[1].postDataJSON() as { games: { answers: { item: string }[] }[] }
+        ).games[0].answers.map((a) => a.item),
+      ).size;
+      // Grade 2's "Můj pokrok" (a client navigation: the progress shown as it is).
+      await page.evaluate(() => {
+        const a = document.createElement('a');
+        a.href = '/2/me';
+        a.textContent = 'me';
+        a.dataset.testid = 'jump';
+        document.body.append(a);
+      });
+      await page.getByTestId('jump').click();
+      await expect(page).toHaveURL('/2/me');
+      await expect(page.getByTestId('me-math-learning')).toHaveAttribute(
+        'data-count',
+        String(facts),
+      );
+      // This week of grade 2: none of grade 1's games.
+      await expect(page.getByTestId('me-week')).toHaveText('Nový týden právě začal 🌱');
+      expect(api.calls()).toHaveLength(2);
+    });
   });
 
   test('a failed send shows "Ukládá se později" and keeps the results', async ({ page }) => {
@@ -202,7 +273,7 @@ test.describe('logged in', () => {
   test('a game is recorded after going from one subject to another', async ({ page }) => {
     const api = await fakeApi(page);
     await page.goto('/1/math');
-    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
     // A link from Math straight into an English game: the app navigates without a reload.
     await page.evaluate(() => {
       const a = document.createElement('a');
@@ -218,20 +289,20 @@ test.describe('logged in', () => {
     expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true);
     await answerQuiz(page, 3);
     await expect(page).toHaveURL(/results/);
-    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
   });
 
   test('page hide sends what waits with sendBeacon', async ({ page }) => {
     const api = await fakeApi(page);
     await page.goto('/1/english/unit1/quiz');
-    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
     // One answer, then the child switches to another app.
     await answerQuiz(page, 1, { total: 3 });
     await page.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
     const batch = api.requests[1].postDataJSON() as {
       games: { finished: boolean; answers: unknown[] }[];
     };
@@ -240,7 +311,7 @@ test.describe('logged in', () => {
   });
 
   test('an ended session logs out quietly', async ({ page }) => {
-    await fakeApi(page, { '/api/progress/1': 401 });
+    await fakeApi(page, { '/api/progress': 401 });
     await page.goto('/1');
     await expect(page.getByRole('link', { name: 'Přihlásit' })).toBeVisible();
     await expect(page.getByTestId('account-chip')).toHaveCount(0);
@@ -301,7 +372,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
     }) => {
       const api = await fakeApi(page);
       await page.goto('/1/english/unit1');
-      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
       // Not played yet: three empty stars; Learn has no stars (its end shows none).
       await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '0');
       await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute(
@@ -323,7 +394,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await page.getByTestId('header-back').click();
       await page.locator('[data-category="unit2"]').click();
       await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '0');
-      expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+      expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
       const batch = api.requests[1].postDataJSON() as { games: { variant: string }[] };
       expect(batch.games[0]).toMatchObject({ game: 'english:quiz', variant: 'unit1' });
     });
@@ -331,7 +402,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
     test('a game whose send fails still shows its stars', async ({ page }) => {
       const api = await fakeApi(page, { '/api/results': 503 });
       await page.goto('/1/math/learn/addition');
-      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
       for (let i = 0; i < 3; i++) {
         await expect(page.getByTestId('numpad-confirm')).toBeVisible();
         const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
@@ -348,7 +419,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await expect(page.getByTestId('menu-learn-stars')).toHaveAttribute('data-stars', '3');
       await expect(page.getByTestId('menu-cauldron-stars')).toHaveAttribute('data-stars', '0');
       await expect(page.getByTestId('menu-pyramids-stars')).toHaveCount(0);
-      expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+      expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
       await expect(page.getByTestId('menu-learn-stars')).toHaveAttribute('data-stars', '3');
     });
 
@@ -363,15 +434,15 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await page.goto('/1/english/custom');
       await expect(page.getByTestId('menu-quiz')).toBeVisible();
       await expect(progressOnCards(page)).toHaveCount(0);
-      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
     });
 
-    test("another grade than the account's shows nothing", async ({ page }) => {
+    test('another grade shows its own stars, none yet', async ({ page }) => {
       const api = await fakeApi(page);
       await page.goto('/2/english/unit1');
       await expect(page.locator('.menu-grid').first()).toBeVisible();
-      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
-      await expect(progressOnCards(page)).toHaveCount(0);
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '0');
     });
   });
 
@@ -392,25 +463,31 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
         'en:bag:cs-en': item(4),
         'en:bag:en-cs': item(2),
         'en:pen:cs-en': item(1),
+        // A grade 2 word: it counts in grade 2 only, where the word is.
+        'en:jacket:cs-en': item(1),
         'math:3+4': item(4),
         'math:7-2': item(3),
         'clock:analog:to-words:quarter': item(2),
       },
       best: {
-        'english:quiz:unit1': {
-          correct: 7,
-          total: 10,
-          mode: 'score',
-          stars: 2,
-          at: at(8, 10),
+        '1': {
+          'english:quiz:unit1': {
+            correct: 7,
+            total: 10,
+            mode: 'score',
+            stars: 2,
+            at: at(8, 10),
+          },
+          'math:cauldron': { correct: 10, total: 10, mode: 'score', stars: 3, at: at(9, 10) },
         },
-        'math:cauldron': { correct: 10, total: 10, mode: 'score', stars: 3, at: at(9, 10) },
       },
       recent: [
         // Sunday, last week: not counted.
-        { id: 'game-0001', g: 'english:quiz', at: at(6, 18), n: 10 },
-        { id: 'game-0002', g: 'english:pexeso', at: at(8, 9), n: 8 },
-        { id: 'game-0003', g: 'math:cauldron', at: at(9, 10), n: 5 },
+        { id: 'game-0001', g: 'english:quiz', gr: '1', at: at(6, 18), n: 10 },
+        { id: 'game-0002', g: 'english:pexeso', gr: '1', at: at(8, 9), n: 8 },
+        { id: 'game-0003', g: 'math:cauldron', gr: '1', at: at(9, 10), n: 5 },
+        // Grade 2's game: not in grade 1's week, its owl or its stars.
+        { id: 'game-0004', g: 'world:clock', gr: '2', at: at(9, 11), n: 4 },
       ],
     };
 
@@ -429,7 +506,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '2');
       await page.goto('/1/math');
       await expect(page.getByTestId('menu-cauldron-stars')).toHaveAttribute('data-stars', '3');
-      expect(api.calls()).toEqual(['GET /api/progress/1', 'GET /api/progress/1']);
+      expect(api.calls()).toEqual(['GET /api/progress', 'GET /api/progress']);
     });
 
     test('"Můj pokrok": greeting, the owl, words per subject, this week', async ({ page }) => {
@@ -461,7 +538,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await expect(me).not.toContainText('%');
       await expect(page.getByTestId('me-subject-math')).toHaveAttribute('href', '/1/math');
       await expect(page.getByTestId('me-saving-later')).toHaveCount(0);
-      expect(api.calls()).toEqual(['GET /api/progress/1']);
+      expect(api.calls()).toEqual(['GET /api/progress']);
     });
 
     test('"Můj pokrok" before any game', async ({ page }) => {
@@ -474,13 +551,6 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
     });
 
     test.describe('in grade 2 (three subjects)', () => {
-      test.use({
-        storage: {
-          ...LOGGED_IN,
-          'hrave-uceni:account': JSON.stringify({ ...PROFILE, grade: '2' }),
-        },
-      });
-
       for (const [width, height] of [
         [360, 740],
         [1280, 800],
@@ -490,8 +560,12 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
           { tag: '@touch' },
           async ({ page }) => {
             await page.setViewportSize({ width, height });
-            await fakeApi(page, {}, { ...STORED, grade: '2' }, { ...PROFILE, grade: '2' });
+            await fakeApi(page, {}, STORED);
             await page.goto('/2/me');
+            // The same progress seen from grade 2: its words, its games, no stars of grade 1.
+            await expect(page.getByTestId('me-english-struggling')).toHaveText('nejde mi 1');
+            await expect(page.getByTestId('me-english-known')).toHaveCount(0);
+            await expect(page.getByTestId('me-week')).toHaveText('Tento týden: 1 hra a 4 úkoly 💪');
             await expect(page.getByTestId('me-subject-world')).toBeAttached();
             // Never a zero: Prvouka shows only what it has.
             await expect(page.getByTestId('me-world-learning')).toHaveText('učím se 1');

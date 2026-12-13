@@ -4,8 +4,9 @@ import { encodeBundle } from '../src/lib/progress/bundle';
 import { MINIMAL_SETTINGS } from './fixtures';
 
 /**
- * The parent view's fake API (e2e/app/parent.spec.ts): a child of grade 1
- * with a few days played around December 2026 and some items that go wrong.
+ * The parent view's fake API (e2e/app/parent.spec.ts): a child (playing in
+ * grade 1, once in grade 2) with a few days played around December 2026 and
+ * some items that go wrong. One history and one progress for the account.
  */
 
 /** Wednesday 9 December 2026, noon (local time). */
@@ -13,7 +14,7 @@ export const NOON = new Date(2026, 11, 9, 12);
 const at = (month: number, day: number, hour: number) =>
   new Date(Date.UTC(2026, month - 1, day, hour)).toISOString();
 
-export const PROFILE = { login: 'anicka', name: 'Anička', avatar: '', grade: '1', pin: false };
+export const PROFILE = { login: 'anicka', name: 'Anička', avatar: '', pin: false };
 export const loggedIn = (profile: object = PROFILE) => ({
   ...MINIMAL_SETTINGS,
   'hrave-uceni:account': JSON.stringify(profile),
@@ -21,7 +22,6 @@ export const loggedIn = (profile: object = PROFILE) => ({
 
 const PROGRESS = {
   version: 1,
-  grade: '1',
   updated: at(12, 8, 10),
   items: {
     'en:pen:cs-en': { l: 1, r: 1, w: 3, t: at(12, 8, 10) },
@@ -40,6 +40,7 @@ const PROGRESS = {
 const game = (id: string, started: string, over: object = {}) => ({
   id,
   game: 'math:problems',
+  grade: '1',
   started,
   finished: true,
   result: { correct: 1, total: 1, mode: 'score' },
@@ -133,7 +134,7 @@ export async function fakeParentApi(
     const path = url.pathname;
     const fail = (status: number, error: string) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
-    if (path.startsWith('/api/progress/'))
+    if (path === '/api/progress')
       return route.fulfill({
         json: { profile: { ...PROFILE, pin: pin !== null }, progress },
       });
@@ -146,7 +147,7 @@ export async function fakeParentApi(
       });
     }
     if (request.headers()['x-parent-token'] !== TOKEN) return fail(403, 'locked');
-    if (path === '/api/parent/1') {
+    if (path === '/api/parent') {
       const month = url.searchParams.get('month')!;
       const parts = [];
       if (url.searchParams.get('progress') === '1')
@@ -160,7 +161,7 @@ export async function fakeParentApi(
       );
       return route.fulfill({ status: 200, contentType: 'text/plain', body: Buffer.from(body) });
     }
-    if (path === '/api/parent/1/items') {
+    if (path === '/api/parent/items') {
       const { items, action } = request.postDataJSON() as { items: string[]; action: string };
       const stamp = new Date(NOON).toISOString();
       return route.fulfill({
