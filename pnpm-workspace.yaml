@@ -1,5 +1,6 @@
 allowBuilds:
   esbuild: true
+  workerd: true
 # Playwright 1.66.0 came out on 2026-12-10, newer than pnpm's minimum release
 # age allowed; remove these lines once it is old enough.
 minimumReleaseAgeExclude:

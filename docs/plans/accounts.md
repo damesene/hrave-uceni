@@ -80,6 +80,21 @@ users/
 | F5 | Album, Odvážlivec, "Něco nového". |
 | F6 | Acorns, daily challenges, weekly owl trip, nest and shop (a first set of about 12 items). |
 
+## F0 results (local, 2026-12-13)
+
+`pnpm bench:pbkdf2` (`scripts/bench-pbkdf2.ts`) derives PBKDF2-SHA256 keys (Web Crypto, 256 bits, 16-byte salt) in workerd run by Miniflare 5.20261208 (the runtime of Workers, on this machine) and in Node 26 for comparison. Time per derivation, median of 5 rounds of 20, on an Intel i3-9100 (3.6 GHz):
+
+| Iterations | workerd | Node |
+|---|---|---|
+| 10,000 | 3.4 ms | 3.9 ms |
+| 20,000 | 6.7 ms | 7.8 ms |
+| 50,000 | 16.6 ms | 19.1 ms |
+| 100,000 | 33.0 ms | 38.1 ms |
+
+- **Chosen: 10,000 iterations** (about 3.4 ms, a third of the free plan's 10 ms CPU; 20,000 would leave too little for the rest of the login on slower hardware). The count is stored with each hash (`password.iterations` in `user.json`), so it can be raised later without breaking existing passwords. 10,000 is far below OWASP's advice for PBKDF2; the login delay after 5 failed attempts and keeping `user.json` private carry the rest.
+- Local workerd accepted 100,001 iterations, so the 100,000 cap of production Workers is not visible locally; it does not matter at 10,000.
+- Not checkable here (no Cloudflare account): real CPU time on Cloudflare and whether R2 asks for a payment card. Both are steps in `docs/accounts-setup.md`; stop and report if either fails.
+
 ## Sources checked (2026-12-13)
 
 - Cloudflare R2 pricing (free: 10 GB-month, 1M Class A, 10M Class B operations a month): https://developers.cloudflare.com/r2/pricing/
