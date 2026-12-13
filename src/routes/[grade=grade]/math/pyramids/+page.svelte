@@ -71,6 +71,15 @@
         onchange={(v) => settings.set('pyramid-max', v)}
       />
     </SettingRow>
+    <SettingRow label="Počet pyramid:">
+      <Stepper
+        testid="setting-math-pyramid-count"
+        value={settings.get('pyramid-count')}
+        min={settings.def('pyramid-count').min}
+        max={settings.def('pyramid-count').max}
+        onchange={(v) => settings.set('pyramid-count', v)}
+      />
+    </SettingRow>
     <SettingRow
       label="Obtížnost:"
       description={DIFFICULTY_LABELS[settings.get('pyramid-difficulty')]}

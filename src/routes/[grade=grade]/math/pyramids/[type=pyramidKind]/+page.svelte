@@ -17,6 +17,7 @@
     maxNum={settings.get('pyramid-max')}
     difficulty={settings.get('pyramid-difficulty')}
     noDuplicates={settings.get('pyramid-no-duplicates')}
+    count={settings.get('pyramid-count')}
     onexit={() => goto(routes.math.section(data.grade, 'pyramids'))}
   />
 {/key}

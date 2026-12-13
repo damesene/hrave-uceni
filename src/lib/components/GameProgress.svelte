@@ -3,7 +3,8 @@
 
   /**
    * The progress of a game played in judged rounds (never of a game without
-   * rounds: Learn, Pexeso, the Pyramid): one rounded pill per round, no numbers or icons.
+   * rounds: Learn, Pexeso): one rounded pill per round, no numbers or icons
+   * (the Pyramid: one per pyramid, never one per cell).
    * Right is light green, wrong darker red with fine stripes (a texture, not
    * only a colour), the current round a taller outline in the text colour (never
    * the subject colour, which would read as right or wrong), the rest a neutral
