@@ -115,6 +115,36 @@ describe('logged in', () => {
     expect(queue.pending).toBe(false);
   });
 
+  it("sends a game ended before the start's progress came only after it (no stale overwrite)", async () => {
+    localStorage.setItem('hrave-uceni:account', JSON.stringify(PROFILE));
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const order: string[] = [];
+    fetchMock.mockImplementation(async (url: string) => {
+      order.push(url);
+      if (url === '/api/progress') {
+        // Read before the game was stored, answered late (a slow network).
+        const body = JSON.stringify({ profile: PROFILE, progress: EMPTY_PROGRESS });
+        await held;
+        return new Response(body);
+      }
+      if (url === '/api/results') return new Response(JSON.stringify({ applied: [] }));
+      return new Response(null, { status: 204 });
+    });
+    const { startAccount, gameRecorder, account } = await load();
+    startAccount();
+    const record = gameRecorder('math:learn', 'addition');
+    record.recordAnswer('math:2+3', true, 0);
+    record.recordGame({ correct: 1, total: 1, mode: 'score' });
+    await Promise.resolve();
+    expect(order).toEqual(['/api/progress']);
+    release();
+    await vi.waitFor(() => expect(order).toEqual(['/api/progress', '/api/results']));
+    await vi.waitFor(() => expect(account.progress?.items['math:2+3']).toMatchObject({ l: 2 }));
+    flushSync();
+    expect(account.shown?.items['math:2+3']).toMatchObject({ l: 2 });
+  });
+
   it('loads the progress once per app start', async () => {
     localStorage.setItem('hrave-uceni:account', JSON.stringify(PROFILE));
     const { startAccount } = await load();

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { fakeApi, LOGGED_IN, PROGRESS } from '../accounts-fake';
+import { fakeApi, LOGGED_IN, PROFILE, PROGRESS } from '../accounts-fake';
 import { expect, gradeStorage, test } from '../fixtures';
 import { answerQuiz, skipPause, solvePyramid, typeNumber } from '../play';
 
@@ -260,6 +260,40 @@ test.describe('logged in', () => {
       // This week of grade 2: none of grade 1's games.
       await expect(page.getByTestId('me-week')).toHaveText('Nový týden právě začal 🌱');
       expect(api.calls()).toHaveLength(2);
+    });
+
+    test("a game ended before the start's progress came is sent after it, never lost", async ({
+      page,
+    }) => {
+      const api = await fakeApi(page);
+      // The start's progress, read before the game, answered only after it (a slow network).
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      await page.route('**/api/progress', async (route) => {
+        await held;
+        await route.fulfill({ json: { profile: PROFILE, progress: PROGRESS } });
+      });
+      await page.goto('/1/math/learn/addition');
+      for (let i = 0; i < 3; i++) {
+        await expect(page.getByTestId('numpad-confirm')).toBeVisible();
+        const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
+        await typeNumber(page, answer ?? '');
+        await skipPause(page);
+      }
+      await expect(page.getByTestId('done-stars')).toHaveAttribute('data-stars', '3');
+      // The results wait for the progress (the fake's route counts only what reached it).
+      expect(api.calls()).toEqual([]);
+      release();
+      await expect.poll(() => api.calls()).toEqual(['POST /api/results']);
+      await page.evaluate(() => {
+        const a = document.createElement('a');
+        a.href = '/1/me';
+        a.textContent = 'me';
+        a.dataset.testid = 'jump';
+        document.body.append(a);
+      });
+      await page.getByTestId('jump').click();
+      await expect(page.getByTestId('me-math-learning')).toBeVisible();
     });
   });
 

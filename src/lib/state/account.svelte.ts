@@ -151,7 +151,23 @@ const shownAll = $derived.by(
 );
 const shown = $derived(shownAll?.progress ?? null);
 
+/**
+ * The start's progress load (`startAccount`, a login) while it runs. A batch
+ * or a purchase waits for it: the progress it answers was read before them,
+ * so taken after their answers it would drop what they just stored.
+ */
+let progressLoad: Promise<void> | null = null;
+
+function startProgressLoad(): Promise<void> {
+  const load = loadProgress().finally(() => {
+    if (progressLoad === load) progressLoad = null;
+  });
+  progressLoad = load;
+  return load;
+}
+
 async function postBatch(batch: ResultsBatch): Promise<SendResult> {
+  if (progressLoad) await progressLoad;
   try {
     const res = await apiFetch(API.results, {
       method: 'POST',
@@ -318,6 +334,7 @@ export async function buy(
   album?: (grade: string) => GradeAlbum,
 ): Promise<ShopResult> {
   if (!profile.value) return { ok: false, reason: 'later' };
+  if (progressLoad) await progressLoad;
   if (queue.pending) await queue.send();
   const all = shownAll;
   if (!all) return { ok: false, reason: 'later' };
@@ -385,7 +402,7 @@ export async function logIn(
     started = true;
     listen();
     // The login answers only the profile; the progress comes in one request after it.
-    void loadProgress().then(() => {
+    void startProgressLoad().then(() => {
       if (queue.pending) void queue.send();
     });
     return 'ok';
@@ -431,7 +448,7 @@ export function startAccount(): void {
   if (!p) return;
   queue.useLogin(p.login);
   listen();
-  void loadProgress().then(() => {
+  void startProgressLoad().then(() => {
     if (queue.pending) void queue.send();
   });
 }
