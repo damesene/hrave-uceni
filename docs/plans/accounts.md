@@ -1,6 +1,6 @@
 # Plan: optional accounts, progress, practice and acorns
 
-Status: **F0 (local part) and F1 implemented** on branch `feature/accounts` (not deployed; the Cloudflare checks of F0 wait for the owner, see docs/accounts-setup.md). F2 onwards not started. Implementation goes phase by phase on the owner's explicit command, each phase its own branch and PR. Decisions by the owner are marked *(owner)*; the rest are the recommended defaults the owner accepted.
+Status: **F0 (local part), F1 and F2 implemented** on branches `feature/accounts` and `feature/accounts-f2` (not deployed; the Cloudflare checks of F0 wait for the owner, see docs/accounts-setup.md). F3 onwards not started. Implementation goes phase by phase on the owner's explicit command, each phase its own branch and PR. Decisions by the owner are marked *(owner)*; the rest are the recommended defaults the owner accepted.
 
 ## Goals
 
@@ -24,7 +24,7 @@ Status: **F0 (local part) and F1 implemented** on branch `feature/accounts` (not
 | A8 | **Anonymous play keeps no history** (as today). |
 | A9 | **Items**: every learnable thing has a stable key. English `en:<word id>:<direction>` (`en:jacket:cs-en`), math facts `math:7+8`, `math:15-9` (Pyramid cells count as their facts), clock `clock:<variant>:<direction>:<kind>` (`clock:analog:to-words:quarter`). Games report answers per item through one shared function `recordAnswer(item, right)` (a no-op when logged out), first try only; a guard test fails on a judged game that reports none. Learn and Pexeso record "practised" only and do not change mastery. |
 | A10 | **Mastery**: a level 0 to 4 per item. Right: one up (max 4). Wrong: two down (min 1 once ever right). 0 not played, 1 "nejde mi", 2 to 3 "učím se", 4 "umím". An item at 4 not seen for 14 days drops to 3 ("připomenout"). Children and parents see words, never numbers. Tuned later on real data. |
-| A11 | **Stars on cards**: game cards show the best result in the grade as 0 to 3 drawn stars (as in `GameDone`); unit cards a small bar "umím 6 z 10". Nothing changes when logged out. |
+| A11 | **Stars on cards**: game cards show the best result in the grade as 0 to 3 drawn stars (as in `GameDone`); unit cards a small bar "umím 6 z 10". Nothing changes when logged out. (F2: per word set for English, see F2 notes.) |
 | A12 | **"Můj pokrok"** (`/[grade]/me`): greeting and the owl; three tiles: 🎯 "Procvičit, co mi nejde" (count waiting, the main button), ✨ "Něco nového" (a unit or game not yet played or the least advanced), 📒 "Moje album"; per subject "umím 42 slovíček, učím se 15" in words and a bar, no percentages; "Tento týden" positive only, never compared with last week. |
 | A13 | **Practice**: a round of 10 items, about 6 "nejde mi / připomenout", 3 "učím se", 1 "umím" (so it is never all failure), played as a known game: English as Quiz, math as Příklady, the clock as the clock. The end is `GameDone` plus "Zlepšila ses ve 4 věcech" with the stickers that moved. Nothing waiting: "Všechno ti jde! 🎉 Zkus něco nového". |
 | A14 | **Album**: a page per unit (English), per range (math), per kind (clock); each item a sticker: grey not played, outlined learning, full colour known. "Odvážlivec" 🦁 sticker for an item that went from "nejde mi" to "umím". Stickers never disappear; a known item due again keeps its colour with a small 🔁. |
@@ -111,6 +111,14 @@ users/
 - Items: English directions `cs-en`, `en-cs` and `say` (Speech); Cauldron and Train count as subtraction facts (`math:12-5`); clock kinds `hour`, `half`, `quarter`, `five`.
 - R2 has no listing through wrangler 4 (`wrangler r2 object` has only `get`, `put` and `delete`; checked with wrangler 4.173). The Cloudflare REST API can list objects, but the scripts would need an API token beside `wrangler login`. So the API keeps `history/index.json` per grade, written before a day file whenever a batch has a new day (one extra read per results request, a write only on a new day); the scripts read it, and without one probe every day since the account was created.
 - CPU of the worst realistic `POST /api/results` (`pnpm bench:results`: 2,000 items in progress.json (139 KB), 40 games already that day (71 KB), the real handler on an in-memory bucket, i3-9100; median of 7 rounds of 50): **3.1 ms in workerd for one game** (3.8 ms in Node), 3.7 ms for 10 games at once (after a day offline). Before the review (history per month, pretty-printing with spaces) the same day measured 6.1 ms; most of the rest is `JSON.parse` of progress.json (about 1 ms). Storage time is not CPU and is not counted.
+
+## F2 notes
+
+- No request of its own: the cards and "Můj pokrok" read the progress loaded at the app start with the games not sent yet applied in the browser (`account.shown`), so stars follow a game at once, also when its send fails.
+- Stars on a card are the best result's stars as the done screen showed them (gold 3, silver 2, bronze 1; time-scored games by their time tiers). English games record their word set as the variant (`english:quiz:unit1`), so each unit's game cards have their own stars; best results recorded in F1 without a word set are not shown. A section card (Math Learn, Pyramids' choice, the clock) shows the best of its variants. English Learn and the Pyramid end without stars, so their cards show none. Not played yet: three empty stars, as the done screen draws what is left.
+- A word is "umím" when every direction it was played in is at level 4 (the lowest level of its played directions decides), so one direction known is enough until the other is played. A unit card shows "umím 6 z 10" with a bar once a word of it is known (no "umím 0").
+- progress.json has a new `recent` list (added without a version change: a file without it reads as none; `user:rebuild` writes it): the games of the last 10 days (`id`, `g` game, `at` start, `n` answers and practised items; a game sent in parts adds to its entry), at most 500. "Tento týden" counts the games since Monday 0:00 local time and their `n` ("3 hry a 28 úkolů"); with none, "Nový týden právě začal". Never compared with an earlier week.
+- Per subject: English by word, math by fact, the clock by kind of task; "umím N slovíček / příkladů / úloh", "učím se N", "nejde mi N" with a bar of the three, no percentages. The owl wears the props of the subject played last.
 
 ## Sources checked (2026-12-13)
 

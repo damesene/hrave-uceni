@@ -163,6 +163,10 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
   is one line with short names: \`l\` level (0 never played, 1 "nejde mi", 2 "učím se",
   3 "připomenout", 4 "umím"), \`r\` right and \`w\` wrong answers, \`p\` times practised
   in Learn or Pexeso (left out when 0), \`t\` last answered (left out when never).
+  \`best\` holds the best result per game and variant (an English game's variant is the
+  unit, \`english:quiz:unit1\`), \`stars\` as the done screen showed them. \`recent\` lists
+  the games of the last 10 days for "Tento týden", one line each: \`id\` the game, \`g\`
+  which game, \`at\` when it started, \`n\` answers and practised items in it.
 - \`users/<login>/grade-<id>/history/<YYYY-MM-DD>.json\`: every game of that day (UTC).
 - \`users/<login>/grade-<id>/history/index.json\`: the days that have a file.
 
