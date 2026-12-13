@@ -119,6 +119,8 @@ users/
 - A word is "umím" when every direction it was played in is at level 4 (the lowest level of its played directions decides), so one direction known is enough until the other is played. A unit card shows "umím 6 z 10" with a bar once a word of it is known (no "umím 0").
 - progress.json has a new `recent` list (added without a version change: a file without it reads as none; `user:rebuild` writes it): the games of the last 10 days (`id`, `g` game, `at` start, `n` answers and practised items; a game sent in parts adds to its entry), at most 500. "Tento týden" counts the games since Monday 0:00 local time and their `n` ("3 hry a 28 úkolů"); with none, "Nový týden právě začal". Never compared with an earlier week.
 - Per subject: English by word, math by fact, the clock by kind of task; "umím N slovíček / příkladů / úloh", "učím se N", "nejde mi N" with a bar of the three, no percentages. The owl wears the props of the subject played last.
+- Decisions after review (lead, for the owner, 2026-12-13): best results recorded in F1 without a word set stay unshown; the custom selection's menu shows **no stars** (the selection changes, so a best result there means nothing), its games are still recorded; English Learn and the Pyramid stay without stars; "umím 0 z 10" stays hidden while empty stars show; "nejde mi" is drawn in the star yellow, never red; "úkolů" is the word for the week's count; the bucket README is written only when missing (nothing deployed yet).
+- **Never a zero count** on "Můj pokrok": a subject shows only its non-zero parts (Prvouka with one item learning: just "učím se 1"), all zero is "Tady teprve začneme 🌱"; the week line leaves out "a 0 úkolů".
 
 ## Sources checked (2026-12-13)
 
