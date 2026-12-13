@@ -234,6 +234,11 @@ test.describe('logged in', () => {
     await page.getByTestId('feeder-album').click();
     await expect(page.getByTestId('album-page')).toHaveAttribute('data-page', 'nest-visits');
     await expect(page.getByTestId('album-page-count')).toHaveText('7 nálepek');
+    // Visitors are reached or not yet: a two-item legend, never the learning one.
+    const legend = page.getByTestId('album-legend').getByRole('listitem');
+    await expect(legend).toContainText(['Ještě nepřišel', 'Už tu byl']);
+    await expect(legend).toHaveCount(2);
+    await expect(page.getByTestId('album-page')).not.toContainText(/Učím se|Odvážlivec|Zopakovat/);
     await page.goto('/1/me/album');
     await expect(page.getByTestId('album-nest')).toBeVisible();
     await page.goto('/1/me/nest');
@@ -681,6 +686,14 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', '');
     await page.goto('/1/me/album/nest-gifts');
     await expect(page.getByTestId('album-page-count')).toHaveText(/^2 z \d+$/);
+    await expect(page.getByTestId('album-legend').getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByTestId('album-legend').getByRole('listitem')).toContainText([
+      'Ještě ne',
+      'Darováno, sbírka hotová',
+    ]);
+    await expect(
+      page.locator('[data-testid="album-sticker"][data-id="wish:snail-lettuce"] [role="img"]'),
+    ).toHaveAccessibleName('Šnek: Salát: máš');
     expect(beyondStart(api)).toEqual(['POST /api/shop']);
   });
 

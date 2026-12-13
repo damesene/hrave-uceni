@@ -8,6 +8,7 @@
   import type { Word } from '#lib/content/types.js';
   import type { IconId } from '#lib/icons/icons.js';
   import { nestAlbumPages } from '#lib/nest/album.js';
+  import { albumLegend } from '#lib/progress/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
   import { feederShown, wishesShown } from '#lib/state/garden.js';
   import { account } from '#lib/state/account.svelte.js';
@@ -63,6 +64,7 @@
       <AlbumStickers
         stickers={page.stickers}
         words={page.subject === 'english' ? words : undefined}
+        legend={albumLegend(page)}
       />
     </section>
   {/if}

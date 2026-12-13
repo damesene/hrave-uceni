@@ -22,6 +22,46 @@ import { unitKnown, type GradeProgress, type ProgressSubject } from './summary.j
 
 export type StickerState = 'new' | 'learning' | 'known' | 'due';
 
+/**
+ * What a page collects, which decides its states and its legend: `learning`
+ * (words, facts, clocks: all four states and Odvážlivec), `visits` (the
+ * feeder's guests) and `gifts` (wishes and sets) with only two, reached
+ * (`known`) or not yet (`new`).
+ */
+export type AlbumKind = 'learning' | 'visits' | 'gifts';
+
+export interface LegendItem {
+  state: StickerState;
+  brave?: boolean;
+  /** Under its sample in the legend. */
+  text: string;
+  /** After a sticker's label for screen readers ("pen: umím"). */
+  name: string;
+}
+
+/** The legend of each kind of page; a page shows only these states. */
+export const ALBUM_LEGENDS: Readonly<Record<AlbumKind, readonly LegendItem[]>> = {
+  learning: [
+    { state: 'new', text: 'Čeká na tebe', name: 'čeká na tebe' },
+    { state: 'learning', text: 'Učím se', name: 'učím se' },
+    { state: 'known', text: 'Umím', name: 'umím' },
+    { state: 'due', text: 'Zopakovat', name: 'umím, zopakovat' },
+    { state: 'known', brave: true, text: 'Odvážlivec: nešlo to, teď to umím', name: 'Odvážlivec' },
+  ],
+  visits: [
+    { state: 'new', text: 'Ještě nepřišel', name: 'ještě nepřišel' },
+    { state: 'known', text: 'Už tu byl', name: 'už tu byl' },
+  ],
+  gifts: [
+    { state: 'new', text: 'Ještě ne', name: 'ještě ne' },
+    { state: 'known', text: 'Darováno, sbírka hotová', name: 'máš' },
+  ],
+};
+
+/** A page's legend, from its kind. */
+export const albumLegend = (page: { kind?: AlbumKind }): readonly LegendItem[] =>
+  ALBUM_LEGENDS[page.kind ?? 'learning'];
+
 export interface StickerDef {
   /** The sticker's id (`en:jacket`, `math:4+3`, `clock:analog:to-words:quarter`). */
   id: string;
@@ -38,6 +78,8 @@ export interface StickerDef {
 export interface AlbumPageDef {
   /** The URL segment (`english-unit1`, `math-add-10`, `world-analog`). */
   id: string;
+  /** What it collects (absent: `learning`), so its states and legend. */
+  kind?: AlbumKind;
   subject: ProgressSubject;
   title: string;
   /** A unit's emoji, or an icon id of the icon set (math and clock pages). */

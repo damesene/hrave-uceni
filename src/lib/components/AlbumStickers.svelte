@@ -1,15 +1,17 @@
 <script lang="ts">
   import type { Word } from '#lib/content/types.js';
   import { destroySignal } from '#lib/lifecycle.js';
-  import type { Sticker, StickerState } from '#lib/progress/album.js';
+  import type { LegendItem, Sticker } from '#lib/progress/album.js';
   import { reader } from '#lib/speech/reader.svelte.js';
   import { speakWord } from '#lib/speech/tts.js';
 
   /**
    * An album page's stickers (accounts plan, A14, F5) and the legend under
-   * them. Grey: not played yet; outlined in the subject's colour: learning;
-   * full colour with a shine: known; 🔁 known once, worth repeating now; 🦁
-   * Odvážlivec. Stickers never disappear. An English sticker reads its word
+   * them, the page kind's (`ALBUM_LEGENDS`): a learning page grey: not played
+   * yet; outlined in the subject's colour: learning; full colour with a
+   * shine: known; 🔁 known once, worth repeating now; 🦁 Odvážlivec. The
+   * nest's pages only grey (not yet) and full colour (reached). Stickers
+   * never disappear. An English sticker reads its word
    * aloud on tap (the shared reader and speaking look); the others are not
    * buttons, as they do nothing.
    */
@@ -17,9 +19,11 @@
     stickers: readonly Sticker[];
     /** The English words by id: their stickers read the word. */
     words?: ReadonlyMap<string, Word>;
+    /** The page kind's legend (`albumLegend(page)`): its samples and the states' names. */
+    legend: readonly LegendItem[];
   }
 
-  let { stickers, words }: Props = $props();
+  let { stickers, words, legend }: Props = $props();
 
   const r = reader<string>(destroySignal());
 
@@ -27,25 +31,13 @@
     r.read(id, [(signal) => speakWord(word, 'en', signal)]);
   }
 
-  const STATE_NAMES: Record<StickerState, string> = {
-    new: 'čeká na tebe',
-    learning: 'učím se',
-    known: 'umím',
-    due: 'umím, zopakovat',
-  };
-
+  const stateName = (s: Sticker) => legend.find((l) => l.state === s.state && !l.brave)?.name ?? '';
+  const braveName = $derived(legend.find((l) => l.brave)?.name);
   const name = (s: Sticker) =>
-    `${s.label}: ${STATE_NAMES[s.state]}${s.brave ? ', Odvážlivec' : ''}`;
+    `${s.label}: ${stateName(s)}${s.brave && braveName ? `, ${braveName}` : ''}`;
 
   /** The legend's samples: a face of the page's own kind. */
   const sample = $derived(stickers[0]);
-  const LEGEND: { state: StickerState; brave?: boolean; text: string }[] = [
-    { state: 'new', text: 'Čeká na tebe' },
-    { state: 'learning', text: 'Učím se' },
-    { state: 'known', text: 'Umím' },
-    { state: 'due', text: 'Zopakovat' },
-    { state: 'known', brave: true, text: 'Odvážlivec: nešlo to, teď to umím' },
-  ];
 </script>
 
 {#snippet face(s: Pick<Sticker, 'face' | 'state' | 'brave' | 'word'>, small = false)}
@@ -95,7 +87,7 @@
 
 {#if sample}
   <ul class="legend" data-testid="album-legend" aria-label="Co nálepky znamenají">
-    {#each LEGEND as l (l.text)}
+    {#each legend as l (l.text)}
       <li>
         <span class="sticker mini {l.state}" class:round={!!sample.word} aria-hidden="true">
           {@render face({ ...sample, state: l.state, brave: !!l.brave }, true)}

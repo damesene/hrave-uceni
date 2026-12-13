@@ -5,9 +5,10 @@
  * in the wallet and what the nest owns (not from progress.json), in the same `AlbumPage` shape as the
  * learning pages, so the album's pages and `AlbumStickers` show them as they
  * are. A sticker is `new` (grey) until earned, then `known`; it never goes
- * back. Pure; relative imports only.
+ * back. Their kinds (`visits`, `gifts`) give them a two-state legend
+ * (`ALBUM_LEGENDS`), never the learning one. Pure; relative imports only.
  */
-import type { AlbumPage, Sticker } from '../progress/album.js';
+import type { AlbumKind, AlbumPage, Sticker } from '../progress/album.js';
 import { VISITORS, type FeederState, type VisitorId } from './feeder.js';
 import { isComplete, SETS } from './sets.js';
 import { WISHES, type WishState } from './wishes.js';
@@ -16,9 +17,16 @@ export const VISITS_PAGE = 'nest-visits';
 export const GIFTS_PAGE = 'nest-gifts';
 export const NEST_PAGES: readonly string[] = [VISITS_PAGE, GIFTS_PAGE];
 
-function page(id: string, title: string, emoji: string, stickers: Sticker[]): AlbumPage {
+function page(
+  id: string,
+  kind: AlbumKind,
+  title: string,
+  emoji: string,
+  stickers: Sticker[],
+): AlbumPage {
   return {
     id,
+    kind,
     // The nest's pages take Prvouka's green: forest animals and the garden.
     subject: 'world',
     title,
@@ -33,7 +41,7 @@ const sticker = (id: string, face: string, caption: string, earned: boolean): St
   id,
   face,
   caption,
-  label: `${caption}: ${earned ? 'máš' : 'ještě nemáš'}`,
+  label: caption,
   state: earned ? 'known' : 'new',
   brave: false,
 });
@@ -58,7 +66,7 @@ export function nestAlbumPages(
     ...SETS.map((s) => sticker(`set:${s.id}`, s.emoji, s.name, isComplete(s, owned))),
   ];
   return [
-    page(VISITS_PAGE, 'Návštěvy', '🐿️', visits),
-    page(GIFTS_PAGE, 'Dárky a sbírky', '🎁', gifts),
+    page(VISITS_PAGE, 'visits', 'Návštěvy', '🐿️', visits),
+    page(GIFTS_PAGE, 'gifts', 'Dárky a sbírky', '🎁', gifts),
   ];
 }
