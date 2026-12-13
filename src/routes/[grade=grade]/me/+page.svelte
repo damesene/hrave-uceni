@@ -15,6 +15,8 @@
   import { albumCounts, newThing, stickerCount } from '#lib/state/album.js';
   import { todayChallenges } from '#lib/state/challenges.js';
   import { dressedOwl } from '#lib/state/owl-outfit.js';
+  import { gardenShown } from '#lib/state/garden.js';
+  import { fruitWaiting } from '#lib/garden/garden.js';
 
   /**
    * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
@@ -39,6 +41,17 @@
   /** The nest tile's acorns (F6), and today's challenges (A17): null without the account's wallet. */
   const wallet = $derived(account.wallet);
   const challenges = $derived(todayChallenges(data.grade));
+  /** The garden tile (F6b): the account's grade with its wallet; what waits there, in words. */
+  const garden = $derived(wallet && progress ? gardenShown(data.grade) : null);
+  const gardenLine = $derived(
+    !garden
+      ? ''
+      : garden.weeds > 0
+        ? 'Vyrostl plevel 🌿'
+        : fruitWaiting(garden) > 0
+          ? 'Dozrálo ovoce 🧺'
+          : 'Sázej a zalévej 🌱',
+  );
   const playedAny = $derived(
     !!counts && Object.values(counts).some((c) => c.known + c.learning + c.struggling > 0),
   );
@@ -196,6 +209,12 @@
                 <!-- Never a zero: before the first acorn, what it is for. -->
                 {#if wallet.acorns > 0}🌰&nbsp;{wallet.acorns}{:else}Tady utratíš žaludy&nbsp;🌰{/if}
               </span>
+            </a>
+          {/if}
+          {#if garden}
+            <a class="tile glass" href={routes.garden(data.grade)} data-testid="me-garden">
+              <h3 class="tile-title">🌻 Zahrádka</h3>
+              <span class="tile-what" data-testid="me-garden-what">{gardenLine}</span>
             </a>
           {/if}
         </div>
