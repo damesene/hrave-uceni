@@ -28,7 +28,8 @@ test('auto theme follows the clock without a reload', async ({ page }) => {
 test('a chosen theme does not follow the clock', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 0, 1, 11, 58) });
   await page.goto('/1');
-  await page.getByTestId('theme-button').click();
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('menu-theme').click();
   await page.locator('[data-testid="theme-option"][data-value="night"]').click();
   await page.clock.fastForward('03:00');
   await expect(page.locator('body')).toHaveClass(/night/);

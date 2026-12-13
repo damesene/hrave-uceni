@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { fakeApi, LOGGED_IN, PROGRESS } from '../accounts-fake';
 import { expect, gradeStorage, test } from '../fixtures';
 import { answerQuiz, skipPause, typeNumber } from '../play';
@@ -13,16 +13,27 @@ import { answerQuiz, skipPause, typeNumber } from '../play';
 /** `SEND_EVERY_MS` (src/lib/state/results-queue.ts): a game end sends at most this often. */
 const SEND_EVERY_MS = 2 * 60_000;
 
+/** Opens the menu top right (AppMenu); opening it makes no request. */
+async function openMenu(page: Page) {
+  await page.getByTestId('menu-button').click();
+  await expect(page.getByTestId('app-menu')).toBeVisible();
+}
+
 // The fake API answers 401, 429 and 503 on purpose; each test asserts its calls exactly.
 test.use({ allowedErrors: ['/api/'] });
 
 test.describe('logged out', () => {
-  test('the grade page has a small login button; a game sends nothing', async ({ page }) => {
+  test('the menu offers the login and the theme; a game sends nothing', async ({ page }) => {
     const api = await fakeApi(page);
     await page.goto('/1');
-    const login = page.getByRole('link', { name: 'Přihlásit' });
+    await openMenu(page);
+    const login = page.getByRole('menuitem', { name: 'Přihlásit' });
     await expect(login).toHaveAttribute('href', '/login?grade=1');
-    await expect(page.getByTestId('account-chip')).toHaveCount(0);
+    await expect(page.getByRole('menuitem')).toHaveText([/Přihlásit/, /Téma/]);
+    await expect(page.getByTestId('menu-profile')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('app-menu')).toHaveCount(0);
+    await expect(page.getByTestId('menu-button')).toBeFocused();
     await page.goto('/1/english/unit1/quiz');
     await answerQuiz(page, 3);
     await expect(page).toHaveURL(/results/);
@@ -42,7 +53,8 @@ test.describe('logging in', () => {
   }) => {
     const api = await fakeApi(page);
     await page.goto('/1');
-    await page.getByRole('link', { name: 'Přihlásit' }).click();
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: 'Přihlásit' }).click();
     await expect(page).toHaveURL('/login?grade=1');
     await expect(page.getByTestId('login-remember')).toBeChecked();
     await expect(page.getByTestId('login-skip')).toHaveAttribute('href', '/1');
@@ -58,9 +70,11 @@ test.describe('logging in', () => {
     await page.getByTestId('login-password').fill('tajne-heslo');
     await page.getByTestId('login-password').press('Enter');
     await expect(page).toHaveURL('/1');
-    const chip = page.getByTestId('account-chip');
-    await expect(chip).toContainText('Anička');
-    await expect(chip).toHaveAttribute('href', '/1/me');
+    await openMenu(page);
+    await expect(page.getByTestId('menu-profile')).toContainText('Anička');
+    await expect(page.getByRole('menuitem')).toHaveText([/Můj pokrok/, /Téma/, /Odhlásit/]);
+    const me = page.getByRole('menuitem', { name: 'Můj pokrok' });
+    await expect(me).toHaveAttribute('href', '/1/me');
     // The login answers the profile only; the progress follows in one request.
     await expect
       .poll(() => api.calls())
@@ -68,13 +82,14 @@ test.describe('logging in', () => {
     const body = api.requests[1].postDataJSON() as Record<string, unknown>;
     expect(body).toEqual({ login: 'anicka', password: 'tajne-heslo', remember: true });
 
-    await chip.click();
+    await me.click();
     await expect(page).toHaveURL('/1/me');
     await expect(page.getByTestId('me')).toContainText('Ahoj, Anička!');
     await expect(page.getByTestId('me-saving-later')).toHaveCount(0);
     await page.getByTestId('me-logout').click();
     await expect(page).toHaveURL('/1');
-    await expect(page.getByRole('link', { name: 'Přihlásit' })).toBeVisible();
+    await openMenu(page);
+    await expect(page.getByRole('menuitem', { name: 'Přihlásit' })).toBeVisible();
     expect(api.calls().at(-1)).toBe('POST /api/logout');
   });
 
@@ -104,8 +119,13 @@ test.describe('logged in', () => {
   }) => {
     const api = await fakeApi(page);
     await page.goto('/1');
-    await expect(page.getByTestId('account-chip')).toContainText('Anička');
     await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
+    // Opening the menu asks for nothing.
+    await openMenu(page);
+    await expect(page.getByTestId('menu-profile')).toContainText('Anička');
+    await page.getByTestId('menu-backdrop').click();
+    await expect(page.getByTestId('app-menu')).toHaveCount(0);
+    expect(api.calls()).toEqual(['GET /api/progress']);
 
     await page.getByTestId('subject-english').click();
     await expect(page).toHaveURL('/1/english');
@@ -313,26 +333,60 @@ test.describe('logged in', () => {
   test('an ended session logs out quietly', async ({ page }) => {
     await fakeApi(page, { '/api/progress': 401 });
     await page.goto('/1');
-    await expect(page.getByRole('link', { name: 'Přihlásit' })).toBeVisible();
-    await expect(page.getByTestId('account-chip')).toHaveCount(0);
+    await openMenu(page);
+    await expect(page.getByRole('menuitem', { name: 'Přihlásit' })).toBeVisible();
+    await expect(page.getByTestId('menu-profile')).toHaveCount(0);
+  });
+
+  test('logging out from the menu: the request, then the login item', async ({ page }) => {
+    const api = await fakeApi(page);
+    await page.goto('/1/math');
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: 'Odhlásit' }).click();
+    await expect.poll(() => api.calls().at(-1)).toBe('POST /api/logout');
+    // Outside "Můj pokrok" the page stays.
+    await expect(page).toHaveURL('/1/math');
+    await openMenu(page);
+    await expect(page.getByRole('menuitem', { name: 'Přihlásit' })).toHaveAttribute(
+      'href',
+      '/login?grade=1',
+    );
+  });
+
+  test('logging out on "Můj pokrok" goes to the grade', async ({ page }) => {
+    const api = await fakeApi(page);
+    await page.goto('/1/me');
+    await expect(page.getByTestId('me')).toBeVisible();
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: 'Odhlásit' }).click();
+    await expect(page).toHaveURL('/1');
+    expect(api.calls().at(-1)).toBe('POST /api/logout');
   });
 });
 
 test.describe('on a phone', () => {
   test(
-    'the corner button and the login form fit beside the title',
+    'the menu button, its menu and the login form fit',
     { tag: '@touch' },
-    async ({ page }) => {
+    async ({ page, hasTouch }) => {
+      const tap = (l: Locator) => (hasTouch ? l.tap() : l.click());
       await fakeApi(page);
       await page.goto('/1');
-      const button = await page.getByRole('link', { name: 'Přihlásit' }).boundingBox();
+      const button = await page.getByTestId('menu-button').boundingBox();
       const title = await page.getByRole('heading', { level: 1 }).boundingBox();
       expect(button!.height).toBeGreaterThanOrEqual(48);
       // The button stays clear of the title.
       expect(button!.y + button!.height <= title!.y || button!.x + button!.width <= title!.x).toBe(
         true,
       );
-      await page.getByRole('link', { name: 'Přihlásit' }).click();
+      await tap(page.getByTestId('menu-button'));
+      for (const item of await page.getByRole('menuitem').all()) {
+        const box = await item.boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(48);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      }
+      await tap(page.getByRole('menuitem', { name: 'Přihlásit' }));
       await expect(page).toHaveURL('/login?grade=1');
       for (const id of ['login-name', 'login-password', 'login-submit', 'login-skip']) {
         const box = await page.getByTestId(id).boundingBox();
@@ -512,7 +566,8 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
     test('"Můj pokrok": greeting, the owl, words per subject, this week', async ({ page }) => {
       const api = await fakeApi(page, {}, STORED);
       await page.goto('/1');
-      await page.getByTestId('account-chip').click();
+      await openMenu(page);
+      await page.getByRole('menuitem', { name: 'Můj pokrok' }).click();
       await expect(page).toHaveURL('/1/me');
       const me = page.getByTestId('me');
       await expect(me.getByRole('heading', { level: 2 })).toHaveText('Ahoj, Anička!');

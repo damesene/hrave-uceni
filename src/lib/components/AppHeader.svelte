@@ -200,7 +200,7 @@
     white-space: nowrap;
   }
 
-  /* Medal and time as one chip, left of the theme button. */
+  /* Medal and time as one chip, left of the menu button (AppMenu). */
   .timer {
     position: absolute;
     right: 60px;
@@ -250,7 +250,7 @@
      */
     .sticky-header:has(.timer) .header-center {
       margin-left: 56px;
-      margin-right: 144px;
+      margin-right: 148px;
       max-width: none;
       flex: 1;
       text-align: left;
@@ -266,7 +266,7 @@
       color: var(--text);
     }
     .timer {
-      right: 56px;
+      right: 60px;
       padding: 2px 8px;
       font-size: 0.8rem;
     }

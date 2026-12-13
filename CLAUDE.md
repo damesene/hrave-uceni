@@ -49,10 +49,12 @@ Every subject lives under a grade (D1): `/[grade=grade]/english`, `/[grade=grade
 - `/` redirects to the stored grade (`storedGrade` in `src/lib/state/grade.svelte.ts`, key `hrave-uceni:grade`), or to the grade picker `/grades` before the first choice or when the stored grade no longer exists
 - `/grades` is the only place that changes the stored grade (D11); links and legacy redirects to another grade never do
 - `/[grade]` lists the grade's subjects, or "Zatím tu nic není" when it has none (D3), with a badge "🎒 1. třída · změnit" to the picker; `/grades` and `/[grade]` share `LandingScene` and `LandingCard`
-- `/login` logs in (accounts, A6); `/[grade]/me` is "Můj pokrok" of a logged-in child (F1: the name, "Ukládá se později", "Odhlásit"); logged out it redirects to the grade
+- `/login` logs in (accounts, A6; reached from "Přihlásit" in the menu top right); `/[grade]/me` is "Můj pokrok" of a logged-in child (F1: the name, "Ukládá se později", "Odhlásit"); logged out it redirects to the grade
 - `/english/*` and `/math/*` are old URLs from before grades: `legacyTarget()` (`src/lib/legacy.ts`) sends them to `/1/...` in one hop, query kept (`/english/custom/latest/*` to `/1/english/custom/*`)
 
-Each subject has its own layout (`src/routes/[grade=grade]/<subject>/+layout.svelte`). The root layout (`src/routes/+layout.svelte`) is generic: global CSS, theme, settings.
+Each subject has its own layout (`src/routes/[grade=grade]/<subject>/+layout.svelte`). The root layout (`src/routes/+layout.svelte`) is generic: global CSS, theme, and the menu top right on every page.
+
+**Menu** (`AppMenu.svelte`, rendered by the root layout, so also on the grade page, the picker, `/login`, `/me` pages and the 404): a round person button (48px, fixed top right, opaque, where the theme button was) opening a small opaque menu (`role="menu"`, `aria-expanded`/`aria-controls`, arrows, Home/End, Esc and an outside tap close it, the focus goes back to the button). Logged out: "Přihlásit" (`routes.login(grade)`) and "Téma"; logged in: the avatar and the name, "Můj pokrok" (`routes.me(grade)`), "Téma", "Odhlásit" (`logOut()`; on a `/me` page it then goes to the grade home, elsewhere the page stays). The grade is the page's, else the stored one. "Téma" is a second step: "Zpět" and the five choices (`theme.preference`, `menuitemradio`). Opening it makes no request. The component takes the links and `onlogout` as props (components never navigate). Top left is only the header's back link; the grade page has nothing there. Tests: `AppMenu.svelte.test.ts`, `e2e/app/accounts.spec.ts`, `flows.spec.ts`, `header.spec.ts` (clear of the back link, timer and title at 360px).
 
 ### Routing
 
