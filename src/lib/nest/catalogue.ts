@@ -97,7 +97,7 @@ interface ItemBase {
   id: string;
   /** Its name in the shop ("Čepice"). */
   name: string;
-  /** The name after "Koupit" ("Koupit čepici za 30 žaludů?"). */
+  /** The name after the verb ("Získat čepici za 30 žaludů?", `askText`). */
   accusative: string;
   /** Fixed, never changed (A18). 0 only for a starter. */
   price: number;

@@ -17,7 +17,7 @@ export interface AcornAmount {
   readonly sign?: '+' | '−';
 }
 
-/** A text with amounts in it: "Kouzlit bubliny za ", { acorns: 2 }, "?". */
+/** A text with amounts in it: "Zakouzlit bubliny za ", { acorns: 2 }, "?". */
 export type AcornText = readonly (string | AcornAmount)[];
 
 /** An amount, to put in `acornText`. */
@@ -50,7 +50,7 @@ export function acornText(strings: TemplateStringsArray, ...values: unknown[]): 
   return parts;
 }
 
-/** The text in words, as a screen reader says it: "Kouzlit bubliny za 2 žaludy?". */
+/** The text in words, as a screen reader says it: "Zakouzlit bubliny za 2 žaludy?". */
 export const acornPlain = (text: AcornText): string =>
   text.map((part) => (typeof part === 'string' ? part : acornWords(part))).join('');
 

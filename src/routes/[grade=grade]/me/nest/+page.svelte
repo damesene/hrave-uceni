@@ -48,16 +48,23 @@
   import type { OwlAnimation } from '#lib/owl/owl.js';
   import { routes } from '#lib/routes.js';
   import { account, arrangeNest, buy, type ShopResult } from '#lib/state/account.svelte.js';
+  import { animalsShown } from '#lib/state/garden.js';
+  import { friendsOf } from '#lib/nest/animals.js';
+  import AnimalPicture from '#lib/nest/art/AnimalPicture.svelte';
+  import { askText, DONE_TEXT, PUT_ON, TAKE_OFF, VERBS } from '#lib/nest/verbs.js';
   import { after, delay } from '#lib/utils.js';
   import { hideThought, owlThought, thoughtHref } from '#lib/state/thought.js';
 
   /**
-   * The owl's nest and shop (accounts plan, A18, F6) on the account's acorns:
-   * fixed prices shown up front, a confirm step before buying (one request
-   * each, `buy`), putting on and taking off for free (riding with the next
-   * results batch, `arrangeNest`), recolouring (the colour dialog is its own
-   * confirm), spells for the day, locked things saying what unlocks them,
-   * food the owl enjoys whenever she gets it. Logged in only (the /me layout).
+   * The owl's nest (accounts plan, A18, F6), opened from her tree in the
+   * world: the zoomed scene with her worn things, decorations, today's spell,
+   * tricks and her tamed friends. Things for her open from here with a tap
+   * ("🎁 Věci pro sovu"), the same on every screen: fixed prices shown up
+   * front, a confirm step with the kind's verb (`verbs.ts`: "Získat", "Dát
+   * sově", "Zakouzlit", "Přebarvit"; one request each, `buy`), putting on and
+   * "Sundat" for free (riding with the next results batch, `arrangeNest`),
+   * the tricks as three slots. After getting something, a spell or a trick,
+   * the scene scrolls into view so its effect is seen. Logged in only.
    */
   let { data }: PageProps = $props();
 
@@ -67,6 +74,23 @@
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
 
   let tab = $state<CategoryId>('wear');
+  /** The things for the owl, opened from the nest with a tap. */
+  let things = $state(false);
+  let scene = $state<HTMLElement>();
+  const friends = $derived(friendsOf(animalsShown()));
+  /** The scene in view, so what just happened is seen (smoothly, at once with reduced motion). */
+  function sceneInView() {
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    void tick().then(() =>
+      scene?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'instant' }),
+    );
+  }
+  function openThings() {
+    things = true;
+    void tick().then(() =>
+      document.getElementById('nest-things')?.scrollIntoView({ block: 'nearest' }),
+    );
+  }
   /**
    * The tab to open: `?tab=food`, or `?item=<id>` (the owl's thought about a
    * thing: its tab, the card shown); also when the thought is tapped here.
@@ -78,6 +102,7 @@
     const next = asked?.category ?? askedTab;
     if (!next) return;
     tab = next;
+    things = true;
     if (asked)
       void tick().then(() =>
         document
@@ -178,7 +203,8 @@
       const result = await buy(data.grade, 'spell', { spell: asked.spell.id });
       busy = false;
       if (notNow(result)) return;
-      message = { kind: 'right', text: 'Kouzlo platí do půlnoci ✨' };
+      message = { kind: 'right', text: DONE_TEXT.spell };
+      sceneInView();
       return;
     }
     const item = asked.item;
@@ -187,12 +213,13 @@
     });
     busy = false;
     if (notNow(result)) return;
+    sceneInView();
     if (item.category === 'food') {
       feedOwl(item.id);
       return;
     }
-    // Bought things are on or in the nest at once (the purchase put them there).
-    message = { kind: 'right', text: 'Hurá, koupeno! 🎉' };
+    // Things got are on or in the nest at once (the purchase put them there).
+    message = { kind: 'right', text: DONE_TEXT.item };
     if (item.category === 'tricks') {
       // A new trick plays twice; with three active already, which one it replaces.
       void show(item.trick, 2);
@@ -239,6 +266,7 @@
           : use(nest, item.id);
     if (!changed.ok) return;
     arranged(changed.state);
+    sceneInView();
   }
 
   function askSwap(item: NestItem) {
@@ -258,6 +286,7 @@
     if (!item || replace === null) return;
     const changed = activateTrick(nest, item.id, replace);
     if (changed.ok) arranged(changed.state);
+    sceneInView();
   }
 
   function openPalette(item: NestItem) {
@@ -287,6 +316,7 @@
    */
   async function show(trick: TrickName, times = 1) {
     if (eating) return;
+    sceneInView();
     // The next tap goes on from this trick.
     trickIndex = tricks.findIndex((t) => t.category === 'tricks' && t.trick === trick);
     const signal = act.start();
@@ -308,12 +338,13 @@
     if (item.category === 'tricks') void show(item.trick);
   }
 
+  /** Putting on has the thing's own word; taking off is always "Sundat" (one verb). */
   function useLabel(item: NestItem, used: boolean): string {
-    if (item.category === 'tricks') return used ? 'Odložit' : 'Zapnout';
+    if (used) return TAKE_OFF;
     if (item.category === 'home') return 'Bydlet tady';
-    if (item.category === 'bubbles') return used ? 'Schovat' : 'Vybrat';
-    if (itemPlace(item) === 'owl') return used ? 'Sundat' : 'Nasadit';
-    return used ? 'Uklidit' : 'Dát do hnízda';
+    if (item.category === 'tricks' || item.category === 'bubbles') return PUT_ON;
+    if (itemPlace(item) === 'owl') return 'Nasadit';
+    return 'Dát do hnízda';
   }
 
   /** Arrow keys move between the tabs (the tabs pattern). */
@@ -339,9 +370,9 @@
 {/snippet}
 
 <div class="page" data-testid="nest">
-  <div class="layout">
+  <div class="layout" class:open={things}>
     <section class="home" aria-label="Hnízdo">
-      <div class="scene-wrap">
+      <div class="scene-wrap" bind:this={scene}>
         <NestScene
           state={nest}
           {play}
@@ -351,6 +382,15 @@
           spells={spellsOn}
           onowl={owlTapped}
         />
+        {#if friends.length}
+          <ul class="friends" aria-label="Kamarádi u hnízda">
+            {#each friends.slice(0, 6) as id (id)}
+              <li data-testid="nest-friend-{id}">
+                <AnimalPicture {id} />
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if thought && !showing}
           <div class="nest-thought">
             <OwlThought
@@ -370,180 +410,212 @@
           <Feedback kind={message.kind} text={message.text} testid="nest-message" />
         {/if}
       </div>
-      {#if account.loggedIn}
-        <!-- F6b: the garden and the feeder (they need the games the account recorded). -->
-        <nav class="outside" aria-label="Kolem hnízda">
-          <a
-            class="btn btn-secondary btn-sm"
-            href={routes.garden(data.grade)}
-            data-testid="nest-garden"
+      <nav class="outside" aria-label="Kolem hnízda">
+        {#if !things}
+          <button
+            class="btn btn-primary"
+            type="button"
+            onclick={openThings}
+            aria-expanded="false"
+            aria-controls="nest-things"
+            data-testid="nest-open-things"
           >
-            🌻 Zahrádka
-          </a>
-          <a
-            class="btn btn-secondary btn-sm"
-            href={routes.feeder(data.grade)}
-            data-testid="nest-feeder"
-          >
-            🐿️ Krmítko
-          </a>
-        </nav>
-      {/if}
+            🎁 Věci pro sovu
+          </button>
+        {/if}
+        <a
+          class="btn btn-secondary"
+          href={routes.garden(data.grade, { place: 'nest' })}
+          data-testid="nest-world"
+        >
+          🌳 Ven ze hnízda
+        </a>
+      </nav>
     </section>
 
-    <section class="shop" aria-label="Obchod">
-      <div class="tabs" role="tablist" aria-label="Druhy věcí" tabindex="-1" onkeydown={tabKey}>
-        {#each CATEGORIES as category (category.id)}
+    {#if things}
+      <section class="shop" id="nest-things" aria-label="Věci pro sovu" data-testid="nest-things">
+        <div class="things-head">
+          <h2>🎁 Věci pro sovu</h2>
           <button
-            id="nest-tab-{category.id}"
-            class="tab"
-            class:active={tab === category.id}
-            role="tab"
+            class="btn btn-quiet btn-sm"
             type="button"
-            aria-selected={tab === category.id}
-            aria-controls="nest-items"
-            tabindex={tab === category.id ? 0 : -1}
-            onclick={() => (tab = category.id)}
-            data-testid="nest-tab-{category.id}"
+            onclick={() => (things = false)}
+            data-testid="nest-close-things"
           >
-            <span class="tab-icon" aria-hidden="true">{category.emoji}</span>
-            <span class="tab-name">{category.name}</span>
+            Zavřít
           </button>
-        {/each}
-      </div>
-
-      <div id="nest-items" role="tabpanel" aria-labelledby="nest-tab-{tab}" tabindex="0">
-        {#if tab === 'tricks'}
-          <p class="tricks-note" data-testid="nest-tricks-note" data-active={tricks.length}>
-            Sova předvádí {MAX_ACTIVE_TRICKS} triky. Zapnuté: {tricks.length} ze {MAX_ACTIVE_TRICKS}
-          </p>
-        {/if}
-        <ul class="items" data-testid="nest-items">
-          {#each items as item (item.id)}
-            {@const s = cardState(item)}
-            <li
-              class="item glass"
-              class:is-chosen={s === 'used'}
-              data-testid="nest-item-{item.id}"
-              data-state={s}
+        </div>
+        <div class="tabs" role="tablist" aria-label="Druhy věcí" tabindex="-1" onkeydown={tabKey}>
+          {#each CATEGORIES as category (category.id)}
+            <button
+              id="nest-tab-{category.id}"
+              class="tab"
+              class:active={tab === category.id}
+              role="tab"
+              type="button"
+              aria-selected={tab === category.id}
+              aria-controls="nest-items"
+              tabindex={tab === category.id ? 0 : -1}
+              onclick={() => (tab = category.id)}
+              data-testid="nest-tab-{category.id}"
             >
-              <span
-                class="picture"
-                class:scenic={item.category === 'home' || item.category === 'sky'}
-              >
-                <ItemPicture id={item.id} hue={hueOf(nest, item.id)} />
-              </span>
-              <span class="name">{item.name}</span>
-              {#if s === 'used' || s === 'owned'}
-                <div class="owned-actions">
-                  {#if item.category === 'home' && s === 'used'}
-                    <span class="note">Tady bydlíš ✓</span>
-                  {:else}
-                    <button
-                      class="btn btn-secondary use"
-                      type="button"
-                      onclick={() => toggle(item)}
-                      disabled={item.category === 'tricks' && s === 'used' && tricks.length <= 1}
-                      data-testid="nest-use-{item.id}"
-                    >
-                      {useLabel(item, s === 'used')}
-                    </button>
-                  {/if}
-                  {#if item.category === 'tricks'}
-                    <button
-                      class="btn btn-secondary paint"
-                      type="button"
-                      aria-label="Předvést: {item.name}"
-                      onclick={() => show(item.trick)}
-                      data-testid="nest-show-{item.id}"
-                    >
-                      ▶️
-                    </button>
-                  {/if}
-                  {#if recolorable(item)}
-                    <button
-                      class="btn btn-secondary paint"
-                      type="button"
-                      aria-label="Přebarvit: {item.name}"
-                      onclick={() => openPalette(item)}
-                      data-testid="nest-paint-{item.id}"
-                    >
-                      🎨
-                    </button>
-                  {/if}
-                </div>
-              {:else}
-                <span class="price" data-testid="nest-price-{item.id}">
-                  <AcornAmount n={item.price} />
-                </span>
-                {#if s === 'buy'}
-                  <button
-                    class="btn btn-primary btn-block"
-                    type="button"
-                    onclick={() => ask({ kind: 'item', item })}
-                    disabled={busy}
-                    data-testid="nest-buy-{item.id}"
-                  >
-                    {item.category === 'food' ? 'Nakrmit' : 'Koupit'}
-                  </button>
-                {:else if s === 'short'}
-                  {@render short(item.price - balance, item.id)}
-                {:else if s === 'locked'}
-                  <span class="note" data-testid="nest-locked-{item.id}">
-                    🔒 {unlockText(item.unlock)}
-                  </span>
-                {:else if s === 'needs' && item.requires}
-                  <span class="note">Nejdřív {getItem(item.requires)?.name.toLowerCase()}</span>
-                {/if}
-              {/if}
-            </li>
+              <span class="tab-icon" aria-hidden="true">{category.emoji}</span>
+              <span class="tab-name">{category.name}</span>
+            </button>
           {/each}
-          {#if tab === 'sky'}
-            <li class="spells-title"><h2>Kouzla na dnešek</h2></li>
-            {#each SPELLS as spell (spell.id)}
-              {@const on = spellsOn.includes(spell.id)}
+        </div>
+
+        <div id="nest-items" role="tabpanel" aria-labelledby="nest-tab-{tab}" tabindex="0">
+          {#if tab === 'tricks'}
+            <div class="slots" data-testid="nest-tricks-note" data-active={tricks.length}>
+              <p>Sova předvádí {MAX_ACTIVE_TRICKS} triky:</p>
+              <ol>
+                {#each Array.from({ length: MAX_ACTIVE_TRICKS }, (_, i) => tricks[i]) as t, i (i)}
+                  <li
+                    class="slot"
+                    class:is-empty={!t}
+                    data-testid="nest-slot-{i}"
+                    data-trick={t?.id ?? ''}
+                  >
+                    {#if t}
+                      <span class="slot-picture"><ItemPicture id={t.id} /></span>
+                      <span class="slot-name">{t.name}</span>
+                    {:else}
+                      <span class="slot-name note">volné místo</span>
+                    {/if}
+                  </li>
+                {/each}
+              </ol>
+            </div>
+          {/if}
+          <ul class="items" data-testid="nest-items">
+            {#each items as item (item.id)}
+              {@const s = cardState(item)}
               <li
                 class="item glass"
-                class:is-chosen={on}
-                data-testid="nest-spell-{spell.id}"
-                data-state={on
-                  ? 'used'
-                  : spellLeft > 0
-                    ? 'locked'
-                    : balance >= SPELL_PRICE
-                      ? 'buy'
-                      : 'short'}
+                class:is-chosen={s === 'used'}
+                data-testid="nest-item-{item.id}"
+                data-state={s}
               >
-                <span class="picture spell-picture" aria-hidden="true">{spell.emoji}</span>
-                <span class="name">{spell.name}</span>
-                {#if on}
-                  <span class="note">Kouzlí do půlnoci ✨</span>
+                <span
+                  class="picture"
+                  class:scenic={item.category === 'home' || item.category === 'sky'}
+                >
+                  <ItemPicture id={item.id} hue={hueOf(nest, item.id)} />
+                </span>
+                <span class="name">{item.name}</span>
+                {#if s === 'used' || s === 'owned'}
+                  <div class="owned-actions">
+                    {#if item.category === 'home' && s === 'used'}
+                      <span class="note">Tady bydlíš ✓</span>
+                    {:else}
+                      <button
+                        class="btn btn-secondary use"
+                        type="button"
+                        onclick={() => toggle(item)}
+                        disabled={item.category === 'tricks' && s === 'used' && tricks.length <= 1}
+                        data-testid="nest-use-{item.id}"
+                      >
+                        {useLabel(item, s === 'used')}
+                      </button>
+                    {/if}
+                    {#if item.category === 'tricks'}
+                      <button
+                        class="btn btn-secondary paint"
+                        type="button"
+                        aria-label="Předvést: {item.name}"
+                        onclick={() => show(item.trick)}
+                        data-testid="nest-show-{item.id}"
+                      >
+                        ▶️
+                      </button>
+                    {/if}
+                    {#if recolorable(item)}
+                      <button
+                        class="btn btn-secondary paint"
+                        type="button"
+                        aria-label="Přebarvit: {item.name}"
+                        onclick={() => openPalette(item)}
+                        data-testid="nest-paint-{item.id}"
+                      >
+                        🎨
+                      </button>
+                    {/if}
+                  </div>
                 {:else}
-                  <span class="price"><AcornAmount n={SPELL_PRICE} /></span>
-                  {#if spellLeft > 0}
-                    <span class="note" data-testid="nest-spell-locked-{spell.id}">
-                      🔒 {spellLockText(SPELL_GAMES_TODAY, spellLeft)}
-                    </span>
-                  {:else if balance >= SPELL_PRICE}
+                  <span class="price" data-testid="nest-price-{item.id}">
+                    <AcornAmount n={item.price} />
+                  </span>
+                  {#if s === 'buy'}
                     <button
                       class="btn btn-primary btn-block"
                       type="button"
-                      onclick={() => ask({ kind: 'spell', spell })}
+                      onclick={() => ask({ kind: 'item', item })}
                       disabled={busy}
-                      data-testid="nest-cast-{spell.id}"
+                      data-testid="nest-buy-{item.id}"
                     >
-                      Kouzlit
+                      {item.category === 'food' ? VERBS.food : VERBS.item}
                     </button>
-                  {:else}
-                    {@render short(SPELL_PRICE - balance, spell.id)}
+                  {:else if s === 'short'}
+                    {@render short(item.price - balance, item.id)}
+                  {:else if s === 'locked'}
+                    <span class="note" data-testid="nest-locked-{item.id}">
+                      🔒 {unlockText(item.unlock)}
+                    </span>
+                  {:else if s === 'needs' && item.requires}
+                    <span class="note">Nejdřív {getItem(item.requires)?.name.toLowerCase()}</span>
                   {/if}
                 {/if}
               </li>
             {/each}
-          {/if}
-        </ul>
-      </div>
-    </section>
+            {#if tab === 'sky'}
+              <li class="spells-title"><h2>Kouzla na dnešek</h2></li>
+              {#each SPELLS as spell (spell.id)}
+                {@const on = spellsOn.includes(spell.id)}
+                <li
+                  class="item glass"
+                  class:is-chosen={on}
+                  data-testid="nest-spell-{spell.id}"
+                  data-state={on
+                    ? 'used'
+                    : spellLeft > 0
+                      ? 'locked'
+                      : balance >= SPELL_PRICE
+                        ? 'buy'
+                        : 'short'}
+                >
+                  <span class="picture spell-picture" aria-hidden="true">{spell.emoji}</span>
+                  <span class="name">{spell.name}</span>
+                  {#if on}
+                    <span class="note">Kouzlí do půlnoci ✨</span>
+                  {:else}
+                    <span class="price"><AcornAmount n={SPELL_PRICE} /></span>
+                    {#if spellLeft > 0}
+                      <span class="note" data-testid="nest-spell-locked-{spell.id}">
+                        🔒 {spellLockText(SPELL_GAMES_TODAY, spellLeft)}
+                      </span>
+                    {:else if balance >= SPELL_PRICE}
+                      <button
+                        class="btn btn-primary btn-block"
+                        type="button"
+                        onclick={() => ask({ kind: 'spell', spell })}
+                        disabled={busy}
+                        data-testid="nest-cast-{spell.id}"
+                      >
+                        {VERBS.spell}
+                      </button>
+                    {:else}
+                      {@render short(SPELL_PRICE - balance, spell.id)}
+                    {/if}
+                  {/if}
+                </li>
+              {/each}
+            {/if}
+          </ul>
+        </div>
+      </section>
+    {/if}
   </div>
 
   <dialog
@@ -557,8 +629,13 @@
       {#if confirming.kind === 'item'}
         <span class="picture big"><ItemPicture id={confirming.item.id} /></span>
         <h2 id="nest-confirm-title">
-          {confirming.item.category === 'food' ? 'Koupit sově' : 'Koupit'}
-          {confirming.item.accusative} za <AcornAmount n={confirming.item.price} />?
+          <AcornText
+            text={askText(
+              confirming.item.category === 'food' ? 'food' : 'item',
+              confirming.item.accusative,
+              confirming.item.price,
+            )}
+          />
         </h2>
       {:else}
         <span class="picture big spell-picture" aria-hidden="true">{confirming.spell.emoji}</span>
@@ -579,8 +656,10 @@
           {confirming.kind === 'spell'
             ? spellOn && spellOn.id !== confirming.spell.id
               ? 'Vyměnit'
-              : 'Kouzlit'
-            : 'Koupit'}
+              : VERBS.spell
+            : confirming.item.category === 'food'
+              ? VERBS.food
+              : VERBS.item}
         </button>
       </div>
     {/if}
@@ -632,7 +711,7 @@
     {#if painting}
       {@const current = hueOf(nest, painting.id)}
       <h2 id="nest-palette-title">Barva: {painting.name.toLowerCase()}</h2>
-      <p class="hint">Každá změna stojí <AcornAmount n={RECOLOR_PRICE} /></p>
+      <p class="hint">{VERBS.recolor}: každá změna stojí <AcornAmount n={RECOLOR_PRICE} /></p>
       <div class="swatches">
         {#each HUES as _, hue (hue)}
           <button
@@ -698,8 +777,13 @@
     }
   }
   /* Wide or on its side: the nest beside the shop, staying in view while the shop scrolls. */
+  .layout:not(.open) .home {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+  }
   @media (min-width: 760px) {
-    .layout {
+    .layout.open {
       grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
       align-items: start;
     }
@@ -714,6 +798,64 @@
     }
   }
 
+  .friends {
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    bottom: 1%;
+    display: flex;
+    justify-content: flex-end;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+  }
+  .friends li {
+    width: min(14%, 74px);
+    aspect-ratio: 1;
+  }
+  .things-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .things-head h2 {
+    font-family: var(--font-display);
+    font-size: var(--fs-xl);
+  }
+  .slots p {
+    font-weight: 700;
+    color: var(--text-light);
+    margin: 0 0 6px;
+  }
+  .slots ol {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .slot {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-height: 92px;
+    padding: 6px;
+    border-radius: var(--radius-md);
+    background: var(--card-solid);
+    border: 2px solid var(--border-strong);
+    text-align: center;
+    font-weight: 800;
+    font-size: var(--fs-sm);
+  }
+  .slot-picture {
+    width: 52px;
+    height: 52px;
+  }
   .feeling {
     margin-top: 8px;
     text-align: center;
@@ -890,12 +1032,6 @@
   }
   .confirm::backdrop {
     background: rgb(0 0 0 / 0.35);
-  }
-  .tricks-note {
-    margin: 12px 0 0;
-    text-align: center;
-    font-weight: 700;
-    color: var(--text-light);
   }
   .swap-choices {
     display: grid;

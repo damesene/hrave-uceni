@@ -8,7 +8,7 @@ describe('spells: one at a time (owner)', () => {
   it('asks to swap when another is active, plainly otherwise', () => {
     const ask = (next: string, active: string | null) =>
       acornPlain(castQuestion(spell(next), active ? spell(active) : null, 2));
-    expect(ask('bubbles', null)).toBe('Kouzlit bubliny za 2\u00a0žaludy?');
+    expect(ask('bubbles', null)).toBe('Zakouzlit bubliny za 2\u00a0žaludy?');
     expect(ask('bubbles', 'fireworks')).toBe(
       'Teď kouzlí ohňostroj. Vyměnit ho za bubliny za 2\u00a0žaludy?',
     );

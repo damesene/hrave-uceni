@@ -240,7 +240,7 @@ test.describe('nest', () => {
     await page.getByTestId('nest-tab-sky').click();
     await page.getByTestId('nest-cast-fireworks').click();
     await expect(page.getByTestId('nest-confirm')).toContainText(
-      `Kouzlit ohňostroj za ${acornsText(SPELL_PRICE)}?`,
+      `Zakouzlit ohňostroj za ${acornsText(SPELL_PRICE)}?`,
     );
     await page.getByTestId('nest-yes').click();
     await expect(page.getByTestId('nest-message')).toHaveText('Kouzlo platí do půlnoci ✨');
