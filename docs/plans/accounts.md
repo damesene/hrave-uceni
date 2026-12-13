@@ -49,13 +49,15 @@ users/
     grade-2/
       progress.json    item levels, best results, stickers, acorns, challenges (rebuildable from history)
       history/
-        2026-12.json   every game of the month with its answers and acorn changes
+        index.json     the days that have a file (the scripts read it: R2 cannot be listed through wrangler)
+        2026-12-13.json  every game of the day (UTC) with its answers and acorn changes
 ```
 
 - One folder per child: delete or back up a child by deleting or downloading the folder.
-- History by month, so no file grows without end.
+- History by day, so a results request reads and writes one small file however long the month (CPU, F1 review); the parent view reads a month as up to 31 files on demand.
+- progress.json holds at most 5,000 items (`MAX_ITEMS`; a grade has about 2,000); answers to further new items stay in history only. Items use short field names (`l`, `r`, `w`, `p`, `t`), described in the bucket's README.md.
 - `progress.json` can be rebuilt from history at any time (`pnpm user:rebuild anicka`), so a hand edit never breaks anything for good.
-- Every file is written whole and pretty-printed; concurrent writes (two devices) use R2 conditional writes (etag) and retry.
+- Every file is written whole, indented, with each object of plain values (an item, an answer) on one compact line; concurrent writes (two devices) use R2 conditional writes (etag) and retry.
 - The API reads files on every request (no cache a hand edit could miss); an invalid file affects only that user and is logged.
 - Every file has `"version": 1` for later migrations.
 - Owner tools: the Cloudflare dashboard, and `pnpm data:pull` (all data to a local folder with the same layout), `pnpm data:push <path>` (validates JSON first), `pnpm data:backup` (a dated local copy; R2 keeps no versions).
@@ -97,11 +99,18 @@ users/
 
 ## F1 notes
 
-- Login: the response brings progress.json, so logging in is one request. The cookie (`hu_session`, `Path=/api`) holds the user's folder, `sessionVersion` and its end; without "Zůstat přihlášený" it is a browser-session cookie whose payload ends after 24 hours. 5 failed logins in a row: 30 s wait, then each further failure waits again.
+- Login: the response is the profile only; the app then loads the progress (`GET /api/progress/:grade`), two requests in all. The cookie (`hu_session`, `Path=/api`) holds the user's folder, `sessionVersion` and its end; without "Zůstat přihlášený" it is a browser-session cookie whose payload ends after 24 hours.
+- Login throttling: each attempt is claimed in `user.json` before the password is checked (`failedLogins` + 1 and `lastAttempt`, a conditional write on the etag); a lost race answers 429 without deriving, so parallel guesses take turns, one derivation each. From 5 failures, the next attempt waits until 30 s after the last one (so a griefer can delay a child 30 s at a time, accepted). Failures are forgotten 15 minutes after the last attempt; a success resets them.
+- Unknown names answer like a wrong password (401, the same message, after a dummy derivation) and write nothing. **Accepted risk**: only a real name can get the 429 after 5 failures, and its claim write may make its answers measurably slower, so a patient attacker can tell whether a name exists. Names are children's nicknames, not secrets; counting unknown names would mean a file per random name.
+- Every POST (login, logout, results) must carry `Origin` equal to the site's own origin, else 403 (CSRF; `sendBeacon` sends Origin).
+- Results: times outside the window (more than 366 days back, or more than 5 minutes ahead of the server) become the server's receive time, never a rejection, so a wrong device clock (3 days ahead, year 2000) cannot block the queue. A batch that is not one answers 422 and the app drops it (with a console warning); 401 logs out; 429, 5xx and network errors keep it for later. At most 300 answers per batch (the app cuts batches at that). The response is only the last stored batch ids (`applied`); the app applies the batch to its cached progress with the same `applyToProgress`.
+- Deactivating (`pnpm user:deactivate`) and removing a user raise `sessionVersion`, so a logged-in device is logged out at its next request; `user:add` starts it at the current time in seconds, so a removed name added again never accepts an old cookie. Editing `active` by hand needs `sessionVersion` raised too.
+- Two tabs share the results queue: every change reads the stored queue again and writes it at once, so neither tab writes over the other's games.
 - Only games played in the account's grade are recorded (the API writes to the grade in user.json); a game in another grade is not sent.
-- A10 as written: the first right answer takes an item from 0 to 1 ("nejde mi"). To be tuned before F2 shows levels (a first right answer may better go to 2).
+- A10 (owner decision after review): a first answer sets the level, right to 2 ("učím se"), wrong to 1 ("nejde mi"); after that right is one up, wrong two down, never below 1.
 - Items: English directions `cs-en`, `en-cs` and `say` (Speech); Cauldron and Train count as subtraction facts (`math:12-5`); clock kinds `hour`, `half`, `quarter`, `five`.
-- R2 has no folder listing through wrangler: the scripts find a user's files from the layout (grades from `src/params.ts`, months from progress.json's `months`; `user:rebuild` also tries every month since the account was made).
+- R2 has no listing through wrangler 4 (`wrangler r2 object` has only `get`, `put` and `delete`; checked with wrangler 4.173). The Cloudflare REST API can list objects, but the scripts would need an API token beside `wrangler login`. So the API keeps `history/index.json` per grade, written before a day file whenever a batch has a new day (one extra read per results request, a write only on a new day); the scripts read it, and without one probe every day since the account was created.
+- CPU of the worst realistic `POST /api/results` (`pnpm bench:results`: 2,000 items in progress.json (139 KB), 40 games already that day (71 KB), the real handler on an in-memory bucket, i3-9100; median of 7 rounds of 50): **3.1 ms in workerd for one game** (3.8 ms in Node), 3.7 ms for 10 games at once (after a day offline). Before the review (history per month, pretty-printing with spaces) the same day measured 6.1 ms; most of the rest is `JSON.parse` of progress.json (about 1 ms). Storage time is not CPU and is not counted.
 
 ## Sources checked (2026-12-13)
 

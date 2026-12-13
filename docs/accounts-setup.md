@@ -11,9 +11,9 @@ What lives where:
 
 ## One-time setup in Cloudflare
 
-Not done or checked from this repository (no Cloudflare account here). The dashboard's wording may differ from what is written here; stop and report if a step asks for anything that could cost money.
+**Do before merging and before pushing this branch.** `wrangler.toml` names both buckets. Pushing a branch makes Cloudflare Pages build a preview deployment (when preview deployments are on, the default), and that deployment binds `hrave-uceni-preview`; a deployment whose binding points at a bucket that does not exist will most likely fail (not verified here). Merging needs `hrave-uceni-data` the same way.
 
-**Do these before merging the accounts work to main**: `wrangler.toml` names the buckets, and a deploy whose bindings point at buckets that do not exist may fail.
+Not done or checked from this repository (no Cloudflare account here). The dashboard's wording may differ from what is written here; stop and report if a step asks for anything that could cost money.
 
 1. **R2** (Dashboard, R2 Object Storage):
    - If R2 asks to be activated or for a payment card: the owner decides (A1). The free plan includes 10 GB-month, 1M Class A and 10M Class B operations a month; this app uses a tiny part. Note whether a card was asked for (F0 open question).
@@ -35,7 +35,8 @@ Run once after the first deploy to a preview or production, then note the result
 - [ ] R2: did creating the buckets ask for a payment card? (yes or no)
 - [ ] Create a test user in the preview bucket: `pnpm user:add test --name "Test" --grade 1 --preview`.
 - [ ] Log in on the preview site 5 times, then open Workers & Pages, the project, Functions metrics (or Logs): the CPU time of `/api/login` must stay well under 10 ms (expected about 3 to 4 ms at 10,000 iterations; locally 3.4 ms). If it is near 10 ms, stop and report.
-- [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-preview`, shows `users/test/grade-1/progress.json` and `history/<month>.json`.
+- [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-preview`, shows `users/test/grade-1/progress.json`, `history/index.json` and `history/<YYYY-MM-DD>.json`.
+- [ ] Workers & Pages, the project, Functions metrics: the CPU time of `/api/results` stays well under 10 ms (locally 3.1 ms in the worst realistic case, `pnpm bench:results`).
 - [ ] Play logged out: the Functions request count does not change.
 - [ ] `pnpm user:remove test --preview` afterwards.
 
@@ -45,15 +46,19 @@ Install once: `pnpm install`, then `pnpm exec wrangler login` (opens the browser
 
 | Command | What it does |
 |---|---|
-| `pnpm user:add anicka --name "Anička" --grade 2 [--avatar 🦊]` | Asks the password twice (at least 6 characters), hashes it here (PBKDF2-SHA256, 10,000 iterations), writes `users/anicka/user.json` and the entry in `users.json` |
+| `pnpm user:add anicka --name "Anička" --grade 2 [--avatar 🦊]` | Asks the password twice (at least 8 characters; two words a child remembers, such as `zelena-zirafa`, are best), hashes it here (PBKDF2-SHA256, 10,000 iterations), writes `users/anicka/user.json` and the entry in `users.json` |
 | `pnpm user:passwd anicka` | A new password; every device is logged out (`sessionVersion` + 1) and failed logins reset |
+| `pnpm user:deactivate anicka` | Cannot log in any more (`active: false`); every device is logged out (`sessionVersion` + 1). Data stays |
+| `pnpm user:activate anicka` | Can log in again |
 | `pnpm user:remove anicka` | Asks you to type the name, then deletes the entry and every file of the user (`--yes` skips the question) |
-| `pnpm user:rebuild anicka [--grade 2]` | Makes `progress.json` again from the history months (after a hand edit went wrong) |
+| `pnpm user:rebuild anicka [--grade 2]` | Makes `progress.json` again from the history days (after a hand edit went wrong) |
 | `pnpm data:pull [--out r2-data]` | Copies all data to a local folder with the same layout (`r2-data/` is ignored by git) |
 | `pnpm data:push r2-data/users/anicka/user.json [--root r2-data]` | Sends one edited file back; checks it is JSON in the format the app writes first |
 | `pnpm data:backup` | A dated copy in `backups/` (R2 keeps no versions; ignored by git) |
 
-Hand edits: pull, edit (display name, avatar, grade in `user.json`; `active` in `users.json`), push. To log a child out everywhere, raise `sessionVersion` in `user.json`. The bucket's `README.md` describes the files.
+Hand edits: pull, edit (display name, avatar, grade in `user.json`; `active` in `users.json`), push. To log a child out everywhere, raise `sessionVersion` in `user.json`. **If you set `active` to false by hand, also raise `sessionVersion`**, or a device already logged in stays logged in (`user:deactivate` does both). The bucket's `README.md` describes the files.
+
+The scripts find a child's history days in `history/index.json` (wrangler cannot list R2); if it is missing they try every day since the account was created, one wrangler call a day, which is slow but complete.
 
 ## Local testing
 
@@ -67,4 +72,4 @@ pnpm dev:api                                                  # build, then http
 
 `pnpm dev` (Vite on 5173) has no API: logging in there says "Teď se přihlásit nedá". The unit tests run the API on an in-memory bucket (`tests/unit/api/`), the e2e tests against a fake API (`e2e/app/accounts.spec.ts`); CI needs no Cloudflare.
 
-`pnpm bench:pbkdf2` measures the password hashing in workerd and Node (F0).
+`pnpm bench:pbkdf2` measures the password hashing in workerd and Node (F0); `pnpm bench:results` the CPU of the worst realistic results request.
