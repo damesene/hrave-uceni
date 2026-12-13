@@ -28,9 +28,10 @@
     <a
       class="btn btn-secondary btn-sm"
       href={routes.garden(data.grade)}
+      aria-label="Zpět do zahrádky"
       data-testid="watering-back"
     >
-      ⬅ Zahrádka
+      ⬅<span class="back-text">&nbsp;Zahrádka</span>
     </a>
     <h1>💧 Zalévání</h1>
     <!-- The round's time: "Můj pokrok" has no subject header to carry it. -->
@@ -74,6 +75,7 @@
     font-size: var(--fs-2xl);
     line-height: 1.2;
     text-align: center;
+    white-space: nowrap;
   }
   .time {
     min-height: 32px;
@@ -93,6 +95,10 @@
     }
     h1 {
       font-size: var(--fs-xl);
+    }
+    /* Phones: the way back is an arrow alone, so the title stays on one line. */
+    .back-text {
+      display: none;
     }
   }
 </style>

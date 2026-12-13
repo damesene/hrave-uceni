@@ -558,7 +558,7 @@
                       aria-label="Rozšířit záhon za {price} žaludů"
                       data-testid="garden-widen-{view.id}"
                     >
-                      <span aria-hidden="true">➕</span>
+                      <span class="plus" aria-hidden="true">+</span>
                       <span class="price" aria-hidden="true">{price}&nbsp;🌰</span>
                     </button>
                   {/if}
@@ -897,6 +897,18 @@
     font-weight: 700;
     white-space: nowrap;
   }
+  @media (max-width: 420px) {
+    .top {
+      gap: 6px;
+    }
+    h1 {
+      font-size: var(--fs-xl);
+    }
+    .balance {
+      padding: 0 10px;
+      font-size: var(--fs-md);
+    }
+  }
   .note {
     font-size: var(--fs-sm);
     font-weight: 700;
@@ -1121,10 +1133,7 @@
     background: repeating-linear-gradient(90deg, transparent 0 6px, var(--border-strong) 6px 10px);
   }
   .fence.open {
-    padding: 4px;
-  }
-  .fence.open::before {
-    content: none;
+    padding-inline: 4px;
   }
   .fence .lock {
     font-size: 1.4rem;
@@ -1137,14 +1146,19 @@
   .short {
     font-size: var(--fs-xs);
   }
-  /* A primary button the size of the column: the plus over the price. */
+  /* The gate in the fence: a primary button, the plus over the price. */
   .widen {
-    flex: 1;
     flex-direction: column;
-    gap: 4px;
+    gap: 0;
     width: 100%;
+    min-height: 64px;
     padding: 4px 2px;
+    border-radius: var(--radius-md);
     font-size: var(--fs-sm);
+  }
+  .widen .plus {
+    font-size: 1.6rem;
+    line-height: 1;
   }
   .column-rule {
     font-size: var(--fs-sm);
