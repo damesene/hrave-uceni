@@ -62,7 +62,10 @@
   } as const;
 
   const waitingText = $derived.by(() => {
-    const parts = waiting.map((w) => plural(w.count, WAITING_NOUNS[w.subject]));
+    // A number never ends a line apart from its noun.
+    const parts = waiting.map((w) =>
+      plural(w.count, WAITING_NOUNS[w.subject]).replace(' ', '\u00a0'),
+    );
     return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} a ${parts.at(-1)}` : parts[0];
   });
 
@@ -134,7 +137,7 @@
                 data-count={w.count}
                 data-testid="me-practice-{w.subject}"
               >
-                {#if subject}<Icon id={subject.icon} size={28} />{subject.name}{/if}
+                {#if subject}<Icon id={subject.icon} size={26} />{subject.name}{/if}
               </a>
             {/each}
           </div>
@@ -356,23 +359,25 @@
     background: var(--star);
   }
 
+  /* The page's main action: right under the greeting, so it is in view on every screen. */
   .practice {
     border-radius: var(--radius-lg);
-    padding: 12px 14px 14px;
+    padding: 10px 14px 12px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     text-align: center;
   }
 
   .practice-title {
     font-family: var(--font-display);
-    font-size: var(--fs-xl);
+    font-size: var(--fs-lg);
     line-height: 1.2;
   }
 
   .practice-what {
+    font-size: var(--fs-sm);
     font-weight: 700;
   }
 
@@ -381,9 +386,12 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
+    margin-top: 2px;
   }
   .practice-go .btn {
-    gap: 8px;
+    gap: 6px;
+    padding: 8px 14px;
+    font-size: var(--fs-md);
   }
 
   .fresh {
