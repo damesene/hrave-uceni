@@ -1,0 +1,88 @@
+# Plan: optional accounts, progress, practice and acorns
+
+Status: **approved design, not implemented**. Implementation starts only on the owner's explicit command, phase by phase (F0 first), each phase its own branch and PR. Decisions by the owner are marked *(owner)*; the rest are the recommended defaults the owner accepted.
+
+## Goals
+
+- Playing without an account stays exactly as today. Login is optional, small and hidden; the app never asks for it and hides nothing behind it.
+- A logged-in child keeps a history per grade, sees their progress, practises what they get wrong, collects acorns and spends them. More motivation to do what is hard and to try new things.
+- A parent sees what went wrong, when and how much the child played.
+- **No pressure:** no daily streaks, hearts, countdowns, limited-time offers, notifications, leaderboards or real money. Nothing is ever lost for not playing.
+- **Free to run** *(owner)*: Cloudflare free plan only. If something cannot be done free, stop and tell the owner before building it.
+
+## Decisions
+
+| # | Decision |
+|---|---|
+| A1 | **Hosting** *(owner)*: Cloudflare only. Web stays on Pages; the API is Pages Functions in `functions/api/` (same origin, so the session cookie works in Safari too); data is JSON files in **R2**. If R2 asks for a payment card, the owner adds it; nothing may be charged *(owner)*. The setup guide turns on usage alerts. PR previews get their own R2 bucket and never see the children's data. |
+| A2 | **Few requests** *(owner)*: the API is called only to store or load what must live on the server; everything else is computed in the browser. Not logged in: zero requests. `_routes.json` sends only `/api/*` to Functions. Progress loads once per app start (one request for profile, progress, acorns and nest, cached in `appStorage`). Results go in batches: at the end of a game at most every 2 minutes, and on page hide (`sendBeacon`), never during a game. Daily challenges are computed in the browser from the date and progress (deterministic). A shop purchase is one request; outfit changes ride with the next batch. The parent view loads history on demand, a month at a time. Budget: under 10 requests per child per day. Guards: a unit test that menu and game navigation calls no API, an e2e test counting at most one `/api` request per game. |
+| A3 | **Accounts**: one account per child; a login name without diacritics (`anicka`) and a display name ("Anička"). Created by scripts, no registration in the UI: `pnpm user:add anicka --name "Anička" --grade 2`, `user:passwd`, `user:remove` (via `wrangler`; the password is hashed on the owner's machine). Other fields can be edited in `user.json`. |
+| A4 | **Passwords and sessions**: PBKDF2-SHA256 with a random salt and as many iterations as fit the free plan's 10 ms CPU with margin (measured in F0). The session is a signed cookie (HMAC key in Cloudflare settings, httpOnly, Secure, SameSite=Lax, 60 days); nothing is stored per session. "Log out everywhere": bump `sessionVersion` in `user.json`. A short delay after 5 failed logins. No e-mail or personal data beyond the nickname. |
+| A5 | **Parent view** *(owner)*: inside the child's account behind an optional 4-digit PIN (hashed in `user.json`). |
+| A6 | **Login in the UI**: only a small round button in a corner of the grade page (`/[grade]`), its name "Přihlásit" for screen readers. `/login`: name, password, "Zůstat přihlášený" (on), "Hrát bez přihlášení". Logged in, the grade page shows the avatar and name, linking to "Můj pokrok"; logout is at its foot. |
+| A7 | **Offline**: results queue in the browser and are sent when possible; a game never waits for the server. If the API fails, the child notices nothing; "Můj pokrok" shows "Ukládá se později". |
+| A8 | **Anonymous play keeps no history** (as today). |
+| A9 | **Items**: every learnable thing has a stable key. English `en:<word id>:<direction>` (`en:jacket:cs-en`), math facts `math:7+8`, `math:15-9` (Pyramid cells count as their facts), clock `clock:<variant>:<direction>:<kind>` (`clock:analog:to-words:quarter`). Games report answers per item through one shared function `recordAnswer(item, right)` (a no-op when logged out), first try only; a guard test fails on a judged game that reports none. Learn and Pexeso record "practised" only and do not change mastery. |
+| A10 | **Mastery**: a level 0 to 4 per item. Right: one up (max 4). Wrong: two down (min 1 once ever right). 0 not played, 1 "nejde mi", 2 to 3 "učím se", 4 "umím". An item at 4 not seen for 14 days drops to 3 ("připomenout"). Children and parents see words, never numbers. Tuned later on real data. |
+| A11 | **Stars on cards**: game cards show the best result in the grade as 0 to 3 drawn stars (as in `GameDone`); unit cards a small bar "umím 6 z 10". Nothing changes when logged out. |
+| A12 | **"Můj pokrok"** (`/[grade]/me`): greeting and the owl; three tiles: 🎯 "Procvičit, co mi nejde" (count waiting, the main button), ✨ "Něco nového" (a unit or game not yet played or the least advanced), 📒 "Moje album"; per subject "umím 42 slovíček, učím se 15" in words and a bar, no percentages; "Tento týden" positive only, never compared with last week. |
+| A13 | **Practice**: a round of 10 items, about 6 "nejde mi / připomenout", 3 "učím se", 1 "umím" (so it is never all failure), played as a known game: English as Quiz, math as Příklady, the clock as the clock. The end is `GameDone` plus "Zlepšila ses ve 4 věcech" with the stickers that moved. Nothing waiting: "Všechno ti jde! 🎉 Zkus něco nového". |
+| A14 | **Album**: a page per unit (English), per range (math), per kind (clock); each item a sticker: grey not played, outlined learning, full colour known. "Odvážlivec" 🦁 sticker for an item that went from "nejde mi" to "umím". Stickers never disappear; a known item due again keeps its colour with a small 🔁. |
+| A15 | **Tone**: never "neumíš", "chyba", "prohrála jsi"; always "tohle ještě trénujeme", "zkusíme znovu". The owl may offer "Tohle ti minule nešlo. Zkusíme to?" on the progress page only, never during a game. |
+| A16 | **Acorns 🌰**: 2 for a right answer on an item "učím se" or "nejde mi", 1 on an item "umím", 3 per finished game, 10 per Odvážlivec, 10 to 20 per challenge. Never lost, never expire, never taken for a mistake. After 30 minutes of play in a day they come at half rate, nothing is blocked *(owner)*. |
+| A17 | **Daily challenges**: three offered each day, from what the child gets wrong and has not tried ("Procvič 5 slovíček, která ti nejdou", "Zahraj si hru, kterou jsi ještě nehrála"). Optional; an unfinished one costs nothing and the next day brings new ones; nothing extra for consecutive days. A finished one gives acorns and a sticker. **Weekly owl trip** *(owner)*: 5 challenges any time in a week bring a picture for the album; no deadline, a missed week costs nothing. |
+| A18 | **Owl nest and shop**: the child dresses their owl (hat, scarf, glasses, bow, backpack, crown, wizard hat) and decorates the nest (lantern, flower, bookshelf, pillow, garland, the nest's sky); the dressed owl then appears across the app (menus, `GameDone`, progress). Items are SVG props like `src/lib/owl/props/`. Fixed prices shown up front, never changed, no sales, no random boxes, never real money; bought items stay forever and can be taken off and on for free; the catalogue unlocks by playing (the wizard hat after 20 known words). The first item is affordable after a game or two, the next ones every 2 to 4 games. |
+| A19 | **Parent view** (`/[grade]/me/parent`): the last 30 days (days played as dots, time, games); what goes wrong (word, direction, right and wrong counts, last seen, 🔊; math patterns such as "odčítání přes desítku: 6 z 9 chyb"; clock kinds); game history with the wrong answers given; known words per week; acorns earned and spent; "Vytisknout seznam na procvičení". The parent may mark an item known, reset an item, and add acorns with a note *(owner)*. |
+| A20 | **History is kept forever**; removing months is manual. |
+
+## Data (R2)
+
+Buckets `hrave-uceni-data` (production) and `hrave-uceni-preview` (previews):
+
+```
+README.md              format notes: what lives where and what may be edited
+users.json             accounts: login name -> folder, active
+users/
+  anicka/
+    user.json          display name, avatar, grade, password hash and salt, PIN hash, sessionVersion
+    nest.json          owned items, what the owl wears, decorations (shared by all grades)
+    grade-2/
+      progress.json    item levels, best results, stickers, acorns, challenges (rebuildable from history)
+      history/
+        2026-12.json   every game of the month with its answers and acorn changes
+```
+
+- One folder per child: delete or back up a child by deleting or downloading the folder.
+- History by month, so no file grows without end.
+- `progress.json` can be rebuilt from history at any time (`pnpm user:rebuild anicka`), so a hand edit never breaks anything for good.
+- Every file is written whole and pretty-printed; concurrent writes (two devices) use R2 conditional writes (etag) and retry.
+- The API reads files on every request (no cache a hand edit could miss); an invalid file affects only that user and is logged.
+- Every file has `"version": 1` for later migrations.
+- Owner tools: the Cloudflare dashboard, and `pnpm data:pull` (all data to a local folder with the same layout), `pnpm data:push <path>` (validates JSON first), `pnpm data:backup` (a dated local copy; R2 keeps no versions).
+
+## Code
+
+- `functions/api/`: `POST /api/login`, `POST /api/logout`, `GET /api/progress/:grade` (everything for the app start), `POST /api/results` (a batch: games, answers, outfit changes), `POST /api/shop/buy`, `GET /api/parent/:grade` (PIN, history by month).
+- `src/lib/progress/`: pure shared logic (levels, practice choice, stickers, acorns, challenges) with unit tests; the browser and Functions run the same code, the browser updates its cache at once and the server stores the same result.
+- App: an `account` state, the results queue in `appStorage`, `recordAnswer()`; nothing changes for logged-out play.
+- Tests: unit tests for the logic and the API (R2 replaced by an in-memory store); e2e with a fake API (Playwright `route`), so CI needs no Cloudflare; the request-budget guards (A2); the item-reporting guard (A9).
+- One-time setup in the README: create both buckets, bind them to the Pages project (production, preview), set the cookie key, turn on usage alerts.
+
+## Phases
+
+| Phase | Content |
+|---|---|
+| F0 | Spike on Cloudflare: PBKDF2 within 10 ms CPU on the free plan, R2 without charges. Stop and report if either fails. |
+| F1 | Functions and R2, account scripts, login and logout, the results queue, recording games and items. |
+| F2 | Stars on cards, "Můj pokrok" (without practice and album). |
+| F3 | Parent view. |
+| F4 | "Procvičit, co mi nejde". |
+| F5 | Album, Odvážlivec, "Něco nového". |
+| F6 | Acorns, daily challenges, weekly owl trip, nest and shop (a first set of about 12 items). |
+
+## Sources checked (2026-12-13)
+
+- Cloudflare R2 pricing (free: 10 GB-month, 1M Class A, 10M Class B operations a month): https://developers.cloudflare.com/r2/pricing/
+- Workers limits (free: 10 ms CPU per request, 100,000 requests a day): https://developers.cloudflare.com/workers/platform/limits/
+- workerd caps PBKDF2 at 100,000 iterations in production (2023 issue; current value unconfirmed): https://github.com/cloudflare/workerd/issues/1346
+- Whether R2 asks for a payment card is unclear (Cloudflare says no card needed; third-party guides report a prompt); checked in F0.
