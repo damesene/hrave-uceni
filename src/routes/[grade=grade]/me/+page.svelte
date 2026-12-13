@@ -59,7 +59,7 @@
           ? 'Dozrálo ovoce 🧺'
           : 'Sázej a zalévej 🌱',
   );
-  /** The owl's one thought (a wish, the garden, hunger, a saving goal), from the wallet. */
+  /** The owl's one thought (a wish, the garden, hunger), from the wallet. */
   const thought = $derived(owlThought());
 
   /** Acorns the parent sent since this device last said so (A19): told once. */

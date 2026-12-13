@@ -118,7 +118,7 @@
     return () => clearInterval(tick);
   });
 
-  /** The owl's one thought (a wish, the garden, hunger, a saving goal). */
+  /** The owl's one thought (a wish, the garden, hunger). */
   const thought = $derived(owlThought(now));
   const today = $derived(localDayAt(now, deviceOffset(new Date(now))));
   const spellsOn = $derived(activeSpells(nest, today));

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ItemPicture from '#lib/nest/art/ItemPicture.svelte';
   import type { Thought } from '#lib/nest/thoughts.js';
 
   /**
@@ -31,9 +30,6 @@
     <svg class="shape" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true">
       <path d={CLOUD} />
     </svg>
-    {#if thought.item}
-      <span class="pic" aria-hidden="true"><ItemPicture id={thought.item} /></span>
-    {/if}
     <span class="text" data-testid="owl-thought-text">{thought.text}</span>
   </a>
   <span class="puffs" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -84,27 +80,12 @@
     stroke-width: 2px;
     vector-effect: non-scaling-stroke;
   }
-  .text,
-  .pic {
+  .text {
     position: relative;
   }
   .text {
     flex: 1 1 auto;
     min-width: 0;
-  }
-  .pic {
-    flex: none;
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-  }
-  .pic :global(svg) {
-    width: 100%;
-    height: 100%;
-  }
-  .pic :global(.emoji) {
-    font-size: 24px;
   }
   .cloud:focus-visible {
     border-radius: var(--radius-lg);
@@ -202,11 +183,5 @@
     content: '';
     position: absolute;
     inset: -8px;
-  }
-  /* A phone: the words keep the room, the picture stays out. */
-  @media (max-width: 500px) {
-    .pic {
-      display: none;
-    }
   }
 </style>

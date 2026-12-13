@@ -1,18 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { emptyGarden, type GardenState } from '../garden/garden.js';
-import { getItem, ITEMS } from './catalogue.js';
-import { emptyNest } from './state.js';
-import { chooseThought, GOAL_SHARE, savingGoal, type ThoughtInput } from './thoughts.js';
+import { chooseThought, type Thought, type ThoughtInput } from './thoughts.js';
 import { emptyWishes, WISHES } from './wishes.js';
 
-const STATS = { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 };
 const base = (over: Partial<ThoughtInput> = {}): ThoughtInput => ({
   wishes: emptyWishes(),
   garden: emptyGarden(),
   fullness: 'content',
-  nest: emptyNest(),
-  balance: 0,
-  stats: STATS,
   ...over,
 });
 const wishing = () => ({ ...emptyWishes(), open: { id: WISHES[0].id, day: '2026-12-13' } });
@@ -34,9 +29,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
   });
 
   it("a friend's wish first, in the friend's words with the gift, to the feeder", () => {
-    const t = chooseThought(
-      base({ wishes: wishing(), garden: withWeed(), fullness: 'peckish', balance: 4 }),
-    );
+    const t = chooseThought(base({ wishes: wishing(), garden: withWeed(), fullness: 'peckish' }));
     expect(t).toEqual({
       kind: 'wish',
       text: 'Beruška by si moc přála kytičku 🌼',
@@ -56,7 +49,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
   });
 
   it('then gentle hunger, only when the owl is peckish', () => {
-    expect(chooseThought(base({ fullness: 'peckish', balance: 4 }))).toEqual({
+    expect(chooseThought(base({ fullness: 'peckish' }))).toEqual({
       kind: 'hunger',
       text: 'Trochu mi kručí v bříšku 🍓',
       target: { to: 'food' },
@@ -64,39 +57,29 @@ describe("the owl's thought (one at a time, by priority)", () => {
     expect(chooseThought(base({ fullness: 'full' }))?.kind).not.toBe('hunger');
   });
 
-  it('then a saving goal: the cheapest thing still short, from 80% of its price', () => {
-    // The cheapest things (5 🌰) unlocked at the start: the bow first by id order.
-    const cheapest = ITEMS.filter((i) => i.category !== 'food' && !i.starter && i.price > 0).sort(
-      (a, b) => a.price - b.price || a.id.localeCompare(b.id),
-    )[0];
-    const at = Math.ceil(cheapest.price * GOAL_SHARE);
-    expect(chooseThought(base({ balance: at - 1 }))).toBeNull();
-    const t = chooseThought(base({ balance: at }));
-    expect(t).toEqual({
-      kind: 'goal',
-      text: `Chtěla bych ${cheapest.accusative}, ještě ${cheapest.price - at}\u00a0🌰`,
-      target: { to: 'item', item: cheapest.id },
-      item: cheapest.id,
-    });
-  });
-
-  it('a goal skips what is owned, locked or already affordable', () => {
-    // With 9 acorns everything at 5 and 8 is affordable: the next short one is the goal.
-    const goal = savingGoal(emptyNest(), 9, STATS);
-    expect(goal?.item.price).toBeGreaterThan(9);
-    expect(goal!.item.price * GOAL_SHARE).toBeLessThanOrEqual(9);
-    expect(goal?.missing).toBe(goal!.item.price - 9);
-    // Locked things are never a goal (headphones need 10 known words).
-    const headphones = getItem('headphones')!;
-    const near = Math.ceil(headphones.price * GOAL_SHARE);
-    const nest = {
-      ...emptyNest(),
-      owned: ITEMS.filter(
-        (i) =>
-          i.price < headphones.price || (i.price === headphones.price && i.id !== 'headphones'),
-      ).map((i) => i.id),
-    };
-    expect(savingGoal(nest, near, STATS)?.item.id).not.toBe('headphones');
-    expect(savingGoal(nest, near, { ...STATS, knownWords: 10 })?.item.id).toBe('headphones');
+  it('never names a shop item or a price (owner: no push toward a purchase)', () => {
+    // Every thought the inputs can give: each wish, the garden, hunger.
+    const thoughts: Thought[] = [
+      ...WISHES.map((w) =>
+        chooseThought(
+          base({ wishes: { ...emptyWishes(), open: { id: w.id, day: '2026-12-13' } } }),
+        ),
+      ),
+      chooseThought(base({ garden: withWeed() })),
+      chooseThought(base({ garden: withFruit() })),
+      chooseThought(base({ fullness: 'peckish' })),
+    ].filter((t): t is Thought => t !== null);
+    expect(thoughts.length).toBe(WISHES.length + 3);
+    // The rules read nothing of the shop: no item, price or balance to point at.
+    const code = readFileSync(new URL('./thoughts.ts', import.meta.url), 'utf8').replace(
+      /\/\*[\s\S]*?\*\/|\/\/.*$/gm,
+      '',
+    );
+    expect(code).not.toMatch(/catalogue|price|balance|acorn|canBuy/);
+    for (const t of thoughts) {
+      expect(t.text, t.text).not.toMatch(/🌰|\d/);
+      expect(['feeder', 'garden', 'food']).toContain(t.target.to);
+      expect(Object.keys(t).sort()).toEqual(['kind', 'target', 'text']);
+    }
   });
 });

@@ -8,8 +8,8 @@ import { expect, test } from '../fixtures';
 /*
  * The owl's thought bubble (docs/plans/accounts.md, "Thought bubble") on
  * "Můj pokrok" and in the nest: one thought from the wallet (a wish, the
- * garden, hunger, a saving goal), tapping it goes there, ✕ hides it for the
- * local day. No request of its own; clear of the header, the owl and the
+ * garden, hunger; never a shop item or a price), tapping it goes there, ✕
+ * hides it for the local day. No request of its own; clear of the header, the owl and the
  * cards.
  */
 
@@ -84,8 +84,11 @@ test.describe('on Můj pokrok', () => {
     await expect(page.getByTestId('owl-thought')).toHaveAttribute('data-kind', 'wish');
   });
 
-  test('nothing to think about: no bubble', async ({ page }) => {
-    await open(page, { acorns: 0 });
+  test('nothing to think about: no bubble, even with acorns nearly enough for something', async ({
+    page,
+  }) => {
+    // 4 acorns, the bow costs 5: the owl never wishes for a thing from the shop.
+    await open(page, { acorns: 4 });
     await page.goto('/1/me');
     await expect(page.getByTestId('me-nest')).toBeVisible();
     await expect(page.getByTestId('owl-thought')).toHaveCount(0);
@@ -94,25 +97,18 @@ test.describe('on Můj pokrok', () => {
 
 test.describe('in the nest', () => {
   test(
-    'a saving goal over the scene, clear of the owl; a tap shows the thing in the shop',
+    "a friend's wish over the scene, clear of the owl; a tap goes to the feeder",
     { tag: '@touch' },
     async ({ page }) => {
-      await open(page, { acorns: 4 });
+      await open(page, { acorns: 4, ...wishing });
       await page.goto('/1/me/nest');
       const thought = page.getByTestId('owl-thought');
-      await expect(thought).toHaveAttribute('data-kind', 'goal');
-      await expect(thought.getByTestId('owl-thought-text')).toHaveText(
-        'Chtěla bych mašli, ještě 1\u00a0🌰',
-      );
+      await expect(thought).toHaveAttribute('data-kind', 'wish');
       const cloud = thought.getByTestId('owl-thought-go');
       await apart(cloud, page.getByTestId('nest-owl').locator('.owl-head'));
       await apart(cloud, page.getByTestId('nest-owl').locator('[data-slot="bubble"]'));
-      // On the wear tab already: go to another tab, then follow the thought.
-      await page.getByTestId('nest-tab-friends').click();
       await cloud.click();
-      await expect(page).toHaveURL('/1/me/nest?item=bow');
-      await expect(page.getByTestId('nest-tab-wear')).toHaveAttribute('aria-selected', 'true');
-      await expect(page.getByTestId('nest-item-bow')).toBeInViewport();
+      await expect(page).toHaveURL('/1/me/feeder');
     },
   );
 

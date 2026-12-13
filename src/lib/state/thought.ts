@@ -48,9 +48,6 @@ export function owlThought(now = Date.now()): Thought | null {
     wishes: wishesShown(),
     garden: gardenShown(),
     fullness: fullness(wallet.nest, now),
-    nest: wallet.nest,
-    balance: wallet.acorns,
-    stats: account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 },
   });
 }
 
@@ -68,7 +65,5 @@ export function thoughtHref(grade: Grade, target: ThoughtTarget): string {
       return routes.garden(grade);
     case 'food':
       return routes.nest(grade, { tab: 'food' });
-    case 'item':
-      return routes.nest(grade, { item: target.item });
   }
 }
