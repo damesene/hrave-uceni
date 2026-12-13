@@ -1,29 +1,29 @@
 /**
- * `move-plant` (free, F6b): a plant to another plot of the grade's
- * garden; onto a planted plot the two swap. Rides with the results batch
- * (`changes.ts`). `{ from: 0, to: 4 }`.
+ * `move-plant` (free, F6b): the plant covering a cell moved so its top left
+ * cell is (toCol, toRow) of the same area, where its shape fits. Rides with
+ * the results batch (`changes.ts`).
+ * `{ area: 'flowerbed', col: 0, row: 0, toCol: 1, toRow: 1 }`.
  */
 import { canMove, movePlant } from '../../garden/garden.js';
-import { GARDEN } from '../numbers.js';
 import type { PurchaseKind } from '../purchase.js';
 import { gardenOf, withGarden } from '../yard.js';
+import { isCol, isRow, parseCell } from '../garden-args.js';
 
-const isPlot = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < GARDEN.maxPlots;
+type Move = { area: string; col: number; row: number; toCol: number; toRow: number };
 
-export const movePlantChange: PurchaseKind<{ from: number; to: number }> = {
+export const movePlantChange: PurchaseKind<Move> = {
   kind: 'move-plant',
   parse(args) {
-    const { from, to, ...rest } = args;
-    if (!isPlot(from) || !isPlot(to) || from === to || Object.keys(rest).length) return null;
-    return { from, to };
+    const { toCol, toRow, ...cell } = args;
+    const at = parseCell(cell);
+    return at && isCol(toCol) && isRow(toRow) ? { ...at, toCol, toRow } : null;
   },
-  price(wallet, { from, to }, ctx) {
-    return canMove(gardenOf(wallet, ctx.grade), from, to)
+  price(wallet, m) {
+    return canMove(gardenOf(wallet), m.area, m.col, m.row, m.toCol, m.toRow)
       ? { ok: true, price: 0 }
       : { ok: false, reason: 'empty' };
   },
-  apply(wallet, { from, to }, ctx) {
-    return withGarden(wallet, ctx.grade, movePlant(gardenOf(wallet, ctx.grade), from, to));
+  apply(wallet, m) {
+    return withGarden(wallet, movePlant(gardenOf(wallet), m.area, m.col, m.row, m.toCol, m.toRow));
   },
 };

@@ -9,6 +9,7 @@ import { rebuildWallet } from '../../../src/lib/economy/ledger.js';
 import {
   DAILY_GAME_CAP,
   EARN,
+  COLUMN_TERMS,
   GIFT_PRICES,
   SEED_PRICE,
   SPELL_PRICE,
@@ -290,37 +291,66 @@ describe('POST /api/shop (F6)', () => {
   });
 });
 
-describe('the garden, the feeder and the wishes on the API (F6b)', () => {
-  const garden = () => gardenOf(stored(), '2');
+describe('the garden, the feeder and the wishes on the API (F6b, Garden v2)', () => {
+  const garden = () => gardenOf(stored());
+  const meadow = () => garden().areas.meadow!;
+  const cell = (col: number, row: number) => ({ area: 'meadow', col, row });
 
-  it('sows a seed in the garden of the page’s grade: one request, the line in today’s history', async () => {
-    setWallet({ acorns: 12 });
-    const res = await shop({ kind: 'seed', seed: 'apple', plot: 1 });
-    expect(res.status).toBe(200);
-    expect(garden().plots[1]).toMatchObject({ seed: 'apple', growth: 0 });
-    expect(stored().acorns).toBe(12 - SEED_PRICE.tree);
-    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
-    expect(day.ledger?.at(-1)).toMatchObject({ why: 'shop', kind: 'seed', gr: '2' });
-    // Taken, closed, locked, or not a seed.
-    expect(await answer(await shop({ kind: 'seed', seed: 'daisy', plot: 1 }))).toMatchObject({
-      reason: 'plot',
-    });
-    expect(await answer(await shop({ kind: 'seed', seed: 'daisy', plot: 6 }))).toMatchObject({
-      reason: 'plot',
-    });
-    expect(await answer(await shop({ kind: 'seed', seed: 'cherry', plot: 2 }))).toMatchObject({
+  it('the first game opens its grade’s area free; seeds, columns and areas are one request each', async () => {
+    setWallet({ acorns: 60 });
+    // No area yet: nothing to sow in, no area to buy (the first comes with a game).
+    expect(await answer(await shop({ kind: 'seed', seed: 'poppy', ...cell(0, 0) }))).toMatchObject({
       reason: 'locked',
     });
-    expect(await answer(await shop({ kind: 'seed', seed: 'cactus', plot: 2 }))).toMatchObject({
-      reason: 'unknown',
+    expect(await answer(await shop({ kind: 'area', area: 'flowerbed' }))).toMatchObject({
+      reason: 'locked',
     });
-    // Another grade's page: that grade's garden, the same wallet.
-    expect((await shop({ kind: 'seed', seed: 'daisy', plot: 0, grade: '1' })).status).toBe(200);
-    expect(gardenOf(stored(), '1').plots[0]).toMatchObject({ seed: 'daisy' });
-    expect(garden().plots[0]).toBeNull();
+    await results(batch('batch-a-1', game()));
+    expect(garden().areas).toEqual({ meadow: { columns: 1, plants: [] } });
+    const acorns = stored().acorns;
+    // A tree needs 2 × 2: one column is not enough.
+    expect(await answer(await shop({ kind: 'seed', seed: 'oak', ...cell(0, 0) }))).toMatchObject({
+      reason: 'plot',
+    });
+    expect((await shop({ kind: 'column', area: 'meadow' })).status).toBe(200);
+    expect(meadow().columns).toBe(2);
+    expect((await shop({ kind: 'seed', seed: 'oak', ...cell(0, 0) })).status).toBe(200);
+    expect(meadow().plants).toEqual([
+      { seed: 'oak', col: 0, row: 0, growth: 0, produce: 0, cared: false },
+    ]);
+    expect(stored().acorns).toBe(acorns - COLUMN_TERMS[2].price - SEED_PRICE.tree);
+    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
+    expect(day.ledger?.filter((e) => e.why === 'shop').map((e) => e.kind)).toEqual([
+      'column',
+      'seed',
+    ]);
+    // Taken, another area's seed, an area not open, not a seed.
+    expect(await answer(await shop({ kind: 'seed', seed: 'poppy', ...cell(1, 1) }))).toMatchObject({
+      reason: 'plot',
+    });
+    expect(await answer(await shop({ kind: 'seed', seed: 'tulip', ...cell(1, 1) }))).toMatchObject({
+      reason: 'area',
+    });
+    expect(
+      await answer(await shop({ kind: 'seed', seed: 'tulip', area: 'flowerbed', col: 0, row: 0 })),
+    ).toMatchObject({ reason: 'locked' });
+    expect(await answer(await shop({ kind: 'seed', seed: 'cactus', ...cell(0, 0) }))).toMatchObject(
+      {
+        reason: 'unknown',
+      },
+    );
+    // A further area: 20 acorns (its grade's album is checked by the browser, which has the content).
+    expect((await shop({ kind: 'area', area: 'flowerbed' })).status).toBe(200);
+    expect(garden().areas.flowerbed).toEqual({ columns: 1, plants: [] });
+    // One garden for the account: another grade's page buys into the same garden.
+    expect(
+      (await shop({ kind: 'seed', seed: 'tulip', area: 'flowerbed', col: 0, row: 1, grade: '1' }))
+        .status,
+    ).toBe(200);
+    expect(garden().areas.flowerbed!.plants).toHaveLength(1);
     // A request without a grade the app has is not one.
     for (const grade of [undefined, '9'])
-      expect((await shop({ kind: 'seed', seed: 'daisy', plot: 2, grade })).status).toBe(400);
+      expect((await shop({ kind: 'column', area: 'meadow', grade })).status).toBe(400);
   });
 
   it('fills the feeder; its visitor comes with the next game on the game’s local day', async () => {
@@ -349,39 +379,48 @@ describe('the garden, the feeder and the wishes on the API (F6b)', () => {
     expect(wishesOf(stored()).fulfilled).toEqual(['ladybird-flower']);
   });
 
-  it('a watering round waters, games rain; free changes ride with a batch, no request of their own', async () => {
-    setWallet({ acorns: 10 });
-    await shop({ kind: 'seed', seed: 'daisy', plot: 0 });
+  it('a watering round waters, games rain; free changes ride with a batch; the rebuild makes areas, columns and the basket again', async () => {
+    setWallet({ acorns: 40 });
+    await results(batch('batch-g-0', game()));
+    await shop({ kind: 'column', area: 'meadow' });
+    await shop({ kind: 'seed', seed: 'hazel', ...cell(1, 0) });
+    await shop({ kind: 'seed', seed: 'poppy', ...cell(0, 0) });
     const watering = game({ variant: 'garden', result: { correct: 1, total: 2, mode: 'score' } });
     await results(batch('batch-g-1', watering));
-    expect(garden()).toMatchObject({ water: 2, games: 0 });
-    await results(batch('batch-g-2', game()));
-    expect(garden().games).toBe(1);
-    expect(garden().plots[0]).toMatchObject({ seed: 'daisy', growth: 1 });
+    expect(garden()).toMatchObject({ water: 2, games: 1 });
+    for (let i = 0; i < 9; i++) await results(batch(`batch-g-r${i}`, game()), NOW + i * 1000);
+    expect(meadow().plants[0]).toMatchObject({ seed: 'hazel', growth: 4, produce: 2 });
     // Changes alone in a batch, in the order made; strictly read.
-    const moved = await results({
-      version: 1,
-      id: 'batch-g-3',
-      games: [],
-      changes: [
-        { kind: 'move-plant', grade: '2', args: { from: 0, to: 3 } },
-        { kind: 'remove-plant', grade: '2', args: { plot: 3 } },
-      ],
-    });
-    expect(moved.status).toBe(200);
-    expect(garden().plots.every((p) => p === null)).toBe(true);
+    const changed = await results(
+      {
+        version: 1,
+        id: 'batch-g-3',
+        games: [],
+        changes: [
+          { kind: 'move-plant', grade: '2', args: { ...cell(0, 0), toCol: 0, toRow: 1 } },
+          { kind: 'harvest', grade: '2', args: cell(1, 1) },
+          { kind: 'remove-plant', grade: '2', args: cell(0, 1) },
+        ],
+      },
+      NOW + 60_000,
+    );
+    expect(changed.status).toBe(200);
+    expect(meadow().plants.map((p) => p.seed)).toEqual(['hazel']);
+    expect(garden().basket).toEqual({ hazelnut: 2 });
     const bad = await results({
       version: 1,
       id: 'batch-g-4',
       games: [],
-      changes: [{ kind: 'seed', grade: '2', args: { seed: 'daisy', plot: 0 } }],
+      changes: [{ kind: 'seed', grade: '2', args: { seed: 'poppy', ...cell(0, 0) } }],
     } as ResultsBatch);
     expect(bad.status).toBe(422);
-    // The changes' lines are in today's history, so a rebuild makes the same garden.
+    // The lines are in today's history, so a rebuild makes the same garden.
     const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
-    expect(day.ledger?.filter((e) => e.why === 'change').map((e) => e.i)).toEqual([0, 1]);
+    expect(day.ledger?.filter((e) => e.why === 'change').map((e) => e.i)).toEqual([0, 1, 2]);
     const rebuilt = rebuildWallet([day], stored().updated);
-    // (Acorns are not compared: the 10 set by hand at the start are no ledger line.)
+    // (Acorns are not compared: the 40 set by hand at the start are no ledger line.)
     expect(rebuilt.parts).toEqual(stored().parts);
+    expect(gardenOf(rebuilt).areas.meadow).toMatchObject({ columns: 2 });
+    expect(gardenOf(rebuilt).basket).toEqual({ hazelnut: 2 });
   });
 });

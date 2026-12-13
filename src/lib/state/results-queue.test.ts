@@ -280,9 +280,13 @@ describe('given answers (F3)', () => {
 
   it('free garden changes ride with the next batch in order, 50 a batch (F6b)', async () => {
     const { queue, send, sent } = setup();
-    const move = { kind: 'move-plant', grade: '2', args: { from: 0, to: 1 } };
+    const move = {
+      kind: 'move-plant',
+      grade: '2',
+      args: { area: 'meadow', col: 0, row: 0, toCol: 0, toRow: 1 },
+    };
     for (let i = 0; i < 51; i++) queue.change(move);
-    queue.change({ kind: 'harvest', grade: '2', args: { plot: 1 } });
+    queue.change({ kind: 'harvest', grade: '2', args: { area: 'meadow', col: 1, row: 0 } });
     expect(queue.pending).toBe(true);
     expect(send).not.toHaveBeenCalled();
     await play(queue, '1');
@@ -290,7 +294,10 @@ describe('given answers (F3)', () => {
     expect(sent[0].games).toHaveLength(1);
     expect(sent[0].changes).toHaveLength(50);
     expect(sent[1]).toMatchObject({ games: [] });
-    expect(sent[1].changes).toEqual([move, { kind: 'harvest', grade: '2', args: { plot: 1 } }]);
+    expect(sent[1].changes).toEqual([
+      move,
+      { kind: 'harvest', grade: '2', args: { area: 'meadow', col: 1, row: 0 } },
+    ]);
     for (const b of sent) expect(parseBatch(b, START)).toEqual(b);
     expect(queue.pending).toBe(false);
   });

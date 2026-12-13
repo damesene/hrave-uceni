@@ -1,37 +1,39 @@
 /**
- * `seed`: a seed sown in an empty plot of the garden of the grade it is bought in (F6b),
- * its price by kind (`SEED_PRICE`), rarer seeds unlocked by learning, the
- * plot open by album stickers (`plotCount`). `{ seed: 'apple', plot: 3 }`.
+ * `seed`: a seed sown in an open area of the garden ("Garden v2"), only in
+ * its own area, where its shape fits (a flower a cell, a bush a column, a
+ * tree 2 × 2), its price by kind (`SEED_PRICE`). `{ seed: 'cherry', area:
+ * 'flowerbed', col: 0, row: 0 }` (the plant's top left cell).
  */
-import { isFree, plant, plotCount, withPlots } from '../../garden/garden.js';
+import { fits, hasArea, plant } from '../../garden/garden.js';
 import { getSeed, SEED_PRICE } from '../../garden/seeds.js';
 import { unlocked } from '../../nest/catalogue.js';
-import { GARDEN } from '../numbers.js';
+import { SEED_UNLOCKS } from '../numbers.js';
 import type { PurchaseKind } from '../purchase.js';
 import { gardenOf, withGarden } from '../yard.js';
+import { parseCell } from '../garden-args.js';
 
-const isPlot = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < GARDEN.maxPlots;
-
-export const seedPurchase: PurchaseKind<{ seed: string; plot: number }> = {
-  kind: 'seed',
-  stats: true,
-  parse(args) {
-    const { seed, plot, ...rest } = args;
-    if (typeof seed !== 'string' || !getSeed(seed) || !isPlot(plot)) return null;
-    return Object.keys(rest).length ? null : { seed, plot };
-  },
-  price(wallet, { seed, plot }, ctx) {
-    const found = getSeed(seed)!;
-    const stats = ctx.stats();
-    if (!unlocked(found.unlock, stats)) return { ok: false, reason: 'locked' };
-    const garden = withPlots(gardenOf(wallet, ctx.grade), plotCount(stats.stickers));
-    if (!isFree(garden, plot)) return { ok: false, reason: 'plot' };
-    return { ok: true, price: SEED_PRICE[found.kind] };
-  },
-  apply(wallet, { seed, plot }, ctx) {
-    // Rebuilding replays without the stats: the plot was open when it was sown.
-    const garden = withPlots(gardenOf(wallet, ctx.grade), plot + 1);
-    return withGarden(wallet, ctx.grade, plant(garden, plot, seed));
-  },
-};
+export const seedPurchase: PurchaseKind<{ seed: string; area: string; col: number; row: number }> =
+  {
+    kind: 'seed',
+    // Only a seed that waits for learning reads the progress.
+    stats: Object.keys(SEED_UNLOCKS).length > 0,
+    parse(args) {
+      const { seed, ...cell } = args;
+      const at = parseCell(cell);
+      if (typeof seed !== 'string' || !getSeed(seed)?.area || !at) return null;
+      return { seed, ...at };
+    },
+    price(wallet, { seed, area, col, row }, ctx) {
+      const found = getSeed(seed)!;
+      const garden = gardenOf(wallet);
+      if (!hasArea(garden, area)) return { ok: false, reason: 'locked' };
+      if (found.area !== area) return { ok: false, reason: 'area' };
+      if (found.unlock.kind !== 'none' && !unlocked(found.unlock, ctx.stats()))
+        return { ok: false, reason: 'locked' };
+      if (!fits(garden, area, seed, col, row)) return { ok: false, reason: 'plot' };
+      return { ok: true, price: SEED_PRICE[found.kind] };
+    },
+    apply(wallet, { seed, area, col, row }) {
+      return withGarden(wallet, plant(gardenOf(wallet), area, seed, col, row));
+    },
+  };

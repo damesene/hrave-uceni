@@ -7,6 +7,7 @@
  * carrying the kind and its arguments, so `user:rebuild` runs `apply` again
  * (`replayPurchase`). Pure, relative imports only.
  */
+import type { GradeAlbum } from '../garden/unlocks.js';
 import type { NestStats } from '../nest/catalogue.js';
 import { isBatchId, isOffset } from '../progress/batch.js';
 import { isRecordedGrade } from '../progress/grades.js';
@@ -23,6 +24,13 @@ export interface PurchaseContext {
   grade: string;
   /** Learning milestones for unlocks (computed only when a kind asks). */
   stats(): NestStats;
+  /**
+   * A grade's album (garden areas and columns, "Garden v2"): the browser
+   * counts it with the grade's content and checks before it buys; the API
+   * and the rebuild have no content and leave it out (the kind then checks
+   * only order, price and what is open).
+   */
+  album?: (grade: string) => GradeAlbum;
 }
 
 /** Why not. `reason` is the kind's own word; the shared ones are listed. */

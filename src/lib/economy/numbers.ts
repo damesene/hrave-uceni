@@ -146,18 +146,49 @@ export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock
 };
 
 /**
- * The garden, the feeder and the friends' wishes (F6b). Seeds by kind
- * (owner: flower 2, bush 5, tree 10), rarer seeds and guests unlock by
- * learning; feeder food 1 or 2 (owner); gifts 2 or 3. Counted in games,
- * never in time.
+ * The garden (F6b, "Garden v2"), the feeder and the friends' wishes. Seeds
+ * by kind (owner: flower 2, bush 5, tree 10); areas and bed columns open by
+ * the album of their grade, then cost acorns; feeder food 1 or 2 (owner);
+ * gifts 2 or 3. Counted in games, never in time.
  */
 export const SEED_PRICE = { flower: 2, bush: 5, tree: 10 } as const;
 
-/** Seeds that wait for learning, by seed id (any other: `none`). */
-export const SEED_UNLOCKS: Readonly<Record<string, Unlock>> = {
-  sunflower: words(10),
-  blueberry: facts(20),
-  cherry: words(30),
+/**
+ * Seeds that wait for learning, by seed id (any other: `none`). None since
+ * "Garden v2": an area's seeds come with the area (its grade's album opens it).
+ */
+export const SEED_UNLOCKS: Readonly<Record<string, Unlock>> = {};
+
+/** What opens a garden area or a column: the album of the area's grade (garden/unlocks.ts). */
+export type AlbumUnlock =
+  | { kind: 'none' }
+  | { kind: 'album-stickers'; count: number }
+  | { kind: 'album-pages'; count: number };
+
+const albumStickers = (count: number): AlbumUnlock => ({ kind: 'album-stickers', count });
+const albumPages = (count: number): AlbumUnlock => ({ kind: 'album-pages', count });
+
+/**
+ * A further garden area (owner): the first opens free with the first game
+ * of its grade; another opens once a page of its grade's album is complete,
+ * then costs 20.
+ */
+export const AREA_TERMS: { price: number; unlock: AlbumUnlock } = {
+  price: 20,
+  unlock: albumPages(1),
+};
+
+/**
+ * Each bed column by its number (owner): the 1st is open with the area, the
+ * 2nd with the first sticker "umím" in its grade's album, the 3rd to 6th
+ * with 1 to 4 complete pages of it.
+ */
+export const COLUMN_TERMS: Readonly<Record<number, { price: number; unlock: AlbumUnlock }>> = {
+  2: { price: 5, unlock: albumStickers(1) },
+  3: { price: 10, unlock: albumPages(1) },
+  4: { price: 15, unlock: albumPages(2) },
+  5: { price: 20, unlock: albumPages(3) },
+  6: { price: 25, unlock: albumPages(4) },
 };
 
 /** Each feeder food's price and unlock, by food id (feeder.ts has the rest). */
@@ -181,6 +212,12 @@ export const GIFT_PRICES: Readonly<Record<string, number>> = {
   'butterfly-honey': 2,
   'sparrow-house': 3,
   'owlet-book': 3,
+  // Wishes for produce: free from the basket, or bought for these.
+  'hedgehog-apple': 2,
+  'hare-carrot': 2,
+  'squirrel-nut': 2,
+  'jay-berries': 2,
+  'sparrow-seeds': 2,
 };
 
 export const GARDEN = {
@@ -188,18 +225,18 @@ export const GARDEN = {
   wateringsToGrow: { flower: 1, bush: 2, tree: 4 },
   /** Water a can holds: one practice question one drop; a full can grows every plant a step. */
   canSize: 5,
-  /** Plots at the start, more for album stickers reached, at most this many per grade. */
-  startPlots: 6,
-  plotsPerStep: 6,
-  /** Album stickers reached (about an album page) for each step of more plots. */
-  stickersPerStep: 10,
-  maxPlots: 24,
+  /** The bed of an area: 2 rows, 1 column at the start, at most 6 (owner). */
+  rows: 2,
+  startColumns: 1,
+  maxColumns: 6,
   /** A weed about every 4th game, at most 3 at once (owner). */
   weedEvery: 4,
   maxWeeds: 3,
-  /** Fruit about every 5th game on a grown fruit plant, at most 3 waiting (owner). */
+  /** Produce about every 5th game on a grown plant that bears it, at most 3 waiting (owner). */
   fruitEvery: 5,
   maxFruit: 3,
+  /** At most this many of a kind in the basket; it never spoils (owner). */
+  basketMax: 10,
 } as const;
 
 /** A new wish: at least this many games and local days since the last one (owner). */

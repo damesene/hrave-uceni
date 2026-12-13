@@ -7,6 +7,7 @@
  * kept in the wallet (`src/lib/economy/yard.ts`). Pure; relative imports only.
  */
 import { FEEDER_TERMS, type Unlock } from '../economy/numbers.js';
+import type { ProduceId } from '../garden/seeds.js';
 
 export type VisitorId = 'squirrel' | 'sparrow' | 'hedgehog' | 'jay' | 'hare' | 'deer' | 'badger';
 
@@ -41,9 +42,19 @@ export interface FeederFood {
   /** From `FEEDER_TERMS`. */
   price: number;
   unlock: Unlock;
+  /**
+   * Produce from the garden's basket that does as this food, free and
+   * without the unlock ("Garden v2", `kinds/basket-feeder.ts`).
+   */
+  produce?: ProduceId[];
 }
 
 /** Owner: acorn squirrel, seeds sparrow, apple hedgehog, berries jay; rarer guests unlock by learning. */
+/**
+ * Garden produce stands in (owner): a nut for the squirrel, sunflower seeds
+ * for the sparrow, an apple for the hedgehog, berries for the jay, a carrot
+ * for the hare.
+ */
 const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
   {
     id: 'acorns',
@@ -51,6 +62,7 @@ const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
     accusative: 'žaludy',
     emoji: '🌰',
     visitor: 'squirrel',
+    produce: ['hazelnut'],
   },
   {
     id: 'seeds',
@@ -58,6 +70,7 @@ const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
     accusative: 'semínka',
     emoji: '🌻',
     visitor: 'sparrow',
+    produce: ['sunflower-seeds'],
   },
   {
     id: 'apple',
@@ -65,6 +78,7 @@ const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
     accusative: 'jablíčko',
     emoji: '🍎',
     visitor: 'hedgehog',
+    produce: ['apple', 'pear'],
   },
   {
     id: 'berries',
@@ -72,6 +86,7 @@ const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
     accusative: 'bobule',
     emoji: '🫐',
     visitor: 'jay',
+    produce: ['cherry', 'blueberry', 'currant', 'rosehip', 'strawberry', 'raspberry'],
   },
   {
     id: 'carrot',
@@ -79,6 +94,7 @@ const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
     accusative: 'mrkev',
     emoji: '🥕',
     visitor: 'hare',
+    produce: ['carrot'],
   },
   {
     id: 'hay',

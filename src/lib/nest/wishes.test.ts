@@ -76,7 +76,10 @@ describe('wishes', () => {
   it('cycles through the wishes, each sticker once', () => {
     let s = emptyWishes();
     for (let i = 0; i <= WISHES.length; i++)
-      s = fulfil(play(s, 5, `2027-01-${10 + 2 * i}`), day(1));
+      s = fulfil(
+        play(s, 5, new Date(Date.UTC(2027, 0, 10 + 2 * i)).toISOString().slice(0, 10)),
+        day(1),
+      );
     expect(s.made).toBe(WISHES.length + 1);
     expect(s.fulfilled).toHaveLength(WISHES.length);
   });

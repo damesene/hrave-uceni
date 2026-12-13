@@ -38,6 +38,8 @@ const buy = (
 describe('the purchase pipeline (F6)', () => {
   it('registers every kind: purchases, and the free changes that ride with a batch', () => {
     expect(Object.keys(PURCHASES).sort()).toEqual([
+      'area',
+      'column',
       'feeder',
       'food',
       'gift',
@@ -47,6 +49,8 @@ describe('the purchase pipeline (F6)', () => {
       'spell',
     ]);
     expect(Object.keys(FREE_CHANGES).sort()).toEqual([
+      'basket-feeder',
+      'basket-gift',
       'give-fruit',
       'harvest',
       'move-plant',

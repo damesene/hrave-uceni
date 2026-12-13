@@ -1,15 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { stage } from '../garden/garden.js';
+import {
+  addColumn,
+  emptyGarden,
+  openArea,
+  openAreas,
+  stage,
+  type GardenState,
+} from '../garden/garden.js';
 import { parseBatch, type BatchGame, type ResultsBatch } from '../progress/batch.js';
 import { emptyHistory, type HistoryFile, type ProgressFile } from '../progress/files.js';
 import { applyEarnings, earnBatch } from './earn.js';
 import { addLedger, linesOf, rebuildWallet } from './ledger.js';
-import { EARN, FEEDER_TERMS, GARDEN, GIFT_PRICES, SEED_PRICE } from './numbers.js';
+import {
+  AREA_TERMS,
+  COLUMN_TERMS,
+  EARN,
+  FEEDER_TERMS,
+  GARDEN,
+  GIFT_PRICES,
+  SEED_PRICE,
+} from './numbers.js';
 import { purchase, type PurchaseContext, type PurchaseRequest } from './purchase.js';
 import { PURCHASES } from './purchases.js';
 import { batchOf, NOW, progress, quiz, wallet } from './test-helpers.js';
-import type { WalletFile } from './wallet.js';
-import { feederOf, gardenOf, wishesOf, withGarden } from './yard.js';
+import { emptyWishes, WISHES as WISH_LIST } from '../nest/wishes.js';
+import { withPart, type WalletFile } from './wallet.js';
+import { feederOf, gardenOf, WISHES as WISHES_PART, wishesOf, withGarden } from './yard.js';
 
 const STATS = { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 };
 const ctx = (over: Partial<PurchaseContext> = {}): PurchaseContext => ({
@@ -54,36 +70,105 @@ const batch = (games: BatchGame[], changes?: ResultsBatch['changes']): ResultsBa
 const round = (variant: 'garden' | 'garden-weed', right: number, total: number) =>
   quiz({ variant }, right, total);
 
-describe('garden purchases (F6b)', () => {
-  it('sows a seed in an open plot of the account grade, at its price by kind', () => {
-    const w = bought(wallet({ acorns: 12 }), 'seed', { seed: 'apple', plot: 2 });
+/** A wallet with the meadow (grade 2's area) open with `columns` columns. */
+const withMeadow = (w: WalletFile, columns = 1): WalletFile => {
+  let g = openArea(gardenOf(w), 'meadow');
+  for (let c = 1; c < columns; c++) g = addColumn(g, 'meadow');
+  return withGarden(w, g);
+};
+const meadow = (w: WalletFile) => gardenOf(w).areas.meadow!;
+const ALBUM = { stickers: 0, pages: 0 };
+const inBrowser = (album = ALBUM) => ctx({ album: () => album });
+
+describe('garden purchases (Garden v2)', () => {
+  it('sows a seed of the area in an open place that fits, at its price by kind', () => {
+    const w = bought(withMeadow(wallet({ acorns: 12 }), 2), 'seed', {
+      seed: 'oak',
+      area: 'meadow',
+      col: 0,
+      row: 0,
+    });
     expect(w.acorns).toBe(12 - SEED_PRICE.tree);
-    expect(gardenOf(w, '2').plots[2]).toEqual({ seed: 'apple', growth: 0, fruit: 0, cared: false });
-    expect(gardenOf(w, '1').plots.every((p) => p === null)).toBe(true);
+    expect(meadow(w).plants).toEqual([
+      { seed: 'oak', col: 0, row: 0, growth: 0, produce: 0, cared: false },
+    ]);
     expect(w.spent?.at(-1)).toMatchObject({ kind: 'seed', gr: '2', n: -SEED_PRICE.tree });
   });
 
-  it('refuses a taken or closed plot, a locked seed, too few acorns; unknown is no request', () => {
-    const w = bought(wallet({ acorns: 50 }), 'seed', { seed: 'daisy', plot: 0 });
-    expect(buy(w, 'seed', { seed: 'tulip', plot: 0 })).toEqual({ ok: false, reason: 'plot' });
-    // Plot 6 opens with 10 album stickers.
-    expect(buy(w, 'seed', { seed: 'tulip', plot: 6 })).toEqual({ ok: false, reason: 'plot' });
-    const tenStickers = ctx({ stats: () => ({ ...STATS, stickers: 10 }) });
-    expect(buy(w, 'seed', { seed: 'tulip', plot: 6 }, tenStickers).ok).toBe(true);
-    expect(buy(w, 'seed', { seed: 'cherry', plot: 1 })).toEqual({ ok: false, reason: 'locked' });
-    expect(buy(wallet({ acorns: 1 }), 'seed', { seed: 'daisy', plot: 0 })).toEqual({
+  it('refuses a closed area, another area’s seed, a place it does not fit, too few acorns', () => {
+    const w = bought(withMeadow(wallet({ acorns: 50 })), 'seed', {
+      seed: 'poppy',
+      area: 'meadow',
+      col: 0,
+      row: 0,
+    });
+    const at = (seed: string, col = 0, row = 1, area = 'meadow') => ({ seed, area, col, row });
+    expect(buy(w, 'seed', at('sunflower', 0, 0))).toEqual({ ok: false, reason: 'plot' });
+    // A bush needs the whole column, a tree 2 × 2: one column has neither free.
+    expect(buy(w, 'seed', at('hazel', 0, 0))).toEqual({ ok: false, reason: 'plot' });
+    expect(buy(withMeadow(wallet({ acorns: 50 })), 'seed', at('oak', 0, 0))).toEqual({
+      ok: false,
+      reason: 'plot',
+    });
+    expect(buy(w, 'seed', at('tulip'))).toEqual({ ok: false, reason: 'area' });
+    expect(buy(w, 'seed', at('tulip', 0, 0, 'flowerbed'))).toEqual({
+      ok: false,
+      reason: 'locked',
+    });
+    expect(buy(withMeadow(wallet({ acorns: 1 })), 'seed', at('poppy'))).toEqual({
       ok: false,
       reason: 'short',
       missing: SEED_PRICE.flower - 1,
     });
     for (const args of [
-      { seed: 'cactus', plot: 0 },
-      { seed: 'daisy', plot: GARDEN.maxPlots },
-      { seed: 'daisy', plot: -1 },
-      { seed: 'daisy', plot: 1.5 },
-      { seed: 'daisy', plot: 0, grade: '1' },
+      at('cactus'),
+      at('poppy', GARDEN.maxColumns),
+      at('poppy', -1),
+      at('poppy', 0, 2),
+      at('poppy', 0.5),
+      // Not sold any more: it stays where it grows, but no new one.
+      at('rose'),
+      { ...at('poppy'), grade: '1' },
     ])
       expect(buy(w, 'seed', args)).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('opens columns in order up to 6 at their prices; the album opens each in the browser', () => {
+    let w = withMeadow(wallet({ acorns: 200 }));
+    // The browser knows the album: no sticker of grade 2 yet, the 2nd column waits.
+    expect(buy(w, 'column', { area: 'meadow' }, inBrowser())).toEqual({
+      ok: false,
+      reason: 'locked',
+    });
+    const first = bought(w, 'column', { area: 'meadow' }, inBrowser({ stickers: 1, pages: 0 }));
+    expect(first.acorns).toBe(200 - COLUMN_TERMS[2].price);
+    expect(buy(first, 'column', { area: 'meadow' }, inBrowser({ stickers: 9, pages: 0 }))).toEqual({
+      ok: false,
+      reason: 'locked',
+    });
+    // The API has no content: it checks order, price and what is open.
+    for (let c = 2; c <= GARDEN.maxColumns; c++) w = bought(w, 'column', { area: 'meadow' });
+    expect(meadow(w).columns).toBe(GARDEN.maxColumns);
+    const paid = [2, 3, 4, 5, 6].reduce((sum, c) => sum + COLUMN_TERMS[c].price, 0);
+    expect(w.acorns).toBe(200 - paid);
+    expect(buy(w, 'column', { area: 'meadow' })).toEqual({ ok: false, reason: 'full' });
+    expect(buy(w, 'column', { area: 'pond' })).toEqual({ ok: false, reason: 'locked' });
+    expect(buy(w, 'column', { area: 'lake' })).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('opens a further area for 20 once a page of its grade is complete; the first comes with a game', () => {
+    const none = wallet({ acorns: 50 });
+    expect(buy(none, 'area', { area: 'meadow' })).toEqual({ ok: false, reason: 'locked' });
+    const w = withMeadow(none);
+    expect(buy(w, 'area', { area: 'meadow' })).toEqual({ ok: false, reason: 'owned' });
+    expect(buy(w, 'area', { area: 'flowerbed' }, inBrowser({ stickers: 30, pages: 0 }))).toEqual({
+      ok: false,
+      reason: 'locked',
+    });
+    const both = bought(w, 'area', { area: 'flowerbed' }, inBrowser({ stickers: 8, pages: 1 }));
+    expect(both.acorns).toBe(50 - AREA_TERMS.price);
+    expect(gardenOf(both).areas.flowerbed).toEqual({ columns: 1, plants: [] });
+    expect(openAreas(gardenOf(both))).toEqual(['flowerbed', 'meadow']);
   });
 
   it('fills the empty feeder; locked or full food is refused', () => {
@@ -116,27 +201,32 @@ describe('garden purchases (F6b)', () => {
 });
 
 describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
-  it('a game rains on its grade’s garden; every 4th brings a weed; never by time', () => {
-    let w = bought(wallet({ acorns: 5 }), 'seed', { seed: 'daisy', plot: 0 });
+  it('the first game opens its grade’s area free; games rain on every area; every 4th a weed', () => {
+    let w = wallet({ acorns: 5 });
     let p = progress();
+    ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
+    expect(gardenOf(w).areas).toEqual({ meadow: { columns: 1, plants: [] } });
+    // A later game of another grade opens nothing more (further areas are bought).
+    ({ wallet: w, progress: p } = play(w, p, batch([quiz({ grade: '1' })])));
+    expect(openAreas(gardenOf(w))).toEqual(['meadow']);
+    w = bought(w, 'seed', { seed: 'poppy', area: 'meadow', col: 0, row: 0 });
     ({ wallet: w, progress: p } = play(w, p, batch([quiz(), quiz()])));
-    expect(stage(gardenOf(w, '2').plots[0]!)).toBe('grown');
-    ({ wallet: w, progress: p } = play(w, p, batch([quiz(), quiz()])));
-    expect(gardenOf(w, '2')).toMatchObject({ games: 4, weeds: 1 });
+    expect(stage(meadow(w).plants[0])).toBe('grown');
+    expect(gardenOf(w)).toMatchObject({ games: 4, weeds: 1 });
     // The same batch again changes nothing; a game not finished is no rain.
     const last = batch([quiz({ finished: false, result: undefined })]);
     expect(play(w, p, last).wallet.parts).toEqual(w.parts);
   });
 
   it('a watering round waters (a drop per question), a weed’s round pulls one; neither rains', () => {
-    let w = withGarden(wallet(), '2', { ...gardenOf(wallet(), '2'), weeds: 2 });
+    let w = withGarden(wallet(), { ...emptyGarden(), weeds: 2 });
     let p = progress();
     ({ wallet: w, progress: p } = play(w, p, batch([round('garden', 2, 3)])));
-    expect(gardenOf(w, '2')).toMatchObject({ water: 3, games: 0, weeds: 2 });
+    expect(gardenOf(w)).toMatchObject({ water: 3, games: 0, weeds: 2 });
     ({ wallet: w, progress: p } = play(w, p, batch([round('garden-weed', 0, 1)])));
-    expect(gardenOf(w, '2').weeds).toBe(2);
+    expect(gardenOf(w).weeds).toBe(2);
     w = play(w, p, batch([round('garden-weed', 1, 1)])).wallet;
-    expect(gardenOf(w, '2')).toMatchObject({ water: 3, games: 0, weeds: 1 });
+    expect(gardenOf(w)).toMatchObject({ water: 3, games: 0, weeds: 1 });
   });
 
   it('a garden round earns like a practice round and counts for the cap and the games', () => {
@@ -163,10 +253,11 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
   });
 });
 
-describe('free changes ride with the batch (F6b)', () => {
+describe('free changes ride with the batch (F6b, Garden v2)', () => {
+  const cell = { area: 'meadow', col: 0, row: 0 };
   it('a batch takes changes strictly, after its games; alone too', () => {
     const now = NOW;
-    const move = { kind: 'move-plant', grade: '2', args: { from: 0, to: 3 } };
+    const move = { kind: 'move-plant', grade: '2', args: { ...cell, toCol: 1, toRow: 0 } };
     expect(parseBatch({ version: 1, id: 'batch-c0001', games: [], changes: [move] }, now)).toEqual({
       version: 1,
       id: 'batch-c0001',
@@ -175,53 +266,113 @@ describe('free changes ride with the batch (F6b)', () => {
     });
     for (const changes of [
       [],
-      [{ kind: 'seed', grade: '2', args: { seed: 'daisy', plot: 0 } }],
-      [{ kind: 'move-plant', grade: '2', args: { from: 0, to: 0 } }],
-      [{ kind: 'harvest', grade: '2', args: { plot: 0 }, extra: 1 }],
-      [{ kind: 'give-fruit', grade: '2', args: { fruit: 'plum' } }],
-      // The garden's grade: one the app has, always.
-      [{ kind: 'move-plant', args: { from: 0, to: 3 } }],
-      [{ kind: 'move-plant', grade: '7', args: { from: 0, to: 3 } }],
+      [{ kind: 'seed', grade: '2', args: { seed: 'poppy', ...cell } }],
+      [{ kind: 'move-plant', grade: '2', args: { ...cell, toCol: 1 } }],
+      [{ kind: 'harvest', grade: '2', args: { ...cell, row: 2 } }],
+      [{ kind: 'harvest', grade: '2', args: cell, extra: 1 }],
+      [{ kind: 'give-fruit', grade: '2', args: { fruit: 'Plum!' } }],
+      [{ kind: 'basket-gift', grade: '2', args: { wish: 'snail-lettuce' } }],
+      [{ kind: 'basket-feeder', grade: '2', args: { food: 'honey' } }],
+      // The page's grade: one the app has, always.
+      [{ kind: 'move-plant', args: move.args }],
+      [{ kind: 'move-plant', grade: '7', args: move.args }],
       Array.from({ length: 51 }, () => move),
     ])
       expect(parseBatch({ version: 1, id: 'batch-c0001', games: [], changes }, now)).toBeNull();
   });
 
-  it('move, harvest, give fruit and pull out, in order; a change that no longer fits does nothing', () => {
-    let w = bought(wallet({ acorns: 20 }), 'seed', { seed: 'apple', plot: 0 });
-    w = withGarden(w, '2', {
-      ...gardenOf(w, '2'),
-      plots: [
-        { seed: 'apple', growth: 8, fruit: 2, cared: true },
-        ...gardenOf(w, '2').plots.slice(1),
-      ],
-    });
+  it('move, harvest, give, pull out, in order; a change that no longer fits does nothing', () => {
+    let w = withMeadow(wallet({ acorns: 20 }), 3);
+    const g: GardenState = gardenOf(w);
+    g.areas.meadow!.plants.push(
+      { seed: 'hazel', col: 0, row: 0, growth: 4, produce: 2, cared: true },
+      { seed: 'sunflower', col: 1, row: 1, growth: 2, produce: 1, cared: false },
+    );
+    w = withGarden(w, g);
+    const c = (kind: string, args: Record<string, unknown>) => ({ kind, grade: '2', args });
     const r = play(
       w,
       progress(),
       batch(
         [],
         [
-          { kind: 'move-plant', grade: '2', args: { from: 0, to: 4 } },
-          { kind: 'harvest', grade: '2', args: { plot: 4 } },
-          { kind: 'give-fruit', grade: '2', args: { fruit: 'apple' } },
-          { kind: 'harvest', grade: '2', args: { plot: 4 } },
-          { kind: 'remove-plant', grade: '2', args: { plot: 0 } },
+          c('move-plant', { area: 'meadow', col: 0, row: 1, toCol: 2, toRow: 0 }),
+          c('harvest', { area: 'meadow', col: 2, row: 1 }),
+          c('give-fruit', { fruit: 'hazelnut' }),
+          c('harvest', { area: 'meadow', col: 2, row: 0 }),
+          c('remove-plant', { area: 'meadow', col: 1, row: 1 }),
+          // A tree no longer fits where the hazel went: nothing.
+          c('move-plant', { area: 'meadow', col: 2, row: 0, toCol: 2, toRow: 1 }),
         ],
       ),
     );
-    const g = gardenOf(r.wallet, '2');
-    expect(g.plots[0]).toBeNull();
-    expect(g.plots[4]).toMatchObject({ seed: 'apple', fruit: 0, cared: false });
-    expect(g.basket).toEqual({ apple: 2 });
-    expect(r.wallet.acorns).toBe(w.acorns);
-    expect(r.entries.map((e) => [e.why, e.i, e.n])).toEqual([
-      ['change', 0, 0],
-      ['change', 1, 0],
-      ['change', 2, 0],
-      ['change', 3, 0],
-      ['change', 4, 0],
+    const area = meadow(r.wallet);
+    expect(area.plants).toEqual([
+      { seed: 'hazel', col: 2, row: 0, growth: 4, produce: 0, cared: false },
     ]);
+    expect(gardenOf(r.wallet).basket).toEqual({ hazelnut: 1 });
+    expect(r.wallet.acorns).toBe(w.acorns);
+    expect(r.entries.map((e) => [e.why, e.i, e.n])).toEqual(
+      [0, 1, 2, 3, 4, 5].map((i) => ['change', i, 0]),
+    );
+  });
+
+  it('a produce wish from the basket (no acorns), the feeder from the basket', () => {
+    let w = withMeadow(wallet({ acorns: 0 }));
+    w = withGarden(w, { ...gardenOf(w), basket: { carrot: 2, cherry: 1 } });
+    w = withPart(w, WISHES_PART, {
+      ...emptyWishes(),
+      made: 2,
+      open: { id: 'hare-carrot', day: '2026-12-12' },
+    });
+    const c = (kind: string, args: Record<string, unknown>) => ({ kind, grade: '2', args });
+    const r = play(
+      w,
+      progress(),
+      batch(
+        [],
+        [
+          c('basket-gift', { wish: 'hare-carrot' }),
+          // No open wish any more: nothing.
+          c('basket-gift', { wish: 'hare-carrot' }),
+          c('basket-feeder', { food: 'berries' }),
+          // The feeder is full: nothing.
+          c('basket-feeder', { food: 'carrot' }),
+        ],
+      ),
+    );
+    expect(gardenOf(r.wallet).basket).toEqual({ carrot: 1 });
+    expect(wishesOf(r.wallet)).toMatchObject({
+      open: null,
+      fulfilled: ['hare-carrot'],
+      joy: { id: 'hare-carrot' },
+    });
+    expect(feederOf(r.wallet).food).toBe('berries');
+    expect(r.wallet.acorns).toBe(0);
+    // Every produce wish can still be bought with acorns.
+    for (const wish of WISH_LIST.filter((x) => x.gift.produce))
+      expect(GIFT_PRICES[wish.id]).toBeGreaterThan(0);
+  });
+
+  it('the basket holds at most 10 of a kind; the rest stays on the plant', () => {
+    let w = withMeadow(wallet(), 2);
+    const g = gardenOf(w);
+    g.basket = { hazelnut: GARDEN.basketMax - 1 };
+    g.areas.meadow!.plants.push({
+      seed: 'hazel',
+      col: 0,
+      row: 0,
+      growth: 4,
+      produce: 3,
+      cared: false,
+    });
+    w = withGarden(w, g);
+    const once = play(w, progress(), batch([], [{ kind: 'harvest', grade: '2', args: cell }]));
+    expect(gardenOf(once.wallet).basket.hazelnut).toBe(GARDEN.basketMax);
+    expect(meadow(once.wallet).plants[0].produce).toBe(2);
+    expect(buy(once.wallet, 'seed', { seed: 'poppy', area: 'meadow', col: 1, row: 0 }).ok).toBe(
+      false,
+    );
   });
 });
 
@@ -247,29 +398,42 @@ describe('user:rebuild makes the garden, feeder and wishes again from the ledger
     };
     const shop = (kind: string, args: Record<string, unknown>) => {
       t += 60_000;
-      const r = purchase(PURCHASES, w, req(kind, args), ctx({ now: t }));
-      if (!r.ok || !r.entry) throw new Error(kind);
+      const day = new Date(t).toISOString().slice(0, 10);
+      const r = purchase(PURCHASES, w, req(kind, args), ctx({ now: t, day }));
+      if (!r.ok || !r.entry) throw new Error(`${kind}: ${JSON.stringify(r)} ${w.acorns}`);
       w = r.wallet;
       h = addLedger(h, [r.entry]);
     };
+    const at = (area: string, col: number, row: number) => ({ area, col, row });
+    const change = (kind: string, args: Record<string, unknown>) => ({ kind, grade: '2', args });
     for (let i = 0; i < 10; i++) apply([quiz({}, 2, 2)]);
-    shop('seed', { seed: 'apple', plot: 1 });
-    shop('seed', { seed: 'daisy', plot: 0 });
+    shop('column', { area: 'meadow' });
+    shop('seed', { seed: 'hazel', ...at('meadow', 1, 0) });
+    shop('seed', { seed: 'poppy', ...at('meadow', 0, 0) });
     shop('feeder', { food: 'seeds' });
     apply([round('garden', 3, 5), quiz({}, 2, 2)]);
-    apply([], [{ kind: 'move-plant', grade: '2', args: { from: 1, to: 5 } }]);
+    apply([], [change('move-plant', { ...at('meadow', 0, 0), toCol: 0, toRow: 1 })]);
     apply([round('garden', 5, 5)]);
+    // The next day: more games, the flowerbed bought, the poppy out, the hazel picked.
+    t += 86_400_000;
+    for (let i = 0; i < 12; i++) apply([quiz({ started: '2026-12-14T09:50:00.000Z' }, 2, 2)]);
+    shop('area', { area: 'flowerbed' });
+    t += 86_400_000;
+    for (let i = 0; i < 2; i++) apply([quiz({ started: '2026-12-15T09:50:00.000Z' }, 2, 2)]);
     shop('gift', { wish: 'ladybird-flower' });
-    apply([], [{ kind: 'remove-plant', grade: '2', args: { plot: 0 } }]);
-    for (let i = 0; i < 9; i++) apply([quiz({}, 1, 2)]);
+    apply([], [change('remove-plant', at('meadow', 0, 1))]);
+    apply([], [change('harvest', at('meadow', 1, 1))]);
 
     const rebuilt = rebuildWallet([h], w.updated);
     expect(rebuilt.acorns).toBe(w.acorns);
     expect(rebuilt.parts).toEqual(w.parts);
     // And there is something in it to rebuild.
-    expect(gardenOf(rebuilt, '2').plots[5]).toMatchObject({ seed: 'apple' });
-    expect(gardenOf(rebuilt, '2').plots[0]).toBeNull();
-    expect(gardenOf(rebuilt, '2').weeds).toBeGreaterThan(0);
+    const rebuiltMeadow = gardenOf(rebuilt).areas.meadow!;
+    expect(rebuiltMeadow.columns).toBe(2);
+    expect(rebuiltMeadow.plants).toMatchObject([{ seed: 'hazel', col: 1, row: 0 }]);
+    expect(gardenOf(rebuilt).areas.flowerbed).toEqual({ columns: 1, plants: [] });
+    expect(gardenOf(rebuilt).basket.hazelnut).toBeGreaterThan(0);
+    expect(gardenOf(rebuilt).weeds).toBeGreaterThan(0);
     expect(feederOf(rebuilt).visited).toEqual(['sparrow']);
     expect(wishesOf(rebuilt).fulfilled).toEqual(['ladybird-flower']);
   });

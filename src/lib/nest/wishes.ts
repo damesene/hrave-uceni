@@ -10,6 +10,7 @@
  */
 import { daysFrom } from '../economy/days.js';
 import { GIFT_PRICES, WISH_AFTER } from '../economy/numbers.js';
+import type { ProduceId } from '../garden/seeds.js';
 
 export interface Wish {
   id: string;
@@ -18,13 +19,20 @@ export interface Wish {
   whoEmoji: string;
   /** The wish in the friend's words, never pressing. */
   text: string;
-  /** Its price is in `GIFT_PRICES`. */
-  gift: { name: string; accusative: string; emoji: string; price: number };
+  /**
+   * Its price is in `GIFT_PRICES`. `produce`: a wish for produce also takes
+   * one of these from the garden's basket, free (`kinds/basket-gift.ts`);
+   * buying it always works too.
+   */
+  gift: { name: string; accusative: string; emoji: string; price: number; produce?: ProduceId[] };
   /** After the gift: "Beruška má radost!" */
   joy: string;
 }
 
-/** In this order, then from the start again (a sticker is earned once per wish). */
+/**
+ * In this order, then from the start again (a sticker is earned once per
+ * wish). Every other wish asks for produce the garden can grow ("Garden v2").
+ */
 const RAW: readonly (Omit<Wish, 'gift'> & { gift: Omit<Wish['gift'], 'price'> })[] = [
   {
     id: 'ladybird-flower',
@@ -35,6 +43,14 @@ const RAW: readonly (Omit<Wish, 'gift'> & { gift: Omit<Wish['gift'], 'price'> })
     joy: 'Beruška má radost!',
   },
   {
+    id: 'hare-carrot',
+    who: 'Zajíc',
+    whoEmoji: '🐇',
+    text: 'Zajíc by si moc rád pochutnal na mrkvi.',
+    gift: { name: 'Mrkev', accusative: 'mrkev', emoji: '🥕', produce: ['carrot'] },
+    joy: 'Zajíc má radost!',
+  },
+  {
     id: 'snail-lettuce',
     who: 'Šnek',
     whoEmoji: '🐌',
@@ -43,12 +59,33 @@ const RAW: readonly (Omit<Wish, 'gift'> & { gift: Omit<Wish['gift'], 'price'> })
     joy: 'Šnek má radost!',
   },
   {
+    id: 'jay-berries',
+    who: 'Sojka',
+    whoEmoji: '🪶',
+    text: 'Sojka by si dala hrstičku bobulí.',
+    gift: {
+      name: 'Bobule',
+      accusative: 'bobule',
+      emoji: '🫐',
+      produce: ['cherry', 'blueberry', 'currant', 'rosehip', 'strawberry', 'raspberry'],
+    },
+    joy: 'Sojka má radost!',
+  },
+  {
     id: 'mouse-cheese',
     who: 'Myška',
     whoEmoji: '🐭',
     text: 'Myška by si moc přála kousek sýra.',
     gift: { name: 'Sýr', accusative: 'sýr', emoji: '🧀' },
     joy: 'Myška má radost!',
+  },
+  {
+    id: 'squirrel-nut',
+    who: 'Veverka',
+    whoEmoji: '🐿️',
+    text: 'Veverka by si moc přála oříšek.',
+    gift: { name: 'Oříšek', accusative: 'oříšek', emoji: '🥜', produce: ['hazelnut'] },
+    joy: 'Veverka má radost!',
   },
   {
     id: 'squirrel-scarf',
@@ -67,12 +104,33 @@ const RAW: readonly (Omit<Wish, 'gift'> & { gift: Omit<Wish['gift'], 'price'> })
     joy: 'Ježek má radost!',
   },
   {
+    id: 'sparrow-seeds',
+    who: 'Vrabec',
+    whoEmoji: '🐦',
+    text: 'Vrabec by si zobl slunečnicová semínka.',
+    gift: {
+      name: 'Semínka',
+      accusative: 'semínka',
+      emoji: '🌻',
+      produce: ['sunflower-seeds'],
+    },
+    joy: 'Vrabec má radost!',
+  },
+  {
     id: 'butterfly-honey',
     who: 'Motýl',
     whoEmoji: '🦋',
     text: 'Motýl by si dal kapičku medu.',
     gift: { name: 'Med', accusative: 'med', emoji: '🍯' },
     joy: 'Motýl má radost!',
+  },
+  {
+    id: 'hedgehog-apple',
+    who: 'Ježek',
+    whoEmoji: '🦔',
+    text: 'Ježek by si moc přál jablíčko.',
+    gift: { name: 'Jablíčko', accusative: 'jablíčko', emoji: '🍎', produce: ['apple', 'pear'] },
+    joy: 'Ježek má radost!',
   },
   {
     id: 'sparrow-house',

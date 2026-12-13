@@ -5,6 +5,8 @@
  * Free changes (moving a plant, picking fruit) are kinds too, but ride with
  * the results batch: `FREE_CHANGES` in changes.ts.
  */
+import { areaPurchase } from './kinds/area.js';
+import { columnPurchase } from './kinds/column.js';
 import { feederPurchase } from './kinds/feeder.js';
 import { foodPurchase } from './kinds/food.js';
 import { giftPurchase } from './kinds/gift.js';
@@ -20,6 +22,8 @@ export const PURCHASES: Readonly<Record<string, PurchaseKind<unknown>>> = {
   [recolorPurchase.kind]: recolorPurchase,
   [spellPurchase.kind]: spellPurchase,
   [seedPurchase.kind]: seedPurchase,
+  [areaPurchase.kind]: areaPurchase,
+  [columnPurchase.kind]: columnPurchase,
   [feederPurchase.kind]: feederPurchase,
   [giftPurchase.kind]: giftPurchase,
 };

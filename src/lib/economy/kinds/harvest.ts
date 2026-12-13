@@ -1,27 +1,27 @@
 /**
- * `harvest` (free, F6b): a plant's fruit picked into the basket of the
- * garden of the grade it was made in. Rides with the results batch (`changes.ts`).
- * `{ plot: 1 }`.
+ * `harvest` (free, F6b, "Garden v2"): the produce of the plant covering a
+ * cell picked into the basket (at most 10 of a kind; what does not fit stays
+ * on the plant). Rides with the results batch (`changes.ts`).
+ * `{ area: 'flowerbed', col: 0, row: 1 }`.
  */
-import { harvest, harvestYield } from '../../garden/garden.js';
-import { GARDEN } from '../numbers.js';
+import { basketRoom, harvestYield, harvest, plantAt } from '../../garden/garden.js';
+import { getSeed } from '../../garden/seeds.js';
 import type { PurchaseKind } from '../purchase.js';
 import { gardenOf, withGarden } from '../yard.js';
+import { parseCell } from '../garden-args.js';
 
-export const harvestChange: PurchaseKind<{ plot: number }> = {
+export const harvestChange: PurchaseKind<{ area: string; col: number; row: number }> = {
   kind: 'harvest',
-  parse(args) {
-    const { plot, ...rest } = args;
-    const ok = typeof plot === 'number' && Number.isInteger(plot) && plot >= 0;
-    return ok && plot < GARDEN.maxPlots && !Object.keys(rest).length ? { plot } : null;
+  parse: parseCell,
+  price(wallet, { area, col, row }) {
+    const garden = gardenOf(wallet);
+    const a = garden.areas[area];
+    const plant = a ? a.plants[plantAt(a, col, row)] : undefined;
+    const produce = plant && getSeed(plant.seed)?.produce;
+    if (!plant || !produce || harvestYield(plant) === 0) return { ok: false, reason: 'empty' };
+    return basketRoom(garden, produce) > 0 ? { ok: true, price: 0 } : { ok: false, reason: 'full' };
   },
-  price(wallet, { plot }, ctx) {
-    const plant = gardenOf(wallet, ctx.grade).plots[plot];
-    return plant && harvestYield(plant) > 0
-      ? { ok: true, price: 0 }
-      : { ok: false, reason: 'empty' };
-  },
-  apply(wallet, { plot }, ctx) {
-    return withGarden(wallet, ctx.grade, harvest(gardenOf(wallet, ctx.grade), plot));
+  apply(wallet, { area, col, row }) {
+    return withGarden(wallet, harvest(gardenOf(wallet), area, col, row));
   },
 };

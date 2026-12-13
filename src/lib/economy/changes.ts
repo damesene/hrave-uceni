@@ -1,6 +1,6 @@
 /**
- * Free changes (F6b): moving or pulling out a plant, picking fruit, giving
- * fruit to the owl. Each is a `PurchaseKind` with price 0 (one file each in
+ * Free changes (F6b, "Garden v2"): moving or pulling out a plant, picking
+ * produce, giving it to the owl, to a friend's wish or into the feeder. Each is a `PurchaseKind` with price 0 (one file each in
  * kinds/, strict `parse`, the same `apply` everywhere), registered here
  * instead of in `PURCHASES`: a free change never makes a request of its own.
  * It rides with the next results batch (`ResultsBatch.changes`, in the order
@@ -11,6 +11,8 @@
  */
 import type { LedgerEntry } from '../progress/files.js';
 import { isRecordedGrade } from '../progress/grades.js';
+import { basketFeederChange } from './kinds/basket-feeder.js';
+import { basketGiftChange } from './kinds/basket-gift.js';
 import { giveFruitChange } from './kinds/give-fruit.js';
 import { harvestChange } from './kinds/harvest.js';
 import { movePlantChange } from './kinds/move-plant.js';
@@ -23,12 +25,15 @@ export const FREE_CHANGES: Readonly<Record<string, PurchaseKind<unknown>>> = {
   [removePlantChange.kind]: removePlantChange,
   [harvestChange.kind]: harvestChange,
   [giveFruitChange.kind]: giveFruitChange,
+  [basketGiftChange.kind]: basketGiftChange,
+  [basketFeederChange.kind]: basketFeederChange,
 };
 
 /**
  * One free change as it rides in a batch:
- * `{ kind: 'move-plant', grade: '1', args: { from: 0, to: 4 } }`; `grade` is
- * the garden's (the grade whose page made it).
+ * `{ kind: 'harvest', grade: '1', args: { area: 'flowerbed', col: 0, row: 1 } }`;
+ * `grade` is the page's that made it (the ledger line's `gr`; the garden is
+ * the account's).
  */
 export interface Change {
   kind: string;

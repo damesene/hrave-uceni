@@ -2,8 +2,8 @@
  * The worst realistic POST /api/results (accounts plan, F1 review): a child
  * with 2,000 items in progress.json who played 40 games today, sending the
  * 41st (or, after a day offline, 10 games at once); with F6 the acorns too,
- * against a full nest.json (with F6b two full gardens, the feeder and the
- * wishes) and 50 garden changes riding along. `games` 0 is the worst
+ * against a full nest.json (with F6b the garden with every area full, the
+ * feeder and the wishes) and 50 garden changes riding along. `games` 0 is the worst
  * purchase instead (POST /api/shop of an item, which reads the progress for
  * its unlock).
  * Runs the real API core
@@ -17,6 +17,7 @@ import { MAX_CHANGES } from '../../src/lib/economy/changes.ts';
 import { GARDEN } from '../../src/lib/economy/numbers.ts';
 import { emptyWallet, walletKey, type WalletFile } from '../../src/lib/economy/wallet.ts';
 import { emptyGarden } from '../../src/lib/garden/garden.ts';
+import { AREA_IDS, areaSeeds } from '../../src/lib/garden/seeds.ts';
 import type { ResultsBatch } from '../../src/lib/progress/batch.ts';
 import {
   formatFile,
@@ -110,24 +111,30 @@ export function files(): Map<string, string> {
       ]),
     ),
     parts: {
-      gardens: Object.fromEntries(
-        ['1', '2'].map((grade) => [
-          grade,
-          {
-            ...emptyGarden(grade),
-            plots: Array.from({ length: GARDEN.maxPlots }, (_, i) => ({
-              seed: i % 2 ? 'apple' : 'daisy',
-              growth: 8,
-              fruit: 2,
-              cared: true,
-            })),
-            water: 3,
-            games: 399,
-            weeds: 2,
-            basket: { apple: 20, raspberry: 5 },
-          },
-        ]),
-      ),
+      // "Garden v2": every area open, 6 columns, every cell but one taken.
+      garden: {
+        ...emptyGarden(),
+        areas: Object.fromEntries(
+          AREA_IDS.map((area) => [
+            area,
+            {
+              columns: GARDEN.maxColumns,
+              plants: CELLS.slice(0, -1).map(([col, row]) => ({
+                seed: areaSeeds(area).find((s) => s.kind === 'flower')!.id,
+                col,
+                row,
+                growth: 8,
+                produce: 2,
+                cared: true,
+              })),
+            },
+          ]),
+        ),
+        water: 3,
+        games: 399,
+        weeds: 2,
+        basket: { apple: GARDEN.basketMax, carrot: GARDEN.basketMax, hazelnut: 5 },
+      },
       feeder: {
         version: 1,
         food: 'apple',
@@ -154,16 +161,39 @@ export function files(): Map<string, string> {
   ]);
 }
 
+/** The bed's cells, column by column. */
+const CELLS = Array.from({ length: GARDEN.maxColumns * GARDEN.rows }, (_, i) => [
+  Math.floor(i / GARDEN.rows),
+  i % GARDEN.rows,
+]);
+
+/** `MAX_CHANGES` moves in the first area, each into the cell the one before left free. */
+function moves(): NonNullable<ResultsBatch['changes']> {
+  let free = CELLS.length - 1;
+  return Array.from({ length: MAX_CHANGES }, (_, i) => {
+    const from = (free + 1 + (i % 3)) % CELLS.length;
+    const change = {
+      kind: 'move-plant',
+      grade: i % 2 === 0 ? '2' : '1',
+      args: {
+        area: AREA_IDS[0],
+        col: CELLS[from][0],
+        row: CELLS[from][1],
+        toCol: CELLS[free][0],
+        toRow: CELLS[free][1],
+      },
+    };
+    free = from;
+    return change;
+  });
+}
+
 export function batch(games: number, n: number): ResultsBatch {
   return {
     version: 1,
     id: `bench-${String(n).padStart(8, '0')}`,
     games: Array.from({ length: games }, (_, i) => game(40 + i)),
-    changes: Array.from({ length: MAX_CHANGES }, (_, i) => ({
-      kind: 'move-plant',
-      grade: i % 2 === 0 ? '2' : '1',
-      args: { from: i % GARDEN.maxPlots, to: (i + 1) % GARDEN.maxPlots },
-    })),
+    changes: moves(),
   };
 }
 

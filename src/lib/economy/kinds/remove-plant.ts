@@ -1,27 +1,21 @@
 /**
- * `remove-plant` (free, F6b): a plant pulled out of the grade's
- * garden, after the page's confirm ("Vytrhnout jabloň? Semínko se
- * nevrátí."): the seed is gone. Rides with the results batch (`changes.ts`).
- * `{ plot: 2 }`.
+ * `remove-plant` (free, F6b): the plant covering a cell pulled out, after
+ * the child confirmed ("Vytrhnout jabloň? Semínko se nevrátí."). Rides with
+ * the results batch (`changes.ts`). `{ area: 'flowerbed', col: 0, row: 0 }`.
  */
-import { removePlant } from '../../garden/garden.js';
-import { GARDEN } from '../numbers.js';
+import { plantAt, removePlant } from '../../garden/garden.js';
 import type { PurchaseKind } from '../purchase.js';
 import { gardenOf, withGarden } from '../yard.js';
+import { parseCell } from '../garden-args.js';
 
-export const removePlantChange: PurchaseKind<{ plot: number }> = {
+export const removePlantChange: PurchaseKind<{ area: string; col: number; row: number }> = {
   kind: 'remove-plant',
-  parse(args) {
-    const { plot, ...rest } = args;
-    const ok = typeof plot === 'number' && Number.isInteger(plot) && plot >= 0;
-    return ok && plot < GARDEN.maxPlots && !Object.keys(rest).length ? { plot } : null;
+  parse: parseCell,
+  price(wallet, { area, col, row }) {
+    const a = gardenOf(wallet).areas[area];
+    return a && plantAt(a, col, row) >= 0 ? { ok: true, price: 0 } : { ok: false, reason: 'empty' };
   },
-  price(wallet, { plot }, ctx) {
-    return gardenOf(wallet, ctx.grade).plots[plot]
-      ? { ok: true, price: 0 }
-      : { ok: false, reason: 'empty' };
-  },
-  apply(wallet, { plot }, ctx) {
-    return withGarden(wallet, ctx.grade, removePlant(gardenOf(wallet, ctx.grade), plot));
+  apply(wallet, { area, col, row }) {
+    return withGarden(wallet, removePlant(gardenOf(wallet), area, col, row));
   },
 };

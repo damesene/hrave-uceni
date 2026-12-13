@@ -204,9 +204,12 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
   from games (\`g\`, at most 15, all grades together) and the challenges paid (\`c\`,
   each with its grade: \`2:games\`); \`applied\` the batches and purchases counted (each
   counts once); \`spent\` the last purchases;
-  \`parts\` the garden per grade (\`gardens\`), the feeder and the friends' wishes.
+  \`parts\` the garden (\`garden\`, version 2: its areas, one per grade, with
+  their columns and plants, the can, the weeds and the basket; an older
+  \`gardens\`, one per grade, is read into it), the feeder and the friends' wishes.
   Every acorn is also a line in the day's history (\`ledger\`: \`n\` acorns, \`why\`
-  game, challenge, shop or change (a free garden change), \`d\` the child's local
+  game, challenge, shop (a seed, a column, an area too) or change (a free
+  garden change: moving, picking, giving from the basket), \`d\` the child's local
   day, \`gr\` the grade): \`pnpm user:rebuild\` makes nest.json again from those
   lines, the garden, the feeder and the wishes included. To give acorns by hand, raise \`acorns\` (a
   rebuild forgets it).

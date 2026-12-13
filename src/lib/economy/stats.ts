@@ -3,6 +3,7 @@
  * stickers of the whole account (progress.json, every grade), games finished
  * (the wallet). The browser and the API compute them alike. Pure.
  */
+import type { GradeAlbum } from '../garden/unlocks.js';
 import type { NestStats } from '../nest/catalogue.js';
 import { currentLevel, MAX_LEVEL } from '../progress/apply.js';
 import { stickerOf } from '../progress/album.js';
@@ -47,7 +48,7 @@ export function nestStats(
  * What a purchase may look at (`PurchaseContext`), built the same way by the
  * API, the browser's optimistic purchase and the e2e fake: the time, the
  * child's local day from the request's offset, the grade it is bought in,
- * the stats only when asked.
+ * the stats only when asked; the album of a grade only in the browser.
  */
 export function purchaseContext(
   now: number,
@@ -55,6 +56,14 @@ export function purchaseContext(
   grade: string,
   progress: Pick<ProgressFile, 'items'> | null,
   wallet: WalletFile,
+  album?: (grade: string) => GradeAlbum,
 ): PurchaseContext {
-  return { now, day: localDayAt(now, tz), grade, stats: () => nestStats(progress, wallet, now) };
+  const ctx: PurchaseContext = {
+    now,
+    day: localDayAt(now, tz),
+    grade,
+    stats: () => nestStats(progress, wallet, now),
+  };
+  if (album) ctx.album = album;
+  return ctx;
 }
