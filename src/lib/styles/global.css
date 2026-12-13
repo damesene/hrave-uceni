@@ -850,3 +850,46 @@ body.night [data-subject='world'] {
   inherits: true;
   initial-value: 0px;
 }
+
+/*
+ * Printing (the parent's "Vytisknout seznam na procvičení", F3): black on
+ * white, no sky, motif, waves, owl or controls. A page leaves out its parts
+ * with .no-print; glass prints as plain white boxes.
+ */
+@media print {
+  html body,
+  html body:is(.morning, .afternoon, .evening, .night) {
+    --text: black;
+    --text-light: black;
+    --border: black;
+    --border-strong: black;
+    --card: white;
+    --card-solid: white;
+    --sunken: white;
+    --glass-fill: white;
+    --glass-border: white;
+    --glass-shadow: none;
+    --glass-blur: none;
+    --shadow-sm: none;
+    --shadow-md: none;
+    --shadow-lg: none;
+    background: white;
+    color: black;
+  }
+  body::before,
+  .sky-scene,
+  .waves-container,
+  .theme-btn,
+  .landing > h1,
+  .no-print {
+    display: none !important;
+  }
+  .landing {
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+  .speaking {
+    animation: none;
+  }
+}

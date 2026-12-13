@@ -148,6 +148,10 @@
       >
         Odhlásit
       </button>
+      <!-- Small and plain: a way for the parent, not a tile for the child. -->
+      <a class="parent-link" href={routes.parent(data.grade)} data-testid="me-parent">
+        Pro rodiče
+      </a>
     </div>
   {/if}
 </LandingScene>
@@ -170,7 +174,7 @@
     margin-top: 12px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     color: var(--text);
   }
 
@@ -318,7 +322,19 @@
 
   .logout {
     align-self: center;
-    margin-top: 2px;
     min-width: 160px;
+  }
+
+  /* Right under Odhlásit (no gap): the page still fits a phone without scrolling. */
+  .parent-link {
+    align-self: center;
+    margin-top: -8px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-light);
   }
 </style>

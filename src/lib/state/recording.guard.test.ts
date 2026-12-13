@@ -10,8 +10,9 @@ import { GAME_IDS } from '#lib/progress/batch.js';
  *   the batch format once); a judged game (rounds with GameProgress, or
  *   GameDone) reports `recordAnswer(` and `recordGame(`; Learn and Pexeso
  *   report `recordPractice(`;
- * - only `account.svelte.ts` talks to the API (`/api/`, `sendBeacon`), so
- *   menus and games never make a request of their own.
+ * - only `account.svelte.ts` (and `parent-api.ts`, the parent view's) talks
+ *   to the API (`/api/`, `sendBeacon`), so menus and games never make a
+ *   request of their own.
  */
 const src = join(import.meta.dirname, '..', '..');
 const components = join(src, 'lib', 'components');
@@ -64,10 +65,22 @@ describe('only the account talks to the API (A2)', () => {
     .filter((f) => /\.(svelte|ts)$/.test(f) && !f.endsWith('.test.ts'));
 
   it.each(files)('%s', (file) => {
-    if (file === 'lib/state/account.svelte.ts') return;
+    // The account's requests, and the parent view's (on its page only, on demand).
+    if (file === 'lib/state/account.svelte.ts' || file === 'lib/state/parent-api.ts') return;
     const code = script(join(src, file));
     expect(code, `${relative(src, join(src, file))} calls the API`).not.toMatch(
       /['"`]\/api\/|sendBeacon|\bAPI\./,
     );
+  });
+});
+
+describe('the parent view calls the API on its own page only (A2, F3)', () => {
+  const files = (readdirSync(src, { recursive: true }) as string[])
+    .map((f) => f.split('\\').join('/'))
+    .filter((f) => /\.(svelte|ts)$/.test(f) && !f.endsWith('.test.ts'));
+
+  it('only the parent page imports parent-api', () => {
+    const users = files.filter((f) => /parent-api(\.js)?['"]/.test(script(join(src, f))));
+    expect(users).toEqual(['routes/[grade=grade]/me/parent/+page.svelte']);
   });
 });

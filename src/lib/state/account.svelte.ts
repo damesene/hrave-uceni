@@ -15,8 +15,13 @@
  * to know it is logged in, and forgets it when the API says the session
  * ended.
  */
-import { applyToProgress } from '#lib/progress/apply.js';
-import { emptyProgress, parseProgress, type ProgressFile } from '#lib/progress/files.js';
+import { applyParentAction, applyToProgress } from '#lib/progress/apply.js';
+import {
+  emptyProgress,
+  parseProgress,
+  type ParentAction,
+  type ProgressFile,
+} from '#lib/progress/files.js';
 import type { ResultsBatch } from '#lib/progress/batch.js';
 import { persisted } from './persisted.svelte.js';
 import { ResultsQueue, type QueueState, type SendResult } from './results-queue.js';
@@ -35,6 +40,8 @@ export interface Profile {
   name: string;
   avatar: string;
   grade: string;
+  /** The parent view asks for a PIN (F3); left out by an older API or cache. */
+  pin?: boolean;
 }
 
 function parseProfile(raw: string): Profile | null | undefined {
@@ -43,6 +50,7 @@ function parseProfile(raw: string): Profile | null | undefined {
   if (typeof value !== 'object') return undefined;
   const p = value as Record<string, unknown>;
   const ok = ['login', 'name', 'avatar', 'grade'].every((k) => typeof p[k] === 'string');
+  if (p.pin !== undefined && typeof p.pin !== 'boolean') return undefined;
   return ok ? (value as Profile) : undefined;
 }
 
@@ -134,6 +142,27 @@ export const queue = new ResultsQueue({
 function forget(): void {
   profile.value = null;
   progressCache.value = null;
+}
+
+/**
+ * The API said the session ended (the parent view's requests): logged out
+ * as when a send finds it so; the queue keeps its games for the same login.
+ */
+export function sessionEnded(): void {
+  forget();
+}
+
+/**
+ * The parent view changed an item or loaded a fresher progress.json: the
+ * cached progress follows, so "Můj pokrok" and the cards show it at once.
+ */
+export function parentChanged(change: { action?: ParentAction; progress?: ProgressFile }): void {
+  const p = profile.value;
+  if (!p) return;
+  if (change.progress && change.progress.grade === p.grade) progressCache.value = change.progress;
+  const cached = progressCache.value;
+  if (change.action && cached && cached.grade === p.grade)
+    progressCache.value = applyParentAction(cached, change.action);
 }
 
 export const account = {

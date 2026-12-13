@@ -43,6 +43,8 @@ export const routes = {
     grade ? resolve(`/login?grade=${grade}`) : resolve('/login'),
   /** "Můj pokrok" of a logged-in child. */
   me: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me', { grade }),
+  /** The parent view of a logged-in child (accounts plan, A19). */
+  parent: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/parent', { grade }),
   /** The subjects of a grade. */
   gradeHome: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]', { grade }),
   subjectHome: (grade: Grade, subject: SubjectId): ResolvedPathname =>
