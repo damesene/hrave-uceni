@@ -7,7 +7,7 @@
  *   pnpm user:activate <login>        can log in again
  *   pnpm user:remove <login>          the user's files and entry
  *   pnpm user:pin <login> [--clear]   the parent view's 4-digit PIN, or none
- *   pnpm user:rebuild <login> [--grade 2]   progress.json again from history
+ *   pnpm user:rebuild <login> [--grade 2]   progress.json and nest.json again from history
  *   pnpm data:pull [--out r2-data]    everything to a local folder, same layout
  *   pnpm data:push <file> [--root r2-data]  one file back, validated first
  *   pnpm data:backup                  a dated copy in backups/
@@ -33,6 +33,8 @@ import { parseArgs } from 'node:util';
 import { fsStore } from '../server/fs-store.ts';
 import { hashPassword } from '../server/core/password.ts';
 import type { Store } from '../server/core/store.ts';
+import { rebuildWallet } from '../src/lib/economy/ledger.ts';
+import { parseWallet, walletKey } from '../src/lib/economy/wallet.ts';
 import { rebuildProgress } from '../src/lib/progress/apply.ts';
 import {
   formatFile,
@@ -202,6 +204,16 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
   that day (\`known\` sets an item to level 4, \`reset\` forgets it). \`pnpm user:rebuild\`
   replays games and changes in the order they arrived.
 - \`users/<login>/grade-<id>/history/index.json\`: the days that have a file.
+- \`users/<login>/nest.json\`: the owl's nest and the acorns (one for all grades).
+  \`acorns\` the balance, \`games\` games finished (unlocks), \`nest\` what is owned,
+  worn (\`worn\`), placed (\`placed\`), its colours (\`colors\`, 1 to 5: another
+  colour), today's spells (\`spells\`) and meals; \`days\` per local day the acorns
+  from games (\`g\`, at most 15) and the challenges paid (\`c\`); \`applied\` the
+  batches and purchases counted (each counts once); \`spent\` the last purchases.
+  Every acorn is also a line in the day's history (\`ledger\`: \`n\` acorns, \`why\`
+  game, challenge or shop, \`d\` the child's local day): \`pnpm user:rebuild\` makes
+  nest.json again from those lines. To give acorns by hand, raise \`acorns\` (a
+  rebuild forgets it).
 
 Every file has "version": 1. Edit a local copy (\`pnpm data:pull\`) and send it back with
 \`pnpm data:push <file>\`, which checks it first.
@@ -321,15 +333,18 @@ async function historyDays(folder: string, grade: string, created: string): Prom
   return daysSince(created);
 }
 
+/** The user has data in this grade (its history index or its progress). */
+const playedIn = async (folder: string, grade: string): Promise<boolean> =>
+  (await getText(historyIndexKey(folder, grade))) !== null ||
+  (await getText(progressKey(folder, grade))) !== null;
+
 /** Every key of a user's data: listed when the store can, else what the layout names. */
 async function userKeys(folder: string): Promise<string[]> {
   if (store.list) return store.list(`users/${folder}/`);
-  const keys = [userKey(folder), `users/${folder}/nest.json`];
+  const keys = [userKey(folder), walletKey(folder)];
   const user = parseUser(await getJson(userKey(folder)));
   for (const grade of GRADE_SLUGS) {
-    const hasIndex = (await getText(historyIndexKey(folder, grade))) !== null;
-    const hasProgress = (await getText(progressKey(folder, grade))) !== null;
-    if (!hasIndex && !hasProgress) continue;
+    if (!(await playedIn(folder, grade))) continue;
     keys.push(progressKey(folder, grade), historyIndexKey(folder, grade));
     const days = await historyDays(folder, grade, user?.created ?? new Date().toISOString());
     for (const day of days) keys.push(historyKey(folder, grade, day));
@@ -355,21 +370,42 @@ async function userRemove() {
   console.log(`Removed ${login}.`);
 }
 
-async function userRebuild() {
-  const folder = await folderOf(loginArg());
-  const user = await readUser(folder);
-  const grade = gradeArg(user.grade);
+/** Every history day of a grade, read and checked. */
+async function gradeHistories(folder: string, grade: string, created: string) {
   const histories: HistoryFile[] = [];
-  for (const day of await historyDays(folder, grade, user.created)) {
+  for (const day of await historyDays(folder, grade, created)) {
     const raw = await getJson(historyKey(folder, grade, day));
     if (raw === null) continue;
     histories.push(parseHistory(raw) ?? fail(`${historyKey(folder, grade, day)} is not valid.`));
   }
-  const progress = rebuildProgress(grade, histories, new Date().toISOString());
+  return histories;
+}
+
+/**
+ * progress.json of a grade from its history, and nest.json (acorns, the
+ * nest) from the ledger lines of every grade's history: the wallet is the
+ * account's. Rebuilt is what was earned and bought; what was worn is what
+ * each purchase put on.
+ */
+async function userRebuild() {
+  const folder = await folderOf(loginArg());
+  const user = await readUser(folder);
+  const grade = gradeArg(user.grade);
+  const now = new Date().toISOString();
+  const histories = await gradeHistories(folder, grade, user.created);
+  const progress = rebuildProgress(grade, histories, now);
   await put(progressKey(folder, grade), progress);
   console.log(
     `Rebuilt ${progressKey(folder, grade)} from ${histories.length} day(s): ${Object.keys(progress.items).length} items.`,
   );
+  const all: HistoryFile[] = [...histories];
+  for (const g of GRADE_SLUGS) {
+    if (g === grade || !(await playedIn(folder, g))) continue;
+    all.push(...(await gradeHistories(folder, g, user.created)));
+  }
+  const wallet = rebuildWallet(all, now);
+  await put(walletKey(folder), wallet);
+  console.log(`Rebuilt ${walletKey(folder)}: ${wallet.acorns} acorns, ${wallet.games} games.`);
 }
 
 /** Everything into a folder with the same layout (the folder store, so `--dir` reads it). */
@@ -403,6 +439,7 @@ async function dataBackup() {
 function parserFor(key: string): ((value: unknown) => unknown) | null {
   if (key === usersKey) return parseUsers;
   if (/^users\/[^/]+\/user\.json$/.test(key)) return parseUser;
+  if (/^users\/[^/]+\/nest\.json$/.test(key)) return parseWallet;
   if (/^users\/[^/]+\/grade-[^/]+\/progress\.json$/.test(key)) return parseProgress;
   if (/^users\/[^/]+\/grade-[^/]+\/history\/index\.json$/.test(key)) return parseIndex;
   if (/^users\/[^/]+\/grade-[^/]+\/history\/\d{4}-\d{2}-\d{2}\.json$/.test(key))
