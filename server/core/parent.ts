@@ -14,7 +14,13 @@
  * - `POST /api/parent/items` `{ items, action }`: `known` or `reset` for
  *   1 to 100 items at once, written to progress.json and kept in the day's history (so
  *   `user:rebuild` makes it again), each with a conditional write.
+ * - `POST /api/parent/acorns` `{ id, delta, note? }`: acorns added or taken
+ *   (never below zero), a conditional write of nest.json and a ledger line
+ *   `why: 'parent'` in the day's history; answers the wallet as stored.
  */
+import { addLedger } from '../../src/lib/economy/ledger.js';
+import { parentAcorns, parseParentAcorns } from '../../src/lib/economy/parent-acorns.js';
+import { emptyWallet, parseWallet, walletKey } from '../../src/lib/economy/wallet.js';
 import { addParentAction, applyParentActions } from '../../src/lib/progress/apply.js';
 import { dayOf } from '../../src/lib/progress/batch.js';
 import { MONTH_PATTERN, bundleHead } from '../../src/lib/progress/bundle.js';
@@ -32,6 +38,7 @@ import {
   progressKey,
   userKey,
   type ParentAction,
+  type LedgerEntry,
   type ParentActionKind,
   type UserFile,
 } from '../../src/lib/progress/files.js';
@@ -58,6 +65,8 @@ const MAX_BODY_BYTES = 256;
 export const MAX_CHANGE_ITEMS = 100;
 /** 100 keys of at most 64 characters, quoted, plus the rest. */
 const MAX_CHANGE_BYTES = 8 * 1024;
+/** An id, a number and a note of at most 60 characters (4 bytes each at worst). */
+const MAX_ACORNS_BYTES = 1024;
 
 /** Wrong PINs that still count: forgotten 15 minutes after the last try. */
 export function recentPinFailures(user: UserFile, now: number): number {
@@ -268,4 +277,51 @@ export const parentItems: Handler = (request, ctx) =>
     // file was full), so the app shows what was stored, not its own guess.
     const stored = Object.fromEntries(items.map((item) => [item, value.items[item] ?? null]));
     return json({ actions, items: stored });
+  });
+
+/**
+ * `POST /api/parent/acorns` `{ id, delta, note? }`: the parent adds acorns
+ * (`delta` > 0) or takes some (< 0, cut to the balance), A19. One conditional
+ * write of nest.json (retried), then the ledger line in today's history (UTC),
+ * so `user:rebuild` makes it again; the same id again changes nothing and
+ * writes its line again if that write had failed. Answers `{ wallet, n }`:
+ * the wallet as stored and the acorns the change moved.
+ */
+export const parentAcornsChange: Handler = (request, ctx) =>
+  guarded(ctx, async () => {
+    const { now } = ctx;
+    if (foreign(request)) return error(403, 'origin');
+    const auth = await parentUser(request, ctx);
+    if (auth instanceof Response) return auth;
+    const req = parseParentAcorns(await readJson(request, MAX_ACORNS_BYTES));
+    if (!req) return error(400, 'bad-request');
+    const { folder } = auth;
+    const stamp = new Date(now).toISOString();
+    let line: LedgerEntry | null = null;
+    const { value: wallet } = await updateFile(
+      ctx.store,
+      walletKey(folder),
+      parseWallet,
+      () => emptyWallet(stamp),
+      (w) => {
+        const done = parentAcorns(w, req, now);
+        line = done.entry;
+        return done.wallet;
+      },
+    );
+    const written = line as LedgerEntry | null;
+    if (written) {
+      const day = dayOf(written.at);
+      await updateFile(ctx.store, historyIndexKey(folder), parseIndex, emptyIndex, (index) =>
+        index.days.includes(day) ? index : { ...index, days: [...index.days, day].sort() },
+      );
+      await updateFile(
+        ctx.store,
+        historyKey(folder, day),
+        parseHistory,
+        () => emptyHistory(day),
+        (history) => addLedger(history, [written]),
+      );
+    }
+    return json({ wallet, n: written?.n ?? 0 });
   });

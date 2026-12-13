@@ -229,7 +229,10 @@ export interface ParentAction {
  *   was bought in (a seed goes to that grade's garden);
  * - `change` (F6b): a free change that rode with batch `b` (moving or pulling
  *   out a plant, picking fruit, giving fruit to the owl), `n` 0, `i` its place
- *   in the batch, `kind` and `args`, `gr`.
+ *   in the batch, `kind` and `args`, `gr`;
+ * - `parent` (A19): acorns the parent added (`n` positive) or took (`n`
+ *   negative, never more than the balance then), `p` the request's id,
+ *   `note` the parent's note if any (never shown to the child).
  * A game line also carries `gr`, the grade it was played in (its garden
  * gets the sunshine), and for the garden's own rounds `gd` (`water` or `weed`),
  * `a` the questions answered and `r` those right (F6b, `tickYard`); `pt` 1 on a
@@ -255,9 +258,12 @@ export interface LedgerEntry {
   r?: number;
   i?: number;
   pt?: 1;
+  note?: string;
 }
 
-export const LEDGER_WHYS = ['game', 'challenge', 'shop', 'change'] as const;
+export const LEDGER_WHYS = ['game', 'challenge', 'shop', 'change', 'parent'] as const;
+/** The longest note a ledger line keeps (the parent's, `PARENT_NOTE_MAX` in numbers.ts). */
+const NOTE_MAX = 200;
 export type LedgerWhy = (typeof LEDGER_WHYS)[number];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -277,6 +283,8 @@ export function isLedgerEntry(value: unknown): value is LedgerEntry {
   if (value.args !== undefined && !isRecord(value.args)) return false;
   if (value.capped !== undefined && value.capped !== 1) return false;
   if (value.pt !== undefined && value.pt !== 1) return false;
+  if (value.note !== undefined && !(isString(value.note) && value.note.length <= NOTE_MAX))
+    return false;
   return true;
 }
 

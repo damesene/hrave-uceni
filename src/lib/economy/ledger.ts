@@ -8,6 +8,7 @@
 import { localDayAt } from './days.js';
 import type { HistoryFile, LedgerEntry } from '../progress/files.js';
 import { applyEarnings } from './earn.js';
+import { applyParentLine } from './parent-acorns.js';
 import { PURCHASES } from './purchases.js';
 import { replayPurchase } from './purchase.js';
 import { emptyWallet, type WalletFile } from './wallet.js';
@@ -33,7 +34,8 @@ export const linesOf = (histories: readonly HistoryFile[], id: string): LedgerEn
  * nest.json made again from the ledger of the history: the lines in
  * the order stored (by `at`; a tie keeps the files' order), earnings summed
  * per batch (the garden, feeder and wishes ticked by its games and its free
- * changes applied, as the API did), purchases run again. What the owl wears
+ * changes applied, as the API did), purchases run again, the parent's
+ * acorns added or taken again. What the owl wears
  * is not in the ledger: every bought thing is put on as it was bought, the
  * latest in each slot. Stats are not checked again (the purchase was allowed
  * when made).
@@ -58,6 +60,10 @@ export function rebuildWallet(histories: readonly HistoryFile[], now: string): W
         grade: e.gr ?? '',
         stats,
       });
+      continue;
+    }
+    if (e.why === 'parent') {
+      wallet = applyParentLine(wallet, e);
       continue;
     }
     // A batch's lines together, as the API applied them.

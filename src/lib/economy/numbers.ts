@@ -58,6 +58,13 @@ export const EARN_WINDOW_DAYS = 7;
 /** Days of counters the wallet keeps (the cap, challenges paid). */
 export const DAYS_KEPT = 10;
 
+/**
+ * The parent's acorns (A19, "Pro rodiče"): at most this many added or taken
+ * in one change, and a note of at most `PARENT_NOTE_MAX` characters.
+ */
+export const PARENT_ACORNS_MAX = 200;
+export const PARENT_NOTE_MAX = 60;
+
 /** Recolouring one thing, each change (back and forth alike). */
 export const RECOLOR_PRICE = 1;
 /** A spell for the day, until the child's local midnight. */

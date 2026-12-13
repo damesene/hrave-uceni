@@ -145,7 +145,7 @@ export async function files(pin: boolean): Promise<Map<string, string>> {
   return map;
 }
 
-export type Case = 'month' | 'month-parsed' | 'unlock-pin' | 'item';
+export type Case = 'month' | 'month-parsed' | 'unlock-pin' | 'item' | 'acorns';
 
 let cached: Map<string, string> | null = null;
 
@@ -160,12 +160,14 @@ export async function run(kind: Case, count: number): Promise<number[]> {
   reading ??= new BytesStore(texts);
   for (let n = 0; n < count; n++) {
     let store: Store = reading;
-    if (kind === 'unlock-pin' || kind === 'item') {
+    if (kind === 'unlock-pin' || kind === 'item' || kind === 'acorns') {
       const memory = new MemoryStore();
       for (const [key, text] of texts) memory.set(key, text);
       store = memory;
     }
-    const ctx: Context = { store, secrets: { sessionKey: KEY }, now: NOW, log: console };
+    // The acorns' line goes into a heavy day of the month (the 30th), the worst case.
+    const now = kind === 'acorns' ? NOW - 86_400_000 : NOW;
+    const ctx: Context = { store, secrets: { sessionKey: KEY }, now, log: console };
     const headers = { cookie, origin: ORIGIN, 'x-parent-token': token };
     if (kind === 'month' || kind === 'month-parsed') {
       const res = await handle(
@@ -188,6 +190,20 @@ export async function run(kind: Case, count: number): Promise<number[]> {
           method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },
           body: JSON.stringify({ pin: '2468' }),
+        }),
+        ctx,
+      );
+      statuses.push(res.status);
+    } else if (kind === 'acorns') {
+      const res = await handle(
+        new Request(`${ORIGIN}/api/parent/acorns`, {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            id: `req-${String(n).padStart(8, '0')}`,
+            delta: 10,
+            note: 'za úklid',
+          }),
         }),
         ctx,
       );

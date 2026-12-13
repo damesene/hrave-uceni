@@ -5,6 +5,8 @@ import { PIN_FAILURES_BEFORE_WAIT, PIN_WAIT_SECONDS } from '../../../server/core
 import { hashPassword } from '../../../server/core/password.js';
 import { handle } from '../../../server/core/router.js';
 import { PARENT_TOKEN_MINUTES, signParentToken } from '../../../server/core/session.js';
+import { rebuildWallet } from '../../../src/lib/economy/ledger.js';
+import { parseWallet, walletKey, type WalletFile } from '../../../src/lib/economy/wallet.js';
 import { rebuildProgress } from '../../../src/lib/progress/apply.js';
 import type { ResultsBatch } from '../../../src/lib/progress/batch.js';
 import { decodeBundle } from '../../../src/lib/progress/bundle.js';
@@ -398,5 +400,70 @@ describe('user:rebuild makes what the API made, in arrival order', () => {
       { rcv: T(-3), a: 1, p: 0 },
       { rcv: T(1), a: 1, p: 0 },
     ]);
+  });
+});
+
+describe('POST /api/parent/acorns', () => {
+  const acorns = (t: string, body: unknown, now = NOW, headers: Record<string, string> = {}) =>
+    handle(post('/api/parent/acorns', body, { 'x-parent-token': t, ...headers }), at(now));
+  const stored = () => parseWallet(bucket.json(walletKey('anicka')))!;
+  const ledger = () =>
+    (bucket.json(historyKey('anicka', '2026-12-13')) as HistoryFile).ledger ?? [];
+
+  it('adds and takes acorns, never below zero, each a ledger line the rebuild repeats', async () => {
+    await play('batch-0001', '2026-12-13T09:00:00.000Z');
+    const earned = stored().acorns;
+    expect(earned).toBeGreaterThan(0);
+    const t = await token();
+    let res = await acorns(t, { id: 'req-0001-add', delta: 10, note: 'za úklid' });
+    expect(res.status).toBe(200);
+    let body = (await res.json()) as { wallet: WalletFile; n: number };
+    expect(body.n).toBe(10);
+    expect(body.wallet.acorns).toBe(earned + 10);
+    expect(stored().acorns).toBe(earned + 10);
+    res = await acorns(t, { id: 'req-0002-take', delta: -200 }, NOW + 60_000);
+    body = (await res.json()) as { wallet: WalletFile; n: number };
+    expect(body).toMatchObject({ n: -(earned + 10), wallet: { acorns: 0 } });
+    expect(ledger().filter((e) => e.why === 'parent')).toEqual([
+      {
+        at: new Date(NOW).toISOString(),
+        n: 10,
+        why: 'parent',
+        p: 'req-0001-add',
+        note: 'za úklid',
+      },
+      {
+        at: new Date(NOW + 60_000).toISOString(),
+        n: -(earned + 10),
+        why: 'parent',
+        p: 'req-0002-take',
+      },
+    ]);
+    // Sent again: nothing changes twice.
+    await acorns(t, { id: 'req-0001-add', delta: 10 }, NOW + 120_000);
+    expect(stored().acorns).toBe(0);
+    expect(ledger().filter((e) => e.why === 'parent')).toHaveLength(2);
+    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
+    const rebuilt = rebuildWallet([day], new Date(NOW).toISOString());
+    expect(rebuilt.acorns).toBe(stored().acorns);
+    expect(rebuilt.parts?.parentGifts).toEqual(stored().parts?.parentGifts);
+    expect(bucket.json(historyIndexKey('anicka'))).toMatchObject({ days: ['2026-12-13'] });
+  });
+
+  it('needs the token, the site itself and a request it can read', async () => {
+    const t = await token();
+    expect((await acorns('nope', { id: 'req-0001-add', delta: 1 })).status).toBe(403);
+    expect(
+      (await acorns(t, { id: 'req-0001-add', delta: 1 }, NOW, { origin: 'https://evil.test' }))
+        .status,
+    ).toBe(403);
+    for (const bad of [
+      { id: 'req-0001-add', delta: 0 },
+      { id: 'req-0001-add', delta: 1.5 },
+      { id: 'req-0001-add', delta: 201 },
+      { id: 'req-0001-add', delta: 1, note: 'x'.repeat(61) },
+    ])
+      expect((await acorns(t, bad)).status, JSON.stringify(bad)).toBe(400);
+    expect(bucket.json(walletKey('anicka'))).toBeUndefined();
   });
 });

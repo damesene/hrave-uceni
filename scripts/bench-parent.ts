@@ -18,6 +18,7 @@ const CASES: { kind: Case; per: number }[] = [
   { kind: 'month-parsed', per: 5 },
   { kind: 'unlock-pin', per: 20 },
   { kind: 'item', per: 20 },
+  { kind: 'acorns', per: 20 },
 ];
 
 const median = (values: number[]) =>
