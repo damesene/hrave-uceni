@@ -6,7 +6,14 @@ import { handle } from '../../../server/core/router.js';
 import { SESSION_COOKIE, signSession } from '../../../server/core/session.js';
 import { WRITE_TRIES } from '../../../server/core/store.js';
 import { rebuildWallet } from '../../../src/lib/economy/ledger.js';
-import { DAILY_GAME_CAP, EARN, SPELL_PRICE } from '../../../src/lib/economy/numbers.js';
+import {
+  DAILY_GAME_CAP,
+  EARN,
+  GIFT_PRICES,
+  SEED_PRICE,
+  SPELL_PRICE,
+} from '../../../src/lib/economy/numbers.js';
+import { feederOf, gardenOf, wishesOf } from '../../../src/lib/economy/yard.js';
 import { emptyWallet, walletKey, type WalletFile } from '../../../src/lib/economy/wallet.js';
 import type { BatchGame, ResultsBatch } from '../../../src/lib/progress/batch.js';
 import {
@@ -277,5 +284,94 @@ describe('POST /api/shop (F6)', () => {
     expect(rebuilt.games).toBe(4);
     expect(rebuilt.nest.owned).toEqual(stored().nest.owned);
     expect(rebuilt.nest.colors).toEqual({ bow: 1 });
+  });
+});
+
+describe('the garden, the feeder and the wishes on the API (F6b)', () => {
+  const garden = () => gardenOf(stored(), '2');
+
+  it('sows a seed in the account grade’s garden: one request, the line in today’s history', async () => {
+    setWallet({ acorns: 12 });
+    const res = await shop({ kind: 'seed', seed: 'apple', plot: 1 });
+    expect(res.status).toBe(200);
+    expect(garden().plots[1]).toMatchObject({ seed: 'apple', growth: 0 });
+    expect(stored().acorns).toBe(12 - SEED_PRICE.tree);
+    const day = parseHistory(bucket.json(historyKey('anicka', '2', '2026-12-13')))!;
+    expect(day.ledger?.at(-1)).toMatchObject({ why: 'shop', kind: 'seed', gr: '2' });
+    // Taken, closed, locked, or not a seed.
+    expect(await answer(await shop({ kind: 'seed', seed: 'daisy', plot: 1 }))).toMatchObject({
+      reason: 'plot',
+    });
+    expect(await answer(await shop({ kind: 'seed', seed: 'daisy', plot: 6 }))).toMatchObject({
+      reason: 'plot',
+    });
+    expect(await answer(await shop({ kind: 'seed', seed: 'cherry', plot: 2 }))).toMatchObject({
+      reason: 'locked',
+    });
+    expect(await answer(await shop({ kind: 'seed', seed: 'cactus', plot: 2 }))).toMatchObject({
+      reason: 'unknown',
+    });
+  });
+
+  it('fills the feeder; its visitor comes with the next game on the game’s local day', async () => {
+    setWallet({ acorns: 5 });
+    expect((await shop({ kind: 'feeder', food: 'apple' })).status).toBe(200);
+    expect(await answer(await shop({ kind: 'feeder', food: 'seeds' }))).toMatchObject({
+      reason: 'full',
+    });
+    expect(feederOf(stored()).food).toBe('apple');
+    await results(batch('batch-f-1', game()));
+    expect(feederOf(stored())).toMatchObject({
+      food: null,
+      visitor: { id: 'hedgehog', day: '2026-12-13' },
+    });
+  });
+
+  it('opens a wish after 5 games; the gift for it is one request', async () => {
+    for (let i = 0; i < 5; i++) await results(batch(`batch-w-${i}`, game()), NOW + i * 1000);
+    expect(wishesOf(stored()).open?.id).toBe('ladybird-flower');
+    expect(await answer(await shop({ kind: 'gift', wish: 'snail-lettuce' }))).toMatchObject({
+      reason: 'no-wish',
+    });
+    const acorns = stored().acorns;
+    expect((await shop({ kind: 'gift', wish: 'ladybird-flower' })).status).toBe(200);
+    expect(stored().acorns).toBe(acorns - GIFT_PRICES['ladybird-flower']);
+    expect(wishesOf(stored()).fulfilled).toEqual(['ladybird-flower']);
+  });
+
+  it('a watering round waters, games rain; free changes ride with a batch, no request of their own', async () => {
+    setWallet({ acorns: 10 });
+    await shop({ kind: 'seed', seed: 'daisy', plot: 0 });
+    const watering = game({ variant: 'garden', result: { correct: 1, total: 2, mode: 'score' } });
+    await results(batch('batch-g-1', watering));
+    expect(garden()).toMatchObject({ water: 2, games: 0 });
+    await results(batch('batch-g-2', game()));
+    expect(garden().games).toBe(1);
+    expect(garden().plots[0]).toMatchObject({ seed: 'daisy', growth: 1 });
+    // Changes alone in a batch, in the order made; strictly read.
+    const moved = await results({
+      version: 1,
+      id: 'batch-g-3',
+      games: [],
+      changes: [
+        { kind: 'move-plant', args: { from: 0, to: 3 } },
+        { kind: 'remove-plant', args: { plot: 3 } },
+      ],
+    });
+    expect(moved.status).toBe(200);
+    expect(garden().plots.every((p) => p === null)).toBe(true);
+    const bad = await results({
+      version: 1,
+      id: 'batch-g-4',
+      games: [],
+      changes: [{ kind: 'seed', args: { seed: 'daisy', plot: 0 } }],
+    } as ResultsBatch);
+    expect(bad.status).toBe(422);
+    // The changes' lines are in today's history, so a rebuild makes the same garden.
+    const day = parseHistory(bucket.json(historyKey('anicka', '2', '2026-12-13')))!;
+    expect(day.ledger?.filter((e) => e.why === 'change').map((e) => e.i)).toEqual([0, 1]);
+    const rebuilt = rebuildWallet([day], stored().updated);
+    // (Acorns are not compared: the 10 set by hand at the start are no ledger line.)
+    expect(rebuilt.parts).toEqual(stored().parts);
   });
 });

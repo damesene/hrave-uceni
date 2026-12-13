@@ -300,7 +300,7 @@ export type Suggestion =
  * (F6b) are recorded as their game with these variants; they do not count
  * as played.
  */
-const NOT_PLAYED: ReadonlySet<string> = new Set(['practice', 'garden']);
+const NOT_PLAYED: ReadonlySet<string> = new Set(['practice', 'garden', 'garden-weed']);
 
 /** The games played: a best result (not practice), English Learn by its practised words. */
 function playedGames(progress: Pick<ProgressFile, 'items' | 'best' | 'recent'>): Set<string> {

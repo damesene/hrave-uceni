@@ -201,9 +201,10 @@ export const progress: Handler = (request, ctx, { grade = '' }) =>
  * grade: its days in history/index.json first (written only when a day is
  * new; a day listed without a file is skipped by the scripts, a file never
  * missing from the list), each game in its history day with the acorns it
- * earned (the ledger, F6), then progress.json, then the wallet (nest.json:
- * the acorns, the day's counters, an arrangement of the nest that rode
- * along). A batch sent twice is stored and paid once (its id). The acorns
+ * earned (the ledger, F6; free changes of the garden as lines of today's
+ * file), then progress.json, then the wallet (nest.json: the acorns, the
+ * day's counters, the garden, feeder and wishes, an arrangement of the nest
+ * that rode along). A batch sent twice is stored and paid once (its id). The acorns
  * are decided once, from the progress and the wallet read at the start
  * (`earnBatch`, the code the browser runs), and the wallet adds the lines
  * the history holds for the batch, so a retry after a failed write pays what
@@ -235,7 +236,9 @@ export const results: Handler = (request, ctx) =>
       grade: user.grade,
       reuse: true,
     });
-    const days = batchDays(batch);
+    // Free changes (F6b) have no game: their lines go to today's file (UTC).
+    const changeDay = dayOf(stamp);
+    const days = [...new Set([...batchDays(batch), ...(batch.changes ? [changeDay] : [])])].sort();
     if (days.length)
       await updateFile(
         ctx.store,
@@ -250,7 +253,9 @@ export const results: Handler = (request, ctx) =>
     const dayOfGame = new Map(batch.games.map((g) => [g.id, dayOf(g.started)]));
     const stored: HistoryFile[] = [];
     for (const day of days) {
-      const lines = entries.filter((e) => e.game && dayOfGame.get(e.game) === day);
+      const lines = entries.filter((e) =>
+        e.why === 'change' ? day === changeDay : e.game && dayOfGame.get(e.game) === day,
+      );
       const { value } = await updateFile(
         ctx.store,
         historyKey(folder, user.grade, day),

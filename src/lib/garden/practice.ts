@@ -85,8 +85,17 @@ export function weedCandidates(
 }
 
 /**
- * The variant the garden's rounds are recorded with (`english:quiz:garden`):
- * the history says it was the garden, and the stars on the normal cards and
- * "Něco nového" never count it.
+ * The variants the garden's rounds are recorded with: a watering round
+ * `english:quiz:garden`, a weed's question `math:problems:garden-weed`. The
+ * history says it was the garden; the stars on the normal cards and "Něco
+ * nového" never count them; they earn like a practice round (earn.ts) and
+ * water the garden or pull a weed instead of raining (`tickYard`).
  */
 export const GARDEN_VARIANT = 'garden';
+export const WEED_VARIANT = 'garden-weed';
+
+/** The garden's round a variant is, if any. */
+export const GARDEN_ROUNDS: Readonly<Record<string, 'water' | 'weed'>> = {
+  [GARDEN_VARIANT]: 'water',
+  [WEED_VARIANT]: 'weed',
+};

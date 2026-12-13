@@ -46,13 +46,15 @@ export function nestStats(
 /**
  * What a purchase may look at (`PurchaseContext`), built the same way by the
  * API, the browser's optimistic purchase and the e2e fake: the time, the
- * child's local day from the request's offset, the stats only when asked.
+ * child's local day from the request's offset, the account's grade, the
+ * stats only when asked.
  */
 export function purchaseContext(
   now: number,
   tz: number,
+  grade: string,
   progress: Pick<ProgressFile, 'items'> | null,
   wallet: WalletFile,
 ): PurchaseContext {
-  return { now, day: localDayAt(now, tz), stats: () => nestStats(progress, wallet, now) };
+  return { now, day: localDayAt(now, tz), grade, stats: () => nestStats(progress, wallet, now) };
 }

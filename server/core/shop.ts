@@ -54,7 +54,12 @@ export const shop: Handler = (request, ctx) =>
       parseWallet,
       () => emptyWallet(stamp),
       (w) => {
-        const done = purchase(PURCHASES, w, req, purchaseContext(now, req.tz, progress, w));
+        const done = purchase(
+          PURCHASES,
+          w,
+          req,
+          purchaseContext(now, req.tz, user.grade, progress, w),
+        );
         refused = done.ok ? null : done;
         line = done.ok ? done.entry : null;
         return done.ok ? done.wallet : w;

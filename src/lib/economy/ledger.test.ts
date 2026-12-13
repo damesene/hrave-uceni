@@ -58,6 +58,7 @@ describe('the acorn ledger (F6)', () => {
         {
           now,
           day: '2026-12-13',
+          grade: '2',
           stats: () => ({ knownWords: 0, knownFacts: 0, games: 0, stickers: 0 }),
         },
       );

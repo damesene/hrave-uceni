@@ -6,17 +6,17 @@ import {
   purchase,
   replayPurchase,
   type PurchaseContext,
-  type PurchaseKind,
   type PurchaseRequest,
 } from './purchase.js';
+import { FREE_CHANGES } from './changes.js';
 import { PURCHASES } from './purchases.js';
 import { NOW, wallet } from './test-helpers.js';
-import { walletPart, withPart, type WalletPart } from './wallet.js';
 
 const STATS = { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 };
 const ctx = (over: Partial<PurchaseContext> = {}): PurchaseContext => ({
   now: NOW,
   day: '2026-12-13',
+  grade: '2',
   stats: () => STATS,
   ...over,
 });
@@ -35,9 +35,27 @@ const buy = (
 ) => purchase(PURCHASES, w, req(kind, args), c);
 
 describe('the purchase pipeline (F6)', () => {
-  it('registers item, food, recolor and spell', () => {
-    expect(Object.keys(PURCHASES).sort()).toEqual(['food', 'item', 'recolor', 'spell']);
-    for (const [name, kind] of Object.entries(PURCHASES)) expect(kind.kind).toBe(name);
+  it('registers every kind: purchases, and the free changes that ride with a batch', () => {
+    expect(Object.keys(PURCHASES).sort()).toEqual([
+      'feeder',
+      'food',
+      'gift',
+      'item',
+      'recolor',
+      'seed',
+      'spell',
+    ]);
+    expect(Object.keys(FREE_CHANGES).sort()).toEqual([
+      'give-fruit',
+      'harvest',
+      'move-plant',
+      'remove-plant',
+    ]);
+    for (const registry of [PURCHASES, FREE_CHANGES])
+      for (const [name, kind] of Object.entries(registry)) expect(kind.kind).toBe(name);
+    // A name is one kind only; a free change is never a purchase request.
+    for (const name of Object.keys(FREE_CHANGES))
+      expect(Object.hasOwn(PURCHASES, name)).toBe(false);
   });
 
   it('reads a request: id, kind, tz and the kind’s own arguments', () => {
@@ -171,35 +189,5 @@ describe('the purchase pipeline (F6)', () => {
     expect(again.acorns).toBe(5);
     expect(again.nest.worn.head).toBe('crown');
     expect(again.applied).toEqual([r.entry.p]);
-  });
-
-  it('takes a new kind with one entry in a registry (how F6b adds seeds)', () => {
-    // A part of the wallet the new module owns, and a kind that writes it.
-    const garden: WalletPart<{ seeds: string[] }> = {
-      key: 'garden',
-      empty: () => ({ seeds: [] }),
-      normalize: (raw) => ({
-        seeds: Array.isArray((raw as { seeds?: unknown }).seeds)
-          ? ((raw as { seeds: unknown[] }).seeds.filter((s) => typeof s === 'string') as string[])
-          : [],
-      }),
-    };
-    const seed: PurchaseKind<{ seed: 'flower' | 'tree' }> = {
-      kind: 'seed',
-      parse: ({ seed, ...rest }) =>
-        (seed === 'flower' || seed === 'tree') && !Object.keys(rest).length ? { seed } : null,
-      price: (_w, { seed }) => ({ ok: true, price: seed === 'flower' ? 2 : 10 }),
-      apply: (w, { seed }) =>
-        withPart(w, garden, { seeds: [...walletPart(w, garden).seeds, seed] }),
-    };
-    const kinds = { ...PURCHASES, [seed.kind]: seed as PurchaseKind<unknown> };
-    const r = purchase(kinds, wallet({ acorns: 5 }), req('seed', { seed: 'flower' }), ctx());
-    expect(r.ok && r.wallet.acorns).toBe(3);
-    expect(r.ok && walletPart(r.wallet, garden)).toEqual({ seeds: ['flower'] });
-    expect(purchase(kinds, wallet({ acorns: 5 }), req('seed', { seed: 'tree' }), ctx())).toEqual({
-      ok: false,
-      reason: 'short',
-      missing: 5,
-    });
   });
 });

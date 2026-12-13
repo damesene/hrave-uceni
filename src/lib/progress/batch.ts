@@ -5,6 +5,7 @@
  * `parseBatch`; nothing in it names the user or the grade (the session
  * cookie does).
  */
+import { MAX_CHANGES, parseChange, type Change } from '../economy/changes.js';
 import { SCENE_SLOTS, WEAR_SLOTS } from '../nest/catalogue.js';
 import { isItemKey, type ItemKey } from './items.js';
 
@@ -107,10 +108,15 @@ export interface ResultsBatch {
   version: 1;
   /** Made by the browser per send, so a batch sent twice is stored once. */
   id: string;
-  /** May be empty when the batch carries only an arrangement. */
+  /** May be empty when the batch carries only an arrangement or changes. */
   games: BatchGame[];
   /** The nest's arrangement, the last one made before the batch was sealed. */
   nest?: Arrangement;
+  /**
+   * Free changes of the garden (F6b: moving, pulling out, picking, giving
+   * fruit), in the order made, applied after the batch's games.
+   */
+  changes?: Change[];
 }
 
 export const BATCH_LIMITS = {
@@ -286,14 +292,23 @@ export function parseArrangement(value: unknown): Arrangement | null {
  * window are moved to `now`, never refused.
  */
 export function parseBatch(value: unknown, now: number): ResultsBatch | null {
-  if (!isRecord(value) || !hasOnly(value, ['version', 'id', 'games', 'nest'])) return null;
-  const { version, id, games, nest } = value;
+  if (!isRecord(value) || !hasOnly(value, ['version', 'id', 'games', 'nest', 'changes']))
+    return null;
+  const { version, id, games, nest, changes } = value;
   if (version !== 1 || !isBatchId(id)) return null;
   const arrangement = nest === undefined ? undefined : parseArrangement(nest);
   if (arrangement === null) return null;
+  let parsedChanges: Change[] | undefined;
+  if (changes !== undefined) {
+    if (!Array.isArray(changes) || changes.length === 0 || changes.length > MAX_CHANGES)
+      return null;
+    const list = changes.map(parseChange);
+    if (list.some((c) => c === null)) return null;
+    parsedChanges = list as Change[];
+  }
   if (!Array.isArray(games) || games.length > BATCH_LIMITS.games) return null;
-  // Nothing at all is not a batch: games, or an arrangement alone.
-  if (games.length === 0 && !arrangement) return null;
+  // Nothing at all is not a batch: games, or an arrangement or changes alone.
+  if (games.length === 0 && !arrangement && !parsedChanges) return null;
   const parsed = games.map((g) => parseGame(g, now));
   if (parsed.some((g) => g === null)) return null;
   const list = parsed as BatchGame[];
@@ -301,6 +316,7 @@ export function parseBatch(value: unknown, now: number): ResultsBatch | null {
   if (list.reduce((n, g) => n + g.answers.length, 0) > BATCH_LIMITS.answers) return null;
   const batch: ResultsBatch = { version: 1, id, games: list };
   if (arrangement) batch.nest = arrangement;
+  if (parsedChanges) batch.changes = parsedChanges;
   return batch;
 }
 

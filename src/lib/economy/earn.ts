@@ -11,11 +11,13 @@
  * so they agree; the API's ledger lines are the record (`LedgerEntry`). Pure,
  * relative imports only.
  */
+import { GARDEN_ROUNDS } from '../garden/practice.js';
 import { applyToProgress, resultStars, type AppliedAnswer } from '../progress/apply.js';
 import type { Arrangement, ResultsBatch } from '../progress/batch.js';
 import type { LedgerEntry, ProgressFile } from '../progress/files.js';
 import { PRACTICE_VARIANT } from '../progress/practice.js';
 import { normalizeNest } from '../nest/state.js';
+import { applyChange } from './changes.js';
 import { challengeDone, dailyChallenges, dayGames } from './challenges.js';
 import { daysFrom, localDayAt } from './days.js';
 import {
@@ -26,6 +28,7 @@ import {
   GOOD_STARS,
 } from './numbers.js';
 import { keepDays, withApplied, type DayEarned, type WalletFile } from './wallet.js';
+import { tickYard } from './yard.js';
 
 /** What each game of a batch brought (the done screen's line). */
 export interface GameAward {
@@ -84,7 +87,9 @@ export function earnBatch(input: {
     const tz = game.tz ?? 0;
     const d = localDayAt(game.started, tz);
     const late = daysFrom(d, localDayAt(now, tz)) > EARN_WINDOW_DAYS;
-    const practice = game.variant === PRACTICE_VARIANT;
+    // The garden's rounds earn like a practice round (F6b).
+    const round = game.variant !== undefined ? GARDEN_ROUNDS[game.variant] : undefined;
+    const practice = game.variant === PRACTICE_VARIANT || round !== undefined;
     const stars = game.result ? resultStars(game.result) : 0;
     const good = practice ? improved.has(i) : stars >= GOOD_STARS;
     const full = late
@@ -92,8 +97,13 @@ export function earnBatch(input: {
       : EARN.finished + (good ? EARN.good : 0) + (brave.get(i) ?? 0) * EARN.brave;
     const n = Math.min(full, Math.max(0, DAILY_GAME_CAP - usedOn(d)));
     used.set(d, usedOn(d) + n);
-    const entry: LedgerEntry = { at, n, why: 'game', d, game: game.id, b: batch.id };
+    const entry: LedgerEntry = { at, n, why: 'game', d, game: game.id, b: batch.id, gr: grade };
     if (n < full) entry.capped = 1;
+    if (round) {
+      entry.gd = round;
+      entry.a = game.result?.total ?? 0;
+      entry.r = game.result?.correct ?? 0;
+    }
     entries.push(entry);
     if (!late) lastOfDay.set(d, game.id);
   });
@@ -117,14 +127,29 @@ export function earnBatch(input: {
       count++;
     }
   }
+  // Free changes of the garden, in the order made, after the games (F6b).
+  batch.changes?.forEach((change, i) =>
+    entries.push({
+      at,
+      n: 0,
+      why: 'change',
+      b: batch.id,
+      i,
+      gr: grade,
+      kind: change.kind,
+      args: change.args,
+    }),
+  );
   return { progress, entries };
 }
 
 /**
- * The wallet after earning `entries` (game and challenge lines): the acorns,
- * the games counted, the day's counters; `id` (the batch) marked applied, so
- * the same batch never pays twice. An arrangement that rode with the batch is
- * put on (only owned things, `normalizeNest`).
+ * The wallet after a batch's `entries` (game, challenge and change lines):
+ * the acorns, the games counted, the day's counters, the garden, feeder and
+ * wishes ticked by its games (`tickYard`), then its free changes in their
+ * order; `id` (the batch) marked applied, so the same batch never pays
+ * twice. An arrangement that rode with the batch is put on (only owned
+ * things, `normalizeNest`).
  */
 export function applyEarnings(
   wallet: WalletFile,
@@ -138,7 +163,7 @@ export function applyEarnings(
   let acorns = wallet.acorns;
   let games = wallet.games;
   for (const e of entries) {
-    if (e.why === 'shop') continue;
+    if (e.why === 'shop' || e.why === 'change') continue;
     acorns += e.n;
     if (e.why === 'game') games++;
     if (!e.d) continue;
@@ -148,7 +173,7 @@ export function applyEarnings(
         ? { ...day, g: day.g + e.n }
         : { ...day, c: e.ch && !day.c.includes(e.ch) ? [...day.c, e.ch] : day.c };
   }
-  const next: WalletFile = {
+  let next: WalletFile = {
     ...wallet,
     acorns: Math.max(0, acorns),
     games,
@@ -156,6 +181,9 @@ export function applyEarnings(
     applied: withApplied(wallet.applied, id),
     updated: now,
   };
+  next = tickYard(next, entries);
+  const changes = entries.filter((e) => e.why === 'change').sort((a, b) => (a.i ?? 0) - (b.i ?? 0));
+  for (const change of changes) next = applyChange(next, change);
   if (nest) next.nest = arrange(wallet.nest, nest);
   return next;
 }
@@ -173,7 +201,7 @@ export function arrange(nest: WalletFile['nest'], arrangement: Arrangement): Wal
 export function awardsOf(entries: readonly LedgerEntry[]): Map<string, GameAward> {
   const awards = new Map<string, GameAward>();
   for (const e of entries) {
-    if (!e.game || e.why === 'shop') continue;
+    if (!e.game || e.why === 'shop' || e.why === 'change') continue;
     const award = awards.get(e.game) ?? { n: 0, capped: false, challenges: [] };
     award.n += e.n;
     if (e.capped) award.capped = true;

@@ -18,6 +18,8 @@ export interface PurchaseContext {
   now: number;
   /** The child's local day (`YYYY-MM-DD`): a spell lasts until its end. */
   day: string;
+  /** The account's grade (the garden a seed goes to, F6b). */
+  grade: string;
   /** Learning milestones for unlocks (computed only when a kind asks). */
   stats(): NestStats;
 }
@@ -34,6 +36,10 @@ export interface Refusal {
     | 'wrong-kind'
     | 'same'
     | 'active'
+    | 'plot'
+    | 'full'
+    | 'no-wish'
+    | 'empty'
     | (string & {});
   /** `short`: acorns still to collect. */
   missing?: number;
@@ -114,6 +120,7 @@ export function purchase(
     p: request.id,
     kind: request.kind,
     args: request.args,
+    gr: ctx.grade,
   };
   const next: WalletFile = {
     ...changed,

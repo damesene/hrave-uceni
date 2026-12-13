@@ -14,7 +14,7 @@ import { emptyWallet, type WalletFile } from './wallet.js';
 
 /** A line's identity: the same line from a request sent again is the same. */
 const lineKey = (e: LedgerEntry): string =>
-  `${e.why}|${e.b ?? ''}|${e.p ?? ''}|${e.game ?? ''}|${e.ch ?? ''}`;
+  `${e.why}|${e.b ?? ''}|${e.p ?? ''}|${e.game ?? ''}|${e.ch ?? ''}|${e.i ?? ''}`;
 
 /** The history day with `entries` added (those it has already are left out). */
 export function addLedger(history: HistoryFile, entries: readonly LedgerEntry[]): HistoryFile {
@@ -32,9 +32,11 @@ export const linesOf = (histories: readonly HistoryFile[], id: string): LedgerEn
 /**
  * nest.json made again from the ledger of every grade's history: the lines in
  * the order stored (by `at`; a tie keeps the files' order), earnings summed
- * per batch, purchases run again. What the owl wears is not in the ledger:
- * every bought thing is put on as it was bought, the latest in each slot.
- * Stats are not checked again (the purchase was allowed when made).
+ * per batch (the garden, feeder and wishes ticked by its games and its free
+ * changes applied, as the API did), purchases run again. What the owl wears
+ * is not in the ledger: every bought thing is put on as it was bought, the
+ * latest in each slot. Stats are not checked again (the purchase was allowed
+ * when made).
  */
 export function rebuildWallet(histories: readonly HistoryFile[], now: string): WalletFile {
   const lines = histories
@@ -53,6 +55,7 @@ export function rebuildWallet(histories: readonly HistoryFile[], now: string): W
         // A spell bought then: kept for the UTC day it was bought (only the
         // current day's spell shows, so a rebuild never revives an old one).
         day: localDayAt(at),
+        grade: e.gr ?? '',
         stats,
       });
       continue;

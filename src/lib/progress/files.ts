@@ -212,7 +212,14 @@ export interface ParentAction {
  * - `challenge`: a daily challenge paid, `ch` its id, `d`, `game` the game that
  *   finished it, `b`;
  * - `shop`: a purchase, `n` negative, `p` its id, `kind` and `args` as the app
- *   sent them (rebuilding runs the same purchase again).
+ *   sent them (rebuilding runs the same purchase again), `gr` the account's
+ *   grade then (a seed goes to that grade's garden);
+ * - `change` (F6b): a free change that rode with batch `b` (moving or pulling
+ *   out a plant, picking fruit, giving fruit to the owl), `n` 0, `i` its place
+ *   in the batch, `kind` and `args`, `gr`.
+ * A game line also carries `gr`, the grade it was played in (its garden
+ * gets the rain), and for the garden's own rounds `gd` (`water` or `weed`),
+ * `a` the questions answered and `r` those right (F6b, `tickYard`).
  * `at` is when the API stored it; `capped` 1 when the cap took some or all.
  */
 export interface LedgerEntry {
@@ -227,9 +234,14 @@ export interface LedgerEntry {
   kind?: string;
   args?: Record<string, unknown>;
   capped?: 1;
+  gr?: string;
+  gd?: 'water' | 'weed';
+  a?: number;
+  r?: number;
+  i?: number;
 }
 
-export const LEDGER_WHYS = ['game', 'challenge', 'shop'] as const;
+export const LEDGER_WHYS = ['game', 'challenge', 'shop', 'change'] as const;
 export type LedgerWhy = (typeof LEDGER_WHYS)[number];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -241,6 +253,10 @@ export function isLedgerEntry(value: unknown): value is LedgerEntry {
   if (!LEDGER_WHYS.includes(value.why as LedgerWhy)) return false;
   for (const key of ['game', 'b', 'ch', 'p', 'kind'] as const)
     if (value[key] !== undefined && !isString(value[key])) return false;
+  if (value.gr !== undefined && !(isString(value.gr) && GRADE_PATTERN.test(value.gr))) return false;
+  if (value.gd !== undefined && value.gd !== 'water' && value.gd !== 'weed') return false;
+  for (const key of ['a', 'r', 'i'] as const)
+    if (value[key] !== undefined && !isCount(value[key])) return false;
   if (value.d !== undefined && !(isString(value.d) && DAY.test(value.d))) return false;
   if (value.args !== undefined && !isRecord(value.args)) return false;
   if (value.capped !== undefined && value.capped !== 1) return false;

@@ -117,7 +117,12 @@ export async function fakeApi(
       const req = parsePurchase(request.postDataJSON());
       if (!req) return route.fulfill({ status: 400, body: '{}' });
       const now = clock();
-      const done = purchase(PURCHASES, purse, req, purchaseContext(now, req.tz, stored, purse));
+      const done = purchase(
+        PURCHASES,
+        purse,
+        req,
+        purchaseContext(now, req.tz, PROFILE.grade, stored, purse),
+      );
       if (!done.ok)
         return route.fulfill({ status: 409, json: { error: 'refused', ...done, wallet: purse } });
       purse = done.wallet;
