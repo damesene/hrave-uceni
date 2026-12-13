@@ -209,17 +209,9 @@ test.describe('a 360px screen', { tag: '@touch' }, () => {
   });
 });
 
-// A unit's emoji on white in the light themes (a pale shirt vanished on the pale
-// blue disc), ringed in the disc colour; the dark themes keep the subject disc.
-for (const [theme, white] of [
-  ['morning', true],
-  ['afternoon', true],
-  ['evening', false],
-  ['night', false],
-] as const)
-  test(`${theme}: a unit's emoji disc is ${white ? 'white' : 'the subject disc'}`, async ({
-    page,
-  }) => {
+// A unit's emoji sits on the subject disc in every theme, as the games' icons do.
+for (const theme of ['morning', 'afternoon', 'evening', 'night'] as const)
+  test(`${theme}: a unit's emoji disc is the subject disc`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('hrave-uceni:theme', t), theme);
     await page.goto('/2/english');
     const tile = page.locator('[data-category] .tile').first();
@@ -230,9 +222,7 @@ for (const [theme, white] of [
       el.parentElement!.append(probe);
       const disc = getComputedStyle(probe).backgroundColor;
       probe.remove();
-      const s = getComputedStyle(el);
-      return { bg: s.backgroundColor, disc, ring: s.boxShadow };
+      return { bg: getComputedStyle(el).backgroundColor, disc };
     });
-    expect(look.bg).toBe(white ? 'rgb(255, 255, 255)' : look.disc);
-    expect(look.ring).toContain(look.disc);
+    expect(look.bg).toBe(look.disc);
   });

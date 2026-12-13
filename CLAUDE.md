@@ -322,7 +322,7 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
 1. Words: edit `static/content/grade-<id>/english/words.json`. Every word has a unique `id` (lowercase, hyphens; homonyms get a suffix such as `cold-adj`), `en`, `cz`, `emoji` and British `ipa` (plus `say` when the voice reads the written text wrongly); a word shared with another category or grade is an identical entry. `custom` is not a category id.
 2. Run `python scripts/generate-audio.py` (`--dry-run` first), then listen to new files; the content test fails while the manifest is out of date.
 3. Cauldron, train and dictionary content: edit the files in `static/content/shared/` (or point a grade at its own file in `grades.ts`).
-4. A new unit keeps its emoji (`icon` in `words.json`). New words appear in the English motif by themselves (written from the grade's words, `motif-words.ts`); nothing to generate.
+4. A new unit keeps its emoji (`icon` in `words.json`), shown on the pale subject disc in the light themes: pick one with strong colour, not a white cloud or a pale blue shirt (`PALE` in `tests/unit/content.test.ts`). New words appear in the English motif by themselves (written from the grade's words, `motif-words.ts`); nothing to generate.
 
 ## Where to change what
 

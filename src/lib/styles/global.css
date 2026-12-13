@@ -137,12 +137,6 @@
    * and a faint veil, so the icons sit calmly on the dark cards.
    */
   --icon-rim: rgba(15, 23, 42, 0.15);
-  /*
-   * A unit's emoji sits on white in the light themes (a pale shirt or ball
-   * vanishes on the pale subject disc), ringed in the disc colour; the dark
-   * themes unset it, so the emoji keeps the subject disc (MenuCard, AppHeader).
-   */
-  --emoji-disc: #ffffff;
   --icon-veil: transparent;
   /*
    * The subject motif (SubjectShell): how strongly the pattern shows on the sky.
@@ -352,7 +346,6 @@ body.night {
   --icon-bg-math: #7a4a2a;
   --icon-bg-world: #3f7a84;
   --icon-rim: rgba(255, 255, 255, 0.2);
-  --emoji-disc: initial;
   --icon-veil: rgba(30, 27, 75, 0.12);
   --icon-veil-loud: rgba(30, 27, 75, 0.32);
   --icon-ink-ink: #94a3b8;

@@ -149,11 +149,9 @@
     height: 64px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: var(--emoji-disc, var(--subject-icon-bg));
-    /* The rim, then a ring in the disc colour (unseen on the dark themes' disc). */
-    box-shadow:
-      inset 0 0 0 2px var(--icon-rim),
-      inset 0 0 0 5px var(--subject-icon-bg);
+    /* The subject disc, as the games' icons: a unit picks an emoji that shows on it. */
+    background: var(--subject-icon-bg);
+    box-shadow: inset 0 0 0 2px var(--icon-rim);
     font-size: 2rem;
     line-height: 1;
   }
