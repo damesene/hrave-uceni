@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '#lib/czech.js';
   import { onDestroy } from 'svelte';
   import { destroySignal } from '#lib/lifecycle.js';
   import type { ParentNames } from '#lib/parent-names.js';
@@ -58,8 +59,6 @@
   let failed = $state(false);
 
   const total = (gs: readonly StruggleGroup[]) => gs.reduce((n, g) => n + g.items.length, 0);
-  const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
-    `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
   // A row that is no longer listed (changed, or known since) is no longer selected.
   $effect(() => {

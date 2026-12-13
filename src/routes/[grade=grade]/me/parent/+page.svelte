@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '#lib/czech.js';
   import { goto } from '$app/navigation';
   import { onDestroy } from 'svelte';
   import type { PageProps } from './$types';
@@ -87,9 +88,6 @@
     const before = days.filter((d) => d < `${oldest}-01`);
     return before.length ? before.at(-1)!.slice(0, 7) : null;
   });
-
-  const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
-    `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
   const FAILURES: Record<ParentFailure, string> = {
     locked: 'Přehled se po čase sám zamkl. Otevřete ho znovu.',

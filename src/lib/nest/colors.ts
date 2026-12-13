@@ -6,28 +6,27 @@
  * drawings apply them with an SVG `feColorMatrix` (`HueFilters.svelte`), never
  * a CSS filter on an element (see Common pitfalls: glass). Pure data.
  */
-import type { NestItem } from './catalogue.js';
+import type { CategoryId, NestItem } from './catalogue.js';
 
 /** Hue turns in degrees: 0 its own colour, then five more around the wheel. */
 export const HUES = [0, 60, 120, 180, 240, 300] as const;
 
-/** A colour other than the thing's own (its index in `HUES`). */
+/** A colour stored for a thing: one other than its own (its index in `HUES`, 1 to 5). */
 export const isHue = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value < HUES.length;
 
 /** Names for screen readers (the swatches show the thing itself in each colour). */
 export const hueName = (hue: number): string => (hue === 0 ? 'Původní barva' : `Barva ${hue + 1}`);
 
-/** Wearables (not the bubbles), friends, decorations and homes can be recoloured. */
-export function recolorable(item: NestItem | undefined): boolean {
-  if (!item) return false;
-  return (
-    item.category === 'wear' ||
-    item.category === 'friends' ||
-    item.category === 'decor' ||
-    item.category === 'home'
-  );
-}
+/**
+ * The categories whose things can be recoloured: wearables (not the bubbles,
+ * which are text), friends, decorations and homes. A drawing in one of them
+ * is drawn inside the filter's group, so it takes every colour as it is.
+ */
+export const RECOLORABLE: ReadonlySet<CategoryId> = new Set(['wear', 'friends', 'decor', 'home']);
+
+export const recolorable = (item: NestItem | undefined): boolean =>
+  !!item && RECOLORABLE.has(item.category);
 
 /** The colour of a thing in the nest state (0: its own). */
 export const hueOf = (state: { colors: Record<string, number> }, id: string): number =>

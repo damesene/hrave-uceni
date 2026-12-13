@@ -2,7 +2,11 @@
   import OwlGuide from '#lib/components/OwlGuide.svelte';
   import { FOOD_ART, SCENE_ART, SCENE_SPOTS, wornProps } from '#lib/nest/art.js';
   import Backdrop from '#lib/nest/art/Backdrop.svelte';
+  import HueFilters from '#lib/nest/art/HueFilters.svelte';
+  import Spells from '#lib/nest/art/Spells.svelte';
   import { SCENE_SLOTS, type SceneSlot } from '#lib/nest/catalogue.js';
+  import { hueFilter, hueOf } from '#lib/nest/colors.js';
+  import type { SpellId } from '#lib/nest/spells.js';
   import type { NestState } from '#lib/nest/state.js';
   import type { OwlAnimation } from '#lib/owl/owl.js';
 
@@ -19,10 +23,16 @@
     /** A new number replays `play`. */
     run?: number;
     eating?: string | null;
+    /** Spells cast for today (F6), over the nest. */
+    spells?: readonly SpellId[];
     onowl?: () => void;
   }
 
-  let { state, play = null, run = 0, eating = null, onowl }: Props = $props();
+  let { state, play = null, run = 0, eating = null, spells = [], onowl }: Props = $props();
+  const uid = $props.id();
+  /** A recoloured thing's filter in one of the two layers (each has its own defs). */
+  const tint = (layer: 'back' | 'front', id: string) =>
+    hueFilter(`${uid}-${layer}`, hueOf(state, id));
 
   const placed = (layer: 'back' | 'front') =>
     SCENE_SLOTS.filter(
@@ -60,19 +70,27 @@
   <g
     data-spot={slot}
     data-item={id}
+    data-hue={hueOf(state, id) || undefined}
     transform="translate({SCENE_SPOTS[slot].x} {SCENE_SPOTS[slot].y})"
   >
-    <Art />
+    <g filter={tint(SCENE_SPOTS[slot].layer, id)}><Art /></g>
   </g>
 {/snippet}
 
 <div class="scene" data-testid="nest-scene" data-home={state.placed.home}>
   <svg class="layer" viewBox="0 0 400 300" aria-hidden="true" focusable="false">
+    <HueFilters uid="{uid}-back" />
     <Backdrop />
     {#if Sky}
       <g data-spot="sky" data-item={state.placed.sky}><Sky /></g>
     {/if}
-    <g data-spot="home" data-item={state.placed.home}><Home part="back" /></g>
+    <g
+      data-spot="home"
+      data-item={state.placed.home}
+      filter={tint('back', state.placed.home ?? 'home-nest')}
+    >
+      <Home part="back" />
+    </g>
     {#each back as { slot, Art, id } (slot)}
       {@render spot(slot, Art, id)}
     {/each}
@@ -91,10 +109,14 @@
   </button>
 
   <svg class="layer front" viewBox="0 0 400 300" aria-hidden="true" focusable="false">
-    <Home part="front" />
+    <HueFilters uid="{uid}-front" />
+    <g filter={tint('front', state.placed.home ?? 'home-nest')}><Home part="front" /></g>
     {#each front as { slot, Art, id } (slot)}
       {@render spot(slot, Art, id)}
     {/each}
+    {#if spells.length}
+      <g data-testid="nest-spells" data-spells={spells.join(' ')}><Spells {spells} /></g>
+    {/if}
   </svg>
 </div>
 

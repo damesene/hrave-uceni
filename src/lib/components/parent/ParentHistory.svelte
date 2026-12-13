@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '#lib/czech.js';
   import { formatDuration, resultSummary } from '#lib/data/scoring.js';
   import type { ParentNames } from '#lib/parent-names.js';
   import type { HistoryFile, HistoryGame } from '#lib/progress/files.js';
@@ -42,9 +43,6 @@
 
   const clock = (iso: string) =>
     new Date(iso).toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' });
-
-  const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
-    `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
   function outcome(game: HistoryGame): string {
     if (game.result) {

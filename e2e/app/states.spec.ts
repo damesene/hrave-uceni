@@ -10,6 +10,16 @@ import {
   twelve,
   typeNumber,
 } from '../play';
+import {
+  challengesAt,
+  fakeApi,
+  finishedAt,
+  LOGGED_IN,
+  PROFILE,
+  PROGRESS,
+  wallet,
+} from '../accounts-fake';
+import { emptyNest } from '../../src/lib/nest/state';
 import { fakeParentApi, loggedIn, NOON } from '../parent-fake';
 
 /*
@@ -392,9 +402,35 @@ test.describe('Parent view', () => {
 });
 
 test.describe('Nest', () => {
-  test('Nest: an item in use, chosen', async ({ page }) => {
+  test.use({ storage: LOGGED_IN });
+
+  test('Nest: an item in use, a spell cast, the colour worn, chosen', async ({ page }) => {
+    await fakeApi(page, {}, PROGRESS, PROFILE, {
+      wallet: wallet({
+        acorns: 10,
+        nest: { ...emptyNest(), owned: [...emptyNest().owned, 'bow'] },
+      }),
+    });
     await page.goto('/1/me/nest');
     await page.getByTestId('nest-tab-bubbles').click();
     await expectState(page.getByTestId('nest-item-bubble-ahoj'), 'chosen');
+    await page.getByTestId('nest-tab-wear').click();
+    await page.getByTestId('nest-paint-bow').click();
+    await expectState(page.getByTestId('nest-hue-0'), 'chosen');
+    await page.getByTestId('nest-palette-done').click();
+    await page.getByTestId('nest-tab-sky').click();
+    await page.getByTestId('nest-cast-bubbles').click();
+    await page.getByTestId('nest-yes').click();
+    await expectState(page.getByTestId('nest-spell-bubbles'), 'chosen');
+  });
+
+  test('"Můj pokrok": a challenge done, right', async ({ page }) => {
+    await page.clock.install({ time: NOON });
+    const [play] = challengesAt(NOON.getTime());
+    const progress = { ...PROGRESS, recent: finishedAt(NOON.getTime(), [{ g: play.game! }]) };
+    await fakeApi(page, {}, progress, PROFILE, { now: () => NOON.getTime() });
+    await page.goto('/1/me');
+    const mark = page.locator(`[data-challenge="${play.id}"] .challenge-mark`);
+    await expectState(mark, 'right');
   });
 });

@@ -15,7 +15,8 @@
 import type { BatchResult, GameId } from '#lib/progress/batch.js';
 import { isVariant, randomId } from '#lib/progress/batch.js';
 import type { ItemKey } from '#lib/progress/items.js';
-import { canRecord, queue } from './account.svelte.js';
+import { deviceOffset } from '#lib/economy/days.js';
+import { canRecord, noteAward, queue } from './account.svelte.js';
 import type { Run } from './results-queue.js';
 import { timer } from './timer.svelte.js';
 
@@ -48,6 +49,7 @@ export function gameRecorder(game: GameId, played?: string): GameRecorder {
       game,
       ...(variant === undefined ? {} : { variant }),
       started: new Date().toISOString(),
+      tz: deviceOffset(),
     };
     return run;
   }
@@ -64,8 +66,11 @@ export function gameRecorder(game: GameId, played?: string): GameRecorder {
       queue.practise(current(), item);
     },
     recordGame(result) {
-      if (!canRecord()) return;
-      queue.finish(current(), result, result?.time ?? timer.seconds);
+      if (!canRecord()) return noteAward(null);
+      const played = current();
+      queue.finish(played, result, result?.time ?? timer.seconds);
+      // The acorns it brought, for the done screen ("+2 🌰"), counted at once.
+      noteAward(played.id);
       // "Play again" is a new game.
       run = null;
       answered = new Set();

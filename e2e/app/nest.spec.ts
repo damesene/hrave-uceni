@@ -1,237 +1,344 @@
 import type { Page } from '@playwright/test';
+import { deviceOffset, localDayAt } from '../../src/lib/economy/days';
+import { DAILY_GAME_CAP, EARN, RECOLOR_PRICE, SPELL_PRICE } from '../../src/lib/economy/numbers';
+import type { WalletFile } from '../../src/lib/economy/wallet';
+import { emptyNest, type NestState } from '../../src/lib/nest/state';
+import {
+  challengesAt,
+  fakeApi,
+  LOGGED_IN,
+  PROFILE,
+  PROGRESS,
+  wallet,
+  type FakeApi,
+} from '../accounts-fake';
 import { effectLog, expect, MINIMAL_SETTINGS, test } from '../fixtures';
-import { skipPause } from '../play';
+import { answerQuiz, skipPause } from '../play';
 
 /*
- * The owl's nest and shop (accounts plan, A18) as a standalone mini-game over
- * the demo store: 100 pretend acorns, progress that leaves some items locked.
+ * The owl's nest and shop on the account (accounts plan, A18, F6) against
+ * the fake API: buying is one request each, wearing and placing ride with
+ * the next results batch, colours and spells for the day, the acorns a game
+ * brings on its done screen, the day's challenges, the dressed owl on the
+ * menus. Logged out there is no nest and no request.
  */
 
-const DEMO = 'hrave-uceni:nest-demo';
 const DAY = 24 * 60 * 60 * 1000;
+const START = new Date(2026, 11, 9, 12).getTime();
 
-/** A demo nest with this many acorns (and anything else stored). */
-function demo(balance: number, state: Record<string, unknown> = {}) {
-  return {
-    ...MINIMAL_SETTINGS,
-    [DEMO]: JSON.stringify({ version: 1, balance, state: { version: 1, ...state } }),
-  };
-}
+test.use({ storage: LOGGED_IN, allowedErrors: ['/api/'] });
 
-/** Requests to the API, counted from the start. */
-function apiRequests(page: Page): string[] {
-  const seen: string[] = [];
-  page.on('request', (req) => {
-    if (new URL(req.url()).pathname.startsWith('/api/')) seen.push(req.url());
+/** A nest that owns `owned` on top of the starters (and anything else). */
+const nest = (
+  owned: string[] = [],
+  {
+    worn = {},
+    ...over
+  }: Omit<Partial<NestState>, 'worn'> & { worn?: Partial<NestState['worn']> } = {},
+): NestState => {
+  const base = emptyNest();
+  return { ...base, owned: [...base.owned, ...owned], worn: { ...base.worn, ...worn }, ...over };
+};
+
+/** The fake API with a wallet of `acorns` (and the rest), at the page clock's time. */
+async function open(page: Page, over: Partial<WalletFile> = {}, at = START): Promise<FakeApi> {
+  await page.clock.install({ time: at });
+  const api = await fakeApi(page, {}, PROGRESS, PROFILE, {
+    wallet: wallet({ acorns: 100, ...over }),
+    now: () => at,
   });
-  return seen;
+  return api;
 }
 
 const owl = (page: Page) => page.getByTestId('nest-owl').getByTestId('owl-guide');
+const shopCalls = (api: FakeApi) => api.calls().filter((c) => c === 'POST /api/shop');
+
+/** The first day from `from` on whose "play" challenge is (or is not) `game`. */
+function dayWhere(match: (game: string | undefined) => boolean, from = START): number {
+  for (let d = 0; d < 120; d++) {
+    const at = from + d * DAY;
+    if (match(challengesAt(at)[0].game)) return at;
+  }
+  throw new Error('no such day');
+}
 
 test.describe('nest', () => {
-  test('a demo with pretend acorns, no request', async ({ page }) => {
-    const api = apiRequests(page);
+  test.describe('logged out', () => {
+    test.use({ storage: MINIMAL_SETTINGS });
+    test('no nest: the grade, no request', async ({ page }) => {
+      const api = await fakeApi(page);
+      await page.goto('/1/me/nest');
+      await expect(page).toHaveURL('/1');
+      expect(api.calls()).toEqual([]);
+      // The plain owl on a menu.
+      await page.goto('/1/english');
+      await expect(page.getByTestId('owl-guide').locator('[data-slot="neck"]')).toHaveCount(0);
+    });
+  });
+
+  test('every tab, every card; the balance from the account', async ({ page }) => {
+    const api = await open(page);
     await page.goto('/1/me/nest');
     await expect(page.getByTestId('nest-balance')).toHaveText('🌰 100');
-    await expect(page.getByTestId('nest-demo')).toBeVisible();
-    // The starters: the plain nest, "Ahoj!" on the owl, the wave.
     await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-nest');
     await expect(owl(page).locator('[data-slot="bubble"]')).toHaveCount(1);
-    // Every tab, every card.
     for (const tab of ['wear', 'friends', 'decor', 'home', 'sky', 'tricks', 'bubbles', 'food']) {
       await page.getByTestId(`nest-tab-${tab}`).click();
       await expect(page.getByTestId(`nest-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByTestId('nest-items').locator('li').first()).toBeVisible();
     }
-    expect(api).toEqual([]);
+    // The app start's progress, nothing for the nest.
+    expect(api.calls()).toEqual(['GET /api/progress/1']);
   });
 
-  test('buy with a confirm step, wear, take off, keep', { tag: '@touch' }, async ({ page }) => {
-    await page.goto('/1/me/nest');
-    const card = page.getByTestId('nest-item-bow');
-    await expect(page.getByTestId('nest-price-bow')).toHaveText('15 🌰');
-    await card.getByTestId('nest-buy-bow').click();
-    const dialog = page.getByTestId('nest-confirm');
-    await expect(dialog).toContainText('Koupit mašli za 15 🌰?');
-    await dialog.getByTestId('nest-yes').click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 85');
-    await expect(page.getByTestId('nest-message')).toHaveText('Hurá, koupeno! 🎉');
-    // Bought means worn at once; the card says so.
-    await expect(card).toHaveAttribute('data-state', 'used');
-    await expect(card).toHaveClass(/\bis-chosen\b/);
-    await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(1);
+  test(
+    'buy with a confirm step (one request), wear, take off for free',
+    { tag: '@touch' },
+    async ({ page }) => {
+      const api = await open(page);
+      await page.goto('/1/me/nest');
+      const card = page.getByTestId('nest-item-bow');
+      await expect(page.getByTestId('nest-price-bow')).toHaveText('5 🌰');
+      await card.getByTestId('nest-buy-bow').click();
+      const dialog = page.getByTestId('nest-confirm');
+      await expect(dialog).toContainText('Koupit mašli za 5 🌰?');
+      await dialog.getByTestId('nest-yes').click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId('nest-balance')).toHaveText('🌰 95');
+      await expect(page.getByTestId('nest-message')).toHaveText('Hurá, koupeno! 🎉');
+      await expect(card).toHaveAttribute('data-state', 'used');
+      await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(1);
+      expect(shopCalls(api)).toHaveLength(1);
+      expect(api.wallet().acorns).toBe(95);
 
-    // Taking off is free and keeps it.
-    await card.getByTestId('nest-use-bow').click();
-    await expect(card).toHaveAttribute('data-state', 'owned');
-    await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(0);
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 85');
-    await card.getByTestId('nest-use-bow').click();
-    await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(1);
+      // Taking off is free: shown at once, no request of its own.
+      await card.getByTestId('nest-use-bow').click();
+      await expect(card).toHaveAttribute('data-state', 'owned');
+      await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(0);
+      await expect(page.getByTestId('nest-balance')).toHaveText('🌰 95');
+      expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/shop']);
 
-    await page.reload();
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 85');
-    await expect(page.getByTestId('nest-item-bow')).toHaveAttribute('data-state', 'used');
-    await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(1);
-  });
+      // It rides with the next results batch (here the one the next start sends).
+      await page.reload();
+      await expect(page.getByTestId('nest-item-bow')).toHaveAttribute('data-state', 'owned');
+      await expect.poll(() => api.wallet().nest.worn.neck ?? null).toBeNull();
+      await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(0);
+    },
+  );
 
   test('"Ne" buys nothing', async ({ page }) => {
+    const api = await open(page);
     await page.goto('/1/me/nest');
     await page.getByTestId('nest-buy-beanie').click();
     await page.getByTestId('nest-no').click();
     await expect(page.getByTestId('nest-confirm')).toBeHidden();
     await expect(page.getByTestId('nest-balance')).toHaveText('🌰 100');
     await expect(page.getByTestId('nest-item-beanie')).toHaveAttribute('data-state', 'buy');
-  });
-
-  test('things of different slots are worn together', async ({ page }) => {
-    await page.goto('/1/me/nest');
-    for (const id of ['beanie', 'glasses']) {
-      await page.getByTestId(`nest-buy-${id}`).click();
-      await page.getByTestId('nest-yes').click();
-      await expect(page.getByTestId(`nest-item-${id}`)).toHaveAttribute('data-state', 'used');
-    }
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 35');
-    await expect(page.getByTestId('nest-item-beanie')).toHaveAttribute('data-state', 'used');
+    expect(shopCalls(api)).toEqual([]);
   });
 
   test('a locked item says what unlocks it, calmly', async ({ page }) => {
+    await open(page);
     await page.goto('/1/me/nest');
     const card = page.getByTestId('nest-item-wizard-hat');
     await expect(card).toHaveAttribute('data-state', 'locked');
     await expect(page.getByTestId('nest-locked-wizard-hat')).toHaveText(
-      '🔒 Odemkne se, až budeš umět 20 slovíček',
+      '🔒 Odemkne se, až budeš umět 30 slovíček',
     );
     await expect(card.getByRole('button')).toHaveCount(0);
-    await expect(page.getByTestId('nest-price-wizard-hat')).toHaveText('80 🌰');
+    await expect(page.getByTestId('nest-price-wizard-hat')).toHaveText('45 🌰');
+    // Homes by album stickers.
+    await page.getByTestId('nest-tab-home').click();
+    await expect(page.getByTestId('nest-locked-home-hollow')).toHaveText(
+      '🔒 Odemkne se, až budeš mít 10 nálepek v albu',
+    );
   });
 
-  test.describe('few acorns', () => {
-    test.use({ storage: demo(10) });
-    test('not enough: how many to collect, in the calm text colour', async ({ page }) => {
-      await page.goto('/1/me/nest');
-      await expect(page.getByTestId('nest-balance')).toHaveText('🌰 10');
-      const note = page.getByTestId('nest-short-beanie');
-      await expect(note).toHaveText('Ještě nasbírej 20 🌰');
-      await expect(page.getByTestId('nest-buy-beanie')).toHaveCount(0);
-      // The muted text colour, never the danger colour.
-      const [color, muted, danger] = await note.evaluate((el) => {
-        const probe = (v: string) => {
-          const p = document.createElement('span');
-          p.style.color = `var(${v})`;
-          el.append(p);
-          const c = getComputedStyle(p).color;
-          p.remove();
-          return c;
-        };
-        return [getComputedStyle(el).color, probe('--text-light'), probe('--danger')];
-      });
-      expect(color).toBe(muted);
-      expect(color).not.toBe(danger);
-      await expect(page.locator('[data-kind="wrong"]')).toHaveCount(0);
-      await expect(page.getByTestId('nest-short-bow')).toHaveText('Ještě nasbírej 5 🌰');
-      // Food is still in reach.
-      await page.getByTestId('nest-tab-food').click();
-      await expect(page.getByTestId('nest-buy-food-berries')).toBeVisible();
+  test('not enough: how many to collect, in the calm text colour', async ({ page }) => {
+    await open(page, { acorns: 3 });
+    await page.goto('/1/me/nest');
+    const note = page.getByTestId('nest-short-bow');
+    await expect(note).toHaveText('Ještě nasbírej 2 🌰');
+    await expect(page.getByTestId('nest-buy-bow')).toHaveCount(0);
+    const [color, muted] = await note.evaluate((el) => {
+      const p = document.createElement('span');
+      p.style.color = 'var(--text-light)';
+      el.append(p);
+      const c = getComputedStyle(p).color;
+      p.remove();
+      return [getComputedStyle(el).color, c];
     });
+    expect(color).toBe(muted);
+    await expect(page.locator('[data-kind="wrong"]')).toHaveCount(0);
+    // Food is still in reach.
+    await page.getByTestId('nest-tab-food').click();
+    await expect(page.getByTestId('nest-buy-food-berries')).toBeVisible();
   });
 
-  test('homes come in order', async ({ page }) => {
+  test('a new home changes the scene; things go into the nest', async ({ page }) => {
+    await open(page);
     await page.goto('/1/me/nest');
     await page.getByTestId('nest-tab-home').click();
-    await expect(page.getByTestId('nest-item-home-nest')).toHaveAttribute('data-state', 'used');
-    await expect(page.getByTestId('nest-item-home-hollow')).toHaveAttribute('data-state', 'needs');
-    await expect(page.getByTestId('nest-item-home-hollow')).toContainText('Nejdřív útulné hnízdo');
+    await page.getByTestId('nest-buy-home-cosy').click();
+    await page.getByTestId('nest-yes').click();
+    await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-cosy');
+    await page.getByTestId('nest-use-home-nest').click();
+    await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-nest');
+
+    await page.getByTestId('nest-tab-decor').click();
+    await page.getByTestId('nest-buy-flower-pot').click();
+    await page.getByTestId('nest-yes').click();
+    const pot = page.getByTestId('nest-scene').locator('[data-item="flower-pot"]');
+    await expect(pot).toHaveCount(1);
+    await page.getByTestId('nest-use-flower-pot').click();
+    await expect(pot).toHaveCount(0);
   });
 
-  test.describe('rich', () => {
-    test.use({ storage: demo(1000) });
-    test('a new home changes the scene; things go into the nest', async ({ page }) => {
+  test(
+    'recolouring: six colours, one acorn each, on the owl',
+    { tag: '@touch' },
+    async ({ page }) => {
+      const api = await open(page, { acorns: 2, nest: nest(['bow'], { worn: { neck: 'bow' } }) });
       await page.goto('/1/me/nest');
-      await page.getByTestId('nest-tab-home').click();
-      await page.getByTestId('nest-buy-home-cosy').click();
-      await page.getByTestId('nest-yes').click();
-      await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-cosy');
-      await expect(page.getByTestId('nest-item-home-hollow')).toHaveAttribute('data-state', 'buy');
-      // Back to the plain nest, for free.
-      await page.getByTestId('nest-use-home-nest').click();
-      await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-nest');
+      await page.getByTestId('nest-paint-bow').click();
+      const palette = page.getByTestId('nest-palette');
+      await expect(palette).toContainText(`Každá změna stojí ${RECOLOR_PRICE} 🌰`);
+      await expect(palette.locator('[data-testid^="nest-hue-"]')).toHaveCount(6);
+      await expect(page.getByTestId('nest-hue-0')).toHaveAttribute('aria-pressed', 'true');
+      await page.getByTestId('nest-hue-2').click();
+      await expect(page.getByTestId('nest-hue-2')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('nest-balance')).toHaveText('🌰 1');
+      expect(shopCalls(api)).toHaveLength(1);
+      expect(api.wallet().nest.colors).toEqual({ bow: 2 });
+      await page.getByTestId('nest-palette-done').click();
+      await expect(owl(page).locator('[data-slot="neck"]')).toHaveAttribute('data-hue', '2');
+      await expect(
+        page.getByTestId('nest-item-bow').locator('[data-picture="bow"]'),
+      ).toHaveAttribute('data-hue', '2');
+    },
+  );
 
-      await page.getByTestId('nest-tab-decor').click();
-      await page.getByTestId('nest-buy-lantern').click();
-      await page.getByTestId('nest-yes').click();
-      const lantern = page.getByTestId('nest-scene').locator('[data-item="lantern"]');
-      await expect(lantern).toHaveCount(1);
-      await page.getByTestId('nest-use-lantern').click();
-      await expect(lantern).toHaveCount(0);
-    });
+  test('a spell for the day: until local midnight, still with reduced motion', async ({ page }) => {
+    const evening = new Date(2026, 11, 9, 23, 50).getTime();
+    const api = await open(page, {}, evening);
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-tab-sky').click();
+    await page.getByTestId('nest-cast-fireworks').click();
+    await expect(page.getByTestId('nest-confirm')).toContainText(
+      `Kouzlit ohňostroj za ${SPELL_PRICE} 🌰?`,
+    );
+    await page.getByTestId('nest-yes').click();
+    await expect(page.getByTestId('nest-message')).toHaveText('Kouzlo platí do půlnoci ✨');
+    await expect(page.getByTestId('nest-balance')).toHaveText(`🌰 ${100 - SPELL_PRICE}`);
+    const spells = page.getByTestId('nest-spells');
+    await expect(spells).toHaveAttribute('data-spells', 'fireworks');
+    await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'used');
+    expect(shopCalls(api)).toHaveLength(1);
+    // Reduced motion: every part of it ends at once on the same picture.
+    const [count, duration] = await spells
+      .locator('.move')
+      .first()
+      .evaluate((el) => {
+        const s = getComputedStyle(el);
+        return [s.animationIterationCount, parseFloat(s.animationDuration)];
+      });
+    expect(count).toBe('1');
+    expect(duration).toBeLessThan(0.001);
 
-    test('tricks: tapping the owl, the hoot sounds', async ({ page }) => {
-      await page.goto('/1/me/nest');
-      await page.getByTestId('nest-owl').click();
-      await expect(owl(page)).toHaveAttribute('data-play', 'wave');
-      await page.getByTestId('nest-tab-tricks').click();
-      await page.getByTestId('nest-buy-trick-hoot').click();
-      await page.getByTestId('nest-yes').click();
-      await expect(owl(page)).toHaveAttribute('data-play', 'hoot');
-      await expect.poll(() => effectLog(page)).toEqual(['hoot']);
-      // Taps go through her tricks in turn.
-      await page.getByTestId('nest-owl').click();
-      await expect(owl(page)).toHaveAttribute('data-play', 'wave');
-      await page.getByTestId('nest-owl').click();
-      await expect(owl(page)).toHaveAttribute('data-play', 'hoot');
-    });
+    // Past midnight it is gone, and can be cast again.
+    await page.clock.runFor(15 * 60 * 1000);
+    await expect(spells).toHaveCount(0);
+    await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'buy');
+  });
+
+  test('tricks: tapping the owl, the hoot sounds', async ({ page }) => {
+    await open(page);
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-owl').click();
+    await expect(owl(page)).toHaveAttribute('data-play', 'wave');
+    await page.getByTestId('nest-tab-tricks').click();
+    await page.getByTestId('nest-buy-trick-hoot').click();
+    await page.getByTestId('nest-yes').click();
+    await expect(owl(page)).toHaveAttribute('data-play', 'hoot');
+    await expect.poll(() => effectLog(page)).toEqual(['hoot']);
+    await page.getByTestId('nest-owl').click();
+    await expect(owl(page)).toHaveAttribute('data-play', 'wave');
   });
 
   test('feeding: "Mňam, děkuju!", full, and again when full', async ({ page }) => {
+    await open(page);
     await page.goto('/1/me/nest');
     await expect(page.getByTestId('nest-fullness')).toHaveAttribute('data-fullness', 'content');
     await page.getByTestId('nest-tab-food').click();
     await page.getByTestId('nest-buy-food-apple').click();
-    await expect(page.getByTestId('nest-confirm')).toContainText('Koupit sově jablíčko za 8 🌰?');
+    await expect(page.getByTestId('nest-confirm')).toContainText('Koupit sově jablíčko za 1 🌰?');
     await page.getByTestId('nest-yes').click();
     await expect(page.getByTestId('nest-message')).toHaveText('Mňam, děkuju!');
-    await expect(page.getByTestId('nest-message')).toHaveAttribute('data-kind', 'info');
     await expect(owl(page)).toHaveAttribute('data-play', 'eat');
-    await expect(owl(page).locator('[data-slot="hand"]')).toHaveCount(1);
     await expect(page.getByTestId('nest-fullness')).toHaveText('Sova je najedená 😊');
     await skipPause(page);
     await expect(owl(page).locator('[data-slot="hand"]')).toHaveCount(0);
-    // Full, and still glad of a treat; food is never owned.
     await page.getByTestId('nest-buy-food-apple').click();
     await page.getByTestId('nest-yes').click();
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 84');
-    await expect(page.getByTestId('nest-fullness')).toHaveAttribute('data-fullness', 'full');
+    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 98');
   });
 
-  test.describe('days without food', () => {
-    test.use({
-      storage: demo(100, {
-        meals: { lastFedAt: Date.now() - 4 * DAY, lastMeal: 'feast', fed: { 'food-pie': 1 } },
-      }),
+  test('the dressed owl on the menus and "Můj pokrok", in its colour', async ({ page }) => {
+    const api = await open(page, {
+      nest: nest(['bow'], { worn: { neck: 'bow' }, colors: { bow: 4 } }),
     });
-    test('only a little hungry, and the owl looks the same', async ({ page }) => {
-      await page.goto('/1/me/nest');
-      await expect(page.getByTestId('nest-fullness')).toHaveText('Sova je trochu hladová 🫐');
-      await expect(owl(page)).toHaveAttribute('data-eyes', 'open');
-    });
+    for (const path of ['/1/english', '/1/math', '/1/me']) {
+      await page.goto(path);
+      const neck = page.getByTestId('owl-guide').first().locator('[data-slot="neck"]');
+      await expect(neck).toHaveAttribute('data-hue', '4');
+    }
+    // Each a reload here (an app start): the progress each time, nothing more.
+    expect(api.calls()).toEqual(Array(3).fill('GET /api/progress/1'));
+    // "Můj pokrok": the nest tile with the balance.
+    await expect(page.getByTestId('me-nest-acorns')).toHaveText('🌰 100');
+    await page.getByTestId('me-nest').click();
+    await expect(page).toHaveURL('/1/me/nest');
   });
 
-  test('reduced motion: the friends and the sky hold still', async ({ page }) => {
-    await page.goto('/1/me/nest');
-    await page.getByTestId('nest-tab-friends').click();
-    await page.getByTestId('nest-buy-butterfly').click();
-    await page.getByTestId('nest-yes').click();
-    const wings = page.getByTestId('nest-scene').locator('.move').first();
-    await expect(wings).toHaveCount(1);
-    const [count, duration] = await wings.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return [s.animationIterationCount, parseFloat(s.animationDuration)];
-    });
-    expect(count).toBe('1');
-    expect(duration).toBeLessThan(0.001);
+  test(
+    'a game brings acorns; its challenge is paid and shown',
+    { tag: '@touch' },
+    async ({ page }) => {
+      const at = dayWhere((game) => game === 'english:quiz');
+      const api = await open(page, { acorns: 0 }, at);
+      await page.goto('/1/me');
+      const play = page.locator('[data-challenge="play:english:quiz"]');
+      await expect(play).toHaveAttribute('data-done', 'false');
+      await expect(page.getByTestId('me-challenge')).toHaveCount(3);
+
+      await page.goto('/1/english/unit1/quiz');
+      await answerQuiz(page, 3, { wrong: [2] });
+      await expect(page).toHaveURL(/results/);
+      // Finished, good (2 stars), the challenge.
+      const earned = EARN.finished + EARN.good + EARN.challenge;
+      await expect(page.getByTestId('done-acorns')).toHaveText(`+${earned} 🌰`);
+      await expect.poll(() => api.wallet().acorns).toBe(earned);
+      expect(shopCalls(api)).toEqual([]);
+
+      await page.getByTestId('done-home').click();
+      await page.goto('/1/me');
+      await expect(play).toHaveAttribute('data-done', 'true');
+      await expect(play).toContainText(`+${EARN.challenge} 🌰`);
+      await expect(page.getByTestId('me-nest-acorns')).toHaveText(`🌰 ${earned}`);
+    },
+  );
+
+  test('the daily cap: a calm line, the game still counts', async ({ page }) => {
+    const at = dayWhere((game) => game !== 'english:quiz');
+    const day = localDayAt(at, deviceOffset(new Date(at)));
+    await open(page, { acorns: 20, days: { [day]: { g: DAILY_GAME_CAP, c: [] } } }, at);
+    await page.goto('/1/english/unit1/quiz');
+    await answerQuiz(page, 3, { wrong: [2] });
+    await expect(page).toHaveURL(/results/);
+    await expect(page.getByTestId('done-acorns')).toHaveText(
+      'Dnes už máš všechny žaludy 🌰, zítra další',
+    );
+    await expect(page.getByTestId('done-acorns')).toHaveAttribute('data-capped', 'true');
   });
 
   for (const [width, height] of [
@@ -244,20 +351,26 @@ test.describe('nest', () => {
       { tag: '@touch' },
       async ({ page }) => {
         await page.setViewportSize({ width, height });
+        await open(page, { nest: nest(['bow']) });
+        for (const path of ['/1/me/nest', '/1/me']) {
+          await page.goto(path);
+          await expect(page.getByTestId(path === '/1/me' ? 'me-nest' : 'nest-scene')).toBeVisible();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(
+            0,
+          );
+        }
         await page.goto('/1/me/nest');
-        await expect(page.getByTestId('nest-scene')).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(
-          0,
-        );
-        // The nest is in view at the start.
         const box = (await page.getByTestId('nest-scene').boundingBox())!;
         expect(box.y + box.height).toBeLessThanOrEqual(height);
         for (const control of await page
           .locator(
-            '[data-testid^="nest-tab-"], [data-testid^="nest-buy-"], [data-testid="nest-owl"]',
+            '[data-testid^="nest-tab-"], [data-testid^="nest-buy-"], [data-testid^="nest-paint-"], [data-testid="nest-owl"]',
           )
           .all())
           expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+        await page.getByTestId('nest-paint-bow').click();
+        for (const swatch of await page.locator('[data-testid^="nest-hue-"]').all())
+          expect((await swatch.boundingBox())!.height).toBeGreaterThanOrEqual(48);
       },
     );
 });

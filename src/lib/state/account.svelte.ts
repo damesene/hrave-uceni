@@ -15,6 +15,13 @@
  * to know it is logged in, and forgets it when the API says the session
  * ended.
  */
+import { deviceOffset } from '#lib/economy/days.js';
+import { applyEarnings, awardsOf, earnBatch, type GameAward } from '#lib/economy/earn.js';
+import { purchase, type PurchaseRequest, type Refusal } from '#lib/economy/purchase.js';
+import { PURCHASES } from '#lib/economy/purchases.js';
+import { nestStats, purchaseContext } from '#lib/economy/stats.js';
+import { emptyWallet, parseWallet, type WalletFile } from '#lib/economy/wallet.js';
+import type { NestStats } from '#lib/nest/catalogue.js';
 import { applyToProgress, withStoredItems } from '#lib/progress/apply.js';
 import {
   emptyProgress,
@@ -22,7 +29,7 @@ import {
   type ItemProgress,
   type ProgressFile,
 } from '#lib/progress/files.js';
-import type { ResultsBatch } from '#lib/progress/batch.js';
+import { randomId, type Arrangement, type ResultsBatch } from '#lib/progress/batch.js';
 import { persisted } from './persisted.svelte.js';
 import { ResultsQueue, type QueueState, type SendResult } from './results-queue.js';
 import { appStorage } from './storage.js';
@@ -33,6 +40,7 @@ export const API = {
   logout: '/api/logout',
   progress: (grade: string) => `/api/progress/${encodeURIComponent(grade)}`,
   results: '/api/results',
+  shop: '/api/shop',
 } as const;
 
 export interface Profile {
@@ -64,6 +72,15 @@ const progressCache = persisted<ProgressFile | null>('hrave-uceni:account-progre
   default: null,
 });
 
+/** The wallet (acorns and the nest, F6) as the API last answered it. */
+const walletCache = persisted<WalletFile | null>('hrave-uceni:account-wallet', {
+  parse: (raw) => parseWallet(JSON.parse(raw)) ?? undefined,
+  default: null,
+});
+
+/** Purchases sent and not answered yet: shown at once, then the API's answer. */
+let buying = $state.raw<PurchaseRequest[]>([]);
+
 /**
  * The grade of the page being played (claimed by SubjectLayout); recording
  * needs it to be the account's. A claim is an object, so a layout's cleanup
@@ -73,28 +90,71 @@ let playClaim: { grade: string } | null = null;
 /** What the page shows of the queue: the last send failed, and how much waits. */
 let queueState = $state({ failed: false, waiting: 0 });
 /** What waits in the queue, for the progress shown (`account.shown`). */
-let waiting = $state.raw<Pick<QueueState, 'games' | 'outbox'>>({ games: [], outbox: [] });
+let waiting = $state.raw<Pick<QueueState, 'games' | 'outbox' | 'arrange'>>({
+  games: [],
+  outbox: [],
+});
 const summary = (s: QueueState) => {
-  waiting = { games: s.games, outbox: s.outbox };
+  waiting = { games: s.games, outbox: s.outbox, arrange: s.arrange };
   return { failed: s.failed, waiting: s.games.length + s.outbox.length };
 };
 
 /**
- * The progress as the child sees it: the cached progress (or none yet) with
- * what waits in the queue applied by the same code, so stars and counts
- * follow a game at once, before (and without) any request.
+ * The progress and the wallet as the child sees them: the cached ones (or
+ * none yet) with what waits in the queue applied by the same code as the API
+ * (`earnBatch`, `applyEarnings`: the acorns of games not sent yet, an
+ * arrangement of the nest) and the purchases on their way, so stars, counts
+ * and acorns follow at once, before (and without) any request.
  */
-const shown = $derived.by((): ProgressFile | null => {
-  const p = profile.value;
-  if (!p) return null;
-  const cached = progressCache.value;
-  const now = new Date().toISOString();
-  let progress = cached && cached.grade === p.grade ? cached : emptyProgress(p.grade, now);
-  for (const batch of waiting.outbox) progress = applyToProgress(progress, batch, now);
-  if (waiting.games.length > 0)
-    progress = applyToProgress(progress, { version: 1, id: 'waiting', games: waiting.games }, now);
-  return progress;
-});
+const shownAll = $derived.by(
+  (): { progress: ProgressFile; wallet: WalletFile; awards: Record<string, GameAward> } | null => {
+    const p = profile.value;
+    if (!p) return null;
+    const cached = progressCache.value;
+    const at = Date.now();
+    const now = new Date(at).toISOString();
+    let progress = cached && cached.grade === p.grade ? cached : emptyProgress(p.grade, now);
+    let wallet = walletCache.value ?? emptyWallet(now);
+    const awards: Record<string, GameAward> = {};
+    const apply = (batch: ResultsBatch) => {
+      // Paid already (a beacon that arrived): only the progress may lack it.
+      if (wallet.applied.includes(batch.id)) {
+        progress = applyToProgress(progress, batch, now);
+        return;
+      }
+      const earned = earnBatch({
+        wallet,
+        progress,
+        batch,
+        now: at,
+        login: p.login,
+        grade: p.grade,
+      });
+      progress = earned.progress;
+      wallet = applyEarnings(wallet, earned.entries, batch.id, now, batch.nest);
+      for (const [game, award] of awardsOf(earned.entries)) awards[game] = award;
+    };
+    for (const batch of waiting.outbox) apply(batch);
+    if (waiting.games.length > 0 || waiting.arrange)
+      apply({
+        version: 1,
+        id: 'waiting',
+        games: waiting.games,
+        ...(waiting.arrange ? { nest: waiting.arrange } : {}),
+      });
+    for (const request of buying) {
+      const done = purchase(
+        PURCHASES,
+        wallet,
+        request,
+        purchaseContext(Date.now(), request.tz, progress, wallet),
+      );
+      if (done.ok) wallet = done.wallet;
+    }
+    return { progress, wallet, awards };
+  },
+);
+const shown = $derived(shownAll?.progress ?? null);
 
 async function postBatch(batch: ResultsBatch): Promise<SendResult> {
   try {
@@ -108,13 +168,16 @@ async function postBatch(batch: ResultsBatch): Promise<SendResult> {
     // 429 and 5xx: try again later; another 4xx: this batch will never be taken.
     if (res.status === 429 || res.status >= 500) return { status: 'failed' };
     if (!res.ok) return { status: 'rejected' };
-    const body = (await res.json()) as { applied?: unknown };
+    const body = (await res.json()) as { applied?: unknown; wallet?: unknown };
     const applied = Array.isArray(body.applied)
       ? body.applied.filter((id): id is string => typeof id === 'string')
       : [];
     const cached = progressCache.value;
     if (cached && cached.grade === profile.value?.grade)
       progressCache.value = applyToProgress(cached, batch, new Date().toISOString());
+    // The wallet as stored, this batch's acorns in it.
+    const wallet = parseWallet(body.wallet);
+    if (wallet) walletCache.value = wallet;
     return { status: 'ok', applied };
   } catch {
     return { status: 'failed' };
@@ -142,6 +205,8 @@ export const queue = new ResultsQueue({
 function forget(): void {
   profile.value = null;
   progressCache.value = null;
+  walletCache.value = null;
+  lastAward = null;
 }
 
 /**
@@ -190,7 +255,88 @@ export const account = {
   get savingLater(): boolean {
     return queueState.failed && queueState.waiting > 0;
   },
+  /**
+   * The wallet shown (F6): acorns and the nest as stored, with the games not
+   * sent yet, an arrangement on its way and purchases being made; null
+   * logged out.
+   */
+  get wallet(): WalletFile | null {
+    return shownAll?.wallet ?? null;
+  },
+  /** What unlocks things in the shop now (known words and facts, stickers, games). */
+  get stats(): NestStats | null {
+    const all = shownAll;
+    return all ? nestStats(all.progress, all.wallet, Date.now()) : null;
+  },
+  /** The acorns of the game finished last (the done screen), or null. */
+  get lastAward(): (GameAward & { at: number }) | null {
+    return lastAward;
+  },
 };
+
+/** The last game's acorns, noted when it finished (`gameRecorder`). */
+let lastAward = $state.raw<(GameAward & { at: number }) | null>(null);
+
+/**
+ * A game finished: its acorns, as counted for what waits, are kept for the
+ * done screen; null (a game not recorded) clears the last one.
+ */
+export function noteAward(gameId: string | null): void {
+  const award = gameId ? shownAll?.awards[gameId] : undefined;
+  lastAward = award ? { ...award, challenges: [...award.challenges], at: Date.now() } : null;
+}
+
+/** The nest was arranged (free): shown at once, sent with the next batch (A2). */
+export function arrangeNest(nest: Arrangement): void {
+  if (!profile.value) return;
+  queue.arrange(nest);
+}
+
+export type ShopResult = { ok: true } | ({ ok: false } & Refusal) | { ok: false; reason: 'later' };
+
+/**
+ * One purchase (F6): checked here with the same pipeline as the API and
+ * shown at once, then one request (`POST /api/shop`); the wallet becomes
+ * what the API answers. Games waiting to be sent go first (their acorns must
+ * be on the server to be spent; that send would happen anyway). Offline or a
+ * refusal the API sees and the app did not: nothing is bought, `later`.
+ */
+export async function buy(kind: string, args: Record<string, unknown>): Promise<ShopResult> {
+  if (!profile.value) return { ok: false, reason: 'later' };
+  if (queue.pending) await queue.send();
+  const all = shownAll;
+  if (!all) return { ok: false, reason: 'later' };
+  const request: PurchaseRequest = { id: randomId(), kind, tz: deviceOffset(), args };
+  const local = purchase(
+    PURCHASES,
+    all.wallet,
+    request,
+    purchaseContext(Date.now(), request.tz, all.progress, all.wallet),
+  );
+  if (!local.ok) return local;
+  buying = [...buying, request];
+  try {
+    const res = await fetch(API.shop, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: request.id, kind, tz: request.tz, ...args }),
+      credentials: 'same-origin',
+    });
+    if (res.status === 401) {
+      forget();
+      return { ok: false, reason: 'later' };
+    }
+    if (!res.ok && res.status !== 409) return { ok: false, reason: 'later' };
+    const body = (await res.json()) as { wallet?: unknown };
+    const wallet = parseWallet(body.wallet);
+    if (wallet) walletCache.value = wallet;
+    return res.ok ? { ok: true } : { ok: false, reason: 'later' };
+  } catch {
+    return { ok: false, reason: 'later' };
+  } finally {
+    buying = buying.filter((r) => r !== request);
+  }
+}
 
 /** Games are recorded only logged in and in the account's grade. */
 export function canRecord(): boolean {
@@ -233,6 +379,7 @@ export async function logIn(
     queue.useLogin(p.login);
     profile.value = p;
     progressCache.value = null;
+    walletCache.value = null;
     started = true;
     listen();
     // The login answers only the profile; the progress comes in one request after it.
@@ -292,9 +439,11 @@ async function loadProgress(p: Profile): Promise<void> {
     const res = await fetch(API.progress(p.grade), { credentials: 'same-origin' });
     if (res.status === 401) return forget();
     if (!res.ok) return;
-    const body = (await res.json()) as { profile?: unknown; progress?: unknown };
+    const body = (await res.json()) as { profile?: unknown; progress?: unknown; wallet?: unknown };
     const fresh = parseProfile(JSON.stringify(body.profile ?? null));
     if (fresh) profile.value = fresh;
+    const wallet = parseWallet(body.wallet);
+    if (wallet) walletCache.value = wallet;
     const stored = parseProgress(body.progress);
     if (stored) {
       progressCache.value = stored;

@@ -95,6 +95,8 @@ export interface OwlProp {
   prop: Component<any>;
   /** Props for the drawing (a bubble's text). */
   args?: Record<string, unknown>;
+  /** A colour chosen in the nest (src/lib/nest/colors.ts; 0 or none: its own). */
+  hue?: number;
 }
 
 export interface Outfit {

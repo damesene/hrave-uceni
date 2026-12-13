@@ -253,4 +253,36 @@ describe('given answers (F3)', () => {
     ]);
     expect(parseBatch(sent[0], START)).not.toBeNull();
   });
+
+  it('the nest arrangement rides with the next batch, never a request of its own (F6)', async () => {
+    const { queue, send, sent } = setup();
+    const nest = { worn: { neck: 'bow' }, placed: {} };
+    queue.arrange(nest);
+    expect(queue.pending).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    await play(queue, '1');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].nest).toEqual(nest);
+    expect(parseBatch(sent[0], START)).toEqual(sent[0]);
+    expect(queue.pending).toBe(false);
+  });
+
+  it('an arrangement alone goes in a batch without games when something sends (F6)', async () => {
+    const { queue, sent, beaconed } = setup();
+    queue.arrange({ worn: {}, placed: { decor1: 'rug' } });
+    queue.arrange({ worn: {}, placed: { decor1: 'lantern' } });
+    queue.pageHidden();
+    expect(beaconed).toHaveLength(1);
+    expect(beaconed[0]).toMatchObject({ games: [], nest: { placed: { decor1: 'lantern' } } });
+    expect(sent).toEqual([]);
+  });
+
+  it("a recorded game notes its time zone, the child's local day (F6)", async () => {
+    const { queue, sent } = setup();
+    const r = { ...run('1'), tz: 60 };
+    queue.answer(r, 'math:1+1', true);
+    queue.finish(r, { correct: 1, total: 1, mode: 'score' }, 5);
+    await queue.gameEnded();
+    expect(sent[0].games[0].tz).toBe(60);
+  });
 });

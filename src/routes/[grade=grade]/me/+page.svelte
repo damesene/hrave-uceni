@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '#lib/czech.js';
   import { goto } from '$app/navigation';
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
@@ -12,6 +13,8 @@
   import { gradeProgress } from '#lib/state/shown-progress.js';
   import { waitingIn } from '#lib/state/practice.js';
   import { albumCounts, newThing, stickerCount } from '#lib/state/album.js';
+  import { todayChallenges } from '#lib/state/challenges.js';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
 
   /**
    * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
@@ -33,13 +36,12 @@
   /** "✨ Něco nového" (A12) and the album's counts (A14): null without the grade's progress. */
   const fresh = $derived(newThing(data.grade, data.categories));
   const stickers = $derived(albumCounts(data.grade, data.categories));
+  /** The nest tile's acorns (F6), and today's challenges (A17): null without the account's wallet. */
+  const wallet = $derived(account.wallet);
+  const challenges = $derived(todayChallenges(data.grade));
   const playedAny = $derived(
     !!counts && Object.values(counts).some((c) => c.known + c.learning + c.struggling > 0),
   );
-
-  /** Czech plural: 1, 2 to 4, 5 and more (and 0). */
-  const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
-    `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
   /** "3 hry a 28 úkolů"; never a zero ("3 hry" after games with nothing answered). */
   const weekText = $derived(
@@ -94,7 +96,7 @@
 
 <LandingScene prompt="">
   {#snippet owl()}
-    <div class="owl"><OwlGuide subject={owlSubject ?? undefined} /></div>
+    <div class="owl"><OwlGuide subject={owlSubject ?? undefined} worn={dressedOwl()} /></div>
   {/snippet}
   {#snippet top()}
     <a
@@ -154,7 +156,7 @@
         {/if}
       </section>
 
-      {#if fresh || stickers}
+      {#if fresh || stickers || wallet}
         <div class="tiles">
           {#if fresh}
             <a
@@ -187,7 +189,47 @@
               </span>
             </a>
           {/if}
+          {#if wallet}
+            <a class="tile glass" href={routes.nest(data.grade)} data-testid="me-nest">
+              <h3 class="tile-title">🪺 Hnízdo</h3>
+              <span class="tile-what" data-testid="me-nest-acorns" data-acorns={wallet.acorns}>
+                🌰&nbsp;{wallet.acorns}
+              </span>
+            </a>
+          {/if}
         </div>
+      {/if}
+
+      {#if challenges}
+        <!-- Optional and calm (A17): no streak, nothing lost; a done one just says so. -->
+        <section class="challenges glass" data-testid="me-challenges">
+          <h3 class="challenges-title">🌟 Výzvy na dnešek</h3>
+          <ul>
+            {#each challenges as c (c.id)}
+              <li
+                class="challenge"
+                class:done={c.done}
+                data-testid="me-challenge"
+                data-challenge={c.id}
+                data-done={c.done}
+              >
+                <span class="challenge-mark" class:is-right={c.done} aria-hidden="true">
+                  {c.done ? '✓' : '○'}
+                </span>
+                <span class="challenge-text">{c.text}</span>
+                <span class="challenge-count">
+                  {#if c.done}
+                    +{c.pays}&nbsp;🌰
+                  {:else if c.target > 1}
+                    {c.count}&nbsp;z&nbsp;{c.target}
+                  {:else}
+                    +{c.pays}&nbsp;🌰
+                  {/if}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </section>
       {/if}
 
       {#each subjects as subject (subject.id)}
@@ -511,6 +553,60 @@
     font-size: var(--fs-sm);
     font-weight: 700;
     color: var(--text-light);
+  }
+
+  .challenges {
+    border-radius: var(--radius-lg);
+    padding: 10px 14px 12px;
+  }
+  .challenges-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    line-height: 1.2;
+    text-align: center;
+  }
+  .challenges ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .challenge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+  }
+  .challenge-mark {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--border-strong);
+    font-size: var(--fs-xs);
+    line-height: 1;
+    color: transparent;
+  }
+  .challenge.done .challenge-mark {
+    color: var(--text);
+  }
+  .challenge-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .challenge-count {
+    flex: none;
+    color: var(--text-light);
+    white-space: nowrap;
+  }
+  .challenge.done .challenge-count {
+    color: var(--text);
   }
 
   .logout {

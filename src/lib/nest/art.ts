@@ -57,6 +57,7 @@ import SkyStars from './art/SkyStars.svelte';
 import Snail from './art/Snail.svelte';
 import Swing from './art/Swing.svelte';
 import { getItem, type SceneSlot } from './catalogue.js';
+import { hueOf } from './colors.js';
 import type { NestState } from './state.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- drawings take their own props */
@@ -148,11 +149,13 @@ export const SCENE_SPOTS: Record<SceneSlot, { x: number; y: number; layer: 'back
   rug: { x: 200, y: 268, layer: 'front' },
 };
 
-/** The worn owl props of a nest state, for OwlGuide's `worn`. */
+/** The worn owl props of a nest state, for OwlGuide's `worn`, each in its colour. */
 export function wornProps(state: NestState): OwlProp[] {
   return Object.entries(state.worn).flatMap(([slot, id]) => {
     const art = id ? OWL_ART[id] : undefined;
-    return art ? [{ slot: slot as Slot, prop: art.prop, args: art.args }] : [];
+    if (!art || !id) return [];
+    const hue = hueOf(state, id);
+    return [{ slot: slot as Slot, prop: art.prop, args: art.args, ...(hue ? { hue } : {}) }];
   });
 }
 

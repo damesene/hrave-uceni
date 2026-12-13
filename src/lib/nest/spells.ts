@@ -2,8 +2,8 @@
  * Spells for the day (F6, owner): fireworks, bubbles, balloons, confetti, a
  * rainbow over the nest, bought for `SPELL_PRICE` acorns and active until the
  * child's local midnight. Nothing is lost when one ends: it was for the day.
- * Pure data; the drawings are in src/lib/nest/art/Spell*.svelte (`SPELL_ART`
- * in art.ts), still with reduced motion.
+ * Pure data; the drawings are in src/lib/nest/art/Spells.svelte, still with
+ * reduced motion.
  */
 export const SPELL_IDS = ['fireworks', 'bubbles', 'balloons', 'confetti', 'rainbow'] as const;
 export type SpellId = (typeof SPELL_IDS)[number];

@@ -17,6 +17,7 @@
  * facts, games played), never from days in a row.
  */
 
+import { plural } from '../czech.js';
 import { ITEM_TERMS, type Unlock } from '../economy/numbers.js';
 
 /** The shop's tabs, in order. */
@@ -558,22 +559,18 @@ export function unlocked(rule: UnlockRule, stats: NestStats): boolean {
   }
 }
 
-/** Czech plural: 1, 2 to 4, 5 and more. */
-const plural = (n: number, one: string, few: string, many: string) =>
-  `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
-
 /** What a locked item waits for, in the child's words ("Odemkne se, až budeš umět 20 slovíček"). */
 export function unlockText(rule: UnlockRule): string {
   switch (rule.kind) {
     case 'none':
       return '';
     case 'known-words':
-      return `Odemkne se, až budeš umět ${plural(rule.count, 'slovíčko', 'slovíčka', 'slovíček')}`;
+      return `Odemkne se, až budeš umět ${plural(rule.count, ['slovíčko', 'slovíčka', 'slovíček'])}`;
     case 'known-facts':
-      return `Odemkne se, až budeš umět ${plural(rule.count, 'příklad', 'příklady', 'příkladů')}`;
+      return `Odemkne se, až budeš umět ${plural(rule.count, ['příklad', 'příklady', 'příkladů'])}`;
     case 'games':
-      return `Odemkne se, až dohraješ ${plural(rule.count, 'hru', 'hry', 'her')}`;
+      return `Odemkne se, až dohraješ ${plural(rule.count, ['hru', 'hry', 'her'])}`;
     case 'stickers':
-      return `Odemkne se, až budeš mít ${plural(rule.count, 'nálepku', 'nálepky', 'nálepek')} v albu`;
+      return `Odemkne se, až budeš mít ${plural(rule.count, ['nálepku', 'nálepky', 'nálepek'])} v albu`;
   }
 }

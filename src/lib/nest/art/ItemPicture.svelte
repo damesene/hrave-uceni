@@ -1,14 +1,18 @@
 <script lang="ts">
   import { FOOD_ART, OWL_ART, previewBox, SCENE_ART, TRICK_EMOJI } from '#lib/nest/art.js';
   import { getItem } from '#lib/nest/catalogue.js';
+  import { hueFilter } from '#lib/nest/colors.js';
   import Backdrop from './Backdrop.svelte';
+  import HueFilters from './HueFilters.svelte';
 
   /**
    * An item's picture on its shop card: its own drawing, still (no animation
    * on a card), around its anchor; a home or a sky on the scene's backdrop; a
-   * trick as an emoji. Decorative: the card names the item.
+   * trick as an emoji. `hue`: in one of its other colours (colors.ts).
+   * Decorative: the card names the item.
    */
-  let { id }: { id: string } = $props();
+  let { id, hue = 0 }: { id: string; hue?: number } = $props();
+  const uid = $props.id();
 
   const item = $derived(getItem(id));
   const owl = $derived(OWL_ART[id]);
@@ -19,20 +23,29 @@
 {#if item?.category === 'tricks'}
   <span class="emoji" aria-hidden="true">{TRICK_EMOJI[item.trick]}</span>
 {:else if item}
-  <svg viewBox={previewBox(id)} aria-hidden="true" focusable="false" data-picture={id}>
+  <svg
+    viewBox={previewBox(id)}
+    aria-hidden="true"
+    focusable="false"
+    data-picture={id}
+    data-hue={hue || undefined}
+  >
+    {#if hue}<HueFilters {uid} />{/if}
     {#if item.category === 'home'}
       <Backdrop />
-      <Scene part="back" />
-      <Scene part="front" />
+      <g filter={hueFilter(uid, hue)}>
+        <Scene part="back" />
+        <Scene part="front" />
+      </g>
     {:else if item.category === 'sky'}
       <Backdrop />
       <Scene still />
     {:else if owl}
-      <owl.prop {...owl.args} />
+      <g filter={hueFilter(uid, hue)}><owl.prop {...owl.args} /></g>
     {:else if Food}
       <Food />
     {:else if Scene}
-      <Scene still />
+      <g filter={hueFilter(uid, hue)}><Scene still /></g>
     {/if}
   </svg>
 {/if}

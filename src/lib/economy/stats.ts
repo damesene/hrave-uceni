@@ -8,6 +8,8 @@ import { currentLevel, MAX_LEVEL } from '../progress/apply.js';
 import { stickerOf } from '../progress/album.js';
 import type { ProgressFile } from '../progress/files.js';
 import { subjectCounts } from '../progress/summary.js';
+import { localDayAt } from './days.js';
+import type { PurchaseContext } from './purchase.js';
 import type { WalletFile } from './wallet.js';
 
 /**
@@ -39,4 +41,18 @@ export function nestStats(
     games: wallet.games,
     stickers: stickersReached(progress, now),
   };
+}
+
+/**
+ * What a purchase may look at (`PurchaseContext`), built the same way by the
+ * API, the browser's optimistic purchase and the e2e fake: the time, the
+ * child's local day from the request's offset, the stats only when asked.
+ */
+export function purchaseContext(
+  now: number,
+  tz: number,
+  progress: Pick<ProgressFile, 'items'> | null,
+  wallet: WalletFile,
+): PurchaseContext {
+  return { now, day: localDayAt(now, tz), stats: () => nestStats(progress, wallet, now) };
 }

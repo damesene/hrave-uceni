@@ -3,6 +3,8 @@
   import Feedback from '#lib/components/Feedback.svelte';
   import NestScene from '#lib/components/NestScene.svelte';
   import { playEffect } from '#lib/audio/effects.js';
+  import { deviceOffset, localDayAt } from '#lib/economy/days.js';
+  import { RECOLOR_PRICE, SPELL_PRICE } from '#lib/economy/numbers.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import ItemPicture from '#lib/nest/art/ItemPicture.svelte';
   import {
@@ -14,35 +16,40 @@
     type CategoryId,
     type NestItem,
   } from '#lib/nest/catalogue.js';
+  import { HUES, hueName, hueOf, recolorable } from '#lib/nest/colors.js';
   import { fullness, FULLNESS_TEXT, THANKS, type Fullness } from '#lib/nest/food.js';
-  import { canBuy, inUse, takeOff, use, type NestState } from '#lib/nest/state.js';
+  import { activeSpells, SPELLS, type SpellDef } from '#lib/nest/spells.js';
+  import { canBuy, emptyNest, inUse, takeOff, use, type NestState } from '#lib/nest/state.js';
   import type { OwlAnimation } from '#lib/owl/owl.js';
   import { routes } from '#lib/routes.js';
-  import { account } from '#lib/state/account.svelte.js';
+  import { account, arrangeNest, buy, type ShopResult } from '#lib/state/account.svelte.js';
   import { after } from '#lib/utils.js';
 
   /**
-   * The owl's nest and shop (accounts plan, A18): a standalone mini-game over a
-   * NestStore. Fixed prices shown up front, a confirm step before buying,
-   * putting on and taking off for free, locked items saying what unlocks them,
-   * food that the owl enjoys whenever she gets it. No link leads here yet (F6).
+   * The owl's nest and shop (accounts plan, A18, F6) on the account's acorns:
+   * fixed prices shown up front, a confirm step before buying (one request
+   * each, `buy`), putting on and taking off for free (riding with the next
+   * results batch, `arrangeNest`), recolouring (the colour dialog is its own
+   * confirm), spells for the day, locked things saying what unlocks them,
+   * food the owl enjoys whenever she gets it. Logged in only (the /me layout).
    */
   let { data }: PageProps = $props();
 
-  // The page owns the nest from here on; the store only keeps it.
-  // svelte-ignore state_referenced_locally
-  const store = data.store;
-  // svelte-ignore state_referenced_locally
-  let nest = $state<NestState>(data.nest.state);
-  // svelte-ignore state_referenced_locally
-  let balance = $state(data.nest.balance);
-  // svelte-ignore state_referenced_locally
-  const stats = data.nest.stats;
+  const wallet = $derived(account.wallet);
+  const nest = $derived<NestState>(wallet?.nest ?? emptyNest());
+  const balance = $derived(wallet?.acorns ?? 0);
+  const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
 
   let tab = $state<CategoryId>('wear');
   let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
-  let confirming = $state<NestItem | null>(null);
+  /** What the confirm dialog asks about: an item or a spell. */
+  let confirming = $state<
+    { kind: 'item'; item: NestItem } | { kind: 'spell'; spell: SpellDef } | null
+  >(null);
   let dialog = $state<HTMLDialogElement>();
+  /** The thing whose colour is being chosen. */
+  let painting = $state<NestItem | null>(null);
+  let palette = $state<HTMLDialogElement>();
   let busy = $state(false);
 
   let play = $state<OwlAnimation | null>(null);
@@ -54,13 +61,20 @@
   const destroyed = destroySignal();
   const meal = sequence(destroyed);
 
+  // The time moves on (spells end at midnight, the owl gets peckish): a look each half minute.
+  $effect(() => {
+    const tick = setInterval(() => (now = Date.now()), 30_000);
+    return () => clearInterval(tick);
+  });
+
+  const today = $derived(localDayAt(now, deviceOffset(new Date(now))));
+  const spellsOn = $derived(activeSpells(nest, today));
   const mood: Record<Fullness, string> = { full: '😊', content: '🙂', peckish: '🫐' };
   const feeling = $derived(fullness(nest, now));
   const items = $derived(itemsIn(tab));
   const tricks = $derived(
     itemsIn('tricks').filter((i) => i.category === 'tricks' && nest.owned.includes(i.id)),
   );
-  const back = $derived(account.loggedIn ? routes.me(data.grade) : routes.gradeHome(data.grade));
 
   /** What a card shows: why it cannot be bought, or what can be done with it. */
   function cardState(item: NestItem) {
@@ -71,11 +85,9 @@
     return check.reason === 'owned' || check.reason === 'unknown' ? 'owned' : check.reason;
   }
 
-  const missing = (item: NestItem) => item.price - balance;
-
-  function ask(item: NestItem) {
+  function ask(next: NonNullable<typeof confirming>) {
     message = null;
-    confirming = item;
+    confirming = next;
     dialog?.showModal();
   }
 
@@ -84,30 +96,41 @@
     confirming = null;
   }
 
+  /** A purchase that did not go through: a calm line, nothing taken. */
+  function notNow(result: ShopResult) {
+    if (result.ok) return false;
+    message = {
+      kind: 'info',
+      text:
+        result.reason === 'short'
+          ? 'Na to ještě nemáš dost žaludů.'
+          : 'Teď to nejde, zkus to za chvilku.',
+    };
+    return true;
+  }
+
   async function confirmBuy() {
-    const item = confirming;
+    const asked = confirming;
     close();
-    if (!item || busy) return;
+    if (!asked || busy) return;
     busy = true;
-    const result = await store.buy(item.id);
-    busy = false;
-    if (!result.ok) {
-      message = { kind: 'info', text: 'Tohle teď koupit nejde.' };
+    if (asked.kind === 'spell') {
+      const result = await buy('spell', { spell: asked.spell.id });
+      busy = false;
+      if (notNow(result)) return;
+      message = { kind: 'right', text: 'Kouzlo platí do půlnoci ✨' };
       return;
     }
-    nest = result.state;
-    balance = result.balance;
+    const item = asked.item;
+    const result = await buy(item.category === 'food' ? 'food' : 'item', { item: item.id });
+    busy = false;
+    if (notNow(result)) return;
     if (item.category === 'food') {
       feedOwl(item.id);
       return;
     }
-    if (item.category === 'tricks') {
-      show(item.trick);
-    } else {
-      const changed = use(nest, item.id);
-      if (changed.ok) nest = changed.state;
-      void store.save(nest);
-    }
+    // Bought things are on or in the nest at once (the purchase put them there).
+    if (item.category === 'tricks') show(item.trick);
     message = { kind: 'right', text: 'Hurá, koupeno! 🎉' };
   }
 
@@ -128,12 +151,33 @@
     );
   }
 
+  /** Put on or take off (free): shown at once, sent with the next results batch. */
   function toggle(item: NestItem) {
     message = null;
     const changed = inUse(nest, item.id) ? takeOff(nest, item.id) : use(nest, item.id);
     if (!changed.ok) return;
-    nest = changed.state;
-    void store.save(nest);
+    arrangeNest({ worn: changed.state.worn, placed: changed.state.placed });
+  }
+
+  function openPalette(item: NestItem) {
+    message = null;
+    painting = item;
+    palette?.showModal();
+  }
+
+  function closePalette() {
+    palette?.close();
+    painting = null;
+  }
+
+  /** A colour chosen: one acorn, at once (the dialog said the price). */
+  async function recolor(hue: number) {
+    const item = painting;
+    if (!item || busy || hueOf(nest, item.id) === hue) return;
+    busy = true;
+    const result = await buy('recolor', { item: item.id, hue });
+    busy = false;
+    if (notNow(result)) closePalette();
   }
 
   function show(trick: OwlAnimation) {
@@ -176,9 +220,15 @@
   <title>Hravé učení: hnízdo</title>
 </svelte:head>
 
+{#snippet short(missing: number, id: string)}
+  <span class="note" data-testid="nest-short-{id}">Ještě nasbírej {missing}&nbsp;🌰</span>
+{/snippet}
+
 <div class="page" data-testid="nest">
   <header class="top">
-    <a class="btn btn-secondary btn-sm" href={back} data-testid="nest-back">⬅ Zpět</a>
+    <a class="btn btn-secondary btn-sm" href={routes.me(data.grade)} data-testid="nest-back">
+      ⬅ Zpět
+    </a>
     <h1>Hnízdo</h1>
     <span
       class="balance"
@@ -189,13 +239,10 @@
       🌰 {balance}
     </span>
   </header>
-  {#if store.demo}
-    <p class="demo" data-testid="nest-demo">Ukázka: žaludy jen na zkoušku</p>
-  {/if}
 
   <div class="layout">
     <section class="home" aria-label="Hnízdo">
-      <NestScene state={nest} {play} {run} {eating} onowl={owlTapped} />
+      <NestScene state={nest} {play} {run} {eating} spells={spellsOn} onowl={owlTapped} />
       <p class="feeling" data-testid="nest-fullness" data-fullness={feeling}>
         {FULLNESS_TEXT[feeling]}&nbsp;{mood[feeling]}
       </p>
@@ -241,38 +288,49 @@
                 class="picture"
                 class:scenic={item.category === 'home' || item.category === 'sky'}
               >
-                <ItemPicture id={item.id} />
+                <ItemPicture id={item.id} hue={hueOf(nest, item.id)} />
               </span>
               <span class="name">{item.name}</span>
               {#if s === 'used' || s === 'owned'}
-                {#if item.category === 'home' && s === 'used'}
-                  <span class="note">Tady bydlíš ✓</span>
-                {:else}
-                  <button
-                    class="btn btn-secondary btn-block"
-                    type="button"
-                    onclick={() => (item.category === 'tricks' ? show(item.trick) : toggle(item))}
-                    data-testid="nest-use-{item.id}"
-                  >
-                    {useLabel(item, s === 'used')}
-                  </button>
-                {/if}
+                <div class="owned-actions">
+                  {#if item.category === 'home' && s === 'used'}
+                    <span class="note">Tady bydlíš ✓</span>
+                  {:else}
+                    <button
+                      class="btn btn-secondary use"
+                      type="button"
+                      onclick={() => (item.category === 'tricks' ? show(item.trick) : toggle(item))}
+                      data-testid="nest-use-{item.id}"
+                    >
+                      {useLabel(item, s === 'used')}
+                    </button>
+                  {/if}
+                  {#if recolorable(item)}
+                    <button
+                      class="btn btn-secondary paint"
+                      type="button"
+                      aria-label="Přebarvit: {item.name}"
+                      onclick={() => openPalette(item)}
+                      data-testid="nest-paint-{item.id}"
+                    >
+                      🎨
+                    </button>
+                  {/if}
+                </div>
               {:else}
                 <span class="price" data-testid="nest-price-{item.id}">{item.price}&nbsp;🌰</span>
                 {#if s === 'buy'}
                   <button
                     class="btn btn-primary btn-block"
                     type="button"
-                    onclick={() => ask(item)}
+                    onclick={() => ask({ kind: 'item', item })}
                     disabled={busy}
                     data-testid="nest-buy-{item.id}"
                   >
                     {item.category === 'food' ? 'Nakrmit' : 'Koupit'}
                   </button>
                 {:else if s === 'short'}
-                  <span class="note" data-testid="nest-short-{item.id}">
-                    Ještě nasbírej {missing(item)}&nbsp;🌰
-                  </span>
+                  {@render short(item.price - balance, item.id)}
                 {:else if s === 'locked'}
                   <span class="note" data-testid="nest-locked-{item.id}">
                     🔒 {unlockText(item.unlock)}
@@ -283,6 +341,39 @@
               {/if}
             </li>
           {/each}
+          {#if tab === 'sky'}
+            <li class="spells-title"><h2>Kouzla na dnešek</h2></li>
+            {#each SPELLS as spell (spell.id)}
+              {@const on = spellsOn.includes(spell.id)}
+              <li
+                class="item glass"
+                class:is-chosen={on}
+                data-testid="nest-spell-{spell.id}"
+                data-state={on ? 'used' : balance >= SPELL_PRICE ? 'buy' : 'short'}
+              >
+                <span class="picture spell-picture" aria-hidden="true">{spell.emoji}</span>
+                <span class="name">{spell.name}</span>
+                {#if on}
+                  <span class="note">Kouzlí do půlnoci ✨</span>
+                {:else}
+                  <span class="price">{SPELL_PRICE}&nbsp;🌰</span>
+                  {#if balance >= SPELL_PRICE}
+                    <button
+                      class="btn btn-primary btn-block"
+                      type="button"
+                      onclick={() => ask({ kind: 'spell', spell })}
+                      disabled={busy}
+                      data-testid="nest-cast-{spell.id}"
+                    >
+                      Kouzlit
+                    </button>
+                  {:else}
+                    {@render short(SPELL_PRICE - balance, spell.id)}
+                  {/if}
+                {/if}
+              </li>
+            {/each}
+          {/if}
         </ul>
       </div>
     </section>
@@ -296,17 +387,70 @@
     data-testid="nest-confirm"
   >
     {#if confirming}
-      <span class="picture big"><ItemPicture id={confirming.id} /></span>
-      <h2 id="nest-confirm-title">
-        {confirming.category === 'food' ? 'Koupit sově' : 'Koupit'}
-        {confirming.accusative} za {confirming.price}&nbsp;🌰?
-      </h2>
+      {#if confirming.kind === 'item'}
+        <span class="picture big"><ItemPicture id={confirming.item.id} /></span>
+        <h2 id="nest-confirm-title">
+          {confirming.item.category === 'food' ? 'Koupit sově' : 'Koupit'}
+          {confirming.item.accusative} za {confirming.item.price}&nbsp;🌰?
+        </h2>
+      {:else}
+        <span class="picture big spell-picture" aria-hidden="true">{confirming.spell.emoji}</span>
+        <h2 id="nest-confirm-title">
+          Kouzlit {confirming.spell.accusative} za {SPELL_PRICE}&nbsp;🌰?
+        </h2>
+        <p class="hint">Kouzlo vydrží do půlnoci.</p>
+      {/if}
       <div class="actions">
         <button class="btn btn-secondary" type="button" onclick={close} data-testid="nest-no">
           Ne
         </button>
         <button class="btn btn-primary" type="button" onclick={confirmBuy} data-testid="nest-yes">
-          Koupit
+          {confirming.kind === 'spell' ? 'Kouzlit' : 'Koupit'}
+        </button>
+      </div>
+    {/if}
+  </dialog>
+
+  <dialog
+    bind:this={palette}
+    class="confirm palette glass"
+    aria-labelledby="nest-palette-title"
+    onclose={() => (painting = null)}
+    data-testid="nest-palette"
+  >
+    {#if painting}
+      {@const current = hueOf(nest, painting.id)}
+      <h2 id="nest-palette-title">Barva: {painting.name.toLowerCase()}</h2>
+      <p class="hint">Každá změna stojí {RECOLOR_PRICE}&nbsp;🌰</p>
+      <div class="swatches">
+        {#each HUES as _, hue (hue)}
+          <button
+            class="swatch"
+            class:is-chosen={hue === current}
+            type="button"
+            aria-label={hueName(hue)}
+            aria-pressed={hue === current}
+            disabled={busy || (hue !== current && balance < RECOLOR_PRICE)}
+            onclick={() => recolor(hue)}
+            data-testid="nest-hue-{hue}"
+          >
+            <ItemPicture id={painting.id} {hue} />
+          </button>
+        {/each}
+      </div>
+      {#if balance < RECOLOR_PRICE}
+        <p class="hint" data-testid="nest-palette-short">
+          Ještě nasbírej {RECOLOR_PRICE - balance}&nbsp;🌰
+        </p>
+      {/if}
+      <div class="actions">
+        <button
+          class="btn btn-primary"
+          type="button"
+          onclick={closePalette}
+          data-testid="nest-palette-done"
+        >
+          Hotovo
         </button>
       </div>
     {/if}
@@ -348,13 +492,6 @@
     font-size: var(--fs-lg);
     font-weight: 700;
     white-space: nowrap;
-  }
-  .demo {
-    margin-top: 4px;
-    text-align: center;
-    font-size: var(--fs-sm);
-    font-weight: 700;
-    color: var(--text-light);
   }
 
   .layout {
@@ -479,6 +616,63 @@
   }
   .item .btn {
     margin-top: auto;
+  }
+  .owned-actions {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    margin-top: auto;
+  }
+  .owned-actions .use {
+    flex: 1;
+    min-width: 0;
+  }
+  .owned-actions .note {
+    flex: 1;
+  }
+  .owned-actions .paint {
+    flex: none;
+    width: 48px;
+    padding: 0;
+    font-size: 1.3rem;
+  }
+  .spells-title {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+  .spells-title h2 {
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    line-height: 1.2;
+  }
+  .spell-picture {
+    display: grid;
+    place-items: center;
+    font-size: 2.6rem;
+    line-height: 1;
+  }
+  .hint {
+    margin-top: 6px;
+    font-weight: 700;
+    color: var(--text-light);
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .swatch {
+    height: 72px;
+    padding: 6px;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--border);
+    background: var(--card-solid);
+    cursor: pointer;
+  }
+  /* Short of acorns the line under the swatches says so; they keep their look. */
+  .swatch:disabled {
+    cursor: default;
   }
 
   .confirm {

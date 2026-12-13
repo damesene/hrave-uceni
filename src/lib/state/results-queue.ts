@@ -28,6 +28,7 @@ import {
   type BatchAnswer,
   type BatchGame,
   type BatchResult,
+  type Arrangement,
   type GameId,
   type ResultsBatch,
 } from '#lib/progress/batch.js';
@@ -70,6 +71,8 @@ export interface Run {
   game: GameId;
   variant?: string;
   started: string;
+  /** The device's offset from UTC (minutes east) when it started: the child's local day (F6). */
+  tz?: number;
 }
 
 export interface QueueState {
@@ -85,6 +88,11 @@ export interface QueueState {
   failed: boolean;
   /** The API said the session is gone. */
   loggedOut: boolean;
+  /**
+   * The nest's arrangement changed (what the owl wears, F6): it rides with
+   * the next batch, or alone in one, never a request of its own.
+   */
+  arrange?: Arrangement;
 }
 
 const emptyState = (login: string | null): QueueState => ({
@@ -145,7 +153,14 @@ export class ResultsQueue {
   /** Something waits to be sent. */
   get pending(): boolean {
     const s = this.#current();
-    return s.games.length > 0 || s.outbox.length > 0;
+    return s.games.length > 0 || s.outbox.length > 0 || !!s.arrange;
+  }
+
+  /** The nest was arranged: the latest arrangement goes with the next send (F6). */
+  arrange(nest: Arrangement): void {
+    const s = this.#current();
+    s.arrange = nest;
+    this.#save(s);
   }
 
   /**
@@ -211,6 +226,7 @@ export class ResultsQueue {
 
   /** The games so far into batches in the outbox, each inside the API's limits. */
   #seal(s: QueueState): void {
+    const made = s.outbox.length;
     let games: BatchGame[] = [];
     let answers = 0;
     let bytes = 0;
@@ -235,6 +251,13 @@ export class ResultsQueue {
     }
     flush();
     s.games = [];
+    // The arrangement with the last batch made now, or alone.
+    if (s.arrange) {
+      const last = s.outbox.length > made ? s.outbox.at(-1)! : null;
+      if (last) last.nest = s.arrange;
+      else s.outbox.push({ version: 1, id: randomId(), games: [], nest: s.arrange });
+      delete s.arrange;
+    }
   }
 
   /** A game ended: sends when the last send was 2 minutes ago or more. */
@@ -251,7 +274,7 @@ export class ResultsQueue {
 
   async #send(): Promise<void> {
     const s = this.#current();
-    if (s.loggedOut || (!s.games.length && !s.outbox.length)) return;
+    if (s.loggedOut || (!s.games.length && !s.outbox.length && !s.arrange)) return;
     this.#seal(s);
     this.#save(s);
     // Beaconed batches last: the answer to a new one may show they arrived.
@@ -259,6 +282,7 @@ export class ResultsQueue {
     for (const entry of order) {
       if (!this.#current().outbox.some((b) => b.id === entry.id)) continue;
       const batch: ResultsBatch = { version: 1, id: entry.id, games: entry.games };
+      if (entry.nest) batch.nest = entry.nest;
       const { status, applied } = await this.#deps
         .send(batch)
         .catch((): SendResult => ({ status: 'failed' }));
@@ -286,7 +310,11 @@ export class ResultsQueue {
    */
   pageHidden(): void {
     const s = this.#current();
-    if (s.loggedOut || this.#sending || (!s.games.length && s.outbox.every((b) => b.beaconed)))
+    if (
+      s.loggedOut ||
+      this.#sending ||
+      (!s.games.length && !s.arrange && s.outbox.every((b) => b.beaconed))
+    )
       return;
     this.#seal(s);
     for (const batch of s.outbox.filter((b) => !b.beaconed))

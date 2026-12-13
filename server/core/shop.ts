@@ -8,11 +8,10 @@
  * wallet as stored, 409 with the reason (and the wallet) when it cannot be
  * bought, 400 for a request that is not one.
  */
-import { localDayAt } from '../../src/lib/economy/days.js';
 import { addLedger } from '../../src/lib/economy/ledger.js';
 import { purchase, parsePurchase, type Refusal } from '../../src/lib/economy/purchase.js';
 import { PURCHASES } from '../../src/lib/economy/purchases.js';
-import { nestStats } from '../../src/lib/economy/stats.js';
+import { purchaseContext } from '../../src/lib/economy/stats.js';
 import { emptyWallet, parseWallet, walletKey } from '../../src/lib/economy/wallet.js';
 import { dayOf } from '../../src/lib/progress/batch.js';
 import {
@@ -55,11 +54,7 @@ export const shop: Handler = (request, ctx) =>
       parseWallet,
       () => emptyWallet(stamp),
       (w) => {
-        const done = purchase(PURCHASES, w, req, {
-          now,
-          day: localDayAt(now, req.tz),
-          stats: () => nestStats(progress, w, now),
-        });
+        const done = purchase(PURCHASES, w, req, purchaseContext(now, req.tz, progress, w));
         refused = done.ok ? null : done;
         line = done.ok ? done.entry : null;
         return done.ok ? done.wallet : w;

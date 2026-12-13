@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { SubjectId } from '#lib/curriculum/types.js';
+  import { hueFilter } from '#lib/nest/colors.js';
+  import HueFilters from '#lib/nest/art/HueFilters.svelte';
   import type { Reaction } from '#lib/data/scoring.js';
   import {
     owlOutfit,
@@ -42,6 +44,9 @@
   const [lx, ly] = $derived(pose.look);
   const name = $derived(reaction ?? subject ?? 'plain');
   const inLayer = (layer: Layer) => outfit.props.filter((p) => SLOTS[p.slot].layer === layer);
+  /** Ids of the recolouring filters, unique on the page. */
+  const uid = $props.id();
+  const recoloured = $derived(outfit.props.some((p) => p.hue));
 
   // The done screen crops to the owl and its sparkles; elsewhere there is room for the bubble.
   const viewBox = $derived(reaction ? '-12 22 224 172' : '-20 0 240 222');
@@ -51,9 +56,14 @@
 </script>
 
 {#snippet slotted(layer: Layer)}
-  {#each inLayer(layer) as { slot, prop: Prop, args } (slot)}
-    <g class="owl-slot" data-slot={slot} transform="translate({SLOTS[slot].x} {SLOTS[slot].y})">
-      <Prop {...args} />
+  {#each inLayer(layer) as { slot, prop: Prop, args, hue } (slot)}
+    <g
+      class="owl-slot"
+      data-slot={slot}
+      data-hue={hue || undefined}
+      transform="translate({SLOTS[slot].x} {SLOTS[slot].y})"
+    >
+      <g filter={hueFilter(uid, hue ?? 0)}><Prop {...args} /></g>
     </g>
   {/each}
 {/snippet}
@@ -134,6 +144,7 @@
     aria-hidden="true"
     focusable="false"
   >
+    {#if recoloured}<HueFilters {uid} />{/if}
     <g class="owl-all">
       {@render slotted('behind')}
 

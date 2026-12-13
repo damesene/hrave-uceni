@@ -8,6 +8,8 @@
   import Medal from './Medal.svelte';
   import Stars from './Stars.svelte';
   import OwlGuide from './OwlGuide.svelte';
+  import { account } from '#lib/state/account.svelte.js';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
 
   /**
    * The one end screen of every game (the English results page included): the
@@ -40,6 +42,17 @@
   }: Props = $props();
 
   const reaction = $derived(medalReaction(summary.medal));
+
+  /**
+   * The acorns this game brought (F6), a logged-in child only: noted when the
+   * game finished (`gameRecorder`), just before this screen or while it shows
+   * (the English results come a page later).
+   */
+  const shownFrom = Date.now() - 15_000;
+  const award = $derived.by(() => {
+    const last = account.lastAward;
+    return last && last.at >= shownFrom ? last : null;
+  });
   const confetti = $derived(reaction === 'gold');
 
   /** The fanfare when the done screen appears; restarting or leaving stops it. */
@@ -62,7 +75,7 @@
 
 <section class="done glass" data-testid="done-screen" aria-live="polite" bind:this={doneEl}>
   <div class="medal" data-testid="done-medal" data-reaction={reaction}>
-    <div class="owl"><OwlGuide {reaction} /></div>
+    <div class="owl"><OwlGuide {reaction} worn={dressedOwl({ bubble: false })} /></div>
     <Medal kind={reaction} />
     <span class="sr-only">{summary.medal}</span>
   </div>
@@ -80,6 +93,14 @@
     </div>
   {/if}
   <p class="text" data-testid="done-text">{summary.text}</p>
+  {#if award && (award.n > 0 || award.capped)}
+    <p class="acorns" data-testid="done-acorns" data-acorns={award.n} data-capped={award.capped}>
+      {#if award.n > 0}<span class="acorns-got">+{award.n}&nbsp;🌰</span>{/if}
+      {#if award.capped}
+        <span class="acorns-cap">Dnes už máš všechny žaludy&nbsp;🌰, zítra další</span>
+      {/if}
+    </p>
+  {/if}
   {@render children?.()}
   <div class="actions">
     {#if onrestart}
@@ -161,6 +182,29 @@
     font-size: var(--fs-lg);
     font-weight: 700;
     color: var(--text);
+  }
+
+  .acorns {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .acorns-got {
+    padding: 2px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--card-solid);
+    border: 2px solid var(--border-strong);
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    color: var(--text);
+  }
+  /* Calm, never a warning: the game still counts. */
+  .acorns-cap {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-light);
   }
 
   .actions {
