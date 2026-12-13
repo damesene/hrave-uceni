@@ -522,7 +522,7 @@
                     <span class="price">{price}&nbsp;🌰</span>
                   {:else}
                     <button
-                      class="widen"
+                      class="btn btn-primary widen"
                       type="button"
                       onclick={() => open({ kind: 'column', area: view.id, price })}
                       disabled={busy}
@@ -1070,7 +1070,7 @@
     padding: 18px 2px 6px;
     position: relative;
     border-radius: var(--radius-md);
-    border: 2px dashed var(--border-strong);
+    border: 2px solid var(--border-strong);
     background: var(--card-solid);
     font-size: var(--fs-sm);
     font-weight: 700;
@@ -1088,7 +1088,6 @@
   }
   .fence.open {
     padding: 4px;
-    border-style: solid;
   }
   .fence.open::before {
     content: none;
@@ -1104,27 +1103,14 @@
   .short {
     font-size: var(--fs-xs);
   }
+  /* A primary button the size of the column: the plus over the price. */
   .widen {
-    display: flex;
+    flex: 1;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
     gap: 4px;
     width: 100%;
-    flex: 1;
-    min-height: 48px;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: var(--subject-accent);
-    color: white;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .widen:disabled {
-    background: var(--disabled-bg);
-    color: var(--disabled-text);
-    cursor: default;
+    padding: 4px 2px;
+    font-size: var(--fs-sm);
   }
   .column-rule {
     font-size: var(--fs-sm);
