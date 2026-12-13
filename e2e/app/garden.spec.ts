@@ -74,9 +74,14 @@ const bed = (plants: Plant[] = [], columns = 1, more: Partial<GardenState> = {})
   ...more,
 });
 /** A wallet of 100 acorns with this garden (and anything else in its parts). */
-function purse(garden: GardenState = bed(), parts: Record<string, unknown> = {}): WalletFile {
+function purse(
+  garden: GardenState = bed(),
+  parts: Record<string, unknown> = {},
+  friends: string[] = [],
+): WalletFile {
   const w = wallet({ acorns: 100 });
-  return { ...w, parts: { ...w.parts, garden, ...parts } };
+  const nest = { ...w.nest, owned: [...w.nest.owned, ...friends] };
+  return { ...w, nest, parts: { ...w.parts, garden, ...parts } };
 }
 /** What this device last showed of the garden (the "Od minule" lines count from it). */
 const seenGarden = (games: number, weeds = 0) => ({
@@ -552,11 +557,11 @@ test.describe('logged in', () => {
     const wishes = {
       ...emptyWishes(),
       made: 1,
-      open: { id: 'hare-carrot', day: '2026-12-09' },
+      open: { id: 'snail-carrot', day: '2026-12-09' },
       lastDay: '2026-12-09',
     };
     const carrots = plant('carrot', 0, 0, { growth: 4, produce: 3, cared: true });
-    const api = await open(page, purse(bed([carrots]), { [WISHES.key]: wishes }));
+    const api = await open(page, purse(bed([carrots]), { [WISHES.key]: wishes }, ['snail']));
     await page.goto('/1/me/garden');
     await page.getByTestId(at0(0, 0)).click();
     await page.getByTestId('garden-harvest').click();
@@ -568,10 +573,10 @@ test.describe('logged in', () => {
     await page.getByTestId('garden-give-owl').click();
     await expect(page.getByTestId('garden-message')).toHaveText('Sova: Mňam, děkuju!');
     await expect(basket).toHaveAttribute('data-count', '2');
-    // To the hare's wish, free from the basket.
+    // To the snail's wish, free from the basket.
     await basket.click();
     await page.getByTestId('garden-give-wish').click();
-    await expect(page.getByTestId('garden-message')).toContainText('Zajíc má radost!');
+    await expect(page.getByTestId('garden-message')).toContainText('Šnek má radost!');
     await expect(basket).toHaveAttribute('data-count', '1');
     // Into the feeder, on the feeder's page.
     await page.getByTestId('garden-feeder').click();
@@ -590,7 +595,7 @@ test.describe('logged in', () => {
       'basket-feeder',
     ]);
     await expect.poll(() => stored(api).basket).toEqual({});
-    expect(api.wallet().parts?.[WISHES.key]).toMatchObject({ fulfilled: ['hare-carrot'] });
+    expect(api.wallet().parts?.[WISHES.key]).toMatchObject({ fulfilled: ['snail-carrot'] });
     expect(shops(api)).toBe(0);
   });
 
@@ -633,6 +638,25 @@ test.describe('logged in', () => {
     expect(shops(api)).toBe(1);
   });
 
+  test('only owned friends wish: none owned, a calm line and no stored stranger', async ({
+    page,
+  }) => {
+    // A hare's wish stored before the rule: the hare is no friend of the nest.
+    const wishes = {
+      ...emptyWishes(),
+      made: 1,
+      open: { id: 'hare-carrot', day: '2026-12-09' },
+      lastDay: '2026-12-09',
+    };
+    const api = await open(page, purse(bed(), { [WISHES.key]: wishes }));
+    await page.goto('/1/me/feeder');
+    await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', '');
+    await expect(page.getByTestId('feeder-no-friend')).toHaveText(
+      'Až budeš mít kamaráda, občas si o něco řekne 🐭',
+    );
+    expect(beyondStart(api)).toEqual([]);
+  });
+
   test('an open wish: the gift is one request, joy and a sticker', async ({ page }) => {
     const wishes = {
       ...emptyWishes(),
@@ -641,7 +665,7 @@ test.describe('logged in', () => {
       fulfilled: ['ladybird-flower'],
       lastDay: '2026-12-09',
     };
-    const api = await open(page, purse(bed(), { [WISHES.key]: wishes }));
+    const api = await open(page, purse(bed(), { [WISHES.key]: wishes }, ['ladybird', 'snail']));
     await page.goto('/1/me/feeder');
     await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', 'snail-lettuce');
     await expect(page.getByTestId('feeder-gift-basket')).toHaveCount(0);

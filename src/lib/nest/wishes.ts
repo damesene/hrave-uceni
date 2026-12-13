@@ -1,6 +1,7 @@
 /**
  * Friends' wishes (accounts plan, F6 decisions, "Spending"): now and then a
- * friend of the nest wishes for something small. A new wish comes with a
+ * friend the child owns (the shop's Kamarádi, never a forest guest of the
+ * feeder) wishes for something small. A new wish comes with a
  * game finished when at least 5 games were finished and at least 2 local
  * days passed since the last wish came; at most one is open; it never
  * expires; ignoring it costs nothing. Fulfilling it (a gift bought for
@@ -14,6 +15,8 @@ import type { ProduceId } from '../garden/seeds.js';
 
 export interface Wish {
   id: string;
+  /** The friend who wishes: a catalogue friend (`friends`), only ever one the child owns. */
+  friend: string;
   /** Who wishes ("Beruška"). */
   who: string;
   whoEmoji: string;
@@ -29,140 +32,166 @@ export interface Wish {
   joy: string;
 }
 
+type RawWish = Pick<Wish, 'id' | 'text'> & { gift: Omit<Wish['gift'], 'price'> };
+
 /**
- * In this order, then from the start again (a sticker is earned once per
- * wish). Every other wish asks for produce the garden can grow ("Garden v2").
+ * Every friend of the shop (catalogue category Kamarádi, by item id) with
+ * its 1 to 3 wishes: what it wants, produce from the garden or a gift.
+ * Only friends the child owns wish (owner); the forest's guests at the
+ * feeder are another thing (feeder.ts). `wishes.test.ts` keeps this equal
+ * to the catalogue's friends.
  */
-const RAW: readonly (Omit<Wish, 'gift'> & { gift: Omit<Wish['gift'], 'price'> })[] = [
-  {
-    id: 'ladybird-flower',
+export const FRIEND_WISHES: Readonly<
+  Record<string, { who: string; whoEmoji: string; wishes: readonly RawWish[] }>
+> = {
+  ladybird: {
     who: 'Beruška',
     whoEmoji: '🐞',
-    text: 'Beruška by si moc přála kytičku.',
-    gift: { name: 'Kytička', accusative: 'kytičku', emoji: '🌼' },
-    joy: 'Beruška má radost!',
+    wishes: [
+      {
+        id: 'ladybird-flower',
+        text: 'Beruška by si moc přála kytičku.',
+        gift: { name: 'Kytička', accusative: 'kytičku', emoji: '🌼' },
+      },
+    ],
   },
-  {
-    id: 'hare-carrot',
-    who: 'Zajíc',
-    whoEmoji: '🐇',
-    text: 'Zajíc by si moc rád pochutnal na mrkvi.',
-    gift: { name: 'Mrkev', accusative: 'mrkev', emoji: '🥕', produce: ['carrot'] },
-    joy: 'Zajíc má radost!',
-  },
-  {
-    id: 'snail-lettuce',
+  snail: {
     who: 'Šnek',
     whoEmoji: '🐌',
-    text: 'Šnek by si dal lísteček salátu.',
-    gift: { name: 'Salát', accusative: 'salát', emoji: '🥬' },
-    joy: 'Šnek má radost!',
+    wishes: [
+      {
+        id: 'snail-lettuce',
+        text: 'Šnek by si dal lísteček salátu.',
+        gift: { name: 'Salát', accusative: 'salát', emoji: '🥬' },
+      },
+      {
+        id: 'snail-carrot',
+        text: 'Šnek by si rád pochutnal na mrkvi.',
+        gift: { name: 'Mrkev', accusative: 'mrkev', emoji: '🥕', produce: ['carrot'] },
+      },
+    ],
   },
-  {
-    id: 'jay-berries',
-    who: 'Sojka',
-    whoEmoji: '🪶',
-    text: 'Sojka by si dala hrstičku bobulí.',
-    gift: {
-      name: 'Bobule',
-      accusative: 'bobule',
-      emoji: '🫐',
-      produce: ['cherry', 'blueberry', 'currant', 'rosehip', 'strawberry', 'raspberry'],
-    },
-    joy: 'Sojka má radost!',
-  },
-  {
-    id: 'mouse-cheese',
+  mouse: {
     who: 'Myška',
     whoEmoji: '🐭',
-    text: 'Myška by si moc přála kousek sýra.',
-    gift: { name: 'Sýr', accusative: 'sýr', emoji: '🧀' },
-    joy: 'Myška má radost!',
+    wishes: [
+      {
+        id: 'mouse-cheese',
+        text: 'Myška by si moc přála kousek sýra.',
+        gift: { name: 'Sýr', accusative: 'sýr', emoji: '🧀' },
+      },
+      {
+        id: 'mouse-seeds',
+        text: 'Myška by si zobla slunečnicová semínka.',
+        gift: {
+          name: 'Semínka',
+          accusative: 'semínka',
+          emoji: '🌻',
+          produce: ['sunflower-seeds'],
+        },
+      },
+      {
+        id: 'mouse-nut',
+        text: 'Myška by si moc přála oříšek.',
+        gift: { name: 'Oříšek', accusative: 'oříšek', emoji: '🥜', produce: ['hazelnut'] },
+      },
+    ],
   },
-  {
-    id: 'squirrel-nut',
-    who: 'Veverka',
-    whoEmoji: '🐿️',
-    text: 'Veverka by si moc přála oříšek.',
-    gift: { name: 'Oříšek', accusative: 'oříšek', emoji: '🥜', produce: ['hazelnut'] },
-    joy: 'Veverka má radost!',
-  },
-  {
-    id: 'squirrel-scarf',
-    who: 'Veverka',
-    whoEmoji: '🐿️',
-    text: 'Veverce je zima na ouška. Přála by si čepičku.',
-    gift: { name: 'Čepička', accusative: 'čepičku', emoji: '🧢' },
-    joy: 'Veverka má radost!',
-  },
-  {
-    id: 'hedgehog-leaves',
-    who: 'Ježek',
-    whoEmoji: '🦔',
-    text: 'Ježek by si přál hromádku listí na spaní.',
-    gift: { name: 'Listí', accusative: 'listí', emoji: '🍂' },
-    joy: 'Ježek má radost!',
-  },
-  {
-    id: 'sparrow-seeds',
-    who: 'Vrabec',
-    whoEmoji: '🐦',
-    text: 'Vrabec by si zobl slunečnicová semínka.',
-    gift: {
-      name: 'Semínka',
-      accusative: 'semínka',
-      emoji: '🌻',
-      produce: ['sunflower-seeds'],
-    },
-    joy: 'Vrabec má radost!',
-  },
-  {
-    id: 'butterfly-honey',
+  butterfly: {
     who: 'Motýl',
     whoEmoji: '🦋',
-    text: 'Motýl by si dal kapičku medu.',
-    gift: { name: 'Med', accusative: 'med', emoji: '🍯' },
-    joy: 'Motýl má radost!',
+    wishes: [
+      {
+        id: 'butterfly-honey',
+        text: 'Motýl by si dal kapičku medu.',
+        gift: { name: 'Med', accusative: 'med', emoji: '🍯' },
+      },
+      {
+        id: 'butterfly-berries',
+        text: 'Motýl by si dal sladkou bobulku.',
+        gift: {
+          name: 'Bobule',
+          accusative: 'bobule',
+          emoji: '🫐',
+          produce: ['cherry', 'blueberry', 'currant', 'rosehip', 'strawberry', 'raspberry'],
+        },
+      },
+    ],
   },
-  {
-    id: 'hedgehog-apple',
+  hedgehog: {
     who: 'Ježek',
     whoEmoji: '🦔',
-    text: 'Ježek by si moc přál jablíčko.',
-    gift: { name: 'Jablíčko', accusative: 'jablíčko', emoji: '🍎', produce: ['apple', 'pear'] },
-    joy: 'Ježek má radost!',
+    wishes: [
+      {
+        id: 'hedgehog-apple',
+        text: 'Ježek by si moc přál jablíčko.',
+        gift: { name: 'Jablíčko', accusative: 'jablíčko', emoji: '🍎', produce: ['apple', 'pear'] },
+      },
+      {
+        id: 'hedgehog-leaves',
+        text: 'Ježek by si přál hromádku listí na spaní.',
+        gift: { name: 'Listí', accusative: 'listí', emoji: '🍂' },
+      },
+    ],
   },
-  {
-    id: 'sparrow-house',
-    who: 'Vrabec',
-    whoEmoji: '🐦',
-    text: 'Vrabec by si přál malou budku.',
-    gift: { name: 'Budka', accusative: 'budku', emoji: '🏠' },
-    joy: 'Vrabec má radost!',
-  },
-  {
-    id: 'owlet-book',
+  owlet: {
     who: 'Sovička',
     whoEmoji: '🦉',
-    text: 'Sovička by si ráda četla. Přála by si knížku.',
-    gift: { name: 'Knížka', accusative: 'knížku', emoji: '📖' },
-    joy: 'Sovička má radost!',
+    wishes: [
+      {
+        id: 'owlet-book',
+        text: 'Sovička by si ráda četla. Přála by si knížku.',
+        gift: { name: 'Knížka', accusative: 'knížku', emoji: '📖' },
+      },
+      {
+        id: 'owlet-house',
+        text: 'Sovička by si přála malou budku.',
+        gift: { name: 'Budka', accusative: 'budku', emoji: '🏠' },
+      },
+    ],
   },
-];
+};
 
-export const WISHES: readonly Wish[] = RAW.map((wish) => ({
-  ...wish,
-  gift: { ...wish.gift, price: GIFT_PRICES[wish.id] },
-}));
+/**
+ * Every wish, each friend's first one first (round robin over the friends
+ * in the catalogue's order), so a child with several friends hears from
+ * each in turn; a sticker is earned once per wish.
+ */
+export const WISHES: readonly Wish[] = (() => {
+  const friends = Object.entries(FRIEND_WISHES);
+  const most = Math.max(...friends.map(([, f]) => f.wishes.length));
+  const list: Wish[] = [];
+  for (let i = 0; i < most; i++)
+    for (const [friend, { who, whoEmoji, wishes }] of friends) {
+      const raw = wishes[i];
+      if (raw)
+        list.push({
+          ...raw,
+          friend,
+          who,
+          whoEmoji,
+          joy: `${who} má radost!`,
+          gift: { ...raw.gift, price: GIFT_PRICES[raw.id] },
+        });
+    }
+  return list;
+})();
 
 const BY_ID = new Map(WISHES.map((w) => [w.id, w]));
 export const getWish = (id: string): Wish | undefined => BY_ID.get(id);
+
+/** The wishes of the friends the child owns, in `WISHES` order. */
+export const ownedWishes = (owned: readonly string[]): Wish[] =>
+  WISHES.filter((w) => owned.includes(w.friend));
+
+/** The child owns a friend who can wish. */
+export const hasFriend = (owned: readonly string[]): boolean => ownedWishes(owned).length > 0;
 
 export interface WishState {
   version: 1;
   /** The open wish and the local day it came. */
   open: { id: string; day: string } | null;
-  /** Wishes made so far (the next is `WISHES[made % length]`). */
+  /** Wishes made so far (the next is the owned friends' wishes' `[made % length]`). */
   made: number;
   /** The local day the last wish came (also after it was fulfilled). */
   lastDay: string | null;
@@ -181,15 +210,18 @@ export function emptyWishes(): WishState {
 /**
  * A game finished on the local day `day`: counted, and a wish comes when it
  * is due (none open, at least 5 games since the last wish, at least 2 local
- * days since its day; none before the first wish). A device clock that went
- * back before the last wish's day starts the 2 days again from `day`.
+ * days since its day; none before the first wish) from a friend in `owned`
+ * (none owned: no wish; the games still count, so one comes soon after the
+ * first friend). A device clock that went back before the last wish's day
+ * starts the 2 days again from `day`.
  */
-export function countGame(state: WishState, day: string): WishState {
+export function countGame(state: WishState, day: string, owned: readonly string[]): WishState {
   const next: WishState = { ...state, fulfilled: [...state.fulfilled], games: state.games + 1 };
   if (next.lastDay && daysFrom(next.lastDay, day) < 0) next.lastDay = day;
   const daysOk = !next.lastDay || daysFrom(next.lastDay, day) >= WISH_AFTER.days;
-  if (next.open || next.games < WISH_AFTER.games || !daysOk) return next;
-  const wish = WISHES[next.made % WISHES.length];
+  const choices = ownedWishes(owned);
+  if (next.open || next.games < WISH_AFTER.games || !daysOk || !choices.length) return next;
+  const wish = choices[next.made % choices.length];
   return { ...next, open: { id: wish.id, day }, made: next.made + 1, lastDay: day, games: 0 };
 }
 
@@ -215,8 +247,17 @@ const isCount = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A stored wish state made valid (unknown wishes dropped); never throws. */
-export function normalizeWishes(raw: unknown): WishState {
+/** The open wish dropped when its friend is not in `owned` (only owned friends wish). */
+export const forOwned = (state: WishState, owned: readonly string[]): WishState =>
+  state.open && !owned.includes(getWish(state.open.id)?.friend ?? '')
+    ? { ...state, open: null }
+    : state;
+
+/**
+ * A stored wish state made valid (unknown wishes dropped; with `owned`, an
+ * open wish of a friend not owned too); never throws.
+ */
+export function normalizeWishes(raw: unknown, owned?: readonly string[]): WishState {
   const state = emptyWishes();
   if (!isRecord(raw) || raw.version !== 1) return state;
   const dayed = (v: unknown): { id: string; day: string } | null =>
@@ -236,5 +277,5 @@ export function normalizeWishes(raw: unknown): WishState {
     for (const id of raw.fulfilled)
       if (typeof id === 'string' && getWish(id) && !state.fulfilled.includes(id))
         state.fulfilled.push(id);
-  return state;
+  return owned ? forOwned(state, owned) : state;
 }

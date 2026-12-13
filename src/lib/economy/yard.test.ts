@@ -86,6 +86,12 @@ const meadow = (w: WalletFile) => gardenOf(w).areas.meadow!;
 const ALBUM = { stickers: 0, pages: 0 };
 const inBrowser = (album = ALBUM) => ctx({ album: () => album });
 
+/** The wallet with these friends owned. */
+const friends = (w: WalletFile, ...ids: string[]): WalletFile => ({
+  ...w,
+  nest: { ...w.nest, owned: [...w.nest.owned, ...ids] },
+});
+
 describe('garden purchases (Garden v2)', () => {
   it('sows a seed of the area in an open place that fits, at its price by kind', () => {
     const w = bought(withMeadow(wallet({ acorns: 12 }), 2), 'seed', {
@@ -190,7 +196,7 @@ describe('garden purchases (Garden v2)', () => {
   });
 
   it('gives a gift only for the open wish: joy that day and a sticker', () => {
-    let w = wallet({ acorns: 10 });
+    let w = friends(wallet({ acorns: 10 }), 'ladybird');
     expect(buy(w, 'gift', { wish: 'ladybird-flower' })).toEqual({ ok: false, reason: 'no-wish' });
     let p = progress();
     for (let i = 0; i < 5; i++) ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
@@ -203,6 +209,31 @@ describe('garden purchases (Garden v2)', () => {
       fulfilled: ['ladybird-flower'],
       joy: { id: 'ladybird-flower', day: '2026-12-13' },
     });
+  });
+});
+
+describe('only owned friends wish (owner)', () => {
+  it('no friend: games count, no wish; a stored wish of a friend not owned is dropped', () => {
+    let w = wallet({ acorns: 10 });
+    let p = progress();
+    for (let i = 0; i < 6; i++) ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
+    expect(wishesOf(w)).toMatchObject({ open: null, games: 6 });
+    // The first friend: the next game brings its wish.
+    w = friends(w, 'mouse');
+    ({ wallet: w } = play(w, p, batch([quiz()])));
+    expect(wishesOf(w).open?.id).toBe('mouse-cheese');
+    // A hare's wish stored before the rule (no such friend): gone, and nothing to give.
+    const hare = withPart(w, WISHES_PART, {
+      ...emptyWishes(),
+      open: { id: 'hare-carrot', day: '2026-12-12' },
+    });
+    expect(wishesOf(hare).open).toBeNull();
+    const snail = withPart(w, WISHES_PART, {
+      ...emptyWishes(),
+      open: { id: 'snail-lettuce', day: '2026-12-12' },
+    });
+    expect(wishesOf(snail).open).toBeNull();
+    expect(buy(snail, 'gift', { wish: 'snail-lettuce' })).toEqual({ ok: false, reason: 'no-wish' });
   });
 });
 
@@ -374,12 +405,12 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
   });
 
   it('a produce wish from the basket (no acorns), the feeder from the basket', () => {
-    let w = withMeadow(wallet({ acorns: 0 }));
+    let w = friends(withMeadow(wallet({ acorns: 0 })), 'snail');
     w = withGarden(w, { ...gardenOf(w), basket: { carrot: 2, cherry: 1 } });
     w = withPart(w, WISHES_PART, {
       ...emptyWishes(),
       made: 2,
-      open: { id: 'hare-carrot', day: '2026-12-12' },
+      open: { id: 'snail-carrot', day: '2026-12-12' },
     });
     const c = (kind: string, args: Record<string, unknown>) => ({ kind, grade: '2', args });
     const r = play(
@@ -388,9 +419,9 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
       batch(
         [],
         [
-          c('basket-gift', { wish: 'hare-carrot' }),
+          c('basket-gift', { wish: 'snail-carrot' }),
           // No open wish any more: nothing.
-          c('basket-gift', { wish: 'hare-carrot' }),
+          c('basket-gift', { wish: 'snail-carrot' }),
           c('basket-feeder', { food: 'berries' }),
           // The feeder is full: nothing.
           c('basket-feeder', { food: 'carrot' }),
@@ -400,8 +431,8 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
     expect(gardenOf(r.wallet).basket).toEqual({ carrot: 1 });
     expect(wishesOf(r.wallet)).toMatchObject({
       open: null,
-      fulfilled: ['hare-carrot'],
-      joy: { id: 'hare-carrot' },
+      fulfilled: ['snail-carrot'],
+      joy: { id: 'snail-carrot' },
     });
     expect(feederOf(r.wallet).food).toBe('berries');
     expect(r.wallet.acorns).toBe(0);
@@ -475,7 +506,10 @@ describe('user:rebuild makes the garden, feeder and wishes again from the ledger
     for (let i = 0; i < 12; i++) apply([quiz({ started: '2026-12-14T09:50:00.000Z' }, 2, 2)]);
     shop('area', { area: 'flowerbed' });
     t += 86_400_000;
-    for (let i = 0; i < 2; i++) apply([quiz({ started: '2026-12-15T09:50:00.000Z' }, 2, 2)]);
+    for (let i = 0; i < 4; i++) apply([quiz({ started: '2026-12-15T09:50:00.000Z' }, 2, 2)]);
+    // A friend, so a wish can come (only owned friends wish).
+    shop('item', { item: 'ladybird' });
+    apply([quiz({ started: '2026-12-15T10:50:00.000Z' }, 2, 2)]);
     shop('gift', { wish: 'ladybird-flower' });
     apply([], [change('remove-plant', at('meadow', 0, 1))]);
     apply([], [change('harvest', at('meadow', 1, 1))]);

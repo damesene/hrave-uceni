@@ -392,8 +392,13 @@ describe('the garden, the feeder and the wishes on the API (F6b, Garden v2)', ()
     });
   });
 
-  it('opens a wish after 5 games; the gift for it is one request', async () => {
+  it('opens a wish after 5 games, only from a friend owned; the gift for it is one request', async () => {
     for (let i = 0; i < 5; i++) await results(batch(`batch-w-${i}`, game()), NOW + i * 1000);
+    // No friend in the nest: no wish (only owned friends wish).
+    expect(wishesOf(stored())).toMatchObject({ open: null, games: 5 });
+    setWallet({ ...stored(), acorns: stored().acorns + 6 });
+    await shop({ kind: 'item', item: 'ladybird' }, NOW + 6000);
+    await results(batch('batch-w-5', game()), NOW + 7000);
     expect(wishesOf(stored()).open?.id).toBe('ladybird-flower');
     expect(await answer(await shop({ kind: 'gift', wish: 'snail-lettuce' }))).toMatchObject({
       reason: 'no-wish',

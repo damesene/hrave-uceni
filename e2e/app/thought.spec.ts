@@ -23,7 +23,9 @@ async function open(page: Page, over: Partial<WalletFile> = {}, at = START): Pro
   return fakeApi(page, {}, PROGRESS, PROFILE, { wallet: wallet(over), now: () => at });
 }
 
+/** The ladybird owned (only owned friends wish) and her wish open. */
 const wishing = {
+  nest: { ...emptyNest(), owned: [...emptyNest().owned, 'ladybird'] },
   parts: {
     wishes: { ...emptyWishes(), made: 1, open: { id: 'ladybird-flower', day: '2026-12-08' } },
   },

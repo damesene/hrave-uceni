@@ -14,7 +14,7 @@
     type FeederFood,
   } from '#lib/nest/feeder.js';
   import { isComplete, ownedOf, SETS } from '#lib/nest/sets.js';
-  import { getWish, joyToday } from '#lib/nest/wishes.js';
+  import { getWish, hasFriend, joyToday } from '#lib/nest/wishes.js';
   import { routes } from '#lib/routes.js';
   import { account, buy, changeGarden, type ShopResult } from '#lib/state/account.svelte.js';
   import { inBasket } from '#lib/garden/garden.js';
@@ -259,6 +259,10 @@
         {/if}
       {:else if joy}
         <p class="wish-text" data-testid="feeder-joy">{joy.whoEmoji} {joy.joy} 💛</p>
+      {:else if !hasFriend(owned)}
+        <p class="note" data-testid="feeder-no-friend">
+          Až budeš mít kamaráda, občas si o něco řekne 🐭
+        </p>
       {:else}
         <p class="note">Kamarádi teď nic nepotřebují. Až si zahraješ, možná si o něco řeknou 🌱</p>
       {/if}

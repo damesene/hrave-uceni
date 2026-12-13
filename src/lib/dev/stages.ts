@@ -301,10 +301,10 @@ const feeder: StageStep<{ day: number; food: string }> = {
   },
 };
 
-const nest: StageStep<{ day: number; cheapest: number }> = {
+const nest: StageStep<{ day: number; cheapest: number; category?: string }> = {
   id: 'nest',
   label: 'Věci do hnízda',
-  async run(ctx, { day, cheapest }) {
+  async run(ctx, { day, cheapest, category }) {
     const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
     const owned = new Set(wallet?.value.nest.owned ?? []);
     const items = ITEMS.filter(
@@ -313,7 +313,8 @@ const nest: StageStep<{ day: number; cheapest: number }> = {
         !i.starter &&
         i.unlock.kind === 'none' &&
         !i.requires &&
-        i.category !== 'food',
+        i.category !== 'food' &&
+        (category === undefined || i.category === category),
     )
       .toSorted((a, b) => a.price - b.price)
       .slice(0, cheapest);
@@ -368,6 +369,8 @@ export const STAGES: Record<StageId, Stage> = {
       { step: 'games', params: { from: 6, to: 3, perDay: 3 } },
       { step: 'garden', params: { day: 3, columns: 1, plants: GARDEN_WEEK } },
       { step: 'nest', params: { day: 3, cheapest: 1 } },
+      // A friend, so a wish can come (only owned friends wish).
+      { step: 'nest', params: { day: 3, cheapest: 1, category: 'friends' } },
       { step: 'games', params: { from: 2, to: 1, perDay: 3 } },
       { step: 'feeder', params: { day: 0, food: 'acorns' } },
       // After the feeder: today's games bring the visitor.

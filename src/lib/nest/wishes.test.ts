@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { GIFT_PRICES } from '../economy/numbers.js';
+import { ITEMS } from './catalogue.js';
 import {
-  countGame,
+  countGame as countFor,
+  FRIEND_WISHES,
+  forOwned,
+  hasFriend,
   emptyWishes,
   fulfil,
+  getWish,
   joyToday,
   normalizeWishes,
   WISHES,
@@ -12,6 +17,10 @@ import {
 
 /** A December 2026 day, `YYYY-MM-DD`. */
 const day = (d: number) => `2026-12-${String(d).padStart(2, '0')}`;
+
+/** Every catalogue friend owned (the order of wishes as in `WISHES`). */
+const FRIENDS = ITEMS.filter((i) => i.category === 'friends').map((i) => i.id);
+const countGame = (s: WishState, on: string) => countFor(s, on, FRIENDS);
 
 /** `n` games finished on the local day `on`. */
 function play(s: WishState, n: number, on: string): WishState {
@@ -93,5 +102,36 @@ describe('wishes', () => {
     expect(WISHES.every((w) => w.gift.price >= 1)).toBe(true);
     expect(new Set(WISHES.map((w) => w.id)).size).toBe(WISHES.length);
     expect(Object.keys(GIFT_PRICES).sort()).toEqual(WISHES.map((w) => w.id).sort());
+  });
+
+  it('only friends the child owns wish: every catalogue friend has 1 to 3, nobody else', () => {
+    expect(Object.keys(FRIEND_WISHES).sort()).toEqual([...FRIENDS].sort());
+    for (const [friend, { wishes }] of Object.entries(FRIEND_WISHES)) {
+      expect(wishes.length, friend).toBeGreaterThanOrEqual(1);
+      expect(wishes.length, friend).toBeLessThanOrEqual(3);
+    }
+    for (const w of WISHES) expect(FRIENDS, w.id).toContain(w.friend);
+    // No friend: games count, no wish; the first friend then wishes.
+    let s = emptyWishes();
+    for (let i = 0; i < 8; i++) s = countFor(s, day(1), []);
+    expect(s.open).toBeNull();
+    expect(hasFriend([])).toBe(false);
+    s = countFor(s, day(1), ['bow', 'hedgehog']);
+    expect(getWish(s.open!.id)?.friend).toBe('hedgehog');
+    // The wisher among owned friends, deterministically in `WISHES` order.
+    expect(countFor(play(emptyWishes(), 4, day(1)), day(1), ['snail', 'mouse']).open?.id).toBe(
+      'snail-lettuce',
+    );
+  });
+
+  it('drops an open wish whose friend is not owned (stored before the rule, or a hare)', () => {
+    const s = play(emptyWishes(), 5, day(1));
+    expect(s.open?.id).toBe('ladybird-flower');
+    expect(forOwned(s, ['ladybird'])).toBe(s);
+    expect(forOwned(s, ['snail']).open).toBeNull();
+    expect(normalizeWishes(JSON.parse(JSON.stringify(s)), ['snail']).open).toBeNull();
+    expect(
+      normalizeWishes({ ...s, open: { id: 'hare-carrot', day: day(1) } }, FRIENDS).open,
+    ).toBeNull();
   });
 });

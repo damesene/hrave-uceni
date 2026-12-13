@@ -219,17 +219,16 @@ export const GIFT_PRICES: Readonly<Record<string, number>> = {
   'ladybird-flower': 2,
   'snail-lettuce': 2,
   'mouse-cheese': 2,
-  'squirrel-scarf': 3,
   'hedgehog-leaves': 2,
   'butterfly-honey': 2,
-  'sparrow-house': 3,
   'owlet-book': 3,
+  'owlet-house': 3,
   // Wishes for produce: free from the basket, or bought for these.
   'hedgehog-apple': 2,
-  'hare-carrot': 2,
-  'squirrel-nut': 2,
-  'jay-berries': 2,
-  'sparrow-seeds': 2,
+  'snail-carrot': 2,
+  'mouse-nut': 2,
+  'butterfly-berries': 2,
+  'mouse-seeds': 2,
 };
 
 export const GARDEN = {

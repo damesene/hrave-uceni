@@ -25,7 +25,13 @@ import {
   type GardenState,
 } from '../garden/garden.js';
 import { emptyFeeder, normalizeFeeder, visit, type FeederState } from '../nest/feeder.js';
-import { countGame, emptyWishes, normalizeWishes, type WishState } from '../nest/wishes.js';
+import {
+  countGame,
+  emptyWishes,
+  forOwned,
+  normalizeWishes,
+  type WishState,
+} from '../nest/wishes.js';
 import type { LedgerEntry } from '../progress/files.js';
 import { walletPart, withPart, type WalletFile, type WalletPart } from './wallet.js';
 
@@ -67,7 +73,9 @@ export const withGarden = (wallet: WalletFile, garden: GardenState): WalletFile 
   withPart(wallet, GARDEN, garden);
 
 export const feederOf = (wallet: Parts): FeederState => walletPart(wallet, FEEDER);
-export const wishesOf = (wallet: Parts): WishState => walletPart(wallet, WISHES);
+/** The wishes, an open wish of a friend not owned dropped (only owned friends wish). */
+export const wishesOf = (wallet: Parts & Pick<WalletFile, 'nest'>): WishState =>
+  forOwned(walletPart(wallet, WISHES), wallet.nest.owned);
 
 /** The garden's own rounds (`LedgerEntry.gd`): a watering, or one weed's question. */
 export type GardenRound = 'water' | 'weed';
@@ -107,7 +115,7 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
     // A part of a mixed watering round counts once, with its last game.
     if (e.pt) continue;
     feeder = visit(feeder, day);
-    wishes = countGame(wishes, day);
+    wishes = countGame(wishes, day, wallet.nest.owned);
   }
   return withPart(withPart(withGarden(wallet, garden), FEEDER, feeder), WISHES, wishes);
 }
