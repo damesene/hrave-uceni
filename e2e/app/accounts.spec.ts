@@ -507,6 +507,11 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
             await logout.scrollIntoViewIfNeeded();
             await expect(logout).toBeInViewport({ ratio: 1 });
             expect((await logout.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+            // F3: "Pro rodiče", small under Odhlásit, at the page's end.
+            const parentLink = page.getByTestId('me-parent');
+            await parentLink.scrollIntoViewIfNeeded();
+            await expect(parentLink).toBeInViewport({ ratio: 1 });
+            expect((await parentLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
             const across = await page.evaluate(
               () => document.scrollingElement!.scrollWidth - innerWidth,
             );
