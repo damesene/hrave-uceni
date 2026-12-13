@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { ITEMS } from '../nest/catalogue.js';
+import { CHALLENGES_PER_DAY, DAILY_GAME_CAP, EARN, ITEM_TERMS } from './numbers.js';
+
+/**
+ * The owner's targets (plan, "F6 decisions"), checked on a simple model of a
+ * week: games a day, the share of good games, challenges finished a week.
+ */
+function week(gamesADay: number, goodShare: number, challenges: number): number {
+  const perDay = Math.min(DAILY_GAME_CAP, gamesADay * (EARN.finished + goodShare * EARN.good));
+  return Math.round(perDay * 7 + challenges * EARN.challenge);
+}
+
+const NORMAL = week(2.5, 0.6, 4);
+const ACTIVE = week(6, 0.7, 14);
+
+describe('the economy’s numbers', () => {
+  it('brings 30 to 40 acorns in a normal week and 80 to 100 in a very active one', () => {
+    expect(NORMAL).toBeGreaterThanOrEqual(30);
+    expect(NORMAL).toBeLessThanOrEqual(40);
+    expect(ACTIVE).toBeGreaterThanOrEqual(80);
+    expect(ACTIVE).toBeLessThanOrEqual(100);
+    // The cap is what a very active day earns from games at most.
+    expect(DAILY_GAME_CAP * 7 + CHALLENGES_PER_DAY * EARN.challenge * 7).toBeGreaterThan(ACTIVE);
+  });
+
+  it('puts the first thing after 2 or 3 games, and the whole shop over months, not days', () => {
+    const lasting = ITEMS.filter((i) => !i.starter && i.category !== 'food');
+    const cheapest = Math.min(...lasting.map((i) => i.price));
+    // A game brings 1 or 2: the cheapest thing after 2 or 3 good games.
+    expect(cheapest / (EARN.finished + EARN.good)).toBeLessThanOrEqual(3);
+    const all = lasting.reduce((n, i) => n + i.price, 0);
+    // Half a school year (about 20 weeks or more) of normal play, about ten weeks very active.
+    expect(all / NORMAL).toBeGreaterThanOrEqual(20);
+    expect(all / ACTIVE).toBeGreaterThanOrEqual(8);
+    // The homes: about one, two and three weeks of normal play.
+    expect(
+      ['home-cosy', 'home-hollow', 'home-treehouse'].map((id) =>
+        Math.round(ITEM_TERMS[id].price / NORMAL),
+      ),
+    ).toEqual([1, 2, 3]);
+  });
+});

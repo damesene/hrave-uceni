@@ -13,13 +13,13 @@ import {
 } from './state.js';
 
 const T = Date.UTC(2026, 11, 13, 12);
-const STATS = { knownWords: 0, knownFacts: 0, games: 0 };
+const STATS = { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 };
 const RICH = 10_000;
 
 function owning(...ids: string[]) {
   let state = emptyNest();
   for (const id of ids) {
-    const r = buy(state, id, RICH, { knownWords: 99, knownFacts: 99, games: 99 }, T);
+    const r = buy(state, id, RICH, { knownWords: 99, knownFacts: 99, games: 99, stickers: 99 }, T);
     if (!r.ok) throw new Error(`${id}: ${r.reason}`);
     state = r.state;
   }
@@ -38,7 +38,7 @@ describe('nest state', () => {
 
   it('buys for the fixed price, once', () => {
     const r = buy(emptyNest(), 'bow', 20, STATS, T);
-    expect(r).toMatchObject({ ok: true, balance: 5 });
+    expect(r).toMatchObject({ ok: true, balance: 15 });
     if (!r.ok) return;
     expect(r.state.owned).toContain('bow');
     // Not put on by buying: the page decides.
@@ -47,12 +47,12 @@ describe('nest state', () => {
   });
 
   it('says how many acorns are missing', () => {
-    expect(canBuy(emptyNest(), getItem('beanie'), 18, STATS)).toEqual({
+    expect(canBuy(emptyNest(), getItem('beanie'), 5, STATS)).toEqual({
       ok: false,
       reason: 'short',
-      missing: 12,
+      missing: 3,
     });
-    expect(buy(emptyNest(), 'beanie', 18, STATS, T)).toMatchObject({ ok: false, reason: 'short' });
+    expect(buy(emptyNest(), 'beanie', 5, STATS, T)).toMatchObject({ ok: false, reason: 'short' });
   });
 
   it('refuses a locked item until it unlocks', () => {
@@ -60,18 +60,19 @@ describe('nest state', () => {
       ok: false,
       reason: 'locked',
     });
-    expect(canBuy(emptyNest(), getItem('wizard-hat'), RICH, { ...STATS, knownWords: 20 })).toEqual({
+    expect(canBuy(emptyNest(), getItem('wizard-hat'), RICH, { ...STATS, knownWords: 30 })).toEqual({
       ok: true,
     });
   });
 
   it('sells homes in order', () => {
-    expect(canBuy(emptyNest(), getItem('home-hollow'), RICH, STATS)).toEqual({
+    const ALL = { ...STATS, stickers: 99 };
+    expect(canBuy(emptyNest(), getItem('home-hollow'), RICH, ALL)).toEqual({
       ok: false,
       reason: 'needs',
       item: 'home-cosy',
     });
-    expect(canBuy(owning('home-cosy'), getItem('home-hollow'), RICH, STATS)).toEqual({ ok: true });
+    expect(canBuy(owning('home-cosy'), getItem('home-hollow'), RICH, ALL)).toEqual({ ok: true });
   });
 
   it('refuses unknown items', () => {
@@ -81,7 +82,7 @@ describe('nest state', () => {
 
   it('feeds instead of owning food, and sells it again', () => {
     const r = buy(emptyNest(), 'food-apple', 10, STATS, T);
-    expect(r).toMatchObject({ ok: true, balance: 2 });
+    expect(r).toMatchObject({ ok: true, balance: 9 });
     if (!r.ok) return;
     expect(r.state.owned).not.toContain('food-apple');
     expect(r.state.meals).toEqual({ lastFedAt: T, lastMeal: 'snack', fed: { 'food-apple': 1 } });

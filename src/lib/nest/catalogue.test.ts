@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { ITEM_TERMS } from '../economy/numbers.js';
 import {
-  ACORNS_PER_GAME,
   CATEGORIES,
   getItem,
   ITEMS,
@@ -12,7 +12,6 @@ import {
   WEAR_SLOTS,
 } from './catalogue.js';
 
-const games = (price: number) => price / ACORNS_PER_GAME;
 const forSale = ITEMS.filter((i) => !i.starter);
 
 describe('nest catalogue', () => {
@@ -51,50 +50,55 @@ describe('nest catalogue', () => {
     for (const item of ITEMS) expect(Number.isInteger(item.price), item.id).toBe(true);
   });
 
-  it('puts the first items within a game or two, and something always in reach', () => {
-    const lasting = forSale.filter((i) => i.category !== 'food');
-    const cheapest = Math.min(...lasting.map((i) => i.price));
-    expect(games(cheapest)).toBeLessThanOrEqual(1);
-    // Cheap things in several categories, not one bargain.
-    const cheap = lasting.filter((i) => games(i.price) <= 2);
-    expect(new Set(cheap.map((i) => i.category)).size).toBeGreaterThanOrEqual(4);
+  it("prices on the owner's bands: food 1 to 2, things 5 to 60, homes 30 / 60 / 100", () => {
+    for (const item of itemsIn('food')) expect([1, 2], item.id).toContain(item.price);
+    const things = forSale.filter((i) => i.category !== 'food' && i.category !== 'home');
+    for (const item of things) {
+      expect(item.price, item.id).toBeGreaterThanOrEqual(5);
+      expect(item.price, item.id).toBeLessThanOrEqual(60);
+    }
+    // Common things (5 to 15) in several categories, so something is always in reach.
+    const common = things.filter((i) => i.price <= 15);
+    expect(new Set(common.map((i) => i.category)).size).toBeGreaterThanOrEqual(5);
+    expect(common.length / things.length).toBeGreaterThan(0.4);
+    expect(
+      itemsIn('home')
+        .filter((i) => !i.starter)
+        .map((i) => i.price),
+    ).toEqual([30, 60, 100]);
   });
 
-  it('prices most items at 2 to 4 games', () => {
-    const lasting = forSale.filter((i) => i.category !== 'food' && i.category !== 'home');
-    const typical = lasting.filter((i) => games(i.price) >= 2 && games(i.price) <= 4);
-    expect(typical.length / lasting.length).toBeGreaterThan(0.5);
-    // Nothing but a home costs more than 7 games.
-    for (const item of lasting) expect(games(item.price), item.id).toBeLessThanOrEqual(7);
-  });
-
-  it('feeds the owl for a game or less', () => {
-    for (const item of itemsIn('food')) expect(games(item.price), item.id).toBeLessThanOrEqual(1);
-  });
-
-  it('chains the homes in order, the treehouse a long goal', () => {
+  it('chains the homes in order', () => {
     const homes = itemsIn('home');
     expect(homes[0].starter).toBe(true);
     for (let i = 1; i < homes.length; i++) {
       expect(homes[i].requires).toBe(homes[i - 1].id);
       expect(homes[i].price).toBeGreaterThan(homes[i - 1].price);
     }
-    // Several weeks at 2 to 3 games a day.
-    expect(games(homes.at(-1)!.price)).toBeGreaterThanOrEqual(30);
     for (const item of ITEMS)
       if (item.requires) expect(getItem(item.requires), item.id).toBeDefined();
   });
 
-  it('unlocks by learning and playing, never by days', () => {
-    expect(getItem('wizard-hat')!.unlock).toEqual({ kind: 'known-words', count: 20 });
+  it('has a price and an unlock for every item in one table, and nothing else there', () => {
+    expect(Object.keys(ITEM_TERMS).sort()).toEqual(ITEMS.map((i) => i.id).sort());
+  });
+
+  it('unlocks about half the things by learning and playing, never by days', () => {
+    const lasting = forSale.filter((i) => i.category !== 'food');
+    const locked = lasting.filter((i) => i.unlock.kind !== 'none');
+    expect(locked.length / lasting.length).toBeGreaterThan(0.4);
+    expect(locked.length / lasting.length).toBeLessThan(0.65);
     const kinds = new Set(ITEMS.map((i) => i.unlock.kind));
     for (const kind of kinds)
-      expect(['none', 'known-words', 'known-facts', 'games']).toContain(kind);
-    const stats = { knownWords: 19, knownFacts: 0, games: 0 };
+      expect(['none', 'known-words', 'known-facts', 'games', 'stickers']).toContain(kind);
+    // Learning, not only playing: words, facts and stickers each unlock something.
+    for (const kind of ['known-words', 'known-facts', 'stickers']) expect(kinds).toContain(kind);
+    const stats = { knownWords: 19, knownFacts: 0, games: 0, stickers: 0 };
     expect(unlocked({ kind: 'known-words', count: 20 }, stats)).toBe(false);
     expect(unlocked({ kind: 'known-words', count: 20 }, { ...stats, knownWords: 20 })).toBe(true);
     expect(unlocked({ kind: 'known-facts', count: 20 }, { ...stats, knownFacts: 21 })).toBe(true);
     expect(unlocked({ kind: 'games', count: 5 }, { ...stats, games: 4 })).toBe(false);
+    expect(unlocked({ kind: 'stickers', count: 5 }, { ...stats, stickers: 5 })).toBe(true);
     expect(unlocked({ kind: 'none' }, stats)).toBe(true);
   });
 
@@ -110,6 +114,9 @@ describe('nest catalogue', () => {
     );
     expect(unlockText({ kind: 'games', count: 15 })).toBe('Odemkne se, až dohraješ 15 her');
     expect(unlockText({ kind: 'games', count: 2 })).toBe('Odemkne se, až dohraješ 2 hry');
+    expect(unlockText({ kind: 'stickers', count: 10 })).toBe(
+      'Odemkne se, až budeš mít 10 nálepek v albu',
+    );
     expect(unlockText({ kind: 'none' })).toBe('');
   });
 });

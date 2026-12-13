@@ -121,6 +121,17 @@ export interface RecentGame {
   g: GameId;
   at: string;
   n: number;
+  /**
+   * Added in F6 (the day's challenges, computed alike in the browser and the
+   * API; left out by older files): `f` 1 once finished, `r` right answers,
+   * `s` the stars of its result, `z` the device's offset from UTC in minutes
+   * (its local day), `v` its variant.
+   */
+  f?: 1;
+  r?: number;
+  s?: number;
+  z?: number;
+  v?: string;
 }
 
 export interface ProgressFile {
@@ -193,6 +204,49 @@ export interface ParentAction {
   at: string;
 }
 
+/**
+ * One line of the acorn ledger (F6), kept in the history day it happened
+ * (UTC, the account's grade then), so `user:rebuild` makes the wallet again:
+ * - `game`: a finished game's acorns (`n` may be 0 past the daily cap, so the
+ *   games still count), `d` the child's local day, `game` its id, `b` the batch;
+ * - `challenge`: a daily challenge paid, `ch` its id, `d`, `game` the game that
+ *   finished it, `b`;
+ * - `shop`: a purchase, `n` negative, `p` its id, `kind` and `args` as the app
+ *   sent them (rebuilding runs the same purchase again).
+ * `at` is when the API stored it; `capped` 1 when the cap took some or all.
+ */
+export interface LedgerEntry {
+  at: string;
+  n: number;
+  why: LedgerWhy;
+  d?: string;
+  game?: string;
+  b?: string;
+  ch?: string;
+  p?: string;
+  kind?: string;
+  args?: Record<string, unknown>;
+  capped?: 1;
+}
+
+export const LEDGER_WHYS = ['game', 'challenge', 'shop'] as const;
+export type LedgerWhy = (typeof LEDGER_WHYS)[number];
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isLedgerEntry(value: unknown): value is LedgerEntry {
+  if (!isRecord(value) || !isString(value.at) || !Number.isFinite(Date.parse(value.at)))
+    return false;
+  if (typeof value.n !== 'number' || !Number.isSafeInteger(value.n)) return false;
+  if (!LEDGER_WHYS.includes(value.why as LedgerWhy)) return false;
+  for (const key of ['game', 'b', 'ch', 'p', 'kind'] as const)
+    if (value[key] !== undefined && !isString(value[key])) return false;
+  if (value.d !== undefined && !(isString(value.d) && DAY.test(value.d))) return false;
+  if (value.args !== undefined && !isRecord(value.args)) return false;
+  if (value.capped !== undefined && value.capped !== 1) return false;
+  return true;
+}
+
 export interface HistoryFile {
   version: 1;
   /** `YYYY-MM-DD` (UTC). */
@@ -200,6 +254,8 @@ export interface HistoryFile {
   games: HistoryGame[];
   /** The parent's changes that day, oldest first (F3; left out when none). */
   actions?: ParentAction[];
+  /** Acorns earned and spent that day, in the order stored (F6; left out when none). */
+  ledger?: LedgerEntry[];
 }
 
 /** The history days present, so the scripts find them (R2 cannot be listed through wrangler). */
@@ -281,6 +337,11 @@ export function parseProgress(value: unknown): ProgressFile | null {
     for (const game of value.recent) {
       if (!isRecord(game) || !isString(game.id) || !isString(game.g)) return null;
       if (!isString(game.at) || !isCount(game.n)) return null;
+      if (game.f !== undefined && game.f !== 1) return null;
+      if (game.r !== undefined && !isCount(game.r)) return null;
+      if (game.s !== undefined && !isCount(game.s)) return null;
+      if (game.z !== undefined && !Number.isSafeInteger(game.z)) return null;
+      if (game.v !== undefined && !isString(game.v)) return null;
     }
   }
   for (const item of Object.values(value.items)) {
@@ -308,6 +369,11 @@ export function parseHistory(value: unknown): HistoryFile | null {
     if (!Array.isArray(value.actions)) return null;
     for (const a of value.actions) if (!isParentAction(a)) return null;
   }
+  if (
+    value.ledger !== undefined &&
+    (!Array.isArray(value.ledger) || !value.ledger.every(isLedgerEntry))
+  )
+    return null;
   return value as unknown as HistoryFile;
 }
 

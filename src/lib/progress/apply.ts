@@ -93,9 +93,35 @@ function isBetter(next: BestResult, old: BestResult | undefined): boolean {
 /** Notes a game in `recent` (in place): a game sent in parts adds to its entry. */
 function noteRecent(recent: RecentGame[], game: BatchGame): void {
   const n = game.answers.length + game.practised.length;
+  const right = game.answers.filter((a) => a.right).length;
   const i = recent.findIndex((r) => r.id === game.id);
-  if (i === -1) recent.push({ id: game.id, g: game.game, at: game.started, n });
-  else recent[i] = { ...recent[i], n: recent[i].n + n };
+  const old: RecentGame =
+    i === -1 ? { id: game.id, g: game.game, at: game.started, n: 0 } : recent[i];
+  const next: RecentGame = { ...old, n: old.n + n };
+  if (right > 0 || old.r !== undefined) next.r = (old.r ?? 0) + right;
+  if (game.tz !== undefined) next.z = game.tz;
+  if (game.variant !== undefined) next.v = game.variant;
+  if (game.finished) {
+    next.f = 1;
+    if (game.result) next.s = resultStars(game.result);
+  }
+  if (i === -1) recent.push(next);
+  else recent[i] = next;
+}
+
+/**
+ * An answer as applied (`applyToProgress`'s `observe`): the item before
+ * (undefined: new) and after, and the index of its game in the batch. The
+ * acorns (src/lib/economy/earn.ts) are counted from these, so the browser
+ * and the API count them from the same steps.
+ */
+export interface AppliedAnswer {
+  game: number;
+  key: string;
+  before: ItemProgress | undefined;
+  after: ItemProgress;
+  /** The level before the answer, as it counted then (a known item due again is 3). */
+  level: number;
 }
 
 /** `recent` in order, without games older than `RECENT_DAYS` before `now`. */
@@ -108,7 +134,12 @@ function trimRecent(recent: RecentGame[], now: string): RecentGame[] {
 }
 
 /** Applies one game to `progress` in place; `count` is the number of items so far. */
-function applyGame(progress: ProgressFile, game: BatchGame, count: { items: number }): void {
+function applyGame(
+  progress: ProgressFile,
+  game: BatchGame,
+  count: { items: number },
+  observe?: (answer: Omit<AppliedAnswer, 'game'>) => void,
+): void {
   noteRecent((progress.recent ??= []), game);
   const item = (key: string): ItemProgress | null => {
     const known = progress.items[key];
@@ -121,7 +152,8 @@ function applyGame(progress: ProgressFile, game: BatchGame, count: { items: numb
     const it = item(answer.item);
     if (!it) continue;
     const at = Date.parse(answer.at);
-    const level = nextLevel(currentLevel(it, at), answer.right);
+    const was = currentLevel(it, at);
+    const level = nextLevel(was, answer.right);
     const next: ItemProgress = {
       ...it,
       l: level,
@@ -135,6 +167,7 @@ function applyGame(progress: ProgressFile, game: BatchGame, count: { items: numb
     else if (it.l < MAX_LEVEL || next.k === undefined) next.k = answer.at;
     const mark = nextMark(it, level);
     if (mark !== undefined) next.s = mark;
+    observe?.({ key: answer.item, before: progress.items[answer.item], after: next, level: was });
     progress.items[answer.item] = next;
   }
   for (const key of game.practised) {
@@ -161,7 +194,7 @@ export function applyToProgress(
   progress: ProgressFile,
   batch: ResultsBatch,
   now: string,
-  { reuse = false }: { reuse?: boolean } = {},
+  { reuse = false, observe }: { reuse?: boolean; observe?: (answer: AppliedAnswer) => void } = {},
 ): ProgressFile {
   if (progress.applied.includes(batch.id)) return progress;
   // Copied where it changes, so `progress` stays as it was; `reuse` (the API,
@@ -173,7 +206,9 @@ export function applyToProgress(
     recent: [...(progress.recent ?? [])],
   };
   const count = { items: Object.keys(next.items).length };
-  for (const game of batch.games) applyGame(next, game, count);
+  batch.games.forEach((game, i) =>
+    applyGame(next, game, count, observe && ((a) => observe({ ...a, game: i }))),
+  );
   next.recent = trimRecent(next.recent ?? [], now);
   next.applied = [...progress.applied, batch.id].slice(-APPLIED_KEPT);
   next.updated = now;

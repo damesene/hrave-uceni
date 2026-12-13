@@ -1,0 +1,42 @@
+/**
+ * What unlocks things in the shop (F6): known words and facts and album
+ * stickers in the account's grade (its progress.json), games finished in all
+ * grades (the wallet). The browser and the API compute them alike. Pure.
+ */
+import type { NestStats } from '../nest/catalogue.js';
+import { currentLevel, MAX_LEVEL } from '../progress/apply.js';
+import { stickerOf } from '../progress/album.js';
+import type { ProgressFile } from '../progress/files.js';
+import { subjectCounts } from '../progress/summary.js';
+import type { WalletFile } from './wallet.js';
+
+/**
+ * Album stickers reached (A14): a sticker once an item of it reached "umím"
+ * (its mark `s` 2 or 3, or level 4 from before the mark). Counted without
+ * the content, so the API can count them too.
+ */
+export function stickersReached(progress: Pick<ProgressFile, 'items'>, now: number): number {
+  const reached = new Set<string>();
+  for (const [key, item] of Object.entries(progress.items)) {
+    const yes =
+      item.s === 2 || item.s === 3 || (item.l > 0 && currentLevel(item, now) >= MAX_LEVEL);
+    const sticker = yes ? stickerOf(key) : null;
+    if (sticker) reached.add(sticker);
+  }
+  return reached.size;
+}
+
+export function nestStats(
+  progress: Pick<ProgressFile, 'items'> | null,
+  wallet: Pick<WalletFile, 'games'>,
+  now: number,
+): NestStats {
+  if (!progress) return { knownWords: 0, knownFacts: 0, games: wallet.games, stickers: 0 };
+  const counts = subjectCounts(progress, now);
+  return {
+    knownWords: counts.english.known,
+    knownFacts: counts.math.known,
+    games: wallet.games,
+    stickers: stickersReached(progress, now),
+  };
+}

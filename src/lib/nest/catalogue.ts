@@ -8,11 +8,16 @@
  * A new item is one entry in ITEMS plus its drawing (and its trick or bubble
  * text where the category needs one).
  *
+ * Prices and unlocks are in src/lib/economy/numbers.ts (`ITEM_TERMS`), with
+ * every other number of the economy.
+ *
  * Rules (A18, owner): fixed prices shown up front and never changed, no sales,
  * no random boxes, never real money; bought items stay forever and are put on,
  * placed and taken off for free; unlocks come from learning (known words or
  * facts, games played), never from days in a row.
  */
+
+import { ITEM_TERMS, type Unlock } from '../economy/numbers.js';
 
 /** The shop's tabs, in order. */
 export type CategoryId =
@@ -71,15 +76,19 @@ export const SCENE_SLOTS: readonly SceneSlot[] = [
 export interface NestStats {
   knownWords: number;
   knownFacts: number;
+  /** Games finished, all grades of the account (the wallet counts them). */
   games: number;
+  /** Album stickers reached in the account's grade (A14). */
+  stickers: number;
 }
 
-/** When an item can be bought. Data, so a new rule is a new kind here and a line in `unlocked`. */
-export type UnlockRule =
-  | { kind: 'none' }
-  | { kind: 'known-words'; count: number }
-  | { kind: 'known-facts'; count: number }
-  | { kind: 'games'; count: number };
+/**
+ * When an item can be bought. Data (economy/numbers.ts), so a new rule is a
+ * new kind there and a line in `unlocked` and `unlockText`.
+ */
+export type UnlockRule = Unlock;
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** Owl tricks (OwlAnimation names drawn by OwlGuide as `.anim-<name>`). */
 export type TrickName = 'wave' | 'wink' | 'dance' | 'hoot' | 'spin';
@@ -115,24 +124,7 @@ export type NestItem =
  */
 export type MealSize = 'snack' | 'meal' | 'feast';
 
-/**
- * The price curve, in games: a typical game brings about 15 acorns (A16: ten
- * answers, about six right on items "učím se" or "nejde mi" at 2 each, 3 for
- * finishing the game). Under these numbers:
- * - the cheapest items (15 to 25) come after one or two games, so there is
- *   always something within reach;
- * - most items (30 to 60) come every 2 to 4 games;
- * - a few long goals: the crown, the wizard hat and the northern lights (80 to
- *   100, 6 or 7 games) and the homes (150, 300, 600: about 10, 20 and 40
- *   games, bought in order, the treehouse several weeks of normal play);
- * - food (5 to 15) is a game or less, so acorns keep a gentle use when the
- *   child owns everything.
- */
-export const ACORNS_PER_GAME = 15;
-
-const none: UnlockRule = { kind: 'none' };
-
-export const ITEMS: readonly NestItem[] = [
+const RAW: readonly DistributiveOmit<NestItem, 'price' | 'unlock'>[] = [
   // Na sovu
   {
     id: 'bow',
@@ -140,8 +132,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'neck',
     name: 'Mašle',
     accusative: 'mašli',
-    price: 15,
-    unlock: none,
   },
   {
     id: 'beanie',
@@ -149,8 +139,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'head',
     name: 'Čepice',
     accusative: 'čepici',
-    price: 30,
-    unlock: none,
   },
   {
     id: 'glasses',
@@ -158,8 +146,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'eyes',
     name: 'Brýle',
     accusative: 'brýle',
-    price: 35,
-    unlock: none,
   },
   {
     id: 'scarf',
@@ -167,8 +153,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'neck',
     name: 'Šála',
     accusative: 'šálu',
-    price: 40,
-    unlock: none,
   },
   {
     id: 'sunhat',
@@ -176,8 +160,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'head',
     name: 'Klobouk',
     accusative: 'klobouk',
-    price: 45,
-    unlock: none,
   },
   {
     id: 'headphones',
@@ -185,8 +167,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'head',
     name: 'Sluchátka',
     accusative: 'sluchátka',
-    price: 50,
-    unlock: none,
   },
   {
     id: 'backpack',
@@ -194,8 +174,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'back',
     name: 'Batoh',
     accusative: 'batoh',
-    price: 55,
-    unlock: none,
   },
   {
     id: 'cape',
@@ -203,8 +181,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'back',
     name: 'Plášť',
     accusative: 'plášť',
-    price: 60,
-    unlock: none,
   },
   {
     id: 'wizard-hat',
@@ -212,8 +188,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'head',
     name: 'Kouzelnický klobouk',
     accusative: 'kouzelnický klobouk',
-    price: 80,
-    unlock: { kind: 'known-words', count: 20 },
   },
   {
     id: 'crown',
@@ -221,8 +195,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'head',
     name: 'Koruna',
     accusative: 'korunu',
-    price: 100,
-    unlock: { kind: 'games', count: 15 },
   },
 
   // Kamarádi
@@ -232,8 +204,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'friend',
     name: 'Beruška',
     accusative: 'berušku',
-    price: 20,
-    unlock: none,
   },
   {
     id: 'snail',
@@ -241,8 +211,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'friend',
     name: 'Šnek',
     accusative: 'šneka',
-    price: 30,
-    unlock: none,
   },
   {
     id: 'mouse',
@@ -250,8 +218,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'friend',
     name: 'Myška',
     accusative: 'myšku',
-    price: 40,
-    unlock: none,
   },
   {
     id: 'butterfly',
@@ -259,8 +225,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'friend',
     name: 'Motýl',
     accusative: 'motýla',
-    price: 45,
-    unlock: none,
   },
   {
     id: 'hedgehog',
@@ -268,8 +232,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'friend',
     name: 'Ježek',
     accusative: 'ježka',
-    price: 55,
-    unlock: none,
   },
   {
     id: 'owlet',
@@ -277,8 +239,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'friend',
     name: 'Sovička',
     accusative: 'sovičku',
-    price: 70,
-    unlock: { kind: 'games', count: 10 },
   },
 
   // Výzdoba hnízda
@@ -288,8 +248,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'floor-right',
     name: 'Kytka v květináči',
     accusative: 'kytku v květináči',
-    price: 20,
-    unlock: none,
   },
   {
     id: 'rug',
@@ -297,8 +255,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'rug',
     name: 'Kobereček',
     accusative: 'kobereček',
-    price: 30,
-    unlock: none,
   },
   {
     id: 'lantern',
@@ -306,8 +262,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'hang-left',
     name: 'Lucerna',
     accusative: 'lucernu',
-    price: 35,
-    unlock: none,
   },
   {
     id: 'picture',
@@ -315,8 +269,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'wall',
     name: 'Obrázek',
     accusative: 'obrázek',
-    price: 40,
-    unlock: none,
   },
   {
     id: 'garland',
@@ -324,8 +276,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'top',
     name: 'Girlanda',
     accusative: 'girlandu',
-    price: 45,
-    unlock: none,
   },
   {
     id: 'mushroom-lamp',
@@ -333,8 +283,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'floor-corner',
     name: 'Houbová lampička',
     accusative: 'houbovou lampičku',
-    price: 50,
-    unlock: none,
   },
   {
     id: 'swing',
@@ -342,8 +290,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'hang-right',
     name: 'Houpačka',
     accusative: 'houpačku',
-    price: 55,
-    unlock: none,
   },
   {
     id: 'bookshelf',
@@ -351,8 +297,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'floor-left',
     name: 'Knihovnička',
     accusative: 'knihovničku',
-    price: 60,
-    unlock: none,
   },
   {
     id: 'hammock',
@@ -360,8 +304,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'hang-right',
     name: 'Houpací síť',
     accusative: 'houpací síť',
-    price: 65,
-    unlock: { kind: 'games', count: 5 },
   },
 
   // Domeček: bought in order, each one a bigger scene.
@@ -371,8 +313,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'home',
     name: 'Hnízdo',
     accusative: 'hnízdo',
-    price: 0,
-    unlock: none,
     starter: true,
   },
   {
@@ -381,8 +321,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'home',
     name: 'Útulné hnízdo',
     accusative: 'útulné hnízdo',
-    price: 150,
-    unlock: none,
     requires: 'home-nest',
   },
   {
@@ -391,8 +329,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'home',
     name: 'Dutina ve stromě',
     accusative: 'dutinu ve stromě',
-    price: 300,
-    unlock: none,
     requires: 'home-cosy',
   },
   {
@@ -401,8 +337,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'home',
     name: 'Domeček na stromě',
     accusative: 'domeček na stromě',
-    price: 600,
-    unlock: none,
     requires: 'home-hollow',
   },
 
@@ -413,8 +347,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'sky',
     name: 'Hvězdy',
     accusative: 'hvězdy',
-    price: 25,
-    unlock: none,
   },
   {
     id: 'sky-leaves',
@@ -422,8 +354,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'sky',
     name: 'Padající listí',
     accusative: 'padající listí',
-    price: 35,
-    unlock: none,
   },
   {
     id: 'sky-snow',
@@ -431,8 +361,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'sky',
     name: 'Sněhové vločky',
     accusative: 'sněhové vločky',
-    price: 40,
-    unlock: none,
   },
   {
     id: 'sky-fireflies',
@@ -440,8 +368,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'sky',
     name: 'Světlušky',
     accusative: 'světlušky',
-    price: 45,
-    unlock: none,
   },
   {
     id: 'sky-rainbow',
@@ -449,8 +375,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'sky',
     name: 'Duha',
     accusative: 'duhu',
-    price: 50,
-    unlock: none,
   },
   {
     id: 'sky-aurora',
@@ -458,8 +382,6 @@ export const ITEMS: readonly NestItem[] = [
     slot: 'sky',
     name: 'Polární záře',
     accusative: 'polární záři',
-    price: 90,
-    unlock: { kind: 'known-facts', count: 20 },
   },
 
   // Triky: the owl does them when tapped.
@@ -469,8 +391,6 @@ export const ITEMS: readonly NestItem[] = [
     trick: 'wave',
     name: 'Mávání',
     accusative: 'mávání',
-    price: 0,
-    unlock: none,
     starter: true,
   },
   {
@@ -479,8 +399,6 @@ export const ITEMS: readonly NestItem[] = [
     trick: 'wink',
     name: 'Mrknutí',
     accusative: 'mrknutí',
-    price: 20,
-    unlock: none,
   },
   {
     id: 'trick-dance',
@@ -488,8 +406,6 @@ export const ITEMS: readonly NestItem[] = [
     trick: 'dance',
     name: 'Tanec',
     accusative: 'tanec',
-    price: 35,
-    unlock: none,
   },
   {
     id: 'trick-hoot',
@@ -497,8 +413,6 @@ export const ITEMS: readonly NestItem[] = [
     trick: 'hoot',
     name: 'Hú hú',
     accusative: 'hú hú',
-    price: 40,
-    unlock: none,
   },
   {
     id: 'trick-spin',
@@ -506,8 +420,6 @@ export const ITEMS: readonly NestItem[] = [
     trick: 'spin',
     name: 'Otočka',
     accusative: 'otočku',
-    price: 50,
-    unlock: none,
   },
 
   // Bubliny: the owl's greeting.
@@ -518,8 +430,6 @@ export const ITEMS: readonly NestItem[] = [
     text: 'Ahoj!',
     name: 'Ahoj!',
     accusative: 'bublinu „Ahoj!“',
-    price: 0,
-    unlock: none,
     starter: true,
   },
   {
@@ -529,8 +439,6 @@ export const ITEMS: readonly NestItem[] = [
     text: 'Hello!',
     name: 'Hello!',
     accusative: 'bublinu „Hello!“',
-    price: 15,
-    unlock: none,
   },
   {
     id: 'bubble-hoot',
@@ -539,8 +447,6 @@ export const ITEMS: readonly NestItem[] = [
     text: 'Hú hú!',
     name: 'Hú hú!',
     accusative: 'bublinu „Hú hú!“',
-    price: 25,
-    unlock: none,
   },
   {
     id: 'bubble-go',
@@ -549,8 +455,6 @@ export const ITEMS: readonly NestItem[] = [
     text: 'Jdeme na to!',
     name: 'Jdeme na to!',
     accusative: 'bublinu „Jdeme na to!“',
-    price: 30,
-    unlock: none,
   },
 
   // Jídlo: a game or less, eaten at once (never owned).
@@ -560,8 +464,6 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'snack',
     name: 'Borůvky',
     accusative: 'borůvky',
-    price: 5,
-    unlock: none,
   },
   {
     id: 'food-seeds',
@@ -569,8 +471,6 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'snack',
     name: 'Semínka',
     accusative: 'semínka',
-    price: 5,
-    unlock: none,
   },
   {
     id: 'food-apple',
@@ -578,8 +478,6 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'snack',
     name: 'Jablíčko',
     accusative: 'jablíčko',
-    price: 8,
-    unlock: none,
   },
   {
     id: 'food-cookie',
@@ -587,8 +485,6 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'snack',
     name: 'Sušenka',
     accusative: 'sušenku',
-    price: 8,
-    unlock: none,
   },
   {
     id: 'food-honey',
@@ -596,8 +492,6 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'meal',
     name: 'Med',
     accusative: 'med',
-    price: 10,
-    unlock: none,
   },
   {
     id: 'food-pancake',
@@ -605,8 +499,6 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'meal',
     name: 'Palačinka',
     accusative: 'palačinku',
-    price: 12,
-    unlock: none,
   },
   {
     id: 'food-soup',
@@ -614,8 +506,6 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'meal',
     name: 'Polévka',
     accusative: 'polévku',
-    price: 12,
-    unlock: none,
   },
   {
     id: 'food-pie',
@@ -623,10 +513,18 @@ export const ITEMS: readonly NestItem[] = [
     meal: 'feast',
     name: 'Žaludový koláč',
     accusative: 'žaludový koláč',
-    price: 15,
-    unlock: none,
   },
 ];
+
+/** Every item with its price and unlock from economy/numbers.ts (one table to tune). */
+export const ITEMS: readonly NestItem[] = RAW.map((item) => {
+  const terms = ITEM_TERMS[item.id];
+  return {
+    ...item,
+    price: terms?.price ?? 0,
+    unlock: terms?.unlock ?? { kind: 'none' },
+  } as NestItem;
+});
 
 const BY_ID = new Map(ITEMS.map((item) => [item.id, item]));
 
@@ -655,6 +553,8 @@ export function unlocked(rule: UnlockRule, stats: NestStats): boolean {
       return stats.knownFacts >= rule.count;
     case 'games':
       return stats.games >= rule.count;
+    case 'stickers':
+      return stats.stickers >= rule.count;
   }
 }
 
@@ -673,5 +573,7 @@ export function unlockText(rule: UnlockRule): string {
       return `Odemkne se, až budeš umět ${plural(rule.count, 'příklad', 'příklady', 'příkladů')}`;
     case 'games':
       return `Odemkne se, až dohraješ ${plural(rule.count, 'hru', 'hry', 'her')}`;
+    case 'stickers':
+      return `Odemkne se, až budeš mít ${plural(rule.count, 'nálepku', 'nálepky', 'nálepek')} v albu`;
   }
 }

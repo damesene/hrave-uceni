@@ -17,7 +17,9 @@ import {
   type SceneSlot,
   type WearSlot,
 } from './catalogue.js';
+import { isHue, recolorable } from './colors.js';
 import { feed, type Meals } from './food.js';
+import { isSpellId } from './spells.js';
 
 export interface NestState {
   version: 1;
@@ -29,6 +31,13 @@ export interface NestState {
   placed: Record<SceneSlot, string | null>;
   /** Food (food.ts). */
   meals: Meals;
+  /**
+   * Recoloured things (F6): item id to its colour, 1 to `HUES.length - 1`
+   * of src/lib/nest/colors.ts (left out: its own colour).
+   */
+  colors: Record<string, number>;
+  /** Spells cast for the day (F6): spell id to the child's local day (`YYYY-MM-DD`) they last until. */
+  spells: Record<string, string>;
 }
 
 const STARTER_IDS = STARTERS.map((item) => item.id);
@@ -40,6 +49,8 @@ export function emptyNest(): NestState {
     worn: Object.fromEntries(WEAR_SLOTS.map((s) => [s, null])) as NestState['worn'],
     placed: Object.fromEntries(SCENE_SLOTS.map((s) => [s, null])) as NestState['placed'],
     meals: { lastFedAt: null, lastMeal: null, fed: {} },
+    colors: {},
+    spells: {},
   };
   for (const item of STARTERS) {
     if ('slot' in item) setSlot(state, item);
@@ -58,6 +69,8 @@ const clone = (state: NestState): NestState => ({
   worn: { ...state.worn },
   placed: { ...state.placed },
   meals: { ...state.meals, fed: { ...state.meals.fed } },
+  colors: { ...state.colors },
+  spells: { ...state.spells },
 });
 
 /** Why something cannot be bought. */
@@ -202,8 +215,17 @@ export function normalizeNest(raw: unknown): NestState {
       else if (fits(id, slot, 'scene')) state.placed[slot] = id;
     }
   state.meals = normalizeMeals(raw.meals);
+  if (isRecord(raw.colors))
+    for (const [id, hue] of Object.entries(raw.colors))
+      if (state.owned.includes(id) && recolorable(getItem(id)) && isHue(hue))
+        state.colors[id] = hue;
+  if (isRecord(raw.spells))
+    for (const [id, day] of Object.entries(raw.spells))
+      if (isSpellId(id) && typeof day === 'string' && DAY_PATTERN.test(day)) state.spells[id] = day;
   return state;
 }
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function normalizeMeals(raw: unknown): Meals {
   const meals: Meals = { lastFedAt: null, lastMeal: null, fed: {} };

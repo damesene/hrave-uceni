@@ -32,6 +32,25 @@ const batch = (): ResultsBatch => ({
 });
 
 describe('parseBatch', () => {
+  it('takes the device offset of a game and an arrangement of the nest (F6)', () => {
+    const b = batch();
+    b.games[0].tz = 60;
+    b.nest = { worn: { head: 'beanie', bubble: null }, placed: { home: 'home-cosy' } };
+    expect(parseBatch(b, NOW)).toEqual(b);
+    // An arrangement alone is a batch; nothing at all is not.
+    expect(parseBatch({ ...b, games: [] }, NOW)).toEqual({ ...b, games: [] });
+    expect(parseBatch({ version: 1, id: 'batch-0001', games: [] }, NOW)).toBeNull();
+    for (const tz of [15 * 60, -13 * 60, 1.5, '60'])
+      expect(parseBatch({ ...batch(), games: [{ ...batch().games[0], tz }] }, NOW)).toBeNull();
+    for (const nest of [
+      { worn: { tail: 'x' }, placed: {} },
+      { worn: {}, placed: { home: 3 } },
+      { worn: {} },
+      { worn: {}, placed: {}, colors: {} },
+    ])
+      expect(parseBatch({ ...batch(), nest }, NOW)).toBeNull();
+  });
+
   it('accepts what the app sends', () => {
     expect(parseBatch(batch(), NOW)).toEqual(batch());
     const learn = batch();

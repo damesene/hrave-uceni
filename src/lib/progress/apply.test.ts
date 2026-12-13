@@ -255,8 +255,17 @@ describe('recent games (Tento týden)', () => {
     let p = applyToProgress(emptyProgress('2', NOW), batch('batch-0001', first), NOW);
     p = applyToProgress(p, batch('batch-0002', rest, learn), NOW);
     expect(p.recent).toEqual([
-      { id: 'game-0002', g: 'english:learn', at: '2026-12-13T09:40:00.000Z', n: 2 },
-      { id: 'game-0001', g: 'english:quiz', at: '2026-12-13T09:50:00.000Z', n: 3 },
+      { id: 'game-0002', g: 'english:learn', at: '2026-12-13T09:40:00.000Z', n: 2, f: 1 },
+      // F6: finished, right answers and stars, for the day's challenges.
+      {
+        id: 'game-0001',
+        g: 'english:quiz',
+        at: '2026-12-13T09:50:00.000Z',
+        n: 3,
+        f: 1,
+        r: 2,
+        s: 1,
+      },
     ]);
   });
 

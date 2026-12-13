@@ -5,6 +5,7 @@
  * `parseBatch`; nothing in it names the user or the grade (the session
  * cookie does).
  */
+import { SCENE_SLOTS, WEAR_SLOTS } from '../nest/catalogue.js';
 import { isItemKey, type ItemKey } from './items.js';
 
 /** Every game that records, as `<subject>:<game>`. `registry.test.ts` keeps it equal to the registry. */
@@ -83,13 +84,33 @@ export interface BatchGame {
   answers: BatchAnswer[];
   /** Items seen in Learn and Pexeso: practised, mastery unchanged. */
   practised: ItemKey[];
+  /**
+   * The device's offset from UTC in minutes (east positive: Prague in winter
+   * 60) when the game started, so the API knows the child's local day (the
+   * daily acorn cap and challenges, F6). Left out: UTC.
+   */
+  tz?: number;
+}
+
+/**
+ * What the owl wears and what stands in the nest (F6): free to change, so it
+ * rides with the next batch instead of a request of its own. Item ids by
+ * slot, null for an empty slot; the API keeps only owned items in their
+ * slots (`normalizeNest`).
+ */
+export interface Arrangement {
+  worn: Record<string, string | null>;
+  placed: Record<string, string | null>;
 }
 
 export interface ResultsBatch {
   version: 1;
   /** Made by the browser per send, so a batch sent twice is stored once. */
   id: string;
+  /** May be empty when the batch carries only an arrangement. */
   games: BatchGame[];
+  /** The nest's arrangement, the last one made before the batch was sealed. */
+  nest?: Arrangement;
 }
 
 export const BATCH_LIMITS = {
@@ -112,6 +133,9 @@ export const BATCH_LIMITS = {
   pastDays: 366,
   futureMinutes: 5,
 } as const;
+
+/** The widest offsets from UTC there are (minutes). */
+export const TZ_LIMITS = { min: -12 * 60, max: 14 * 60 } as const;
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const VARIANT_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -186,9 +210,11 @@ function parseGame(value: unknown, now: number): BatchGame | null {
     'seconds',
     'answers',
     'practised',
+    'tz',
   ];
   if (!isRecord(value) || !hasOnly(value, keys)) return null;
-  const { id, game, variant, started, finished, result, seconds, answers, practised } = value;
+  const { id, game, variant, started, finished, result, seconds, answers, practised, tz } = value;
+  if (tz !== undefined && !isOffset(tz)) return null;
   if (!isBatchId(id) || !GAME_IDS.includes(game as GameId)) return null;
   if (variant !== undefined && !isVariant(variant)) return null;
   const start = time(started, now);
@@ -218,7 +244,39 @@ function parseGame(value: unknown, now: number): BatchGame | null {
   if (variant !== undefined) parsed.variant = variant;
   if (parsedResult) parsed.result = parsedResult;
   if (seconds !== undefined) parsed.seconds = seconds;
+  if (tz !== undefined) parsed.tz = tz as number;
   return parsed;
+}
+
+/** An offset from UTC in whole minutes, inside the widest there are. */
+export const isOffset = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  Number.isSafeInteger(value) &&
+  value >= TZ_LIMITS.min &&
+  value <= TZ_LIMITS.max;
+
+const isItemRef = (value: unknown): value is string | null =>
+  value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40);
+
+function parseSlots(
+  value: unknown,
+  slots: readonly string[],
+): Record<string, string | null> | null {
+  if (!isRecord(value) || !hasOnly(value, slots)) return null;
+  const out: Record<string, string | null> = {};
+  for (const [slot, id] of Object.entries(value)) {
+    if (!isItemRef(id)) return null;
+    out[slot] = id;
+  }
+  return out;
+}
+
+/** The nest's arrangement in a batch, or null when it is not one. */
+export function parseArrangement(value: unknown): Arrangement | null {
+  if (!isRecord(value) || !hasOnly(value, ['worn', 'placed'])) return null;
+  const worn = parseSlots(value.worn, WEAR_SLOTS);
+  const placed = parseSlots(value.placed, SCENE_SLOTS);
+  return worn && placed ? { worn, placed } : null;
 }
 
 /**
@@ -228,16 +286,22 @@ function parseGame(value: unknown, now: number): BatchGame | null {
  * window are moved to `now`, never refused.
  */
 export function parseBatch(value: unknown, now: number): ResultsBatch | null {
-  if (!isRecord(value) || !hasOnly(value, ['version', 'id', 'games'])) return null;
-  const { version, id, games } = value;
+  if (!isRecord(value) || !hasOnly(value, ['version', 'id', 'games', 'nest'])) return null;
+  const { version, id, games, nest } = value;
   if (version !== 1 || !isBatchId(id)) return null;
-  if (!Array.isArray(games) || games.length === 0 || games.length > BATCH_LIMITS.games) return null;
+  const arrangement = nest === undefined ? undefined : parseArrangement(nest);
+  if (arrangement === null) return null;
+  if (!Array.isArray(games) || games.length > BATCH_LIMITS.games) return null;
+  // Nothing at all is not a batch: games, or an arrangement alone.
+  if (games.length === 0 && !arrangement) return null;
   const parsed = games.map((g) => parseGame(g, now));
   if (parsed.some((g) => g === null)) return null;
   const list = parsed as BatchGame[];
   if (new Set(list.map((g) => g.id)).size !== list.length) return null;
   if (list.reduce((n, g) => n + g.answers.length, 0) > BATCH_LIMITS.answers) return null;
-  return { version: 1, id, games: list };
+  const batch: ResultsBatch = { version: 1, id, games: list };
+  if (arrangement) batch.nest = arrangement;
+  return batch;
 }
 
 /** A random id for a batch or a game (URL-safe, 22 characters). */
