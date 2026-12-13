@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { validateCategories } from '#lib/content/validate.js';
+import { gradeContent } from '#lib/curriculum/index.js';
+import type { GradeId } from '#lib/curriculum/grades.js';
+import { feederOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
+import { parseWallet, walletKey } from '#lib/economy/wallet.js';
+import {
+  historyIndexKey,
+  parseHistory,
+  parseIndex,
+  parseProgress,
+  progressKey,
+  historyKey,
+} from '#lib/progress/files.js';
+import { account, logOut } from '#lib/state/account.svelte.js';
+import { setApiTransport } from '#lib/state/api-transport.js';
+import { createStorage } from '#lib/state/storage.js';
+import { ACTIONS, DEV_GROUPS } from './actions.js';
+import { applyStage, clearAllDev, createDevApp, devLogIn, type DevApp } from './app.js';
+import { DEV_PREFIX } from './marker.js';
+import { gameSpecs, playGame, seeded } from './play.js';
+import { STAGES, STAGE_IDS, STEPS, devAcorns } from './stages.js';
+import { DEV_LOGIN } from './user.js';
+
+const ORIGIN = 'http://localhost:5173';
+const root = join(import.meta.dirname, '..', '..', '..');
+
+async function words(grade: GradeId) {
+  const path = gradeContent(grade, 'english', 'words');
+  return validateCategories(JSON.parse(readFileSync(join(root, 'static', path), 'utf8')));
+}
+
+let app: DevApp;
+let reloads = 0;
+let homes = 0;
+
+beforeEach(() => {
+  localStorage.clear();
+  reloads = 0;
+  homes = 0;
+  app = createDevApp({
+    storage: createStorage(() => globalThis.localStorage),
+    origin: ORIGIN,
+    words,
+    reload: () => reloads++,
+    home: () => homes++,
+  });
+  setApiTransport(app.server.transport);
+});
+
+afterEach(async () => {
+  if (account.loggedIn) await logOut();
+  setApiTransport(null);
+});
+
+const json = async <T>(key: string, parse: (v: unknown) => T | null): Promise<T | null> => {
+  const stored = await app.store.read(key);
+  return stored ? parse(JSON.parse(stored.text)) : null;
+};
+
+describe('the dev login', () => {
+  it('makes the user on first use and logs in through the app, all in the page', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(await devLogIn(app)).toBe('ok');
+    expect(account.profile?.login).toBe(DEV_LOGIN);
+    expect(app.server.hasSession).toBe(true);
+    // The progress request after the login answers from the dev API too.
+    await vi.waitFor(() => expect(account.walletLoaded).toBe(true));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // A second login finds the user.
+    await logOut();
+    expect(app.server.hasSession).toBe(false);
+    expect(await devLogIn(app)).toBe('ok');
+  });
+
+  it('the panel action goes home after logging in', async () => {
+    await ACTIONS.find((a) => a.id === 'login')!.run(app);
+    expect(homes).toBe(1);
+  });
+});
+
+describe('stages', () => {
+  it('week: known and hard items, acorns, a garden, a visitor and an open wish', async () => {
+    await applyStage(app, 'week');
+    const progress = await json(progressKey(DEV_LOGIN, '1'), parseProgress);
+    expect(progress).not.toBeNull();
+    const levels = Object.values(progress!.items).map((i) => i.l);
+    expect(levels.filter((l) => l === 4).length).toBeGreaterThan(5);
+    expect(levels.filter((l) => l === 1).length).toBeGreaterThan(0);
+    // History on the days played, read by the real parsers.
+    const index = await json(historyIndexKey(DEV_LOGIN, '1'), parseIndex);
+    expect(index!.days.length).toBeGreaterThanOrEqual(6);
+    for (const day of index!.days)
+      expect(await json(historyKey(DEV_LOGIN, '1', day), parseHistory)).not.toBeNull();
+    const wallet = await json(walletKey(DEV_LOGIN), parseWallet);
+    expect(wallet!.acorns).toBeGreaterThan(0);
+    expect(gardenOf(wallet!, '1').plots.filter((p) => p !== null).length).toBeGreaterThan(0);
+    expect(feederOf(wallet!).visited.length).toBeGreaterThan(0);
+    expect(wishesOf(wallet!).open).not.toBeNull();
+  });
+
+  it('month has more than a week; start is one day', async () => {
+    await applyStage(app, 'month');
+    const month = await json(progressKey(DEV_LOGIN, '1'), parseProgress);
+    await applyStage(app, 'start');
+    const start = await json(progressKey(DEV_LOGIN, '1'), parseProgress);
+    expect(Object.keys(month!.items).length).toBeGreaterThan(Object.keys(start!.items).length);
+    expect((await json(historyIndexKey(DEV_LOGIN, '1'), parseIndex))!.days).toHaveLength(1);
+  });
+
+  it('every stage uses registered steps', () => {
+    for (const id of STAGE_IDS)
+      for (const call of STAGES[id].steps) expect(Object.keys(STEPS)).toContain(call.step);
+  });
+});
+
+describe('actions', () => {
+  it('have unique ids in known groups', () => {
+    expect(new Set(ACTIONS.map((a) => a.id)).size).toBe(ACTIONS.length);
+    for (const a of ACTIONS) expect(DEV_GROUPS).toContain(a.group);
+  });
+
+  it('acorns, a game and the next day', async () => {
+    await devLogIn(app);
+    const run = (id: string) => ACTIONS.find((a) => a.id === id)!.run(app);
+    await run('acorns-10');
+    expect(await devAcorns(app.server)).toBe(10);
+    await run('play-one');
+    expect((await json(progressKey(DEV_LOGIN, '1'), parseProgress))!.recent).toHaveLength(1);
+    const before = app.clock.now();
+    await run('next-day');
+    expect(app.clock.days).toBe(1);
+    expect(app.clock.now() - before).toBeGreaterThanOrEqual(86_400_000);
+    expect(reloads).toBeGreaterThan(0);
+  });
+
+  it('"Smazat vše" removes only dev keys', async () => {
+    await devLogIn(app);
+    localStorage.setItem('hrave-uceni:grade', '1');
+    await ACTIONS.find((a) => a.id === 'clear')!.run(app);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith(DEV_PREFIX))).toEqual([]);
+    expect(localStorage.getItem('hrave-uceni:grade')).toBe('1');
+    clearAllDev(app.storage);
+  });
+});
+
+describe('games as if played', () => {
+  it('every game of every grade makes a batch game the API takes', async () => {
+    const { parseBatch } = await import('#lib/progress/batch.js');
+    for (const grade of ['1', '2'] as const) {
+      const world = { grade, categories: await words(grade), units: 3, mathReach: 100, days: 9 };
+      const rng = seeded(7);
+      const now = Date.now();
+      const games = gameSpecs(world).map((spec) => playGame(world, spec, now - 60_000, rng));
+      expect(games.length).toBeGreaterThan(5);
+      expect(parseBatch({ version: 1, id: 'dev-batch-1', games }, now)?.games).toEqual(games);
+    }
+  });
+});

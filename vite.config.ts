@@ -1,10 +1,30 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
-import { defineConfig } from 'vitest/config';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, type Plugin } from 'vitest/config';
+
+/**
+ * `pnpm dev` only: the dev account (src/lib/dev, CLAUDE.md "Dev account") runs
+ * the API's framework-free core in the page. SvelteKit refuses any module in a
+ * `server` directory in browser code, so in the dev server only, server/core is
+ * loaded here first. A build never applies this, and keeps refusing it.
+ */
+const CORE_DIR = fileURLToPath(new URL('./server/core/', import.meta.url));
+const devAccountCore: Plugin = {
+  name: 'dev-account-core',
+  apply: 'serve',
+  enforce: 'pre',
+  load(id) {
+    const file = id.split('?')[0];
+    return file.startsWith(CORE_DIR) ? readFileSync(file, 'utf8') : undefined;
+  },
+};
 
 export default defineConfig(({ mode }) => ({
   plugins: [
+    devAccountCore,
     // `pnpm dev:https`: a self-signed certificate, so phones on the network get a
     // secure context (the Speech game needs it for the microphone).
     mode === 'https' && basicSsl(),
