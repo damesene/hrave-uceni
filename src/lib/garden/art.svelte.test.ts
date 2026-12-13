@@ -8,7 +8,10 @@ import PlotPicture from './art/PlotPicture.svelte';
 import VisitorPicture from './art/VisitorPicture.svelte';
 import WateringCan from './art/WateringCan.svelte';
 import { fullGrowth } from './garden.js';
-import { CAN_SIZE, SEEDS } from './seeds.js';
+import { AREA_IDS, areaSeeds, CAN_SIZE, SEEDS } from './seeds.js';
+import AreaBackdrop from './art/AreaBackdrop.svelte';
+
+const at = { col: 0, row: 0 };
 
 let app: ReturnType<typeof mount> | undefined;
 afterEach(() => {
@@ -44,12 +47,16 @@ describe('garden drawings', () => {
       const stages: string[] = [];
       for (const growth of [0, 1, full - 1, full]) {
         const el = show(PlotPicture, {
-          plant: { seed: seed.id, growth, fruit: seed.fruit ? 2 : 0, cared: false },
+          plant: { ...at, seed: seed.id, growth, produce: seed.produce ? 2 : 0, cared: false },
         });
         const svg = el.querySelector('svg')!;
         stages.push(svg.getAttribute('data-stage')!);
         expect(svg.querySelectorAll('path, circle, ellipse').length).toBeGreaterThan(1);
-        if (growth === full) expect(svg.querySelector('.move')).not.toBeNull();
+        if (growth === full) {
+          expect(svg.querySelector('.move')).not.toBeNull();
+          // Its own shape, never the plain plant of a seed the data no longer has.
+          expect(svg.querySelector('[data-shape]')!.getAttribute('data-shape')).toBe(seed.shape);
+        }
         unmount(app!);
         app = undefined;
       }
@@ -57,12 +64,27 @@ describe('garden drawings', () => {
       expect(stages[3]).toBe('grown');
       // A still picture (a card, reduced motion's look) has no moving part.
       const still = show(PlotPicture, {
-        plant: { seed: seed.id, growth: full, fruit: 0, cared: false },
+        plant: { ...at, seed: seed.id, growth: full, produce: 0, cared: false },
         still: true,
       });
       expect(still.querySelector('.move')).toBeNull();
     },
   );
+
+  it('a plant whose seed is gone is still drawn (never taken away)', () => {
+    const el = show(PlotPicture, {
+      plant: { ...at, seed: 'mandrake', growth: 2, produce: 0, cared: false },
+    });
+    expect(el.querySelector('svg')!.getAttribute('data-stage')).toBe('grown');
+    expect(el.querySelectorAll('path, circle, ellipse').length).toBeGreaterThan(1);
+  });
+
+  it.each(AREA_IDS)('the %s area has its own ground and plants of every kind', (area) => {
+    const el = show(AreaBackdrop, { area });
+    expect(el.querySelector(`svg[data-area="${area}"]`)).not.toBeNull();
+    expect(el.querySelector('.plain')).toBeNull();
+    expect(new Set(areaSeeds(area).map((s) => s.kind)).size).toBe(3);
+  });
 
   it('an empty plot is dug soil', () => {
     const el = show(PlotPicture, { plant: null });

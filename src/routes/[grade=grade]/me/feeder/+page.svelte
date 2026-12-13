@@ -16,8 +16,10 @@
   import { isComplete, ownedOf, SETS } from '#lib/nest/sets.js';
   import { getWish, joyToday } from '#lib/nest/wishes.js';
   import { routes } from '#lib/routes.js';
-  import { account, buy, type ShopResult } from '#lib/state/account.svelte.js';
-  import { feederShown, wishesShown } from '#lib/state/garden.js';
+  import { account, buy, changeGarden, type ShopResult } from '#lib/state/account.svelte.js';
+  import { inBasket } from '#lib/garden/garden.js';
+  import { PRODUCE } from '#lib/garden/seeds.js';
+  import { feederShown, gardenShown, wishesShown } from '#lib/state/garden.js';
   import { nestNews, type NestNews } from '#lib/state/yard-news.js';
   import type { PageProps } from './$types';
 
@@ -32,6 +34,28 @@
 
   const feeder = $derived(feederShown());
   const wishes = $derived(wishesShown());
+  /** The garden's basket ("Garden v2"): produce can stand in for food and fulfil a wish, free. */
+  const garden = $derived(gardenShown());
+  const fromBasket = (wanted: readonly string[] | undefined) =>
+    wanted ? inBasket(garden, wanted) : null;
+
+  /** Produce from the basket into the feeder or to the open wish: free, with the next batch. */
+  function giveFromBasket(what: { kind: 'food'; food: FeederFood } | { kind: 'gift' }) {
+    if (what.kind === 'food') {
+      const produce = fromBasket(what.food.produce);
+      if (!produce || feeder.food) return;
+      changeGarden(data.grade, 'basket-feeder', { food: what.food.id });
+      message = {
+        kind: 'right',
+        text: `Z košíku do krmítka: ${PRODUCE[produce as keyof typeof PRODUCE]?.emoji ?? '🧺'} Kdo přijde po další hře? 👀`,
+      };
+      return;
+    }
+    const open = wishes.open && getWish(wishes.open.id);
+    if (!open || !fromBasket(open.gift.produce)) return;
+    changeGarden(data.grade, 'basket-gift', { wish: open.id });
+    message = { kind: 'right', text: 'Dárek z košíku! Nová nálepka v albu 📒' };
+  }
   const owned = $derived(account.wallet?.nest.owned ?? []);
   const balance = $derived(account.wallet?.acorns ?? 0);
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
@@ -178,6 +202,17 @@
               {VISITORS[food.visitor].name}
             </span>
             <span class="price">{food.price}&nbsp;🌰</span>
+            {#if !feeder.food && fromBasket(food.produce)}
+              {@const produce = fromBasket(food.produce)!}
+              <button
+                class="btn btn-secondary btn-block"
+                type="button"
+                onclick={() => giveFromBasket({ kind: 'food', food })}
+                data-testid="feeder-basket-{food.id}"
+              >
+                🧺 Z košíku {PRODUCE[produce as keyof typeof PRODUCE]?.emoji ?? ''}
+              </button>
+            {/if}
             {#if s === 'buy'}
               <button
                 class="btn btn-primary btn-block"
@@ -209,6 +244,16 @@
       <h2 id="feeder-wish-title">💌 Přání kamarádů</h2>
       {#if wish}
         <p class="wish-text"><span aria-hidden="true">{wish.whoEmoji}</span> {wish.text}</p>
+        {#if fromBasket(wish.gift.produce)}
+          <button
+            class="btn btn-primary"
+            type="button"
+            onclick={() => giveFromBasket({ kind: 'gift' })}
+            data-testid="feeder-gift-basket"
+          >
+            🧺 Darovat z košíku
+          </button>
+        {/if}
         {#if balance >= wish.gift.price}
           <button
             class="btn btn-primary"

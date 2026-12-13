@@ -53,13 +53,16 @@ export interface GardenNews {
   newFruit: boolean;
 }
 
-/** What the garden of `grade` got since it was last shown here; notes it as shown. */
-export function gardenNews(grade: string, garden: GardenState): GardenNews | null {
+/** The key of the account's one garden in `gardens` (it was one per grade before "Garden v2"). */
+const GARDEN_SEEN = 'garden';
+
+/** What the garden got since it was last shown here; notes it as shown. */
+export function gardenNews(garden: GardenState): GardenNews | null {
   if (!account.walletLoaded) return null;
   const seen = read();
-  const before = seen.gardens[grade];
+  const before = seen.gardens[GARDEN_SEEN];
   const now: GardenSeen = { games: garden.games, weeds: garden.weeds, fruit: fruitWaiting(garden) };
-  write({ ...seen, gardens: { ...seen.gardens, [grade]: now } });
+  write({ ...seen, gardens: { ...seen.gardens, [GARDEN_SEEN]: now } });
   if (!before) return null;
   return {
     rain: Math.max(0, now.games - before.games),

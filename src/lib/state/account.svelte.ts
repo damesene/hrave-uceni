@@ -15,6 +15,7 @@
  * to know it is logged in, and forgets it when the API says the session
  * ended.
  */
+import type { GradeAlbum } from '#lib/garden/unlocks.js';
 import { deviceOffset } from '#lib/economy/days.js';
 import { applyEarnings, awardsOf, earnBatch, type GameAward } from '#lib/economy/earn.js';
 import { purchase, type PurchaseRequest, type Refusal } from '#lib/economy/purchase.js';
@@ -291,8 +292,9 @@ export function arrangeNest(nest: Arrangement): void {
 }
 
 /**
- * A free change of `grade`'s garden (F6b: moving, pulling out, picking,
- * giving fruit): shown at once (`account.wallet`), sent with the next batch (A2).
+ * A free change of the garden on a page of `grade` (F6b, "Garden v2":
+ * moving, pulling out, picking, giving produce to the owl, a wish or the
+ * feeder): shown at once (`account.wallet`), sent with the next batch (A2).
  */
 export function changeGarden(grade: string, kind: string, args: Record<string, unknown>): void {
   if (!profile.value) return;
@@ -312,6 +314,8 @@ export async function buy(
   grade: string,
   kind: string,
   args: Record<string, unknown>,
+  /** A grade's album, for the garden's areas and columns (the API has no content to count it). */
+  album?: (grade: string) => GradeAlbum,
 ): Promise<ShopResult> {
   if (!profile.value) return { ok: false, reason: 'later' };
   if (queue.pending) await queue.send();
@@ -322,7 +326,7 @@ export async function buy(
     PURCHASES,
     all.wallet,
     request,
-    purchaseContext(Date.now(), request.tz, grade, all.progress, all.wallet),
+    purchaseContext(Date.now(), request.tz, grade, all.progress, all.wallet, album),
   );
   if (!local.ok) return local;
   buying = [...buying, request];

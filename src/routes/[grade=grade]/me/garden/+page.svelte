@@ -1,46 +1,79 @@
 <script lang="ts">
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
+  import AreaBackdrop from '#lib/garden/art/AreaBackdrop.svelte';
   import PlotPicture from '#lib/garden/art/PlotPicture.svelte';
   import WateringCan from '#lib/garden/art/WateringCan.svelte';
   import Weed from '#lib/garden/art/Weed.svelte';
-  import { harvestYield, stage, wateringsLeft, type Plant } from '#lib/garden/garden.js';
+  import {
+    basketRoom,
+    cellsOf,
+    harvestYield,
+    placeAt,
+    plantAt,
+    plantKind,
+    stage,
+    wateringsLeft,
+    type AreaState,
+    type Plant,
+  } from '#lib/garden/garden.js';
   import {
     AREAS,
+    areaOfGrade,
+    areaSeeds,
     CAN_SIZE,
-    FRUITS,
+    FIT_TEXT,
     getSeed,
     KIND_NAMES,
+    PRODUCE,
     SEED_PRICE,
-    SEEDS,
-    type FruitId,
     type Seed,
   } from '#lib/garden/seeds.js';
   import { GARDEN } from '#lib/economy/numbers.js';
   import { czechPlural } from '#lib/games/world/clock.js';
   import { unlocked, unlockText } from '#lib/nest/catalogue.js';
+  import { FEEDER_FOODS, getFeederFood } from '#lib/nest/feeder.js';
   import { THANKS } from '#lib/nest/food.js';
+  import { getWish } from '#lib/nest/wishes.js';
   import { SUBJECTS } from '#lib/curriculum/games.js';
   import { routes } from '#lib/routes.js';
-  import { account, buy, changeGarden } from '#lib/state/account.svelte.js';
-  import { gardenShown, wateringIn, weedsShown, weedSubject } from '#lib/state/garden.js';
+  import { account, buy, changeGarden, type ShopResult } from '#lib/state/account.svelte.js';
+  import {
+    albumsOf,
+    areaViews,
+    BED_ROWS,
+    feederShown,
+    gardenShown,
+    wateringIn,
+    weedsShown,
+    weedSubject,
+    wishesShown,
+    type AreaView,
+  } from '#lib/state/garden.js';
   import { gardenNews, type GardenNews } from '#lib/state/yard-news.js';
 
   /**
-   * The garden (accounts plan, F6b): practice as care. The watering can
+   * The garden (accounts plan, F6b, "Garden v2"): one per account, an area
+   * per grade, each a bed of 2 rows and 1 to 6 columns. The watering can
    * starts a short practice round, games played elsewhere bring rain, weeds
-   * ask about known things, fruit trees bear fruit for the owl. Seeds cost
-   * acorns (one request each, `buy`); moving, pulling out, picking and
-   * giving fruit are free (with the next results batch, `changeGarden`).
-   * Nothing wilts or dies. Everything shown is the wallet's (synced).
+   * ask about known things, plants bear produce for the basket (the owl, a
+   * friend's wish, the feeder). Seeds, columns and areas cost acorns (one
+   * request each, `buy`); moving, pulling out, picking and giving from the
+   * basket are free (with the next results batch, `changeGarden`). Nothing
+   * wilts or dies. Everything shown is the wallet's (synced).
    */
   let { data }: PageProps = $props();
 
-  const garden = $derived(gardenShown(data.grade));
+  const garden = $derived(gardenShown());
   const balance = $derived(account.wallet?.acorns ?? 0);
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
   const subjects = $derived(wateringIn(data.grade, data.words));
   const weeds = $derived(weedsShown(data.grade, data.words));
+  const album = $derived(albumsOf(data.byGrade));
+  const areas = $derived(areaViews(garden, album));
+  const feeder = $derived(feederShown());
+  const wishes = $derived(wishesShown());
+  const firstArea = $derived(areaOfGrade(data.grade));
 
   let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
   let noted = false;
@@ -48,22 +81,32 @@
   $effect(() => {
     if (noted || !account.walletLoaded) return;
     noted = true;
-    message = newsText(gardenNews(data.grade, garden));
+    message = newsText(gardenNews(garden));
   });
-  /** The plot a dialog is open for, and what it asks. */
-  let open = $state<number | null>(null);
-  let step = $state<'menu' | 'seed' | 'remove'>('menu');
-  let chosenSeed = $state<Seed | null>(null);
-  /** Moving: the plot being moved, waiting for where. */
-  let moving = $state<number | null>(null);
+
+  /** What the dialog shows. */
+  type Sheet =
+    | { kind: 'sow'; area: string; col: number; row: number; seed: Seed | null }
+    | { kind: 'plant'; area: string; col: number; row: number; remove: boolean }
+    | { kind: 'column'; area: string; price: number }
+    | { kind: 'area'; area: string; price: number }
+    | { kind: 'basket'; produce: string };
+  let sheet = $state<Sheet | null>(null);
+  /** Moving: the plant being moved, waiting for where. */
+  let moving = $state<{ area: string; col: number; row: number } | null>(null);
   let dialog = $state<HTMLDialogElement>();
   let busy = $state(false);
 
-  const plantOpen = $derived(open === null ? null : garden.plots[open]);
-  const seedOpen = $derived(plantOpen ? getSeed(plantOpen.seed) : undefined);
-  const basket = $derived(
-    (Object.entries(garden.basket) as [FruitId, number][]).filter(([, n]) => n > 0),
+  const plantOf = (area: string, col: number, row: number): Plant | undefined => {
+    const a = garden.areas[area];
+    return a ? a.plants[plantAt(a, col, row)] : undefined;
+  };
+  const sheetPlant = $derived(
+    sheet?.kind === 'plant' ? plantOf(sheet.area, sheet.col, sheet.row) : undefined,
   );
+  const basket = $derived(Object.entries(garden.basket).filter(([, n]) => n > 0));
+  const produceOf = (id: string) =>
+    PRODUCE[id as keyof typeof PRODUCE] ?? { name: id, accusative: id, emoji: '🧺' };
 
   function newsText(news: GardenNews | null): { kind: 'info'; text: string } | null {
     if (!news) return null;
@@ -74,105 +117,208 @@
     return parts.length ? { kind: 'info', text: parts.join(', ') } : null;
   }
 
-  const drops = (n: number) => `${n}\u00a0${czechPlural(n, ['kapka', 'kapky', 'kapek'])}`;
+  const drops = (n: number) => `${n} ${czechPlural(n, ['kapka', 'kapky', 'kapek'])}`;
   /** "půl zalití", "2 zalití", "1,5 zalití" (the same word for every number). */
   const waterings = (n: number) =>
-    n === 0.5 ? 'půl zalití' : `${String(n).replace('.', ',')}\u00a0zalití`;
+    n === 0.5 ? 'půl zalití' : `${String(n).replace('.', ',')} zalití`;
 
   function stageText(plant: Plant): string {
     const s = stage(plant);
-    const seed = getSeed(plant.seed);
-    if (s === 'grown') return seed?.kind === 'flower' ? 'Kvete 🌸' : 'V plné kráse ✨';
+    if (s === 'grown') return plantKind(plant) === 'flower' ? 'Kvete 🌸' : 'V plné kráse ✨';
     const left = wateringsLeft(plant);
     const now = s === 'seed' ? 'Semínko v zemi' : s === 'sprout' ? 'Klíček' : 'Roste';
     return `${now} · ještě ${waterings(left)}`;
   }
 
-  function plotLabel(i: number, plant: Plant | null): string {
-    if (!plant) return `Záhon ${i + 1}: prázdný, zasadit`;
-    const seed = getSeed(plant.seed);
-    const fruit = harvestYield(plant) > 0 ? ', ovoce ke sklizni' : '';
-    return `Záhon ${i + 1}: ${seed?.name}, ${stageText(plant)}${fruit}`;
+  const plantName = (plant: Plant) => getSeed(plant.seed)?.name ?? 'Rostlinka';
+
+  function plantLabel(plant: Plant): string {
+    const ripe = harvestYield(plant) > 0 ? ', úroda ke sklizni' : '';
+    return `${plantName(plant)}, ${stageText(plant)}${ripe}`;
   }
 
-  function openPlot(i: number) {
-    if (moving !== null) {
-      move(moving, i);
-      return;
-    }
+  /** The bed's places: every plant once (at its top left cell), every empty cell. */
+  function places(area: AreaState) {
+    const out: { col: number; row: number; plant: Plant | null }[] = [];
+    for (let col = 0; col < area.columns; col++)
+      for (let row = 0; row < BED_ROWS; row++) {
+        const i = plantAt(area, col, row);
+        if (i < 0) out.push({ col, row, plant: null });
+        else {
+          const p = area.plants[i];
+          if (p.col === col && p.row === row) out.push({ col, row, plant: p });
+        }
+      }
+    // A plant past the columns (data changed) is never cut off: the grid widens for it.
+    return out;
+  }
+  const bedColumns = (area: AreaState) =>
+    Math.max(area.columns, ...area.plants.flatMap((p) => cellsOf(p).map(([c]) => c + 1)));
+  const span = (plant: Plant) => {
+    const cells = cellsOf(plant);
+    const cols = new Set(cells.map(([c]) => c)).size;
+    const rows = new Set(cells.map(([, r]) => r)).size;
+    return `grid-column: ${plant.col + 1} / span ${cols}; grid-row: ${plant.row + 1} / span ${rows};`;
+  };
+
+  function open(next: Sheet) {
     message = null;
-    open = i;
-    step = garden.plots[i] ? 'menu' : 'seed';
-    chosenSeed = null;
-    dialog?.showModal();
+    sheet = next;
+    if (!dialog?.open) dialog?.showModal();
   }
 
   function close() {
     dialog?.close();
-    open = null;
-    chosenSeed = null;
+    sheet = null;
+  }
+
+  function tapCell(area: string, col: number, row: number) {
+    if (moving) return moveTo(area, col, row);
+    open({ kind: 'sow', area, col, row, seed: null });
+  }
+
+  function tapPlant(area: string, plant: Plant) {
+    if (moving) {
+      const same = moving.area === area && plantOf(area, moving.col, moving.row) === plant;
+      if (same) {
+        moving = null;
+        message = null;
+      } else message = { kind: 'info', text: 'Sem se nevejde. Ťukni na volné místo.' };
+      return;
+    }
+    open({ kind: 'plant', area, col: plant.col, row: plant.row, remove: false });
+  }
+
+  /** Where a seed goes from the tapped cell, or null (its shape does not fit there). */
+  const where = (s: Extract<Sheet, { kind: 'sow' }>, seed: Seed) =>
+    placeAt(garden, s.area, seed.id, s.col, s.row);
+
+  function seedState(s: Extract<Sheet, { kind: 'sow' }>, seed: Seed) {
+    if (!where(s, seed)) return 'nofit';
+    if (!unlocked(seed.unlock, stats)) return 'locked';
+    return balance < SEED_PRICE[seed.kind] ? 'short' : 'buy';
+  }
+
+  function notNow(result: ShopResult, short = 'Na to ještě nemáš dost žaludů.') {
+    return {
+      kind: 'info' as const,
+      text: !result.ok && result.reason === 'short' ? short : 'Teď to nejde, zkus to za chvilku.',
+    };
   }
 
   async function sow() {
-    const plot = open;
-    const seed = chosenSeed;
+    const s = sheet;
     close();
-    if (plot === null || !seed || busy) return;
+    if (s?.kind !== 'sow' || !s.seed || busy) return;
+    const at = where(s, s.seed);
+    if (!at) return;
     busy = true;
-    const result = await buy(data.grade, 'seed', { seed: seed.id, plot });
+    const result = await buy(data.grade, 'seed', { seed: s.seed.id, area: s.area, ...at }, album);
     busy = false;
+    message = result.ok ? { kind: 'right', text: 'Zasazeno! 🌱' } : notNow(result);
+  }
+
+  async function widen() {
+    const s = sheet;
+    close();
+    if ((s?.kind !== 'column' && s?.kind !== 'area') || busy) return;
+    busy = true;
+    const result = await buy(data.grade, s.kind, { area: s.area }, album);
+    busy = false;
+    const name = AREAS[s.area as keyof typeof AREAS]?.name ?? '';
     message = result.ok
-      ? { kind: 'right', text: 'Zasazeno! 🌱' }
-      : {
-          kind: 'info',
-          text:
-            result.reason === 'short'
-              ? 'Na to ještě nemáš dost žaludů.'
-              : 'Teď to nejde, zkus to za chvilku.',
-        };
+      ? {
+          kind: 'right',
+          text: s.kind === 'column' ? 'Záhon je větší! 🌱' : `${name}: otevřeno! 🌱`,
+        }
+      : notNow(result);
   }
 
   function pullOut() {
-    const plot = open;
+    const s = sheet;
     close();
-    if (plot === null) return;
-    changeGarden(data.grade, 'remove-plant', { plot });
-    message = { kind: 'right', text: 'Záhon je volný.' };
+    if (s?.kind !== 'plant') return;
+    changeGarden(data.grade, 'remove-plant', { area: s.area, col: s.col, row: s.row });
+    message = { kind: 'right', text: 'Místo je volné.' };
   }
 
   function startMove() {
-    moving = open;
+    const s = sheet;
     close();
-    message = { kind: 'info', text: 'Ťukni na záhon, kam ji přesadit.' };
+    if (s?.kind !== 'plant') return;
+    moving = { area: s.area, col: s.col, row: s.row };
+    message = { kind: 'info', text: 'Ťukni na volné místo, kam ji přesadit.' };
   }
 
-  function move(from: number, to: number) {
-    moving = null;
-    if (from === to) {
-      message = null;
+  function moveTo(area: string, col: number, row: number) {
+    const m = moving!;
+    const a = garden.areas[m.area];
+    const plant = a ? a.plants[plantAt(a, m.col, m.row)] : undefined;
+    if (!plant || area !== m.area) {
+      moving = null;
+      message = { kind: 'info', text: 'Přesadit jde jen na tomhle záhonu.' };
       return;
     }
-    changeGarden(data.grade, 'move-plant', { from, to });
+    const to = placeAt(garden, area, plant.seed, col, row, a!.plants.indexOf(plant));
+    if (!to) {
+      message = { kind: 'info', text: 'Sem se nevejde. Ťukni na jiné místo.' };
+      return;
+    }
+    moving = null;
+    changeGarden(data.grade, 'move-plant', {
+      area,
+      col: m.col,
+      row: m.row,
+      toCol: to.col,
+      toRow: to.row,
+    });
     message = { kind: 'right', text: 'Přesazeno 🌱' };
   }
 
   function pick() {
-    const plot = open;
+    const s = sheet;
     close();
-    if (plot === null) return;
-    const before = garden.plots[plot];
-    const n = before ? harvestYield(before) : 0;
-    changeGarden(data.grade, 'harvest', { plot });
-    message = { kind: 'right', text: `Do košíku: ${n}\u00a0🧺` };
+    if (s?.kind !== 'plant') return;
+    const before = plantOf(s.area, s.col, s.row);
+    const seed = before && getSeed(before.seed);
+    if (!before || !seed?.produce) return;
+    const n = Math.min(harvestYield(before), basketRoom(garden, seed.produce));
+    changeGarden(data.grade, 'harvest', { area: s.area, col: s.col, row: s.row });
+    message = { kind: 'right', text: `Do košíku: ${n} ${PRODUCE[seed.produce].emoji}` };
   }
 
-  function feed(fruit: FruitId) {
-    changeGarden(data.grade, 'give-fruit', { fruit });
-    message = { kind: 'right', text: `Sova: ${THANKS}` };
+  /** What one produce from the basket can do now. */
+  function basketUses(produce: string) {
+    const open = wishes.open ? getWish(wishes.open.id) : undefined;
+    const wish = open?.gift.produce?.includes(produce as never) ? open : undefined;
+    const food = feeder.food
+      ? undefined
+      : FEEDER_FOODS.find((f) => f.produce?.includes(produce as never));
+    return { wish, food };
   }
 
-  const seedState = (seed: Seed) =>
-    !unlocked(seed.unlock, stats) ? 'locked' : balance < SEED_PRICE[seed.kind] ? 'short' : 'buy';
+  function give(to: 'owl' | 'wish' | 'feeder') {
+    const s = sheet;
+    close();
+    if (s?.kind !== 'basket') return;
+    const uses = basketUses(s.produce);
+    if (to === 'owl') {
+      changeGarden(data.grade, 'give-fruit', { fruit: s.produce });
+      message = { kind: 'right', text: `Sova: ${THANKS}` };
+    } else if (to === 'wish' && uses.wish) {
+      changeGarden(data.grade, 'basket-gift', { wish: uses.wish.id });
+      message = { kind: 'right', text: `${uses.wish.joy} 💛 Nová nálepka v albu 📒` };
+    } else if (to === 'feeder' && uses.food) {
+      changeGarden(data.grade, 'basket-feeder', { food: uses.food.id });
+      message = {
+        kind: 'right',
+        text: `${produceOf(s.produce).emoji} je v krmítku. Kdo přijde po další hře? 👀`,
+      };
+    }
+  }
+
+  const areaTitle = (view: AreaView) =>
+    view.area ? `${view.area.emoji} ${view.area.name}` : '🌱 Záhonek';
 </script>
 
 <svelte:head>
@@ -231,11 +377,31 @@
       {:else}
         <p class="note">Až si zahraješ, bude čím zalévat 🌱</p>
       {/if}
-      <p class="note rain">🌧️ Po každé hře zaprší a zahrádka trochu povyroste.</p>
+      <p class="note rain">🌧️ Po každé hře zaprší a celá zahrádka trochu povyroste.</p>
+      {#if basket.length}
+        <div class="basket" data-testid="garden-basket">
+          <h2>🧺 Košík</h2>
+          <ul>
+            {#each basket as [produce, n] (produce)}
+              <li>
+                <button
+                  class="btn btn-secondary btn-sm"
+                  type="button"
+                  onclick={() => open({ kind: 'basket', produce })}
+                  aria-label="{produceOf(produce).name}: {n}"
+                  data-testid="garden-produce-{produce}"
+                  data-count={n}
+                >
+                  {produceOf(produce).emoji}&nbsp;{n}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </section>
 
-    <section class="meadow" aria-labelledby="garden-plots-title">
-      <h2 id="garden-plots-title" class="area">🌼 {AREAS[garden.area].name}</h2>
+    <div class="areas">
       {#if weeds.length}
         <div class="weeds" data-testid="garden-weeds">
           <p>Plevel: ťukni a správnou odpovědí ho vytrhneš.</p>
@@ -259,50 +425,147 @@
           </ul>
         </div>
       {/if}
-      <ul class="plots" data-testid="garden-plots" data-count={garden.plots.length}>
-        {#each garden.plots as plant, i (i)}
-          <li>
-            <button
-              type="button"
-              class="plot"
-              class:moving={moving === i}
-              aria-pressed={moving === null ? undefined : moving === i}
-              class:empty={!plant}
-              aria-label={plotLabel(i, plant)}
-              onclick={() => openPlot(i)}
-              data-testid="garden-plot-{i}"
-              data-seed={plant?.seed ?? ''}
-              data-stage={plant ? stage(plant) : 'empty'}
-            >
-              <PlotPicture {plant} />
-              {#if plant && harvestYield(plant) > 0}
-                <span class="ripe" aria-hidden="true">🧺</span>
+
+      {#if areas.length === 0}
+        <section class="first glass" data-testid="garden-first">
+          <h2>🌱 Tvoje zahrádka</h2>
+          <p>
+            Zahraj si první hru a otevře se ti
+            {firstArea ? `${AREAS[firstArea].emoji} ${AREAS[firstArea].name}` : 'první záhon'}.
+          </p>
+        </section>
+      {/if}
+
+      {#each areas as view (view.id)}
+        <section
+          class="area"
+          aria-labelledby="garden-area-{view.id}-title"
+          data-testid="garden-area-{view.id}"
+          data-state={view.open ? 'open' : (view.offer?.kind ?? '')}
+          data-columns={view.open?.columns ?? 0}
+        >
+          <h2 id="garden-area-{view.id}-title">
+            {areaTitle(view)}
+            {#if view.area}<span class="grade">{view.area.grade}. třída</span>{/if}
+          </h2>
+          {#if view.open}
+            {@const bed = view.open}
+            <div class="bed-row">
+              <div class="bed-box">
+                <AreaBackdrop area={view.id} />
+                <ul
+                  class="bed"
+                  style="--cols: {bedColumns(bed)}"
+                  data-testid="garden-bed-{view.id}"
+                >
+                  {#each places(bed) as place (`${place.col}-${place.row}`)}
+                    {#if place.plant}
+                      {@const plant = place.plant}
+                      <li style={span(plant)}>
+                        <button
+                          type="button"
+                          class="place plant"
+                          class:is-chosen={moving?.area === view.id &&
+                            plantOf(view.id, moving.col, moving.row) === plant}
+                          aria-label={plantLabel(plant)}
+                          onclick={() => tapPlant(view.id, plant)}
+                          data-testid="garden-plant-{view.id}-{plant.col}-{plant.row}"
+                          data-seed={plant.seed}
+                          data-kind={plantKind(plant)}
+                          data-stage={stage(plant)}
+                        >
+                          <PlotPicture {plant} />
+                          {#if harvestYield(plant) > 0}
+                            <span class="ripe" aria-hidden="true">🧺</span>
+                          {/if}
+                        </button>
+                      </li>
+                    {:else}
+                      <li style="grid-column: {place.col + 1}; grid-row: {place.row + 1};">
+                        <button
+                          type="button"
+                          class="place empty is-empty"
+                          aria-label="Volné místo, zasadit"
+                          onclick={() => tapCell(view.id, place.col, place.row)}
+                          data-testid="garden-cell-{view.id}-{place.col}-{place.row}"
+                        >
+                          <PlotPicture plant={null} />
+                        </button>
+                      </li>
+                    {/if}
+                  {/each}
+                </ul>
+              </div>
+              {#if view.column.kind === 'locked'}
+                <div
+                  class="fence"
+                  data-testid="garden-column-{view.id}"
+                  data-state="locked"
+                  data-column={view.column.number}
+                >
+                  <span class="lock" aria-hidden="true">🔒</span>
+                  <span>{view.column.text}</span>
+                </div>
+              {:else if view.column.kind === 'buy'}
+                {@const price = view.column.price}
+                <div
+                  class="fence open"
+                  data-testid="garden-column-{view.id}"
+                  data-state={balance < price ? 'short' : 'buy'}
+                  data-column={view.column.number}
+                >
+                  {#if balance < price}
+                    <span>
+                      Další sloupeček za {price}&nbsp;🌰. Ještě nasbírej {price - balance}&nbsp;🌰
+                    </span>
+                  {:else}
+                    <button
+                      class="btn btn-secondary"
+                      type="button"
+                      onclick={() => open({ kind: 'column', area: view.id, price })}
+                      disabled={busy}
+                      data-testid="garden-widen-{view.id}"
+                    >
+                      ➕ Rozšířit · {price}&nbsp;🌰
+                    </button>
+                  {/if}
+                </div>
               {/if}
-            </button>
-          </li>
-        {/each}
-      </ul>
-      {#if garden.plots.length < GARDEN.maxPlots}
-        <p class="note">
-          Za každých {GARDEN.stickersPerStep} nálepek v albu přibude {GARDEN.plotsPerStep} záhonů.
-        </p>
+            </div>
+          {:else if view.offer?.kind === 'locked'}
+            <p class="offer note" data-testid="garden-area-lock-{view.id}">🔒 {view.offer.text}</p>
+          {:else if view.offer?.kind === 'buy'}
+            {@const price = view.offer.price}
+            {#if balance < price}
+              <p class="offer note" data-testid="garden-area-lock-{view.id}">
+                Otevře se za {price}&nbsp;🌰. Ještě nasbírej {price - balance}&nbsp;🌰
+              </p>
+            {:else}
+              <button
+                class="btn btn-primary offer"
+                type="button"
+                onclick={() => open({ kind: 'area', area: view.id, price })}
+                disabled={busy}
+                data-testid="garden-area-buy-{view.id}"
+              >
+                🌱 Otevřít {view.area?.accusative} za {price}&nbsp;🌰
+              </button>
+            {/if}
+          {/if}
+        </section>
+      {/each}
+
+      {#if moving}
+        <button
+          class="btn btn-quiet cancel-move"
+          type="button"
+          onclick={() => ((moving = null), (message = null))}
+          data-testid="garden-move-cancel"
+        >
+          Nepřesazovat
+        </button>
       {/if}
-      {#if basket.length}
-        <div class="basket" data-testid="garden-basket">
-          <span>🧺 Košík:</span>
-          {#each basket as [fruit, n] (fruit)}
-            <button
-              class="btn btn-secondary btn-sm"
-              type="button"
-              onclick={() => feed(fruit)}
-              data-testid="garden-feed-{fruit}"
-            >
-              {FRUITS[fruit].emoji}
-              {n} · Dát sově
-            </button>
-          {/each}
-        </div>
-      {/if}
+
       <a
         class="btn btn-secondary feeder-link"
         href={routes.feeder(data.grade)}
@@ -310,113 +573,171 @@
       >
         🐿️ Krmítko a přání
       </a>
-    </section>
+    </div>
   </div>
 
   <dialog
     bind:this={dialog}
     class="sheet glass"
     aria-labelledby="garden-dialog-title"
-    onclose={() => (open = null)}
+    onclose={() => (sheet = null)}
     data-testid="garden-dialog"
   >
-    {#if open !== null}
-      {#if step === 'seed' && !chosenSeed}
-        <h2 id="garden-dialog-title">Co zasadit?</h2>
-        <ul class="seeds">
-          {#each SEEDS as seed (seed.id)}
-            {@const s = seedState(seed)}
-            <li class="seed" data-testid="garden-seed-{seed.id}" data-state={s}>
-              <span class="seed-picture">
-                <PlotPicture
-                  plant={{ seed: seed.id, growth: 99, fruit: seed.fruit ? 2 : 0, cared: false }}
-                  still
-                />
-              </span>
-              <span class="seed-name">{seed.name}</span>
-              <span class="seed-kind">
-                {KIND_NAMES[seed.kind]} · {SEED_PRICE[seed.kind]}&nbsp;🌰
-              </span>
-              {#if s === 'buy'}
-                <button
-                  class="btn btn-primary btn-sm btn-block"
-                  type="button"
-                  onclick={() => (chosenSeed = seed)}
-                  data-testid="garden-pick-{seed.id}"
-                >
-                  Vybrat
-                </button>
-              {:else if s === 'short'}
-                <span class="note">Ještě nasbírej {SEED_PRICE[seed.kind] - balance}&nbsp;🌰</span>
-              {:else}
-                <span class="note">🔒 {unlockText(seed.unlock)}</span>
-              {/if}
-            </li>
+    {#if sheet?.kind === 'sow' && !sheet.seed}
+      {@const s = sheet}
+      <h2 id="garden-dialog-title">Co zasadit?</h2>
+      <ul class="seeds">
+        {#each areaSeeds(s.area as never) as seed (seed.id)}
+          {@const state = seedState(s, seed)}
+          <li class="seed" data-testid="garden-seed-{seed.id}" data-state={state}>
+            <span class="seed-picture">
+              <PlotPicture
+                plant={{
+                  seed: seed.id,
+                  col: 0,
+                  row: 0,
+                  growth: 99,
+                  produce: seed.produce ? 2 : 0,
+                  cared: false,
+                }}
+                still
+              />
+            </span>
+            <span class="seed-name">{seed.name}</span>
+            <span class="seed-kind">
+              {KIND_NAMES[seed.kind]} · {SEED_PRICE[seed.kind]}&nbsp;🌰
+            </span>
+            {#if state === 'buy'}
+              <button
+                class="btn btn-primary btn-sm btn-block"
+                type="button"
+                onclick={() => (sheet = { ...s, seed })}
+                data-testid="garden-pick-{seed.id}"
+              >
+                Vybrat
+              </button>
+            {:else if state === 'short'}
+              <span class="note">Ještě nasbírej {SEED_PRICE[seed.kind] - balance}&nbsp;🌰</span>
+            {:else if state === 'nofit'}
+              <span class="note">🚫 Sem se nevejde. {FIT_TEXT[seed.kind]}</span>
+            {:else}
+              <span class="note">🔒 {unlockText(seed.unlock)}</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <div class="actions">
+        <button class="btn btn-secondary" type="button" onclick={close} data-testid="garden-cancel">
+          Zavřít
+        </button>
+      </div>
+    {:else if sheet?.kind === 'sow' && sheet.seed}
+      {@const s = sheet}
+      {@const seed = sheet.seed}
+      {@const at = where(s, seed)}
+      {@const a = garden.areas[s.area]}
+      <h2 id="garden-dialog-title">
+        Zasadit {seed.accusative} za {SEED_PRICE[seed.kind]}&nbsp;🌰?
+      </h2>
+      {#if at && a}
+        {@const cells = cellsOf({ seed: seed.id, col: at.col, row: at.row })}
+        <p class="note">Tady poroste:</p>
+        <div class="where" style="--cols: {a.columns}" data-testid="garden-where">
+          {#each { length: a.columns * BED_ROWS }, i (i)}
+            {@const col = Math.floor(i / BED_ROWS)}
+            {@const row = i % BED_ROWS}
+            <span
+              style="grid-column: {col + 1}; grid-row: {row + 1};"
+              class:here={cells.some(([c, r]) => c === col && r === row)}
+              class:taken={plantAt(a, col, row) >= 0}
+              data-here={cells.some(([c, r]) => c === col && r === row)}
+            ></span>
           {/each}
-        </ul>
-        <div class="actions">
-          <button
-            class="btn btn-secondary"
-            type="button"
-            onclick={close}
-            data-testid="garden-cancel"
-          >
-            Zavřít
-          </button>
         </div>
-      {:else if step === 'seed' && chosenSeed}
-        <h2 id="garden-dialog-title">
-          Zasadit {chosenSeed.accusative} za {SEED_PRICE[chosenSeed.kind]}&nbsp;🌰?
-        </h2>
-        <div class="actions">
-          <button
-            class="btn btn-secondary"
-            type="button"
-            onclick={() => (chosenSeed = null)}
-            data-testid="garden-no"
-          >
-            Ne
-          </button>
-          <button
-            class="btn btn-primary"
-            type="button"
-            onclick={sow}
-            disabled={busy}
-            data-testid="garden-yes"
-          >
-            Zasadit
-          </button>
-        </div>
-      {:else if plantOpen && seedOpen && step === 'remove'}
-        <h2 id="garden-dialog-title">Vytrhnout {seedOpen.accusative}? Semínko se nevrátí.</h2>
-        <div class="actions">
-          <button
-            class="btn btn-secondary"
-            type="button"
-            onclick={() => (step = 'menu')}
-            data-testid="garden-no"
-          >
-            Ne
-          </button>
-          <button class="btn btn-primary" type="button" onclick={pullOut} data-testid="garden-yes">
-            Vytrhnout
-          </button>
-        </div>
-      {:else if plantOpen && seedOpen}
-        <span class="big"><PlotPicture plant={plantOpen} still /></span>
-        <h2 id="garden-dialog-title">{seedOpen.name}</h2>
-        <p class="stage" data-testid="garden-stage">{stageText(plantOpen)}</p>
-        <div class="menu">
-          {#if harvestYield(plantOpen) > 0}
+      {/if}
+      <div class="actions">
+        <button
+          class="btn btn-secondary"
+          type="button"
+          onclick={() => (sheet = { ...s, seed: null })}
+          data-testid="garden-no"
+        >
+          Ne
+        </button>
+        <button
+          class="btn btn-primary"
+          type="button"
+          onclick={sow}
+          disabled={busy}
+          data-testid="garden-yes"
+        >
+          Zasadit
+        </button>
+      </div>
+    {:else if sheet?.kind === 'column' || sheet?.kind === 'area'}
+      {@const s = sheet}
+      <h2 id="garden-dialog-title">
+        {s.kind === 'column'
+          ? `Rozšířit záhon za ${s.price} 🌰?`
+          : `Otevřít ${AREAS[s.area as keyof typeof AREAS]?.accusative ?? ''} za ${s.price} 🌰?`}
+      </h2>
+      <div class="actions">
+        <button class="btn btn-secondary" type="button" onclick={close} data-testid="garden-no">
+          Ne
+        </button>
+        <button
+          class="btn btn-primary"
+          type="button"
+          onclick={widen}
+          disabled={busy}
+          data-testid="garden-yes"
+        >
+          {s.kind === 'column' ? 'Rozšířit' : 'Otevřít'}
+        </button>
+      </div>
+    {:else if sheet?.kind === 'plant' && sheetPlant && sheet.remove}
+      <h2 id="garden-dialog-title">
+        Vytrhnout {getSeed(sheetPlant.seed)?.accusative ?? 'rostlinku'}? Semínko se nevrátí.
+      </h2>
+      <div class="actions">
+        <button
+          class="btn btn-secondary"
+          type="button"
+          onclick={() => sheet?.kind === 'plant' && (sheet = { ...sheet, remove: false })}
+          data-testid="garden-no"
+        >
+          Ne
+        </button>
+        <button class="btn btn-primary" type="button" onclick={pullOut} data-testid="garden-yes">
+          Vytrhnout
+        </button>
+      </div>
+    {:else if sheet?.kind === 'plant' && sheetPlant}
+      {@const seed = getSeed(sheetPlant.seed)}
+      {@const ripe = harvestYield(sheetPlant)}
+      <span class="big"><PlotPicture plant={sheetPlant} still /></span>
+      <h2 id="garden-dialog-title">{plantName(sheetPlant)}</h2>
+      <p class="stage" data-testid="garden-stage">{stageText(sheetPlant)}</p>
+      <div class="menu">
+        {#if ripe > 0 && seed?.produce}
+          {#if basketRoom(garden, seed.produce) > 0}
             <button
               class="btn btn-primary btn-block"
               type="button"
               onclick={pick}
               data-testid="garden-harvest"
             >
-              🧺 Sklidit {harvestYield(plantOpen)}&nbsp;{FRUITS[seedOpen.fruit!].emoji}
+              🧺 Sklidit {Math.min(ripe, basketRoom(garden, seed.produce))}&nbsp;{PRODUCE[
+                seed.produce
+              ].emoji}
             </button>
+          {:else}
+            <p class="note" data-testid="garden-basket-full">
+              V košíku je {GARDEN.basketMax}&nbsp;{PRODUCE[seed.produce].emoji}, víc se nevejde.
+            </p>
           {/if}
+        {/if}
+        {#if seed}
           <button
             class="btn btn-secondary btn-block"
             type="button"
@@ -425,24 +746,69 @@
           >
             ↔️ Přesadit
           </button>
+        {/if}
+        <button
+          class="btn btn-secondary btn-block"
+          type="button"
+          onclick={() => sheet?.kind === 'plant' && (sheet = { ...sheet, remove: true })}
+          data-testid="garden-remove"
+        >
+          Vytrhnout
+        </button>
+        <button
+          class="btn btn-quiet btn-block"
+          type="button"
+          onclick={close}
+          data-testid="garden-cancel"
+        >
+          Zavřít
+        </button>
+      </div>
+    {:else if sheet?.kind === 'basket'}
+      {@const p = produceOf(sheet.produce)}
+      {@const uses = basketUses(sheet.produce)}
+      <h2 id="garden-dialog-title">
+        {p.emoji}
+        {p.name} · {garden.basket[sheet.produce] ?? 0}
+      </h2>
+      <div class="menu">
+        <button
+          class="btn btn-primary btn-block"
+          type="button"
+          onclick={() => give('owl')}
+          data-testid="garden-give-owl"
+        >
+          🦉 Dát sově
+        </button>
+        {#if uses.wish}
+          <button
+            class="btn btn-primary btn-block"
+            type="button"
+            onclick={() => give('wish')}
+            data-testid="garden-give-wish"
+          >
+            {uses.wish.whoEmoji} Darovat: {uses.wish.who}
+          </button>
+        {/if}
+        {#if uses.food}
           <button
             class="btn btn-secondary btn-block"
             type="button"
-            onclick={() => (step = 'remove')}
-            data-testid="garden-remove"
+            onclick={() => give('feeder')}
+            data-testid="garden-give-feeder"
           >
-            Vytrhnout
+            🐿️ Do krmítka ({getFeederFood(uses.food.id)?.name})
           </button>
-          <button
-            class="btn btn-quiet btn-block"
-            type="button"
-            onclick={close}
-            data-testid="garden-cancel"
-          >
-            Zavřít
-          </button>
-        </div>
-      {/if}
+        {/if}
+        <button
+          class="btn btn-quiet btn-block"
+          type="button"
+          onclick={close}
+          data-testid="garden-cancel"
+        >
+          Zavřít
+        </button>
+      </div>
     {/if}
   </dialog>
 </div>
@@ -453,6 +819,8 @@
     margin: 0 auto;
     padding: 12px 16px 32px;
     color: var(--text);
+    --cell: 64px;
+    --cell-h: 74px;
   }
   /* Room on the right for the theme button (fixed, 44px). */
   .top {
@@ -504,6 +872,10 @@
       grid-template-columns: 300px minmax(0, 1fr);
       align-items: start;
     }
+    .page {
+      --cell: 80px;
+      --cell-h: 92px;
+    }
   }
 
   .care {
@@ -535,7 +907,8 @@
     color: var(--subject-ink);
   }
   .water-buttons,
-  .care .note {
+  .care .note,
+  .basket {
     grid-column: 1 / -1;
   }
   .water-buttons {
@@ -549,14 +922,30 @@
   .rain {
     margin-top: 2px;
   }
+  .basket {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .basket ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .basket .btn {
+    min-height: 48px;
+    font-size: var(--fs-lg);
+  }
 
-  .meadow {
+  .areas {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-  }
-  .area {
-    text-align: center;
+    gap: 14px;
+    min-width: 0;
   }
   .weeds {
     display: flex;
@@ -583,48 +972,115 @@
     background: var(--card-solid);
     border: 2px solid var(--border);
   }
+  .first {
+    padding: 14px;
+    border-radius: var(--radius-lg);
+    text-align: center;
+    font-weight: 700;
+  }
 
-  .plots {
+  .area {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .area h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .grade {
+    font-family: var(--font-body);
+    font-size: var(--fs-sm);
+    color: var(--text-light);
+  }
+  .bed-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .bed-box {
+    position: relative;
+    padding: 8px;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .bed {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--cell));
+    grid-template-rows: repeat(2, var(--cell-h));
+    gap: 6px;
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: 8px;
   }
-  .plot {
+  .bed li {
+    display: flex;
+  }
+  .place {
     position: relative;
     width: 100%;
-    aspect-ratio: 84 / 104;
-    min-height: 96px;
-    padding: 6px 4px 10px;
-    border-radius: var(--radius-md);
+    height: 100%;
+    min-height: 48px;
+    padding: 4px;
+    border-radius: var(--radius-sm);
     border: 2px solid var(--border);
-    background: var(--subject-tint);
+    background: var(--card-solid);
     cursor: pointer;
   }
-  .plot.empty {
-    background: var(--card-solid);
-  }
-  .plot.moving {
-    outline: 3px solid var(--subject-accent);
-    outline-offset: 2px;
+  .place.plant {
+    background: var(--subject-tint);
+    border-color: var(--subject-ring);
   }
   .ripe {
     position: absolute;
     top: 4px;
     right: 4px;
-    font-size: 1.2rem;
+    font-size: 1.1rem;
     line-height: 1;
   }
-  .basket {
+  .fence {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 4px;
+    flex: 1 1 140px;
+    max-width: 240px;
+    min-height: calc(2 * var(--cell-h) + 22px);
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--border);
+    background: var(--card-solid);
+    font-size: var(--fs-sm);
     font-weight: 700;
+    color: var(--text-light);
+    text-align: center;
   }
+  /* The fence: pickets along the top of a column not open yet. */
+  .fence::before {
+    content: '';
+    align-self: stretch;
+    height: 12px;
+    margin: -2px -4px 4px;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 8px,
+      var(--border-strong) 8px 12px
+    );
+  }
+  .fence.open::before {
+    content: none;
+  }
+  .fence .lock {
+    font-size: 1.4rem;
+  }
+  .offer {
+    align-self: flex-start;
+  }
+  .cancel-move,
   .feeder-link {
     align-self: center;
   }
@@ -686,6 +1142,26 @@
   .seed .btn {
     margin-top: auto;
   }
+  .where {
+    display: inline-grid;
+    grid-template-columns: repeat(var(--cols), 28px);
+    grid-template-rows: repeat(2, 28px);
+    gap: 4px;
+    margin: 4px auto 0;
+  }
+  .where span {
+    border-radius: 6px;
+    border: 2px solid var(--border-strong);
+    background: var(--card-solid);
+  }
+  .where .taken {
+    border-style: solid;
+    background: var(--sunken);
+  }
+  .where .here {
+    border: 2px solid var(--subject-ring);
+    background: var(--subject-accent);
+  }
   .big {
     display: block;
     width: 110px;
@@ -715,12 +1191,17 @@
   @media (max-width: 420px) {
     .page {
       padding: 10px 10px 28px;
+      --cell: 48px;
+      --cell-h: 56px;
     }
     h1 {
       font-size: var(--fs-xl);
     }
-    .plots {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .bed-box {
+      padding: 6px;
+    }
+    .bed {
+      gap: 4px;
     }
     .seeds {
       grid-template-columns: repeat(2, minmax(0, 1fr));

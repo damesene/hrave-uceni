@@ -47,7 +47,7 @@
   const wallet = $derived(account.wallet);
   const challenges = $derived(todayChallenges(data.grade));
   /** The garden tile (F6b): the grade's garden in the wallet; what waits there, in words. */
-  const garden = $derived(wallet && progress ? gardenShown(data.grade) : null);
+  const garden = $derived(wallet && progress ? gardenShown() : null);
   const gardenLine = $derived(
     !garden
       ? ''

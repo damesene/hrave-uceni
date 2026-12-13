@@ -7,10 +7,25 @@
  * (`#lib/garden/`, `#lib/nest/`, `#lib/economy/yard.js`).
  */
 import { redirect } from '@sveltejs/kit';
-import type { Word } from '#lib/content/types.js';
-import { gradeSubjects } from '#lib/curriculum/index.js';
+import type { Category, Word } from '#lib/content/types.js';
+import { GRADE_IDS, gradeSubjects } from '#lib/curriculum/index.js';
+import { AREA_TERMS, GARDEN } from '#lib/economy/numbers.js';
 import { feederOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
-import { emptyGarden, plotCount, water, withPlots, type GardenState } from '#lib/garden/garden.js';
+import {
+  emptyGarden,
+  openAreas,
+  water,
+  type AreaState,
+  type GardenState,
+} from '#lib/garden/garden.js';
+import { AREAS, areaOfGrade, isAreaId, type Area } from '#lib/garden/seeds.js';
+import {
+  albumUnlocked,
+  albumUnlockText,
+  nextColumn,
+  type GradeAlbum,
+} from '#lib/garden/unlocks.js';
+import { isEarned } from '#lib/progress/album.js';
 import { chooseWatering, wateringSubjects, weedCandidates } from '#lib/garden/practice.js';
 import type { FeederState } from '#lib/nest/feeder.js';
 import { emptyFeeder } from '#lib/nest/feeder.js';
@@ -20,15 +35,101 @@ import type { PracticeItem } from '#lib/progress/practice.js';
 import type { ProgressSubject } from '#lib/progress/summary.js';
 import { routes, type Grade } from '#lib/routes.js';
 import { account } from './account.svelte.js';
+import { gradeAlbum } from './album.js';
 import { playableIn } from './practice.js';
 import { gradeProgress } from './shown-progress.js';
 
-/** The grade's garden as shown, with the plots its album stickers open. */
-export function gardenShown(grade: Grade): GardenState {
+/** The account's garden as shown (one for every grade: an area per grade). */
+export function gardenShown(): GardenState {
   const wallet = account.wallet;
-  const garden = wallet ? gardenOf(wallet, grade) : emptyGarden(grade);
-  return withPlots(garden, plotCount(account.stats?.stickers ?? 0));
+  return wallet ? gardenOf(wallet) : emptyGarden();
 }
+
+/**
+ * A grade's album counted for the garden's unlocks: stickers reached and
+ * pages with every sticker reached, from the progress shown and the grade's
+ * content (no request).
+ */
+export function gradeAlbumCount(grade: Grade, categories: readonly Category[]): GradeAlbum {
+  const pages = gradeAlbum(grade, categories) ?? [];
+  return {
+    stickers: pages.reduce((n, p) => n + p.stickers.filter(isEarned).length, 0),
+    pages: pages.filter((p) => p.stickers.length > 0 && p.stickers.every(isEarned)).length,
+  };
+}
+
+/** The album of every grade with content, for `buy` (the browser checks the garden's unlocks). */
+export function albumsOf(categories: Partial<Record<string, readonly Category[]>>) {
+  return (grade: string): GradeAlbum =>
+    (GRADE_IDS as readonly string[]).includes(grade)
+      ? gradeAlbumCount(grade as Grade, categories[grade] ?? [])
+      : { stickers: 0, pages: 0 };
+}
+
+/** How the next column of an open area stands. */
+export type ColumnOffer =
+  | { kind: 'max' }
+  | { kind: 'locked'; number: number; price: number; text: string }
+  | { kind: 'buy'; number: number; price: number };
+
+/** An area as the garden page shows it: open with its bed, or one to open. */
+export interface AreaView {
+  id: string;
+  /** The area's data; undefined for an area the data no longer has (it stays). */
+  area: Area | undefined;
+  open: AreaState | null;
+  /** The next column (open areas). */
+  column: ColumnOffer;
+  /** An area not open yet: locked by its grade's album, or for sale. */
+  offer: { kind: 'locked'; text: string } | { kind: 'buy'; price: number } | null;
+}
+
+/**
+ * The garden page's areas, in data order: every open area with its next
+ * column, then the areas of the grades the app has that are not open yet
+ * (grades 3 and 4 have no content yet: their areas wait as data). Before any
+ * area is open (no game yet), none: the first opens with the first game.
+ */
+export function areaViews(garden: GardenState, album: (grade: string) => GradeAlbum): AreaView[] {
+  const open = openAreas(garden);
+  const views: AreaView[] = open.map((id) => {
+    const state = garden.areas[id]!;
+    const area = isAreaId(id) ? AREAS[id] : undefined;
+    const next = nextColumn(state.columns);
+    let column: ColumnOffer = { kind: 'max' };
+    if (next && area) {
+      const ok = albumUnlocked(next.unlock, album(area.grade));
+      column = ok
+        ? { kind: 'buy', number: next.number, price: next.price }
+        : {
+            kind: 'locked',
+            number: next.number,
+            price: next.price,
+            text: albumUnlockText(next.unlock, area.grade),
+          };
+    }
+    return { id, area, open: state, column, offer: null };
+  });
+  if (open.length === 0) return views;
+  for (const grade of GRADE_IDS) {
+    const id = areaOfGrade(grade);
+    if (!id || open.includes(id)) continue;
+    const ok = albumUnlocked(AREA_TERMS.unlock, album(grade));
+    views.push({
+      id,
+      area: AREAS[id],
+      open: null,
+      column: { kind: 'max' },
+      offer: ok
+        ? { kind: 'buy', price: AREA_TERMS.price }
+        : { kind: 'locked', text: albumUnlockText(AREA_TERMS.unlock, grade) },
+    });
+  }
+  return views;
+}
+
+/** Rows of every bed (for the page's grid). */
+export const BED_ROWS = GARDEN.rows;
 
 export const feederShown = (): FeederState =>
   account.wallet ? feederOf(account.wallet) : emptyFeeder();
@@ -42,7 +143,7 @@ export const wishesShown = (): WishState =>
 export function weedsShown(grade: Grade, words?: readonly Word[]): ItemKey[] {
   const progress = gradeProgress(grade);
   if (!progress) return [];
-  const weeds = gardenShown(grade).weeds;
+  const weeds = gardenShown().weeds;
   return weedCandidates(progress, Date.now(), playableIn(grade, words)).slice(0, weeds);
 }
 
@@ -76,7 +177,7 @@ export function startWatering(
   words?: readonly Word[],
 ): GardenRun {
   const progress = gradeProgress(grade);
-  const before = gardenShown(grade);
+  const before = gardenShown();
   if (!progress) return { items: [], weed: false, before };
   const items = chooseWatering(
     progress,
@@ -93,7 +194,7 @@ export function startWeed(grade: Grade, item: ItemKey): GardenRun {
   return {
     items: [{ key: item, play: item, tier: 'known' }],
     weed: true,
-    before: gardenShown(grade),
+    before: gardenShown(),
   };
 }
 
