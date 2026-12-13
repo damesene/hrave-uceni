@@ -232,6 +232,16 @@ describe('POST /api/results', () => {
     expect(bucket.files.get(progressKey('anicka', '2'))!.text).toContain('\n  "version": 1');
   });
 
+  it('takes a batch sent with sendBeacon (text/plain)', async () => {
+    const cookie = await loggedIn();
+    const res = await results(
+      post('/api/results', batch(), { cookie, 'content-type': 'text/plain;charset=UTF-8' }),
+      env,
+      NOW,
+    );
+    expect(res.status).toBe(200);
+  });
+
   it('stores a batch sent twice once', async () => {
     const cookie = await loggedIn();
     await send(cookie, batch());

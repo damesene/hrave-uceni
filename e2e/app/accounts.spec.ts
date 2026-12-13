@@ -251,3 +251,28 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('account-chip')).toHaveCount(0);
   });
 });
+
+test.describe('on a phone', () => {
+  test(
+    'the corner button and the login form fit beside the title',
+    { tag: '@touch' },
+    async ({ page }) => {
+      await fakeApi(page);
+      await page.goto('/1');
+      const button = await page.getByRole('link', { name: 'Přihlásit' }).boundingBox();
+      const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+      expect(button!.height).toBeGreaterThanOrEqual(48);
+      // The button stays clear of the title.
+      expect(button!.y + button!.height <= title!.y || button!.x + button!.width <= title!.x).toBe(
+        true,
+      );
+      await page.getByRole('link', { name: 'Přihlásit' }).tap();
+      await expect(page).toHaveURL('/login?grade=1');
+      for (const id of ['login-name', 'login-password', 'login-submit', 'login-skip']) {
+        const box = await page.getByTestId(id).boundingBox();
+        expect(box!.height, id).toBeGreaterThanOrEqual(44);
+        expect(box!.x + box!.width, id).toBeLessThanOrEqual(page.viewportSize()!.width);
+      }
+    },
+  );
+});

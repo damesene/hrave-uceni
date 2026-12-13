@@ -172,6 +172,17 @@ describe('ResultsQueue (A2)', () => {
     expect(queue.pending).toBe(false);
   });
 
+  it('sends what waits once the same child logs in again', async () => {
+    const { queue, sent, setStatus, advance } = setup('logged-out');
+    await play(queue, '1');
+    setStatus('ok');
+    queue.useLogin('anicka');
+    advance(SEND_EVERY_MS);
+    await play(queue, '2');
+    expect(sent).toHaveLength(3);
+    expect(queue.pending).toBe(false);
+  });
+
   it('drops what another login left', async () => {
     const { queue } = setup('failed');
     await play(queue, '1');

@@ -55,10 +55,11 @@ const progressCache = persisted<ProgressFile | null>('hrave-uceni:account-progre
 
 /** The grade of the page being played (set by SubjectLayout); recording needs it to be the account's. */
 let playGrade: string | null = null;
-let queueState = $state<Pick<QueueState, 'failed' | 'games' | 'outbox'>>({
-  failed: false,
-  games: [],
-  outbox: [],
+/** What the page shows of the queue: the last send failed, and how much waits. */
+let queueState = $state({ failed: false, waiting: 0 });
+const summary = (s: QueueState) => ({
+  failed: s.failed,
+  waiting: s.games.length + s.outbox.length,
 });
 
 async function postBatch(batch: ResultsBatch): Promise<SendResult> {
@@ -82,7 +83,8 @@ async function postBatch(batch: ResultsBatch): Promise<SendResult> {
 
 function beacon(batch: ResultsBatch): boolean {
   if (typeof navigator === 'undefined' || !navigator.sendBeacon) return false;
-  const body = new Blob([JSON.stringify(batch)], { type: 'application/json' });
+  // text/plain: a CORS-safelisted type, which every browser's sendBeacon takes (the API accepts it).
+  const body = new Blob([JSON.stringify(batch)], { type: 'text/plain;charset=UTF-8' });
   return navigator.sendBeacon(API.results, body);
 }
 
@@ -92,7 +94,7 @@ export const queue = new ResultsQueue({
   send: postBatch,
   beacon,
   onchange: (state) => {
-    queueState = { failed: state.failed, games: state.games, outbox: state.outbox };
+    queueState = summary(state);
     if (state.loggedOut) forget();
   },
 });
@@ -115,7 +117,7 @@ export const account = {
   },
   /** Results wait and the last send failed: "Ukládá se později". */
   get savingLater(): boolean {
-    return queueState.failed && (queueState.games.length > 0 || queueState.outbox.length > 0);
+    return queueState.failed && queueState.waiting > 0;
   },
 };
 
@@ -179,8 +181,7 @@ let listening = false;
 
 /** Page hide sends what waits (sendBeacon). */
 function listen(): void {
-  const s = queue.state;
-  queueState = { failed: s.failed, games: s.games, outbox: s.outbox };
+  queueState = summary(queue.state);
   if (listening) return;
   listening = true;
   document.addEventListener('visibilitychange', () => {

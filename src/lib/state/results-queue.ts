@@ -110,38 +110,46 @@ export class ResultsQueue {
     this.#deps = deps;
   }
 
-  /** A copy of the state: change it and `#save` it. */
+  /** A copy of the state, for reading. */
   get state(): QueueState {
+    return structuredClone(this.#current());
+  }
+
+  /** The state itself: methods change it and `#save` it. */
+  #current(): QueueState {
     this.#cache ??= parseState(this.#deps.storage.get(QUEUE_KEY)) ?? emptyState(null);
-    return structuredClone(this.#cache);
+    return this.#cache;
   }
 
   #save(state: QueueState): void {
-    this.#cache = structuredClone(state);
+    this.#cache = state;
     this.#deps.storage.set(QUEUE_KEY, JSON.stringify(state));
     this.#deps.onchange?.(state);
   }
 
   /** Something waits to be sent. */
   get pending(): boolean {
-    const s = this.state;
+    const s = this.#current();
     return s.games.length > 0 || s.outbox.length > 0;
   }
 
-  /** Belongs to `login` from now on; what another login left is dropped. */
+  /**
+   * Belongs to `login` from now on; what another login left is dropped. The
+   * same login again (logged in after the session ended) sends what waits.
+   */
   useLogin(login: string | null): void {
-    const s = this.state;
-    if (s.login === login) return;
-    this.#save(emptyState(login));
+    const s = this.#current();
+    if (s.login !== login) return this.#save(emptyState(login));
+    if (s.loggedOut) this.#save({ ...s, loggedOut: false });
   }
 
   clear(): void {
-    this.#save(emptyState(this.state.login));
+    this.#save(emptyState(this.#current().login));
   }
 
   /** The API has these batches: they leave the outbox (a beacon that arrived). */
   acknowledge(applied: readonly string[]): void {
-    const s = this.state;
+    const s = this.#current();
     const kept = s.outbox.filter((b) => !applied.includes(b.id));
     if (kept.length === s.outbox.length) return;
     s.outbox = kept;
@@ -160,7 +168,7 @@ export class ResultsQueue {
   }
 
   answer(run: Run, item: ItemKey, right: boolean): void {
-    const s = this.state;
+    const s = this.#current();
     const answer: BatchAnswer = { item, right, at: new Date(this.#deps.now()).toISOString() };
     const game = this.#game(s, run);
     if (game.answers.length < BATCH_LIMITS.answersPerGame) game.answers.push(answer);
@@ -168,14 +176,14 @@ export class ResultsQueue {
   }
 
   practise(run: Run, item: ItemKey): void {
-    const s = this.state;
+    const s = this.#current();
     const game = this.#game(s, run);
     if (game.practised.length < BATCH_LIMITS.practisedPerGame) game.practised.push(item);
     this.#save(s);
   }
 
   finish(run: Run, result: BatchResult | null, seconds: number): void {
-    const s = this.state;
+    const s = this.#current();
     const game = this.#game(s, run);
     game.finished = true;
     if (result) game.result = result;
@@ -205,7 +213,7 @@ export class ResultsQueue {
 
   /** A game ended: sends when the last send was 2 minutes ago or more. */
   gameEnded(): Promise<void> {
-    if (this.#deps.now() - this.state.lastSent < SEND_EVERY_MS) return Promise.resolve();
+    if (this.#deps.now() - this.#current().lastSent < SEND_EVERY_MS) return Promise.resolve();
     return this.send();
   }
 
@@ -216,27 +224,27 @@ export class ResultsQueue {
   }
 
   async #send(): Promise<void> {
-    const s = this.state;
+    const s = this.#current();
     if (s.loggedOut || (!s.games.length && !s.outbox.length)) return;
     this.#seal(s);
     this.#save(s);
     // Beaconed batches last: the answer to a new one may show they arrived.
     const order = [...s.outbox.filter((b) => !b.beaconed), ...s.outbox.filter((b) => b.beaconed)];
     for (const entry of order) {
-      if (!this.state.outbox.some((b) => b.id === entry.id)) continue;
+      if (!this.#current().outbox.some((b) => b.id === entry.id)) continue;
       const batch: ResultsBatch = { version: 1, id: entry.id, games: entry.games };
       const { status, applied } = await this.#deps
         .send(batch)
         .catch((): SendResult => ({ status: 'failed' }));
       if (status === 'ok') {
-        const now = this.state;
+        const now = this.#current();
         now.outbox = now.outbox.filter((b) => b.id !== batch.id && !applied?.includes(b.id));
         now.lastSent = this.#deps.now();
         now.failed = false;
         this.#save(now);
         continue;
       }
-      const now = this.state;
+      const now = this.#current();
       if (status === 'logged-out') now.loggedOut = true;
       else now.failed = true;
       this.#save(now);
@@ -249,12 +257,12 @@ export class ResultsQueue {
    * goes with sendBeacon, and stays in the outbox until the API confirms it.
    */
   pageHidden(): void {
-    const s = this.state;
-    if (s.loggedOut || this.#sending) return;
+    const s = this.#current();
+    if (s.loggedOut || this.#sending || (!s.games.length && s.outbox.every((b) => b.beaconed)))
+      return;
     this.#seal(s);
-    const fresh = s.outbox.filter((b) => !b.beaconed);
-    if (!fresh.length) return;
-    for (const batch of fresh) if (this.#deps.beacon(batch)) batch.beaconed = true;
+    for (const batch of s.outbox.filter((b) => !b.beaconed))
+      if (this.#deps.beacon(batch)) batch.beaconed = true;
     this.#save(s);
   }
 }
