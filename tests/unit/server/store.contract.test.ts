@@ -199,7 +199,7 @@ describe.each(STORES)('%s store', (_, make) => {
       },
       cookie,
     );
-    expect(await stored.json()).toEqual({ applied: ['batch-0001'] });
+    expect(((await stored.json()) as { applied: string[] }).applied).toEqual(['batch-0001']);
     const progress = await handle(
       new Request(`${origin}/api/progress/2`, { headers: { cookie } }),
       ctx,
@@ -209,6 +209,16 @@ describe.each(STORES)('%s store', (_, make) => {
       'math:7+8': { l: 2, r: 1, w: 0, t: '2026-12-13T09:50:10.000Z' },
     });
     expect((await store.read(progressKey('anicka', '2')))?.text).toContain('"math:7+8"');
+    // F6: the game's acorn in the wallet (nest.json), spent in the shop with a conditional write.
+    const bought = await post(
+      '/api/shop',
+      { id: 'buy-0000001', kind: 'food', tz: 60, item: 'food-apple' },
+      cookie,
+    );
+    expect(bought.status).toBe(200);
+    const wallet = (await bought.json()) as { wallet: { acorns: number } };
+    expect(wallet.wallet.acorns).toBeGreaterThanOrEqual(0);
+    expect((await store.read('users/anicka/nest.json'))?.text).toContain('"food-apple":1');
   });
 });
 

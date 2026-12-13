@@ -279,7 +279,10 @@ describe('POST /api/results', () => {
     const res = await send(await loggedIn(), batch());
     expect(res.status).toBe(200);
     // Light: only the last batch ids, to confirm beacons.
-    expect(await res.json()).toEqual({ applied: ['batch-0001'] });
+    const answer = (await res.json()) as { applied: string[]; wallet: { acorns: number } };
+    expect(answer.applied).toEqual(['batch-0001']);
+    // F6: the wallet as stored, the finished game's acorn in it.
+    expect(answer.wallet.acorns).toBeGreaterThan(0);
     const history = bucket.json(historyKey('anicka', '2', '2026-12-13')) as { games: unknown[] };
     expect(history.games).toHaveLength(1);
     expect(bucket.json(historyIndexKey('anicka', '2'))).toEqual({
@@ -367,8 +370,8 @@ describe('POST /api/results', () => {
     const second = batch('batch-0002');
     second.games[0].id = 'game-0002';
     await send(cookie, second);
-    // The day file and progress.json only: the index already has the day.
-    expect(bucket.writes - writesBefore).toBe(2);
+    // The day file, progress.json and the wallet only: the index already has the day.
+    expect(bucket.writes - writesBefore).toBe(3);
   });
 
   it('lists a day before writing it, so a send that failed half way leaves no day unlisted', async () => {

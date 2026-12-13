@@ -6,8 +6,11 @@
  * is the user's grade from user.json: nothing in a request body names either.
  * Every POST must come from the site itself (`Origin`), against CSRF.
  */
+import { applyEarnings, earnBatch } from '../../src/lib/economy/earn.js';
+import { addLedger, linesOf } from '../../src/lib/economy/ledger.js';
+import { emptyWallet, parseWallet, walletKey } from '../../src/lib/economy/wallet.js';
 import { applyToHistory, applyToProgress, batchDays } from '../../src/lib/progress/apply.js';
-import { BATCH_LIMITS, parseBatch } from '../../src/lib/progress/batch.js';
+import { BATCH_LIMITS, dayOf, parseBatch } from '../../src/lib/progress/batch.js';
 import {
   GRADE_PATTERN,
   emptyHistory,
@@ -24,6 +27,7 @@ import {
   progressKey,
   userKey,
   usersKey,
+  type HistoryFile,
   type UserFile,
 } from '../../src/lib/progress/files.js';
 import { error, foreign, guarded, json, readJson, type Context, type Handler } from './http.js';
@@ -169,24 +173,42 @@ export const logout: Handler = async (request) => {
   return new Response(null, { status: 204, headers: { 'set-cookie': clearedCookie() } });
 };
 
-/** `GET /api/progress/:grade`: everything the app needs at its start, in one request. */
+/**
+ * `GET /api/progress/:grade`: everything the app needs at its start, in one
+ * request: the profile, the grade's progress and the wallet (acorns and the
+ * nest, F6).
+ */
 export const progress: Handler = (request, ctx, { grade = '' }) =>
   guarded(ctx, async () => {
     const session = await sessionUser(request, ctx);
     if (!session) return error(401, 'logged-out', { 'set-cookie': clearedCookie() });
     if (!GRADE_PATTERN.test(grade)) return error(400, 'bad-request');
-    const loaded = await readFile(ctx.store, progressKey(session.folder, grade), parseProgress);
-    const value = loaded?.value ?? emptyProgress(grade, new Date(ctx.now).toISOString());
-    return json({ profile: profileOf(session.user), progress: value });
+    const stamp = new Date(ctx.now).toISOString();
+    const [loaded, wallet] = await Promise.all([
+      readFile(ctx.store, progressKey(session.folder, grade), parseProgress),
+      readFile(ctx.store, walletKey(session.folder), parseWallet),
+    ]);
+    const value = loaded?.value ?? emptyProgress(grade, stamp);
+    return json({
+      profile: profileOf(session.user),
+      progress: value,
+      wallet: wallet?.value ?? emptyWallet(stamp),
+    });
   });
 
 /**
  * `POST /api/results`: a batch of games and answers, stored in the user's
  * grade: its days in history/index.json first (written only when a day is
  * new; a day listed without a file is skipped by the scripts, a file never
- * missing from the list), each game in its history day, then progress.json. A batch sent twice is stored once (its id), so the
- * browser may resend after a failure. A batch that is not one answers 422:
- * the browser drops it.
+ * missing from the list), each game in its history day with the acorns it
+ * earned (the ledger, F6), then progress.json, then the wallet (nest.json:
+ * the acorns, the day's counters, an arrangement of the nest that rode
+ * along). A batch sent twice is stored and paid once (its id). The acorns
+ * are decided once, from the progress and the wallet read at the start
+ * (`earnBatch`, the code the browser runs), and the wallet adds the lines
+ * the history holds for the batch, so a retry after a failed write pays what
+ * was recorded. A batch that is not one answers 422: the browser drops it.
+ * Answers the batch ids stored and the wallet.
  */
 export const results: Handler = (request, ctx) =>
   guarded(ctx, async () => {
@@ -198,32 +220,68 @@ export const results: Handler = (request, ctx) =>
     if (!batch) return error(422, 'bad-batch');
     const { folder, user } = session;
     const stamp = new Date(now).toISOString();
+    const pKey = progressKey(folder, user.grade);
+    const [walletRead, loaded] = await Promise.all([
+      readFile(ctx.store, walletKey(folder), parseWallet),
+      readFile(ctx.store, pKey, parseProgress),
+    ]);
+    const before = loaded?.value ?? emptyProgress(user.grade, stamp);
+    const { progress: after, entries } = earnBatch({
+      wallet: walletRead?.value ?? emptyWallet(stamp),
+      progress: before,
+      batch,
+      now,
+      login: folder,
+      grade: user.grade,
+      reuse: true,
+    });
     const days = batchDays(batch);
-    await updateFile(
-      ctx.store,
-      historyIndexKey(folder, user.grade),
-      parseIndex,
-      emptyIndex,
-      (index) =>
-        days.every((d) => index.days.includes(d))
-          ? index
-          : { ...index, days: [...new Set([...index.days, ...days])].sort() },
-    );
-    for (const day of days) {
+    if (days.length)
       await updateFile(
+        ctx.store,
+        historyIndexKey(folder, user.grade),
+        parseIndex,
+        emptyIndex,
+        (index) =>
+          days.every((d) => index.days.includes(d))
+            ? index
+            : { ...index, days: [...new Set([...index.days, ...days])].sort() },
+      );
+    const dayOfGame = new Map(batch.games.map((g) => [g.id, dayOf(g.started)]));
+    const stored: HistoryFile[] = [];
+    for (const day of days) {
+      const lines = entries.filter((e) => e.game && dayOfGame.get(e.game) === day);
+      const { value } = await updateFile(
         ctx.store,
         historyKey(folder, user.grade, day),
         parseHistory,
         () => emptyHistory(day),
-        (history) => applyToHistory(history, batch, stamp),
+        (history) => addLedger(applyToHistory(history, batch, stamp), lines),
       );
+      stored.push(value);
     }
-    const { value: stored } = await updateFile(
+    let applied = after.applied;
+    if (after !== before || !loaded) {
+      const written = await writeFile(ctx.store, pKey, after, loaded?.version ?? null);
+      // Another device wrote in between: apply the batch to what it wrote.
+      if (written === null) {
+        const { value } = await updateFile(
+          ctx.store,
+          pKey,
+          parseProgress,
+          () => emptyProgress(user.grade, stamp),
+          (p) => applyToProgress(p, batch, stamp, { reuse: true }),
+        );
+        applied = value.applied;
+      }
+    }
+    const lines = linesOf(stored, batch.id);
+    const { value: wallet } = await updateFile(
       ctx.store,
-      progressKey(folder, user.grade),
-      parseProgress,
-      () => emptyProgress(user.grade, stamp),
-      (p) => applyToProgress(p, batch, stamp, { reuse: true }),
+      walletKey(folder),
+      parseWallet,
+      () => emptyWallet(stamp),
+      (w) => applyEarnings(w, lines, batch.id, stamp, batch.nest),
     );
-    return json({ applied: stored.applied.slice(-APPLIED_RETURNED) });
+    return json({ applied: applied.slice(-APPLIED_RETURNED), wallet });
   });
