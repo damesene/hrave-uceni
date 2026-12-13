@@ -310,6 +310,9 @@ test.describe('nest', () => {
       const play = page.locator('[data-challenge="play:english:quiz"]');
       await expect(play).toHaveAttribute('data-done', 'false');
       await expect(page.getByTestId('me-challenge')).toHaveCount(3);
+      // Never a zero: no acorns yet says what they are for; a challenge not begun, what it pays.
+      await expect(page.getByTestId('me-nest-acorns')).toHaveText('Tady utratíš žaludy 🌰');
+      await expect(page.getByTestId('me')).not.toContainText(/\b0\b/);
 
       await page.goto('/1/english/unit1/quiz');
       await answerQuiz(page, 3, { wrong: [2] });

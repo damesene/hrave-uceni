@@ -193,7 +193,8 @@
             <a class="tile glass" href={routes.nest(data.grade)} data-testid="me-nest">
               <h3 class="tile-title">🪺 Hnízdo</h3>
               <span class="tile-what" data-testid="me-nest-acorns" data-acorns={wallet.acorns}>
-                🌰&nbsp;{wallet.acorns}
+                <!-- Never a zero: before the first acorn, what it is for. -->
+                {#if wallet.acorns > 0}🌰&nbsp;{wallet.acorns}{:else}Tady utratíš žaludy&nbsp;🌰{/if}
               </span>
             </a>
           {/if}
@@ -218,7 +219,8 @@
                 </span>
                 <span class="challenge-text">{c.text}</span>
                 <span class="challenge-count">
-                  {#if c.done}
+                  <!-- Never a zero: what it pays until the first step. -->
+                  {#if c.done || c.count === 0}
                     +{c.pays}&nbsp;🌰
                   {:else if c.target > 1}
                     {c.count}&nbsp;z&nbsp;{c.target}
