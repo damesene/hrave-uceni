@@ -68,6 +68,7 @@
         count: number;
         rounds?: undefined;
         onfinish?: undefined;
+        recordAs?: undefined;
       }
     | {
         /**
@@ -77,6 +78,8 @@
          */
         rounds: KindRound[];
         onfinish: (result: GameResult) => void;
+        /** The variant the rounds are recorded with (default practice; the garden's `garden`). */
+        recordAs?: string;
         kind?: undefined;
         direction?: undefined;
         precision?: undefined;
@@ -94,6 +97,7 @@
     wording,
     onexit,
     onfinish,
+    recordAs,
   }: Props = $props();
 
   /**
@@ -176,7 +180,7 @@
   const destroyed = destroySignal();
   /** Answers and the result, for a logged-in child (no-op otherwise). */
   // svelte-ignore state_referenced_locally
-  const record = gameRecorder('world:clock', fixed ? PRACTICE_VARIANT : setKind);
+  const record = gameRecorder('world:clock', fixed ? (recordAs ?? PRACTICE_VARIANT) : setKind);
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
   /** Reading the time aloud; a new round or another reading stops it. */

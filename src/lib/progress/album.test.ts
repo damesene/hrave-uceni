@@ -234,9 +234,9 @@ describe('suggestNew (A12)', () => {
     });
     const learnt = progress(
       { 'en:red:cs-en': { l: 0, r: 0, w: 0, p: 1 } },
-      { best: { 'english:quiz:practice': best() } },
+      { best: { 'english:quiz:practice': best(), 'english:quiz:garden': best() } },
     );
-    // Practice does not count as the Quiz played.
+    // Practice and the garden's rounds do not count as the Quiz played.
     expect(suggestNew(learnt, offer, NOW)).toEqual({
       kind: 'game',
       subject: 'english',

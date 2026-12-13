@@ -8,7 +8,9 @@
   import type { IconId } from '#lib/icons/icons.js';
   import { albumSummary } from '#lib/progress/album.js';
   import { routes } from '#lib/routes.js';
+  import { nestAlbumPages } from '#lib/nest/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
+  import { yardAsStored } from '#lib/state/garden.js';
 
   /**
    * "Moje album" (accounts plan, A14, F5): the pages, per subject, each with
@@ -18,6 +20,11 @@
 
   const album = $derived(gradeAlbum(data.grade, data.categories) ?? []);
   const summary = $derived(albumSummary(album));
+  /** The nest's pages (F6b): forest visitors, wishes and sets, as stored on this device. */
+  const nest = $derived.by(() => {
+    const { feeder, wishes, sets } = yardAsStored();
+    return nestAlbumPages(feeder, wishes, sets);
+  });
   const subjects = $derived(
     gradeSubjects(data.grade)
       .map((s) => ({ ...s, pages: album.filter((p) => p.subject === s.id) }))
@@ -69,6 +76,23 @@
         </div>
       </section>
     {/each}
+
+    <section class="subject" data-subject="world" data-testid="album-nest">
+      <h3>🦉 U hnízda</h3>
+      <div class="menu-grid">
+        {#each nest as page (page.id)}
+          <MenuCard
+            href={routes.albumPage(data.grade, page.id)}
+            name={page.title}
+            emoji={page.emoji}
+            description={page.earned > 0
+              ? `${page.earned} z ${page.total}`
+              : stickerCount(page.total)}
+            testid="album-page-{page.id}"
+          />
+        {/each}
+      </div>
+    </section>
   </div>
 </LandingScene>
 

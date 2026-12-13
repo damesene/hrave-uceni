@@ -30,6 +30,7 @@
         /** Words in a round (setting `max-game`). */
         maxWords: number;
         rounds?: undefined;
+        recordAs?: undefined;
       }
     | {
         /**
@@ -39,10 +40,12 @@
          */
         rounds: QuizRound[];
         maxWords?: undefined;
+        /** The variant the rounds are recorded with (default practice; the garden's `garden`). */
+        recordAs?: string;
       }
   );
 
-  let { words, onfinish, maxWords, wordSet, rounds }: Props = $props();
+  let { words, onfinish, maxWords, wordSet, rounds, recordAs }: Props = $props();
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
@@ -62,7 +65,7 @@
   /** Answers and the result, for a logged-in child (no-op otherwise). */
   // The word set of this mount: a new word set remounts the game.
   // svelte-ignore state_referenced_locally
-  const record = gameRecorder('english:quiz', rounds ? PRACTICE_VARIANT : wordSet);
+  const record = gameRecorder('english:quiz', rounds ? (recordAs ?? PRACTICE_VARIANT) : wordSet);
   /** Reading the question or previewing an option: a newer one stops the older. */
   const cardReader = reader<string>(destroyed);
   /** The 10 s preselection reset. */

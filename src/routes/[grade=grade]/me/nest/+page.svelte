@@ -251,6 +251,25 @@
           <Feedback kind={message.kind} text={message.text} testid="nest-message" />
         {/if}
       </div>
+      {#if account.loggedIn}
+        <!-- F6b: the garden and the feeder (they need the games the account recorded). -->
+        <nav class="outside" aria-label="Kolem hnízda">
+          <a
+            class="btn btn-secondary btn-sm"
+            href={routes.garden(data.grade)}
+            data-testid="nest-garden"
+          >
+            🌻 Zahrádka
+          </a>
+          <a
+            class="btn btn-secondary btn-sm"
+            href={routes.feeder(data.grade)}
+            data-testid="nest-feeder"
+          >
+            🐿️ Krmítko
+          </a>
+        </nav>
+      {/if}
     </section>
 
     <section class="shop" aria-label="Obchod">
@@ -526,6 +545,13 @@
     display: flex;
     justify-content: center;
     min-height: 8px;
+    margin-top: 6px;
+  }
+
+  .outside {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
     margin-top: 6px;
   }
 

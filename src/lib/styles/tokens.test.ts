@@ -24,7 +24,7 @@ const ILLUSTRATIONS = new Set([
 ]);
 
 /** Folders of illustrations: the owl guide's props (src/lib/owl/props). */
-const ILLUSTRATION_DIRS = ['lib/owl/props/', 'lib/nest/art/'];
+const ILLUSTRATION_DIRS = ['lib/owl/props/', 'lib/nest/art/', 'lib/garden/art/'];
 const isIllustration = (file: string) =>
   ILLUSTRATIONS.has(file) || ILLUSTRATION_DIRS.some((dir) => file.startsWith(dir));
 

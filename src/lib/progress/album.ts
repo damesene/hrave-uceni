@@ -295,15 +295,19 @@ export type Suggestion =
   | { kind: 'game'; subject: ProgressSubject; slug: string; unit?: string }
   | { kind: 'unit'; id: string; fresh: boolean };
 
-/** Games of the practice page are recorded as their game; they do not count as played. */
-const PRACTICE = 'practice';
+/**
+ * Games of the practice page and the garden's watering and weeding rounds
+ * (F6b) are recorded as their game with these variants; they do not count
+ * as played.
+ */
+const NOT_PLAYED: ReadonlySet<string> = new Set(['practice', 'garden']);
 
 /** The games played: a best result (not practice), English Learn by its practised words. */
 function playedGames(progress: Pick<ProgressFile, 'items' | 'best' | 'recent'>): Set<string> {
   const out = new Set<string>();
   for (const key of Object.keys(progress.best)) {
     const [subject, game, variant] = key.split(':');
-    if (variant !== PRACTICE) out.add(`${subject}:${game}`);
+    if (!NOT_PLAYED.has(variant)) out.add(`${subject}:${game}`);
   }
   // Learn has no result: its words are practised (as in Pexeso), or it is among the last games.
   const learnt =
