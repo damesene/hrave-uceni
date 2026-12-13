@@ -1,5 +1,6 @@
 import { fakeApi, LOGGED_IN, PROFILE, PROGRESS } from '../accounts-fake';
-import { expect, test, type Page } from '../fixtures';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures';
 import { expectRound, skipPause } from '../play';
 
 /**
