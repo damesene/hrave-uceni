@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { fakeParentApi as fakeApi, loggedIn, NOON, PROFILE } from '../parent-fake';
+import { fakeParentApi as fakeApi, loggedIn, manyStruggles, NOON, PROFILE } from '../parent-fake';
 
 /**
  * The parent view (docs/plans/accounts.md, F3) against a fake API: the "Pro
@@ -59,20 +59,28 @@ test.describe('without a PIN', () => {
       await expect(played).toHaveCount(4);
       await expect(page.getByTestId('parent-totals')).toHaveText('4 dny s hrou · 4 hry · 5 min');
 
-      // What goes wrong, by subject: the word with its direction, math by pattern.
+      // What goes wrong, by subject: one row per item, the direction as a tag.
       const english = page.getByTestId('parent-subject-english');
+      await expect(english.getByTestId('parent-legend')).toContainText('č→a z češtiny');
       const pen = english.locator('[data-item="en:pen:cs-en"]');
       await expect(pen).toContainText('pen – propiska');
-      await expect(pen).toContainText('česky → anglicky');
-      await expect(pen).toContainText('✓ 1 · ✗ 3');
+      await expect(pen.getByTestId('parent-item-direction')).toHaveText('č→a');
+      await expect(pen.getByTestId('parent-item-counts')).toHaveText('✓1 ✗3');
       await expect(pen).toContainText('včera');
-      await expect(pen.getByTestId('parent-item-kind')).toHaveText('nejde');
+      await expect(pen.getByTestId('parent-item-due')).toHaveCount(0);
       await expect(
-        english.locator('[data-item="en:bag:cs-en"]').getByTestId('parent-item-kind'),
-      ).toHaveText('připomenout');
+        english.locator('[data-item="en:bag:cs-en"]').getByTestId('parent-item-due'),
+      ).toHaveText('zopakovat');
       await expect(english.locator('[data-item="en:book:cs-en"]')).toHaveCount(0);
-      const pattern = page.getByTestId('parent-pattern');
-      await expect(pattern).toHaveText('Odčítání přes desítku: 7 chyb z 12 pokusů');
+      // English by unit, math by pattern, with a count.
+      await expect(english.getByTestId('parent-group-head').first()).toContainText(
+        'Unit 1 – Škola · 2',
+      );
+      const pattern = page.locator('[data-group="math:sub-borrow"]');
+      await expect(pattern.getByTestId('parent-group-head')).toContainText(
+        'Odčítání přes desítku · 1',
+      );
+      await expect(pattern.getByTestId('parent-pattern-answers')).toHaveText('7 chyb z 12 pokusů');
       await expect(page.locator('[data-item="math:15-9"]')).toContainText('15 − 9 = 6');
       await expect(page.locator('[data-item="math:14-8"]')).toHaveCount(0);
 
@@ -82,16 +90,23 @@ test.describe('without a PIN', () => {
       await expect(weeks.last()).toHaveAttribute('data-known', '1');
       await expect(weeks.nth(3)).toHaveAttribute('data-known', '0');
 
-      // History: newest day first, the wrong answers with what was answered.
+      // History: a line per day, newest first, opening to the games and wrong answers.
       const days = page.getByTestId('parent-day');
       await expect(days.first()).toHaveAttribute('data-day', '2026-12-08');
+      await expect(days.first().getByTestId('parent-day-summary')).toContainText(
+        '2 hry · 3 min · ✗2',
+      );
       await expect(page.getByTestId('parent-day-broken')).toHaveCount(1);
       const quiz = days.first().locator('[data-game="english:quiz"]');
+      await expect(quiz).toBeHidden();
+      await days.first().getByTestId('parent-day-summary').click();
       await expect(quiz).toContainText('Kvíz · Unit 1');
       await expect(quiz).toContainText('2 z 3');
       await expect(quiz).toContainText('1:05');
-      await quiz.locator('summary').click();
-      await expect(quiz.getByTestId('parent-given')).toHaveText('odpověď: pencil');
+      await expect(quiz.getByTestId('parent-answer')).toHaveText('pen → „pencil“');
+      await expect(days.first().locator('[data-game="math:problems"]')).toContainText(
+        '15 − 9 = 6 → „7“',
+      );
 
       // Older months on demand, one request each.
       await page.getByTestId('parent-older').click();
@@ -120,31 +135,47 @@ test.describe('without a PIN', () => {
     },
   );
 
-  test('"Umí to" and "Vynulovat" after a confirm step, one request each', async ({ page }) => {
+  test('rows are selected, then "Umí to" or "Vynulovat" after a confirm step, one request for all', async ({
+    page,
+  }) => {
     const api = await fakeApi(page);
     await page.goto('/1/me/parent');
     await page.getByTestId('parent-open').click();
-    const pen = page.locator('[data-item="en:pen:cs-en"]');
-    await pen.getByTestId('parent-known').click();
-    await expect(pen.getByTestId('parent-confirm')).toHaveText('Označit, že to umí?');
+    const row = (key: string) => page.locator(`[data-item="${key}"] .row`);
+    await expect(page.getByTestId('parent-bar')).toHaveCount(0);
+    await row('en:pen:cs-en').click();
+    await expect(row('en:pen:cs-en')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('parent-selected')).toHaveText('Vybráno: 1');
+    await page.getByTestId('parent-known').click();
+    await expect(page.getByTestId('parent-confirm')).toHaveText('Označit, že to umí?');
     // "Zpět" changes nothing and asks nothing.
-    await pen.getByTestId('parent-confirm-no').click();
-    await expect(pen.getByTestId('parent-confirm')).toHaveCount(0);
+    await page.getByTestId('parent-confirm-no').click();
+    await expect(page.getByTestId('parent-confirm')).toHaveCount(0);
     expect(api.calls()).toHaveLength(4);
 
-    await pen.getByTestId('parent-known').click();
-    await pen.getByTestId('parent-confirm-yes').click();
-    await expect(pen).toHaveCount(0);
+    await page.getByTestId('parent-known').click();
+    await page.getByTestId('parent-confirm-yes').click();
+    await expect(page.locator('[data-item="en:pen:cs-en"]')).toHaveCount(0);
+    await expect(page.getByTestId('parent-bar')).toHaveCount(0);
     expect(api.calls()).toHaveLength(5);
-    expect(api.calls()[4]).toBe('POST /api/parent/1/item');
-    expect(api.requests[4].postDataJSON()).toEqual({ item: 'en:pen:cs-en', action: 'known' });
+    expect(api.calls()[4]).toBe('POST /api/parent/1/items');
+    expect(api.requests[4].postDataJSON()).toEqual({ items: ['en:pen:cs-en'], action: 'known' });
 
-    const fact = page.locator('[data-item="math:15-9"]');
-    await fact.getByTestId('parent-reset').click();
-    await expect(fact.getByTestId('parent-confirm')).toHaveText('Začít s tím znovu od nuly?');
-    await fact.getByTestId('parent-confirm-yes').click();
-    await expect(fact).toHaveCount(0);
-    expect(api.requests[5].postDataJSON()).toEqual({ item: 'math:15-9', action: 'reset' });
+    // Two rows of two subjects, reset in one request.
+    await row('en:bag:cs-en').click();
+    await row('math:15-9').click();
+    await expect(page.getByTestId('parent-selected')).toHaveText('Vybráno: 2');
+    await page.getByTestId('parent-reset').click();
+    await expect(page.getByTestId('parent-confirm')).toHaveText(
+      'Vynulovat 2 položky a začít znovu?',
+    );
+    await page.getByTestId('parent-confirm-yes').click();
+    await expect(page.locator('[data-item="math:15-9"]')).toHaveCount(0);
+    await expect(page.getByTestId('parent-struggles-empty')).toBeVisible();
+    expect(api.requests[5].postDataJSON()).toEqual({
+      items: ['en:bag:cs-en', 'math:15-9'],
+      action: 'reset',
+    });
 
     // "Můj pokrok" follows at once, with no request: pen known, the fact forgotten.
     await page.getByTestId('parent-back').click();
@@ -153,6 +184,49 @@ test.describe('without a PIN', () => {
     await expect(page.getByTestId('me-math-learning')).toHaveText('učím se 1');
     await expect(page.getByTestId('me-math-struggling')).toHaveCount(0);
     expect(api.calls()).toHaveLength(6);
+  });
+
+  test('many words: compact rows, the first 15 open, every row printed', async ({ page }) => {
+    const api = await fakeApi(page, null, { items: manyStruggles(60) });
+    await page.goto('/1/me/parent');
+    await page.getByTestId('parent-open').click();
+    const english = page.getByTestId('parent-subject-english');
+    const rows = english.getByTestId('parent-item');
+    await expect(rows).toHaveCount(60);
+    const visible = english.locator('[data-testid="parent-item"]:visible');
+    await expect(visible).toHaveCount(15);
+    // One line per row at this width, 44px or more to tap.
+    const heights = await visible.evaluateAll((els) =>
+      els.map((e) => e.querySelector('.row')!.getBoundingClientRect().height),
+    );
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expect(Math.max(...heights)).toBeLessThan(56);
+    // A closed group opens by its header.
+    const closed = english.locator('[data-testid="parent-group"]:has([aria-expanded="false"])');
+    const id = await closed.first().getAttribute('data-group');
+    const group = english.locator(`[data-group="${id}"]`).getByTestId('parent-group-head');
+    await group.click();
+    await expect(group).toHaveAttribute('aria-expanded', 'true');
+    await english.getByTestId('parent-show-all').click();
+    await expect(visible).toHaveCount(60);
+    await expect(english.getByTestId('parent-show-all')).toHaveCount(0);
+
+    // Five words marked known in one request.
+    const keys = await rows.evaluateAll((els) => els.slice(0, 5).map((e) => e.dataset.item!));
+    for (const key of keys) await page.locator(`[data-item="${key}"] .row`).click();
+    await page.getByTestId('parent-known').click();
+    await expect(page.getByTestId('parent-confirm')).toHaveText('Označit 5 položek, že je umí?');
+    await page.getByTestId('parent-confirm-yes').click();
+    await expect(rows).toHaveCount(55);
+    expect(api.calls().filter((c) => c.startsWith('POST /api/parent/1/items'))).toHaveLength(1);
+    expect(api.requests.at(-1)!.postDataJSON()).toEqual({ items: keys, action: 'known' });
+
+    // Printed: every row, also those behind "Zobrazit všech".
+    await page.reload();
+    await page.getByTestId('parent-open').click();
+    await expect(english.locator('[data-testid="parent-item"]:visible')).toHaveCount(15);
+    await page.emulateMedia({ media: 'print' });
+    await expect(english.locator('[data-testid="parent-item"]:visible')).toHaveCount(60);
   });
 
   test('printing shows only the list to practise, black on white', async ({ page }) => {
@@ -165,7 +239,7 @@ test.describe('without a PIN', () => {
     await expect(page.locator('[data-item="en:pen:cs-en"]')).toBeVisible();
     for (const id of ['parent-history', 'parent-days', 'parent-weeks', 'parent-print'])
       await expect(page.getByTestId(id)).toBeHidden();
-    await expect(page.getByTestId('parent-known').first()).toBeHidden();
+    await expect(page.getByTestId('parent-bar')).toBeHidden();
     await expect(page.locator('.sky-scene')).toBeHidden();
     await expect(page.getByTestId('waves')).toBeHidden();
     await expect(page.getByText('Na procvičení: Anička, 9. 12. 2026')).toBeVisible();
@@ -215,5 +289,44 @@ test.describe('with a PIN', () => {
     await expect(page.getByTestId('parent-pin-dots')).toBeVisible();
     await page.keyboard.type('2468');
     await expect(page.getByTestId('parent-struggles')).toBeVisible();
+  });
+});
+
+test.describe('local days', () => {
+  test.use({ storage: loggedIn(), timezoneId: 'Europe/Prague' });
+
+  test('a game at 0:30 in Prague shows on that day, not the UTC day before', async ({ page }) => {
+    const late = '2026-12-02T23:30:00.000Z';
+    await fakeApi(page, null, {
+      days: {
+        '2026-12-02': {
+          version: 1,
+          day: '2026-12-02',
+          games: [
+            {
+              id: 'game-late',
+              game: 'math:problems',
+              started: late,
+              finished: true,
+              result: { correct: 1, total: 1, mode: 'score' },
+              seconds: 60,
+              answers: [{ item: 'math:3+4', right: true, at: late }],
+              practised: [],
+              batches: ['batch-late'],
+            },
+          ],
+        },
+      },
+    });
+    await page.goto('/1/me/parent');
+    await page.getByTestId('parent-open').click();
+    await expect(
+      page.locator('[data-testid="parent-calendar-day"][title="2026-12-03"]'),
+    ).toHaveAttribute('data-played', 'true');
+    await expect(
+      page.locator('[data-testid="parent-calendar-day"][title="2026-12-02"]'),
+    ).toHaveAttribute('data-played', 'false');
+    await expect(page.locator('[data-testid="parent-day"][data-day="2026-12-03"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="parent-day"][data-day="2026-12-02"]')).toHaveCount(0);
   });
 });

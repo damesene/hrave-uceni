@@ -6,6 +6,12 @@ import {
   knownWordsByWeek,
   lastDays,
   lastSeen,
+  localDay,
+  localHistory,
+  playedDays,
+  shownRows,
+  struggleGroups,
+  utcDaysFor,
   mathGroups,
   mathPattern,
   parseItem,
@@ -154,6 +160,125 @@ describe('the last 30 days', () => {
   });
 });
 
+describe('rows of "Co nejde"', () => {
+  const s = (l: number, w: number) => ({ l, r: 1, w, t: iso(daysAgo(1)) });
+  const progress = {
+    items: {
+      'en:pen:cs-en': s(1, 3),
+      'en:hat:en-cs': s(1, 1),
+      'en:cat:say': s(1, 5),
+      'en:gone:cs-en': s(1, 1),
+      'math:15-9': s(1, 2),
+      'math:7+8': s(1, 1),
+      'math:16-8': s(1, 4),
+      'clock:analog:to-clock:half': s(1, 1),
+    },
+  };
+  const units: Record<string, { id: string; name: string }> = {
+    pen: { id: 'unit1', name: 'Unit 1 – Škola' },
+    hat: { id: 'unit3', name: 'Unit 3 – Oblečení' },
+    cat: { id: 'unit3', name: 'Unit 3 – Oblečení' },
+  };
+  const groups = struggleGroups(progress, struggles(progress, NOW.getTime()), (id) => units[id]);
+
+  it('groups English by unit, math by pattern, the clock by kind, worst first', () => {
+    expect(groups.map((g) => [g.id, g.items.map((i) => i.key)])).toEqual([
+      // Two at "nejde mi" and 6 wrong each: by name.
+      ['math:sub-borrow', ['math:16-8', 'math:15-9']],
+      ['en:unit3', ['en:cat:say', 'en:hat:en-cs']],
+      ['en:unit1', ['en:pen:cs-en']],
+      ['en:-', ['en:gone:cs-en']],
+      ['clock:analog', ['clock:analog:to-clock:half']],
+      ['math:add-carry', ['math:7+8']],
+    ]);
+    expect(groups.map((g) => g.title).slice(0, 2)).toEqual([
+      'Odčítání přes desítku',
+      'Unit 3 – Oblečení',
+    ]);
+    expect(groups[0].answers).toEqual({ right: 2, wrong: 6 });
+  });
+
+  it('opens the first rows, the rest behind "Zobrazit všech"', () => {
+    const english = groups.filter((g) => g.subject === 'english');
+    expect(shownRows(english, {}, false, 3)).toEqual({ 'en:unit3': 2, 'en:unit1': 1, 'en:-': 0 });
+    expect(shownRows(english, {}, true, 3)).toEqual({ 'en:unit3': 2, 'en:unit1': 1, 'en:-': 1 });
+    expect(shownRows(english, { 'en:unit3': false, 'en:-': true }, false, 3)).toEqual({
+      'en:unit3': 0,
+      'en:unit1': 1,
+      'en:-': 1,
+    });
+  });
+});
+
+describe("the child's local days", () => {
+  const PRAGUE = 'Europe/Prague';
+  const game = (started: string) => ({
+    id: `game-${started}`,
+    game: 'math:problems' as const,
+    started,
+    finished: true,
+    seconds: 60,
+    answers: [],
+    practised: [],
+    batches: [],
+  });
+  // 0:30 on 8 December in Prague is 23:30 on the 7th in UTC: stored in the 7th's file.
+  const late: HistoryFile = {
+    version: 1,
+    day: '2026-12-07',
+    games: [game('2026-12-07T10:00:00.000Z'), game('2026-12-07T23:30:00.000Z')],
+    actions: [{ item: 'math:7+8', action: 'known', at: '2026-12-07T23:40:00.000Z' }],
+  };
+
+  it('names the local day of a time', () => {
+    expect(localDay('2026-12-07T23:30:00.000Z', PRAGUE)).toBe('2026-12-08');
+    expect(localDay('2026-12-07T23:30:00.000Z', 'UTC')).toBe('2026-12-07');
+    expect(localDay('2026-12-08T03:00:00.000Z', 'America/New_York')).toBe('2026-12-07');
+  });
+
+  it('puts a game at 0:30 on its local day: calendar, totals and history', () => {
+    expect(playedDays([late], PRAGUE)).toEqual(['2026-12-07', '2026-12-08']);
+    expect(playedDays([late], 'UTC')).toEqual(['2026-12-07']);
+    expect(totals([late], '2026-12-08', PRAGUE).games).toBe(1);
+    const days = localHistory([late], PRAGUE);
+    expect(days.map((d) => [d.day, d.games.length, d.actions.length])).toEqual([
+      ['2026-12-08', 1, 1],
+      ['2026-12-07', 1, 0],
+    ]);
+  });
+
+  it('says "dnes" and "včera" by local days', () => {
+    const now = new Date('2026-12-08T08:00:00.000Z');
+    expect(lastSeen('2026-12-07T23:30:00.000Z', now, PRAGUE)).toBe('dnes');
+    expect(lastSeen('2026-12-07T23:30:00.000Z', now, 'UTC')).toBe('včera');
+  });
+
+  it('starts the weeks on the local Monday', () => {
+    // Monday 7 December 0:30 in Prague is still Sunday in UTC.
+    const progress = {
+      items: {
+        'en:hat:cs-en': {
+          l: 4,
+          r: 1,
+          w: 0,
+          t: '2026-12-06T23:30:00.000Z',
+          k: '2026-12-06T23:30:00.000Z',
+        },
+      },
+    };
+    const now = new Date('2026-12-08T10:00:00.000Z');
+    expect(knownWordsByWeek(progress, now, 2, PRAGUE)).toEqual([
+      { start: '2026-11-30', known: 0 },
+      { start: '2026-12-07', known: 1 },
+    ]);
+    expect(knownWordsByWeek(progress, now, 2, 'UTC')[0].known).toBe(1);
+  });
+
+  it('knows which UTC files can hold the local days', () => {
+    expect(utcDaysFor('2026-11-09', '2026-12-08')).toEqual(['2026-11-08', '2026-12-09']);
+  });
+});
+
 describe('known words per week', () => {
   it('counts the words known now by when they became known', () => {
     const known = (k: Date) => ({ l: 4, r: 3, w: 0, t: iso(daysAgo(0)), k: iso(k) });
@@ -169,7 +294,7 @@ describe('known words per week', () => {
       },
     };
     const weeks = knownWordsByWeek(progress, NOW, 4);
-    expect(weeks.map((w) => w.start.getDate())).toEqual([16, 23, 30, 7]);
+    expect(weeks.map((w) => Number(w.start.slice(8)))).toEqual([16, 23, 30, 7]);
     // hat is known once both directions are (10 days ago), cat 3, dog today.
     expect(weeks.map((w) => w.known)).toEqual([0, 0, 1, 3]);
   });

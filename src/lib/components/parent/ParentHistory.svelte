@@ -2,32 +2,39 @@
   import { formatDuration, resultSummary } from '#lib/data/scoring.js';
   import type { ParentNames } from '#lib/parent-names.js';
   import type { HistoryFile, HistoryGame } from '#lib/progress/files.js';
+  import { durationWords, localHistory } from '#lib/progress/parent.js';
 
   /**
-   * "Historie" in the parent view (A19, F3): the games of each day loaded,
-   * newest first (date, game and unit, result and medal, time), each opening
-   * to its wrong answers and what the child answered where the game keeps it.
-   * A day whose file is broken says so; the others are not affected.
+   * "Historie" in the parent view (A19, F3): one line per day (the child's
+   * local day: games, time, wrong answers), newest first, opening to a
+   * compact list: each game on a line (time, game and unit, result) with
+   * its wrong answers after it (`jacket → „jaket“`, the right answer and
+   * what the child answered where the game keeps it), and the parent's
+   * changes. A day whose file is broken says so; the others are not
+   * affected.
    */
   interface Props {
     histories: readonly HistoryFile[];
+    /** UTC days whose file did not parse. */
     broken: readonly string[];
     names: ParentNames;
   }
   let { histories, broken, names }: Props = $props();
 
-  type Day = { day: string; history: HistoryFile | null };
+  type Day =
+    | { day: string; broken: false; games: HistoryGame[]; actions: HistoryFile['actions'] }
+    | { day: string; broken: true };
   const days = $derived<Day[]>(
     [
-      ...histories.map((h) => ({ day: h.day, history: h })),
-      ...broken.map((day) => ({ day, history: null })),
+      ...localHistory(histories).map((d) => ({ ...d, broken: false as const })),
+      ...broken.map((day) => ({ day, broken: true as const })),
     ].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)),
   );
 
-  /** "neděle 13. 12." (the history's day is a UTC date; shown as that date). */
+  /** "St 9. 12." (a calendar day: shown as that date). */
   const dateWords = (day: string) =>
     new Date(`${day}T12:00:00.000Z`).toLocaleDateString('cs-CZ', {
-      weekday: 'long',
+      weekday: 'short',
       day: 'numeric',
       month: 'numeric',
       timeZone: 'UTC',
@@ -35,6 +42,9 @@
 
   const clock = (iso: string) =>
     new Date(iso).toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' });
+
+  const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
+    `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
   function outcome(game: HistoryGame): string {
     if (game.result) {
@@ -46,64 +56,78 @@
   }
 
   const wrongOf = (game: HistoryGame) => game.answers.filter((a) => !a.right);
-</script>
+  const wrongIn = (games: readonly HistoryGame[]) =>
+    games.reduce((n, g) => n + wrongOf(g).length, 0);
+  const secondsIn = (games: readonly HistoryGame[]) =>
+    games.reduce((n, g) => n + (g.seconds ?? 0), 0);
 
-{#snippet line(game: HistoryGame)}
-  <span class="time">{clock(game.started)}</span>
-  <span class="game">{names.game(game.game, game.variant)}</span>
-  <span class="outcome">{outcome(game)}</span>
-  {#if game.seconds !== undefined}<span class="took">{formatDuration(game.seconds)}</span>{/if}
-{/snippet}
+  /** "3 hry · 12 min · ✗5 · rodič 2×". */
+  function summary(games: readonly HistoryGame[], actions: number): string {
+    const parts = [plural(games.length, ['hra', 'hry', 'her']), durationWords(secondsIn(games))];
+    const wrong = wrongIn(games);
+    if (wrong > 0) parts.push(`✗${wrong}`);
+    if (actions > 0) parts.push(`rodič ${actions}×`);
+    return parts.join(' · ');
+  }
+</script>
 
 <section class="history glass no-print" data-testid="parent-history">
   <h3>Historie</h3>
   {#if days.length === 0}
     <p class="empty">V tomto období se nehrálo.</p>
   {/if}
-  {#each days as { day, history } (day)}
-    <div class="day" data-testid="parent-day" data-day={day}>
-      <h4>{dateWords(day)}</h4>
-      {#if !history}
-        <p class="empty" data-testid="parent-day-broken">Tento den se nepodařilo přečíst.</p>
-      {:else}
-        <ul>
-          {#each history.games as game (game.id)}
-            {@const wrong = wrongOf(game)}
-            <li data-testid="parent-game" data-game={game.game}>
-              {#if wrong.length > 0}
-                <details>
-                  <summary>
-                    {@render line(game)}
-                  </summary>
-                  <ul class="wrong" data-testid="parent-wrong">
-                    {#each wrong as answer, i (i)}
-                      <li>
-                        <span class="name">{names.item(answer.item)}</span>
-                        {#if names.detail(answer.item)}
-                          <span class="detail">{names.detail(answer.item)}</span>
-                        {/if}
-                        {#if answer.g}
-                          <span class="given" data-testid="parent-given">odpověď: {answer.g}</span>
-                        {/if}
-                      </li>
-                    {/each}
-                  </ul>
-                </details>
-              {:else}
-                <div class="plain">{@render line(game)}</div>
-              {/if}
-            </li>
-          {/each}
-          {#each history.actions ?? [] as action (action.at + action.item)}
-            <li class="action" data-testid="parent-action">
-              {clock(action.at)} · rodič: {names.item(action.item)}
-              {action.action === 'known' ? 'označeno, že umí' : 'vynulováno'}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-  {/each}
+  <ul class="days">
+    {#each days as d (d.day + d.broken)}
+      <li data-testid="parent-day" data-day={d.day}>
+        {#if d.broken}
+          <p class="line broken" data-testid="parent-day-broken">
+            <span class="date">{dateWords(d.day)}</span> Tento den se nepodařilo přečíst.
+          </p>
+        {:else}
+          <details>
+            <summary class="line" data-testid="parent-day-summary">
+              <span class="date">{dateWords(d.day)}</span>
+              <span class="sum">{summary(d.games, d.actions?.length ?? 0)}</span>
+            </summary>
+            <ul class="games">
+              {#each d.games as game (game.id)}
+                {@const wrongAnswers = wrongOf(game)}
+                <li data-testid="parent-game" data-game={game.game}>
+                  <span class="game">
+                    <span class="time">{clock(game.started)}</span>
+                    <span class="what">{names.game(game.game, game.variant)}</span>
+                    <span class="outcome">{outcome(game)}</span>
+                    {#if game.seconds !== undefined}
+                      <span class="time">{formatDuration(game.seconds)}</span>
+                    {/if}
+                  </span>
+                  {#if wrongAnswers.length > 0}
+                    <span class="wrong" data-testid="parent-wrong">
+                      {#each wrongAnswers as answer, i (i)}
+                        <span class="answer" data-testid="parent-answer">
+                          {names.expected(answer.item)}{#if answer.g}
+                            <span class="given" data-testid="parent-given">
+                              {` → „${answer.g}“`}
+                            </span>
+                          {/if}
+                        </span>{#if i < wrongAnswers.length - 1}<span class="sep">, </span>{/if}
+                      {/each}
+                    </span>
+                  {/if}
+                </li>
+              {/each}
+              {#each d.actions ?? [] as action (action.at + action.item)}
+                <li class="action" data-testid="parent-action">
+                  {clock(action.at)} rodič: {names.item(action.item)}
+                  {action.action === 'known' ? '– umí' : '– vynulováno'}
+                </li>
+              {/each}
+            </ul>
+          </details>
+        {/if}
+      </li>
+    {/each}
+  </ul>
 </section>
 
 <style>
@@ -117,72 +141,69 @@
     font-size: var(--fs-lg);
     line-height: 1.2;
   }
-  h4 {
-    margin-top: 10px;
-    font-size: var(--fs-sm);
-    font-weight: 800;
-    color: var(--text-light);
-    text-transform: capitalize;
-  }
   ul {
     list-style: none;
+  }
+  .days {
     display: grid;
-    gap: 4px;
-    margin-top: 4px;
+    gap: 2px;
+    margin-top: 6px;
   }
   .empty {
     margin-top: 6px;
     font-weight: 700;
   }
 
-  summary,
-  .plain {
+  .line {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 10px;
+    align-items: baseline;
+    gap: 0 10px;
     min-height: 44px;
-    padding: 6px 10px;
+    padding: 10px 8px;
     border-radius: var(--radius-md);
     background: var(--card-solid);
-    border: 2px solid var(--border);
     font-weight: 700;
   }
-  summary {
+  summary.line {
     cursor: pointer;
   }
-  .time,
-  .took {
+  .date {
+    font-weight: 800;
+    min-width: 5.5em;
+    text-transform: capitalize;
+  }
+  .sum,
+  .broken {
+    color: var(--text-light);
+  }
+
+  .games {
+    display: grid;
+    gap: 4px;
+    padding: 4px 8px 8px 16px;
+    font-size: var(--fs-sm);
+  }
+  .game {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    font-weight: 700;
+  }
+  .time {
     color: var(--text-light);
     font-variant-numeric: tabular-nums;
   }
-  .game {
-    flex: 1 1 160px;
-    min-width: 0;
-  }
-
   .wrong {
-    padding: 4px 10px 6px 24px;
+    display: block;
+    padding-left: 12px;
+    font-weight: 700;
   }
-  .wrong li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 10px;
-    font-size: var(--fs-sm);
-  }
-  .name {
-    font-weight: 800;
-  }
-  .detail,
   .given {
     color: var(--text-light);
-    font-weight: 600;
   }
-
   .action {
-    font-size: var(--fs-sm);
     color: var(--text-light);
     font-weight: 600;
-    padding: 2px 10px;
   }
 </style>

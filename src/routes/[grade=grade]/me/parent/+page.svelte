@@ -9,7 +9,7 @@
   import ParentItems from '#lib/components/parent/ParentItems.svelte';
   import { gradeSubjects } from '#lib/curriculum/index.js';
   import { parentNames } from '#lib/parent-names.js';
-  import { applyParentAction } from '#lib/progress/apply.js';
+  import { withStoredItems } from '#lib/progress/apply.js';
   import { dayOf } from '#lib/progress/batch.js';
   import {
     emptyProgress,
@@ -22,13 +22,17 @@
     durationWords,
     knownWordsByWeek,
     lastDays,
+    localDay,
+    playedDays,
     totals,
+    utcDaysFor,
   } from '#lib/progress/parent.js';
   import { routes } from '#lib/routes.js';
   import { account } from '#lib/state/account.svelte.js';
   import {
-    changeItem,
+    changeItems,
     loadParentMonth,
+    MAX_CHANGE_ITEMS,
     lockParent,
     unlockParent,
     type ParentFailure,
@@ -39,7 +43,8 @@
    * the parent opens it: the unlock (the PIN, or the "Pro rodiče" step), then
    * this month with progress.json, and the month before only when the last 30
    * days reach into it; "Starší" loads one month more. Leaving forgets the
-   * unlock (the token is in memory only).
+   * unlock (the token is in memory only). Days are the child's local days
+   * (the device's time zone); the files stay named by UTC day.
    */
   let { data }: PageProps = $props();
 
@@ -64,11 +69,12 @@
 
   onDestroy(lockParent);
 
-  const today = $derived(dayOf(new Date(now).toISOString()));
-  const calendar = $derived(lastDays(days, today));
+  const today = $derived(localDay(now));
   const from = $derived(dayBefore(today, 29));
+  // A broken file's day (UTC) still counts as played: its games cannot be placed.
+  const calendar = $derived(lastDays([...playedDays(histories), ...broken], today));
   const sum = $derived(totals(histories, from));
-  const playedDays = $derived(calendar.filter((d) => d.played).length);
+  const daysPlayed = $derived(calendar.filter((d) => d.played).length);
   const weeks = $derived(progress ? knownWordsByWeek(progress, new Date(now)) : []);
   const weekMax = $derived(Math.max(1, ...weeks.map((w) => w.known)));
   const hasEnglish = $derived(subjects.some((s) => s.id === 'english'));
@@ -107,7 +113,8 @@
   async function load() {
     phase = 'loading';
     now = Date.now();
-    const month = today.slice(0, 7);
+    // This month of the files (UTC), with progress.json.
+    const month = dayOf(new Date(now).toISOString()).slice(0, 7);
     const first = await loadParentMonth(data.grade, month, true);
     if (typeof first === 'string') return failed(first);
     days = first.days;
@@ -116,12 +123,19 @@
     broken = [];
     loadedMonths = [];
     addMonth(month, first.histories, first.broken);
-    // The last 30 days reach into the month before: that month too, when a day of it was played.
-    const before = from.slice(0, 7);
-    if (before < month && days.some((d) => d >= from && d.startsWith(before))) {
-      const second = await loadParentMonth(data.grade, before, false);
-      if (typeof second === 'string') return failed(second);
-      addMonth(before, second.histories, second.broken);
+    // The last 30 local days can reach into other months' files: those too,
+    // only when a day of them in reach was played (usually the month before).
+    const [utcFrom, utcTo] = utcDaysFor(from, today);
+    const more = [
+      ...new Set(days.filter((d) => d >= utcFrom && d <= utcTo).map((d) => d.slice(0, 7))),
+    ]
+      .filter((m) => m !== month)
+      .sort()
+      .reverse();
+    for (const other of more) {
+      const next = await loadParentMonth(data.grade, other, false);
+      if (typeof next === 'string') return failed(next);
+      addMonth(other, next.histories, next.broken);
     }
     message = null;
     phase = 'ready';
@@ -162,19 +176,23 @@
     addMonth(month, result.histories, result.broken);
   }
 
-  async function change(key: string, action: ParentActionKind): Promise<boolean> {
-    const result = await changeItem(data.grade, key, action);
-    if (result === 'locked' || result === 'logged-out') {
-      failed(result);
-      return false;
+  /** Up to 100 items a request (the API's limit); more, in turn. */
+  async function change(keys: string[], action: ParentActionKind): Promise<boolean> {
+    for (let i = 0; i < keys.length; i += MAX_CHANGE_ITEMS) {
+      const result = await changeItems(data.grade, keys.slice(i, i + MAX_CHANGE_ITEMS), action);
+      if (result === 'locked' || result === 'logged-out') {
+        failed(result);
+        return false;
+      }
+      if (result === 'offline') return false;
+      // What the API stored, not a guess.
+      if (progress) progress = withStoredItems(progress, result.items);
     }
-    if (result === 'offline') return false;
-    if (progress) progress = applyParentAction(progress, result.action);
     return true;
   }
 
   /** "7. 12.", the Monday a week starts. */
-  const weekLabel = (d: Date) => `${d.getDate()}. ${d.getMonth() + 1}.`;
+  const weekLabel = (day: string) => `${Number(day.slice(8))}. ${Number(day.slice(5, 7))}.`;
   const dayNumber = (day: string) => Number(day.slice(8, 10));
   const printDate = $derived(
     new Date(now).toLocaleDateString('cs-CZ', {
@@ -246,7 +264,7 @@
             {/each}
           </ol>
           <p class="sum" data-testid="parent-totals">
-            {plural(playedDays, ['den', 'dny', 'dní'])} s hrou · {plural(sum.games, [
+            {plural(daysPlayed, ['den', 'dny', 'dní'])} s hrou · {plural(sum.games, [
               'hra',
               'hry',
               'her',
@@ -262,7 +280,7 @@
           <section class="weeks glass no-print" data-testid="parent-weeks">
             <h3>Vývoj: kolik slovíček umí</h3>
             <ol class="bars">
-              {#each weeks as w (w.start.getTime())}
+              {#each weeks as w (w.start)}
                 <li class="week" data-testid="parent-week" data-known={w.known}>
                   <span class="count">{w.known}</span>
                   <span class="track" aria-hidden="true">
@@ -306,7 +324,7 @@
     grid-column: 1 / -1;
     justify-self: center;
     width: 100%;
-    max-width: 640px;
+    max-width: 760px;
     margin-top: 12px;
     display: flex;
     flex-direction: column;

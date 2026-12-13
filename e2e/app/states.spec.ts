@@ -10,6 +10,7 @@ import {
   twelve,
   typeNumber,
 } from '../play';
+import { fakeParentApi, loggedIn, NOON } from '../parent-fake';
 
 /*
  * The answer states (global.css .is-empty, .is-typed, .is-chosen, .is-off,
@@ -373,5 +374,19 @@ test.describe('Prvouka', () => {
       await page.getByTestId('numpad-confirm').click();
       await expectState(form, 'wrong chosen');
     });
+  });
+});
+
+test.describe('Parent view', () => {
+  test.use({ storage: loggedIn(), allowedErrors: ['/api/'] });
+
+  test('"Co nejde": a selected row', async ({ page }) => {
+    await page.clock.install({ time: NOON });
+    await fakeParentApi(page);
+    await page.goto('/1/me/parent');
+    await page.getByTestId('parent-open').click();
+    const row = page.locator('[data-item="en:pen:cs-en"] .row');
+    await row.click();
+    await expectState(row, 'chosen');
   });
 });

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
 import { encodeBundle } from '../src/lib/progress/bundle';
 import { MINIMAL_SETTINGS } from './fixtures';
@@ -77,14 +78,51 @@ const DAYS: Record<string, object | string> = {
   },
 };
 
+/**
+ * A heavy list for "Co nejde": `count` English items of grade 1 at "nejde
+ * mi" (the words in content order, directions taken in turn) and 20 math
+ * facts, over the small progress.
+ */
+export function manyStruggles(count = 60): Record<string, object> {
+  const content = JSON.parse(
+    readFileSync(new URL('../static/content/grade-1/english/words.json', import.meta.url), 'utf8'),
+  ) as { words: { id: string }[] }[];
+  const ids = [...new Set(content.flatMap((c) => c.words.map((w) => w.id)))];
+  const directions = ['cs-en', 'en-cs', 'say'];
+  const items: Record<string, object> = {};
+  for (let i = 0; i < count; i++)
+    items[`en:${ids[i % ids.length]}:${directions[Math.floor(i / ids.length) % 3]}`] = {
+      l: 1,
+      r: i % 4,
+      w: 1 + (i % 5),
+      t: at(12, 1 + (i % 8), 9),
+    };
+  for (let i = 0; i < 20; i++)
+    items[`math:${11 + i}-${3 + (i % 7)}`] = { l: 1, r: 1, w: 2, t: at(12, 8, 9) };
+  return items;
+}
+
+export interface FakeOptions {
+  /** More items in progress.json (`manyStruggles()`). */
+  items?: Record<string, object>;
+  /** More history days (by UTC day), over the usual ones. */
+  days?: Record<string, object>;
+}
+
 export interface FakeApi {
   requests: Request[];
   calls(): string[];
 }
 
 /** /api/ as the Functions answer it; `pin` is the account's PIN (none: the step). */
-export async function fakeParentApi(page: Page, pin: string | null = null): Promise<FakeApi> {
+export async function fakeParentApi(
+  page: Page,
+  pin: string | null = null,
+  options: FakeOptions = {},
+): Promise<FakeApi> {
   const requests: Request[] = [];
+  const progress = { ...PROGRESS, items: { ...PROGRESS.items, ...options.items } };
+  const days: Record<string, object | string> = { ...DAYS, ...options.days };
   const TOKEN = 'parent-token';
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -95,7 +133,7 @@ export async function fakeParentApi(page: Page, pin: string | null = null): Prom
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
     if (path.startsWith('/api/progress/'))
       return route.fulfill({
-        json: { profile: { ...PROFILE, pin: pin !== null }, progress: PROGRESS },
+        json: { profile: { ...PROFILE, pin: pin !== null }, progress },
       });
     if (path === '/api/parent/unlock') {
       const body = request.postDataJSON() as { pin?: string };
@@ -110,23 +148,28 @@ export async function fakeParentApi(page: Page, pin: string | null = null): Prom
       const month = url.searchParams.get('month')!;
       const parts = [];
       if (url.searchParams.get('progress') === '1')
-        parts.push({ name: 'progress', text: JSON.stringify(PROGRESS) });
-      for (const [day, file] of Object.entries(DAYS))
+        parts.push({ name: 'progress', text: JSON.stringify(progress) });
+      for (const [day, file] of Object.entries(days))
         if (day.startsWith(month))
           parts.push({ name: day, text: typeof file === 'string' ? file : JSON.stringify(file) });
       const body = encodeBundle(
-        { version: 1, month, days: Object.keys(DAYS) },
+        { version: 1, month, days: Object.keys(days).sort() },
         parts.map((p) => ({ name: p.name, data: new TextEncoder().encode(p.text) })),
       );
       return route.fulfill({ status: 200, contentType: 'text/plain', body: Buffer.from(body) });
     }
-    if (path === '/api/parent/1/item') {
-      const { item, action } = request.postDataJSON() as { item: string; action: string };
+    if (path === '/api/parent/1/items') {
+      const { items, action } = request.postDataJSON() as { items: string[]; action: string };
       const stamp = new Date(NOON).toISOString();
       return route.fulfill({
         json: {
-          action: { item, action, at: stamp },
-          item: action === 'reset' ? null : { l: 4, r: 1, w: 3, t: stamp, k: stamp },
+          actions: items.map((item) => ({ item, action, at: stamp })),
+          items: Object.fromEntries(
+            items.map((item) => [
+              item,
+              action === 'reset' ? null : { l: 4, r: 1, w: 3, t: stamp, k: stamp },
+            ]),
+          ),
         },
       });
     }

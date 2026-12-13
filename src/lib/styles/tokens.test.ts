@@ -349,6 +349,7 @@ describe('the shared states stay shared', () => {
     'lib/components/Quiz.svelte': { right: 2, wrong: 2, chosen: 1, off: 1 },
     'lib/components/SpeechRecognition.svelte': { right: 1, wrong: 1 },
     'lib/components/TrueFalse.svelte': { right: 3, wrong: 3, off: 2 },
+    'lib/components/parent/ParentItems.svelte': { chosen: 1 },
   };
   it('every state binding has its row in states.spec', () => {
     const found: Record<string, Record<string, number>> = {};
