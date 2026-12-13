@@ -131,9 +131,11 @@ describe('choosePractice (A13)', () => {
       'clock:digital:to-clock:hour': item(1),
       'en:cat:cs-en': item(1),
     });
-    expect(choosePractice(mixed, 'world', now, seededRandom('a')).map((r) => r.key).sort()).toEqual(
-      ['clock:analog:to-words:half', 'clock:digital:to-clock:hour'],
-    );
+    expect(
+      choosePractice(mixed, 'world', now, seededRandom('a'))
+        .map((r) => r.key)
+        .sort(),
+    ).toEqual(['clock:analog:to-words:half', 'clock:digital:to-clock:hour']);
     const analogOnly = (k: string) => k.startsWith('clock:analog:');
     expect(
       choosePractice(mixed, 'world', now, seededRandom('a'), analogOnly).map((r) => r.key),

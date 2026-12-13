@@ -40,7 +40,10 @@ export interface PracticeItem {
 }
 
 /** The tier of a played item now, or null when never played. */
-export function practiceTier(item: Pick<ItemProgress, 'l' | 't'>, now: number): PracticeTier | null {
+export function practiceTier(
+  item: Pick<ItemProgress, 'l' | 't'>,
+  now: number,
+): PracticeTier | null {
   if (item.l === 0) return null;
   const level = currentLevel(item, now);
   if (level === 1 || (item.l >= MAX_LEVEL && level < MAX_LEVEL)) return 'weak';
