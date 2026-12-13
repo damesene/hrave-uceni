@@ -1,6 +1,5 @@
 <script lang="ts">
   import { plural } from '#lib/czech.js';
-  import { goto } from '$app/navigation';
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -9,7 +8,7 @@
   import { gradeSubjects } from '#lib/curriculum/index.js';
   import { lastSubject, subjectCounts, thisWeek, type Mastery } from '#lib/progress/summary.js';
   import { routes } from '#lib/routes.js';
-  import { account, logOut } from '#lib/state/account.svelte.js';
+  import { account } from '#lib/state/account.svelte.js';
   import { gradeProgress } from '#lib/state/shown-progress.js';
   import { playableIn, waitingIn } from '#lib/state/practice.js';
   import { albumCounts, newThing, stickerCount } from '#lib/state/album.js';
@@ -22,7 +21,7 @@
    * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
    * child knows per subject in words (no percentages), "Tento týden" (only
    * this week, never compared), "Ukládá se později" when sending fails, and
-   * logging out. All from the progress loaded at the app start: no request.
+   * the way for the parent (logging out is in the menu). All from the progress loaded at the app start: no request.
    * The account's items are one for every grade: the counts and what waits
    * are of this grade's content (its words, its clocks, its math).
    */
@@ -98,32 +97,15 @@
     { key: 'learning', label: 'učím se' },
     { key: 'struggling', label: 'nejde mi' },
   ];
-
-  let leaving = $state(false);
-
-  async function leave() {
-    leaving = true;
-    await logOut();
-    goto(routes.gradeHome(data.grade));
-  }
 </script>
 
 <svelte:head>
   <title>Hravé učení: můj pokrok</title>
 </svelte:head>
 
-<LandingScene prompt="">
+<LandingScene prompt="" framed>
   {#snippet owl()}
     <div class="owl"><OwlGuide subject={owlSubject ?? undefined} worn={dressedOwl()} /></div>
-  {/snippet}
-  {#snippet top()}
-    <a
-      class="btn btn-secondary btn-sm back"
-      href={routes.gradeHome(data.grade)}
-      data-testid="me-back"
-    >
-      ⬅ Zpět
-    </a>
   {/snippet}
   {#if profile}
     <div class="me" data-testid="me">
@@ -297,14 +279,6 @@
         </a>
       {/each}
 
-      <button
-        class="btn btn-secondary logout"
-        onclick={leave}
-        disabled={leaving}
-        data-testid="me-logout"
-      >
-        Odhlásit
-      </button>
       <!-- Small and plain: a way for the parent, not a tile for the child. -->
       <a class="parent-link" href={routes.parent(data.grade)} data-testid="me-parent">
         Pro rodiče
@@ -314,10 +288,6 @@
 </LandingScene>
 
 <style>
-  .back {
-    margin-top: 8px;
-  }
-
   .owl {
     width: 120px;
   }
@@ -635,15 +605,9 @@
     color: var(--text);
   }
 
-  .logout {
-    align-self: center;
-    min-width: 160px;
-  }
-
-  /* Right under Odhlásit (no gap), small: a way for the parent at the page's end. */
+  /* Small and plain: a way for the parent at the page's end. */
   .parent-link {
     align-self: center;
-    margin-top: -8px;
     min-height: 44px;
     display: inline-flex;
     align-items: center;

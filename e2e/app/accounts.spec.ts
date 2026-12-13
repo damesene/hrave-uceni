@@ -86,7 +86,10 @@ test.describe('logging in', () => {
     await expect(page).toHaveURL('/1/me');
     await expect(page.getByTestId('me')).toContainText('Ahoj, Anička!');
     await expect(page.getByTestId('me-saving-later')).toHaveCount(0);
-    await page.getByTestId('me-logout').click();
+    // Logging out is in the menu only; from "Můj pokrok" it goes to the grade.
+    await expect(page.getByTestId('me-logout')).toHaveCount(0);
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: 'Odhlásit' }).click();
     await expect(page).toHaveURL('/1');
     await openMenu(page);
     await expect(page.getByRole('menuitem', { name: 'Přihlásit' })).toBeVisible();
@@ -716,11 +719,7 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
             const practice = page.getByTestId('me-practice-english');
             await expect(practice).toBeInViewport({ ratio: 1 });
             expect((await practice.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-            const logout = page.getByTestId('me-logout');
-            await logout.scrollIntoViewIfNeeded();
-            await expect(logout).toBeInViewport({ ratio: 1 });
-            expect((await logout.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-            // F3: "Pro rodiče", small under Odhlásit, at the page's end.
+            // F3: "Pro rodiče", small, at the page's end.
             const parentLink = page.getByTestId('me-parent');
             await parentLink.scrollIntoViewIfNeeded();
             await expect(parentLink).toBeInViewport({ ratio: 1 });
