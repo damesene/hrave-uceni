@@ -253,9 +253,16 @@
   .owl-head {
     transform-origin: 100px 122px;
   }
+  /*
+   * The lid: not drawn at all while the eye is open (hidden, not only scaled to
+   * nothing), so no left-over frame of a blink or a wink can cover the eye. Its
+   * animations switch it visible while it closes; they also animate visibility,
+   * so they run on the main thread with the rest of the page.
+   */
   .owl-lid {
     transform-origin: 100px 77px;
     transform: scaleY(0);
+    visibility: hidden;
   }
   .owl-beak {
     transform-origin: 100px 100px;
@@ -286,6 +293,12 @@
   .anim-wink .owl-eye-r .owl-lid {
     animation: owlWink 0.9s ease-in-out 1;
   }
+  /* A wink on a blinking owl: the eye blinks on after it (the later animation wins while it plays). */
+  .anim-blink.anim-wink .owl-eye-r .owl-lid {
+    animation:
+      owlBlink 5.5s ease-in-out 1.2s infinite,
+      owlWink 0.9s ease-in-out 1;
+  }
   .anim-dance .owl-all {
     animation: owlDance 0.6s ease-in-out 3;
   }
@@ -306,10 +319,12 @@
     0%,
     100% {
       transform: scaleY(0);
+      visibility: hidden;
     }
     30%,
     70% {
       transform: scaleY(1);
+      visibility: visible;
     }
   }
   @keyframes owlDance {
@@ -380,9 +395,11 @@
     94%,
     100% {
       transform: scaleY(0);
+      visibility: hidden;
     }
     97% {
       transform: scaleY(1);
+      visibility: visible;
     }
   }
   @keyframes owlWaveL {

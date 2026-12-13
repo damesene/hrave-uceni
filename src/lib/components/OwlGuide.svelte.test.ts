@@ -113,3 +113,41 @@ describe('OwlGuide', () => {
     },
   );
 });
+
+describe('OwlGuide instances (the nest: the scene owl and the item cards)', () => {
+  it('never share an id, and every url(#...) points into its own drawing', () => {
+    // Two dressed owls in colours (their filters have ids), as in the nest and a menu.
+    const worn: OwlProp[] = OWL_SUBJECTS.english.props.map((p) => ({ ...p, hue: 2 }));
+    const apps = [0, 1].map(() => mount(OwlGuide, { target: document.body, props: { worn } }));
+    flushSync();
+    const owls = [...document.body.querySelectorAll('[data-testid="owl-guide"]')];
+    expect(owls).toHaveLength(2);
+    const ids = [...document.body.querySelectorAll('[id]')].map((e) => e.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const el of owls) {
+      const own = new Set([...el.querySelectorAll('[id]')].map((e) => e.id));
+      const refs = [...el.querySelectorAll('*')].flatMap((e) =>
+        [...e.attributes].flatMap((a) =>
+          [...a.value.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]),
+        ),
+      );
+      expect(refs.length).toBeGreaterThan(0);
+      for (const ref of refs) expect(own.has(ref), ref).toBe(true);
+    }
+    for (const a of apps) unmount(a);
+  });
+
+  it('draws no lid on an open eye, and a wink does not stop the blinking', () => {
+    const css = readFileSync(join(import.meta.dirname, 'OwlGuide.svelte'), 'utf8');
+    expect(css).toMatch(/\.owl-lid \{[^}]*transform: scaleY\(0\);\s*visibility: hidden;/);
+    for (const name of ['owlBlink', 'owlWink']) {
+      const frames = css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n  \\}`))![0];
+      expect(frames, name).toMatch(/scaleY\(0\);\s*visibility: hidden;/);
+      expect(frames, name).toMatch(/scaleY\(1\);\s*visibility: visible;/);
+    }
+    expect(css).toMatch(
+      /\.anim-blink\.anim-wink \.owl-eye-r \.owl-lid \{\s*animation:\s*owlBlink[^,]*infinite,\s*owlWink/,
+    );
+  });
+});

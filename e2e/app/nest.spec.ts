@@ -265,6 +265,40 @@ test.describe('nest', () => {
     await expect(owl(page)).toHaveAttribute('data-play', 'wave');
   });
 
+  test(
+    'both eyes stay after a wink and scrolling the shop away and back',
+    { tag: '@touch' },
+    async ({ page, hasTouch }) => {
+      await open(page, { nest: nest(['glasses', 'trick-wink'], { worn: { eyes: 'glasses' } }) });
+      await page.goto('/1/me/nest');
+      const scene = page.getByTestId('nest-owl');
+      // Wave, then wink (the tricks in turn).
+      for (const trick of ['wave', 'wink']) {
+        await (hasTouch ? scene.tap() : scene.click());
+        await expect(owl(page)).toHaveAttribute('data-play', trick);
+      }
+      // The shop scrolls up past the owl and back down to it, twice (the wheel: a
+      // synthetic touch fling does not scroll headless Chromium).
+      for (let i = 0; i < 2; i++) {
+        await page.mouse.move(180, 400);
+        await page.mouse.wheel(0, 1500);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300);
+        await page.mouse.wheel(0, -3000);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      }
+      for (const side of ['l', 'r']) {
+        const eye = owl(page).locator(`.owl-eye-${side}`);
+        await expect(eye).toBeVisible();
+        const box = (await eye.boundingBox())!;
+        expect(box.width, side).toBeGreaterThan(10);
+        expect(box.height, side).toBeGreaterThan(10);
+        // The open eye: its white drawn, no lid over it.
+        await expect(eye.locator('circle').first()).toBeVisible();
+        await expect(eye.locator('.owl-lid')).toBeHidden();
+      }
+    },
+  );
+
   test('feeding: "Mňam, děkuju!", full, and again when full', async ({ page }) => {
     await open(page);
     await page.goto('/1/me/nest');
