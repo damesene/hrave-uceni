@@ -122,10 +122,13 @@ describe('Quiz', () => {
     expect(question().textContent).toContain('Jak se řekne anglicky');
     expect(question().textContent).toContain('kočka');
 
+    /** Taps an option twice (preview, confirm): `id`, or `not:<id>` for any other one. */
     const answer = (id: string) => {
-      const option = root.querySelector<HTMLElement>(
-        `[data-testid="quiz-option"][data-word="${id}"]`,
-      )!;
+      const option = id.startsWith('not:')
+        ? root.querySelector<HTMLElement>(
+            `[data-testid="quiz-option"]:not([data-word="${id.slice(4)}"])`,
+          )!
+        : root.querySelector<HTMLElement>(`[data-testid="quiz-option"][data-word="${id}"]`)!;
       option.click();
       flushSync();
       option.click();
@@ -141,7 +144,7 @@ describe('Quiz', () => {
     expect(
       root.querySelector('[data-testid="quiz-option"][data-word="dog"]')!.textContent,
     ).toContain('PES');
-    answer('cat');
+    answer('not:dog');
     expect(recorded.answers.at(-1)).toEqual({ item: 'en:dog:en-cs', right: false });
     await pass();
     expect(onfinish).toHaveBeenCalledWith({ correct: 1, total: 2, mode: 'score' });
