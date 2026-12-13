@@ -1,181 +1,136 @@
 import { describe, expect, it } from 'vitest';
+import { GARDEN, SEED_PRICE, SEED_UNLOCKS } from '../economy/numbers.js';
 import {
-  answerWeed,
   emptyGarden,
+  fruitWaiting,
   giveFruit,
   harvest,
   harvestYield,
-  markOwnGames,
   movePlant,
   normalizeGarden,
   plant,
   plotCount,
+  pullWeed,
+  rain,
   removePlant,
   stage,
-  syncGarden,
   water,
   wateringsLeft,
   withPlots,
   type GardenState,
 } from './garden.js';
-import { freshGames, daysBetween } from './games.js';
-import { SEEDS } from './seeds.js';
+import { areaOf, getSeed, SEEDS } from './seeds.js';
 
-const games = (n: number, from = 1) =>
-  Array.from({ length: n }, (_, i) => ({ id: `g${from + i}` }));
-
-/** A synced garden (the first sync notes nothing) with plants on the first plots. */
+/** A garden with plants on the first plots. */
 function garden(...seeds: string[]): GardenState {
-  let g = syncGarden(emptyGarden('2'), []).state;
+  let g = emptyGarden('2');
   seeds.forEach((s, i) => (g = plant(g, i, s)));
   return g;
 }
 
+/** `n` games of rain. */
+function rained(g: GardenState, n: number): GardenState {
+  for (let i = 0; i < n; i++) g = rain(g);
+  return g;
+}
+
 describe('plots', () => {
-  it('6 at the start, 6 more per completed album page, at most 24', () => {
-    expect([0, 1, 2, 3, 4, 9].map(plotCount)).toEqual([6, 12, 18, 24, 24, 24]);
-    expect(emptyGarden('2').plots).toHaveLength(6);
-    expect(withPlots(emptyGarden('2'), 12).plots).toHaveLength(12);
-    // Never shorter (a planted plot beyond the count stays).
-    expect(withPlots(withPlots(emptyGarden('2'), 12), 6).plots).toHaveLength(12);
+  it('6 at the start, 6 more per 10 album stickers, at most 24', () => {
+    expect(plotCount(0)).toBe(6);
+    expect(plotCount(9)).toBe(6);
+    expect(plotCount(10)).toBe(12);
+    expect(plotCount(25)).toBe(18);
+    expect(plotCount(500)).toBe(GARDEN.maxPlots);
+    expect(withPlots(emptyGarden('1'), 12).plots).toHaveLength(12);
+    // Never fewer than once opened.
+    const twelve = withPlots(emptyGarden('1'), 12);
+    expect(withPlots(twelve, 6)).toBe(twelve);
   });
 
   it('each grade has its area (grade 2 the meadow)', () => {
     expect(emptyGarden('2').area).toBe('meadow');
-    expect(emptyGarden('3').area).toBe('pond');
-    expect(emptyGarden('4').area).toBe('orchard');
+    expect(areaOf('3')).toBe('pond');
+    expect(areaOf('4')).toBe('orchard');
   });
 
   it('plants only in a free open plot', () => {
-    const g = garden('daisy');
+    const g = plant(emptyGarden('2'), 0, 'daisy');
+    expect(g.plots[0]).toEqual({ seed: 'daisy', growth: 0, fruit: 0, cared: false });
     expect(plant(g, 0, 'tulip')).toBe(g);
     expect(plant(g, 6, 'tulip')).toBe(g);
-    expect(plant(g, 1, 'nope')).toBe(g);
-    expect(plant(g, 1, 'tulip').plots[1]).toMatchObject({ seed: 'tulip', growth: 0 });
+    expect(plant(g, 1, 'cactus')).toBe(g);
   });
 });
 
 describe('growth', () => {
   it('a full can grows every plant a step: a flower blooms after 1, a bush 2, a tree 4', () => {
-    let g = garden('daisy', 'rose', 'apple');
-    expect(g.plots.slice(0, 3).map((p) => stage(p!))).toEqual(['seed', 'seed', 'seed']);
-    const waterings: string[][] = [];
-    for (let i = 0; i < 4; i++) {
-      g = water(g, 5).state;
-      waterings.push(g.plots.slice(0, 3).map((p) => stage(p!)));
-    }
-    expect(waterings).toEqual([
-      ['grown', 'sprout', 'sprout'],
-      ['grown', 'grown', 'sprout'],
-      ['grown', 'grown', 'young'],
-      ['grown', 'grown', 'grown'],
-    ]);
-    expect(wateringsLeft(g.plots[2]!)).toBe(0);
+    let g = garden('daisy', 'rose', 'oak');
+    g = water(g, GARDEN.canSize).state;
+    expect(g.plots.slice(0, 3).map((p) => stage(p!))).toEqual(['grown', 'sprout', 'sprout']);
+    g = water(g, GARDEN.canSize).state;
+    expect(g.plots.slice(0, 3).map((p) => stage(p!))).toEqual(['grown', 'grown', 'sprout']);
+    expect(wateringsLeft(g.plots[2]!)).toBe(2);
+    g = water(g, 2 * GARDEN.canSize).state;
+    expect(stage(g.plots[2]!)).toBe('grown');
   });
 
   it('every answered question is a drop; the rest stays in the can', () => {
-    const g = garden('daisy');
-    const three = water(g, 3);
-    expect(three.waterings).toBe(0);
-    expect(three.state.water).toBe(3);
-    expect(stage(three.state.plots[0]!)).toBe('seed');
-    const more = water(three.state, 4);
-    expect(more.waterings).toBe(1);
-    expect(more.state.water).toBe(2);
-    expect(stage(more.state.plots[0]!)).toBe('grown');
+    const one = water(garden('oak'), 3);
+    expect(one).toMatchObject({ waterings: 0, state: { water: 3 } });
+    const two = water(one.state, 4);
+    expect(two).toMatchObject({ waterings: 1, state: { water: 2 } });
+    expect(two.state.plots[0]).toMatchObject({ growth: 2, cared: true });
   });
 
-  it('rain: each game played grows half a step, counted by games, not time', () => {
-    let g = garden('apple');
-    g = syncGarden(g, games(3)).state;
-    expect(g.plots[0]!.growth).toBe(3);
-    expect(wateringsLeft(g.plots[0]!)).toBe(2.5);
-    // The same games again: nothing.
-    expect(syncGarden(g, games(3)).rain).toBe(0);
-    // A tree is grown after 8 games of rain, and never grows past grown.
-    g = syncGarden(g, games(10)).state;
-    expect(stage(g.plots[0]!)).toBe('grown');
-    expect(g.plots[0]!.growth).toBe(8);
-  });
-
-  it('the first sync only notes the games already played', () => {
-    const fresh = plant(emptyGarden('2'), 0, 'daisy');
-    const r = syncGarden(fresh, games(7));
-    expect(r.rain).toBe(0);
-    expect(r.state.games).toBe(0);
-    expect(r.state.seen).toHaveLength(7);
-  });
-
-  it('the garden’s own rounds are never rain', () => {
-    let g = garden('apple');
-    g = markOwnGames(g, ['own']);
-    const r = syncGarden(g, [{ id: 'own' }, { id: 'g1' }]);
-    expect(r.rain).toBe(1);
-    expect(r.state.plots[0]!.growth).toBe(1);
+  it('rain: each game played grows half a step', () => {
+    const g = rained(garden('daisy'), 1);
+    expect(g.plots[0]!.growth).toBe(1);
+    expect(stage(g.plots[0]!)).toBe('sprout');
+    expect(stage(rained(g, 1).plots[0]!)).toBe('grown');
+    expect(rained(g, 1).games).toBe(2);
   });
 });
 
 describe('weeds', () => {
-  it('about every 4th game, at most 3, on known items not already weeds', () => {
-    const items = ['en:cat:cs-en', 'math:3+4', 'en:dog:cs-en', 'math:5+5'];
-    let g = garden();
-    let r = syncGarden(g, games(3), items);
-    expect(r.state.weeds).toEqual([]);
-    r = syncGarden(r.state, games(4), items);
-    expect(r.newWeeds).toBe(1);
-    expect(r.state.weeds).toEqual([{ id: 'w1', item: 'en:cat:cs-en' }]);
-    g = syncGarden(r.state, games(20), items).state;
-    expect(g.weeds.map((w) => w.item)).toEqual(['en:cat:cs-en', 'math:3+4', 'en:dog:cs-en']);
+  it('every 4th game, at most 3', () => {
+    expect(rained(emptyGarden('2'), 3).weeds).toBe(0);
+    expect(rained(emptyGarden('2'), 4).weeds).toBe(1);
+    expect(rained(emptyGarden('2'), 40).weeds).toBe(GARDEN.maxWeeds);
   });
 
-  it('no weed without a known item', () => {
-    expect(syncGarden(garden(), games(8), []).state.weeds).toEqual([]);
-  });
-
-  it('a right answer pulls it, a wrong one leaves it, and plants never suffer', () => {
-    let g = syncGarden(garden('daisy'), games(4), ['math:3+4']).state;
-    const before = g.plots[0];
-    expect(answerWeed(g, 'w1', false)).toBe(g);
-    g = answerWeed(g, 'w1', true);
-    expect(g.weeds).toEqual([]);
-    expect(g.plots[0]).toEqual(before);
-    // The next weed gets a new id.
-    g = syncGarden(g, games(4, 5), ['math:3+4']).state;
-    expect(g.weeds).toEqual([{ id: 'w2', item: 'math:3+4' }]);
+  it('a right answer pulls one; plants never suffer', () => {
+    const g = rained(garden('daisy'), 8);
+    expect(g.weeds).toBe(2);
+    expect(stage(g.plots[0]!)).toBe('grown');
+    expect(pullWeed(g).weeds).toBe(1);
+    expect(pullWeed(emptyGarden('2'))).toEqual(emptyGarden('2'));
   });
 });
 
 describe('fruit', () => {
   it('a grown fruit plant bears fruit every 5th game, at most 3 waiting', () => {
-    let g = garden('apple', 'oak', 'daisy', 'raspberry');
-    for (let i = 0; i < 4; i++) g = water(g, 5).state;
-    g = syncGarden(g, games(4)).state;
-    expect(g.plots.map((p) => p?.fruit ?? 0)).toEqual([0, 0, 0, 0, 0, 0]);
-    g = syncGarden(g, games(5)).state;
+    let g = water(garden('apple', 'oak'), 4 * GARDEN.canSize).state;
+    g = rained(g, 5);
     expect(g.plots[0]!.fruit).toBe(1);
     expect(g.plots[1]!.fruit).toBe(0);
-    expect(g.plots[3]!.fruit).toBe(1);
-    g = syncGarden(g, games(30)).state;
-    expect(g.plots[0]!.fruit).toBe(3);
+    g = rained(g, 50);
+    expect(g.plots[0]!.fruit).toBe(GARDEN.maxFruit);
+    expect(fruitWaiting(g)).toBe(GARDEN.maxFruit + 1);
   });
 
   it('a tree watered since its last harvest gives one fruit more (a bush does not)', () => {
-    let g = garden('apple', 'raspberry');
-    for (let i = 0; i < 4; i++) g = water(g, 5).state;
-    g = syncGarden(g, games(5)).state;
+    let g = water(garden('apple', 'raspberry'), 4 * GARDEN.canSize).state;
+    g = rained(g, 5);
     expect(harvestYield(g.plots[0]!)).toBe(2);
     expect(harvestYield(g.plots[1]!)).toBe(1);
     g = harvest(harvest(g, 0), 1);
     expect(g.basket).toEqual({ apple: 2, raspberry: 1 });
     expect(g.plots[0]).toMatchObject({ fruit: 0, cared: false });
-    // Not watered since: no bonus.
-    g = syncGarden(g, games(5, 6)).state;
-    expect(harvestYield(g.plots[0]!)).toBe(1);
-    expect(harvest(g, 2)).toBe(g);
+    expect(harvest(g, 0)).toBe(g);
   });
 
   it('fruit goes to the owl one at a time', () => {
-    let g: GardenState = { ...garden(), basket: { apple: 2 } };
+    let g: GardenState = { ...emptyGarden('2'), basket: { apple: 2 } };
     g = giveFruit(g, 'apple');
     expect(g.basket).toEqual({ apple: 1 });
     g = giveFruit(g, 'apple');
@@ -188,20 +143,20 @@ describe('removing and moving', () => {
   it('removing empties the plot (the seed is gone); moving is free and swaps', () => {
     const g = garden('daisy', 'oak');
     expect(removePlant(g, 0).plots[0]).toBeNull();
-    expect(removePlant(g, 4)).toBe(g);
-    const moved = movePlant(g, 0, 5);
+    expect(removePlant(g, 3)).toBe(g);
+    const moved = movePlant(g, 0, 4);
     expect(moved.plots[0]).toBeNull();
-    expect(moved.plots[5]?.seed).toBe('daisy');
+    expect(moved.plots[4]?.seed).toBe('daisy');
     const swapped = movePlant(g, 0, 1);
     expect(swapped.plots.slice(0, 2).map((p) => p?.seed)).toEqual(['oak', 'daisy']);
-    expect(movePlant(g, 2, 3)).toBe(g);
-    expect(movePlant(g, 0, 6)).toBe(g);
+    expect(movePlant(g, 3, 0)).toBe(g);
+    expect(movePlant(g, 0, 99)).toBe(g);
   });
 });
 
 describe('storage', () => {
   it('reads back what it wrote, and anything broken as the empty garden', () => {
-    let g = syncGarden(garden('apple', 'daisy'), games(4), ['math:1+1']).state;
+    let g = rained(garden('apple', 'daisy'), 4);
     g = water(g, 3).state;
     g = { ...g, basket: { apple: 2 } };
     expect(normalizeGarden(JSON.parse(JSON.stringify(g)), '2')).toEqual(g);
@@ -212,8 +167,8 @@ describe('storage', () => {
         version: 1,
         plots: [{ seed: 'cactus' }, { seed: 'daisy', growth: 99, fruit: 5 }],
         water: 40,
-        weeds: [{ id: 'w7', item: 'math:1+1' }, { id: 'w7', item: 'math:2+2' }, 3],
-        basket: { apple: -1, plum: 3, cherry: 2 },
+        weeds: 9,
+        basket: { apple: -1, plum: 3, cherry: 2, __proto__: 1 },
       },
       '2',
     );
@@ -221,33 +176,21 @@ describe('storage', () => {
     expect(odd.plots[0]).toBeNull();
     expect(odd.plots[1]).toEqual({ seed: 'daisy', growth: 2, fruit: 0, cared: false });
     expect(odd.water).toBe(4);
-    expect(odd.weeds).toEqual([{ id: 'w7', item: 'math:1+1' }]);
-    expect(odd.nextWeed).toBe(8);
+    expect(odd.weeds).toBe(GARDEN.maxWeeds);
     expect(odd.basket).toEqual({ cherry: 2 });
   });
 });
 
 describe('seeds', () => {
-  it('every seed has a name, a price kind and colours; some unlock by learning', () => {
+  it('every seed has a name, a price by kind and colours; some unlock by learning', () => {
     expect(new Set(SEEDS.map((s) => s.id)).size).toBe(SEEDS.length);
-    for (const kind of ['flower', 'bush', 'tree'])
+    for (const kind of ['flower', 'bush', 'tree'] as const) {
       expect(SEEDS.filter((s) => s.kind === kind).length).toBeGreaterThanOrEqual(3);
+      expect(SEED_PRICE[kind]).toBeGreaterThan(0);
+    }
     expect(SEEDS.some((s) => s.unlock.kind !== 'none')).toBe(true);
     expect(SEEDS.some((s) => s.fruit)).toBe(true);
-  });
-});
-
-describe('game counting', () => {
-  it('counts each game once and keeps only the ids listed now', () => {
-    expect(freshGames(null, games(2))).toEqual({ fresh: [], seen: ['g1', 'g2'] });
-    const r = freshGames(['g1', 'old'], [{ id: 'g1' }, { id: 'g2' }, { id: 'g2' }]);
-    expect(r.fresh).toEqual([{ id: 'g2' }]);
-    expect(r.seen).toEqual(['g1', 'g2']);
-  });
-
-  it('counts local days across months and backwards', () => {
-    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
-    expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
-    expect(daysBetween('2026-12-13', '2026-12-10')).toBe(-3);
+    // Every unlock in numbers.ts names a seed.
+    for (const id of Object.keys(SEED_UNLOCKS)) expect(getSeed(id)).toBeDefined();
   });
 });

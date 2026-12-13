@@ -144,3 +144,63 @@ export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock
   'food-soup': { price: 2, unlock: none },
   'food-pie': { price: 2, unlock: none },
 };
+
+/**
+ * The garden, the feeder and the friends' wishes (F6b). Seeds by kind
+ * (owner: flower 2, bush 5, tree 10), rarer seeds and guests unlock by
+ * learning; feeder food 1 or 2 (owner); gifts 2 or 3. Counted in games,
+ * never in time.
+ */
+export const SEED_PRICE = { flower: 2, bush: 5, tree: 10 } as const;
+
+/** Seeds that wait for learning, by seed id (any other: `none`). */
+export const SEED_UNLOCKS: Readonly<Record<string, Unlock>> = {
+  sunflower: words(10),
+  blueberry: facts(20),
+  cherry: words(30),
+};
+
+/** Each feeder food's price and unlock, by food id (feeder.ts has the rest). */
+export const FEEDER_TERMS: Readonly<Record<string, { price: number; unlock: Unlock }>> = {
+  acorns: { price: 1, unlock: none },
+  seeds: { price: 1, unlock: none },
+  apple: { price: 2, unlock: none },
+  berries: { price: 2, unlock: none },
+  carrot: { price: 2, unlock: facts(20) },
+  hay: { price: 2, unlock: words(20) },
+  honey: { price: 2, unlock: words(40) },
+};
+
+/** Each wish's gift price, by wish id (wishes.ts has the rest). */
+export const GIFT_PRICES: Readonly<Record<string, number>> = {
+  'ladybird-flower': 2,
+  'snail-lettuce': 2,
+  'mouse-cheese': 2,
+  'squirrel-scarf': 3,
+  'hedgehog-leaves': 2,
+  'butterfly-honey': 2,
+  'sparrow-house': 3,
+  'owlet-book': 3,
+};
+
+export const GARDEN = {
+  /** Full cans a plant needs to be grown: a flower blooms after 1, a bush 2, a tree 4 (owner). */
+  wateringsToGrow: { flower: 1, bush: 2, tree: 4 },
+  /** Water a can holds: one practice question one drop; a full can grows every plant a step. */
+  canSize: 5,
+  /** Plots at the start, more for album stickers reached, at most this many per grade. */
+  startPlots: 6,
+  plotsPerStep: 6,
+  /** Album stickers reached (about an album page) for each step of more plots. */
+  stickersPerStep: 10,
+  maxPlots: 24,
+  /** A weed about every 4th game, at most 3 at once (owner). */
+  weedEvery: 4,
+  maxWeeds: 3,
+  /** Fruit about every 5th game on a grown fruit plant, at most 3 waiting (owner). */
+  fruitEvery: 5,
+  maxFruit: 3,
+} as const;
+
+/** A new wish: at least this many games and local days since the last one (owner). */
+export const WISH_AFTER = { games: 5, days: 2 } as const;

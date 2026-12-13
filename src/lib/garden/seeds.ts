@@ -1,18 +1,17 @@
 /**
  * The garden's seeds and areas (accounts plan, F6 decisions, "Garden"):
- * plain data, so a new plant is one entry here and its colours, and the
- * numbers can be tuned without touching the rules (garden.ts). Relative
- * imports only.
+ * plain data, so a new plant is one entry here and its colours. Prices,
+ * unlocks and every tuning number are in `src/lib/economy/numbers.ts`
+ * (`SEED_PRICE`, `SEED_UNLOCKS`, `GARDEN`). Relative imports only.
  */
-import type { UnlockRule } from '../nest/catalogue.js';
+import { GARDEN, SEED_PRICE, SEED_UNLOCKS, type Unlock } from '../economy/numbers.js';
 
 export type PlantKind = 'flower' | 'bush' | 'tree';
 
-/** Waterings (full cans) a plant needs to be fully grown: a flower blooms after 1, a bush 2, a tree 4. */
-export const WATERINGS_TO_GROW: Record<PlantKind, number> = { flower: 1, bush: 2, tree: 4 };
+/** Waterings (full cans) a plant needs to be fully grown. */
+export const WATERINGS_TO_GROW: Readonly<Record<PlantKind, number>> = GARDEN.wateringsToGrow;
 
-/** Prices in acorns (owner, F6: flower 2, bush 5, tree 10). */
-export const SEED_PRICE: Record<PlantKind, number> = { flower: 2, bush: 5, tree: 10 };
+export { SEED_PRICE };
 
 export const KIND_NAMES: Record<PlantKind, string> = {
   flower: 'Kytička',
@@ -38,20 +37,18 @@ export interface Seed {
   accusative: string;
   /** The fruit a grown plant bears about every 5 games; none for a flower or a plain bush or tree. */
   fruit?: FruitId;
-  unlock: UnlockRule;
+  /** From `SEED_UNLOCKS`. */
+  unlock: Unlock;
   /** The drawing's colours (illustration hexes, like the nest's art). */
   colors: { bloom: string; leaf: string; centre?: string };
 }
 
-const none: UnlockRule = { kind: 'none' };
-
-export const SEEDS: readonly Seed[] = [
+const RAW: readonly Omit<Seed, 'unlock'>[] = [
   {
     id: 'daisy',
     kind: 'flower',
     name: 'Sedmikráska',
     accusative: 'sedmikrásku',
-    unlock: none,
     colors: { bloom: '#ffffff', leaf: '#4d9a3a', centre: '#facc15' },
   },
   {
@@ -59,7 +56,6 @@ export const SEEDS: readonly Seed[] = [
     kind: 'flower',
     name: 'Tulipán',
     accusative: 'tulipán',
-    unlock: none,
     colors: { bloom: '#e11d48', leaf: '#3f8f3a' },
   },
   {
@@ -67,7 +63,6 @@ export const SEEDS: readonly Seed[] = [
     kind: 'flower',
     name: 'Slunečnice',
     accusative: 'slunečnici',
-    unlock: { kind: 'known-words', count: 10 },
     colors: { bloom: '#fbbf24', leaf: '#3f8f3a', centre: '#7c4a1e' },
   },
   {
@@ -75,7 +70,6 @@ export const SEEDS: readonly Seed[] = [
     kind: 'bush',
     name: 'Růže',
     accusative: 'růži',
-    unlock: none,
     colors: { bloom: '#f472b6', leaf: '#2f7d3a' },
   },
   {
@@ -84,7 +78,6 @@ export const SEEDS: readonly Seed[] = [
     name: 'Malina',
     accusative: 'malinu',
     fruit: 'raspberry',
-    unlock: none,
     colors: { bloom: '#dc2626', leaf: '#3c8a3c' },
   },
   {
@@ -93,7 +86,6 @@ export const SEEDS: readonly Seed[] = [
     name: 'Borůvka',
     accusative: 'borůvku',
     fruit: 'blueberry',
-    unlock: { kind: 'known-facts', count: 20 },
     colors: { bloom: '#4f46e5', leaf: '#2e7a46' },
   },
   {
@@ -101,7 +93,6 @@ export const SEEDS: readonly Seed[] = [
     kind: 'tree',
     name: 'Dub',
     accusative: 'dub',
-    unlock: none,
     colors: { bloom: '#b45309', leaf: '#3b7d2c' },
   },
   {
@@ -110,7 +101,6 @@ export const SEEDS: readonly Seed[] = [
     name: 'Jabloň',
     accusative: 'jabloň',
     fruit: 'apple',
-    unlock: none,
     colors: { bloom: '#ef4444', leaf: '#4a9a35' },
   },
   {
@@ -119,27 +109,20 @@ export const SEEDS: readonly Seed[] = [
     name: 'Třešeň',
     accusative: 'třešeň',
     fruit: 'cherry',
-    unlock: { kind: 'known-words', count: 30 },
     colors: { bloom: '#be123c', leaf: '#3f8a34' },
   },
 ];
 
+export const SEEDS: readonly Seed[] = RAW.map((seed) => ({
+  ...seed,
+  unlock: SEED_UNLOCKS[seed.id] ?? { kind: 'none' },
+}));
+
 const BY_ID = new Map(SEEDS.map((s) => [s.id, s]));
 export const getSeed = (id: string): Seed | undefined => BY_ID.get(id);
 
-/** Plots: 6 at the start, 6 more per completed album page, at most 24 per grade. */
-export const START_PLOTS = 6;
-export const PLOTS_PER_PAGE = 6;
-export const MAX_PLOTS = 24;
-
-/** The water a can holds: one practice question one drop, a full can grows every plant a step. */
-export const CAN_SIZE = 5;
-/** A weed about every 4th game, at most 3 at once. */
-export const WEED_EVERY = 4;
-export const MAX_WEEDS = 3;
-/** Fruit about every 5th game, at most this many waiting on a plant. */
-export const FRUIT_EVERY = 5;
-export const MAX_FRUIT = 3;
+/** The water a can holds (`GARDEN.canSize`). */
+export const CAN_SIZE = GARDEN.canSize;
 
 /**
  * The garden areas: each grade opens its own (owner: grade 2 meadow, grade 3

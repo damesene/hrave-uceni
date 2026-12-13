@@ -1,38 +1,23 @@
 /**
  * The garden (accounts plan, F6 decisions, "Garden: practice as care"), one
- * per grade: plots with plants, the watering can, weeds and the fruit basket.
- * Pure functions over `GardenState`: every operation returns a new state,
- * never throws, and nothing here reads the clock or the network. Relative
- * imports only (the API may run it once F6a's purchase registry takes it).
+ * per grade, kept in the wallet (`src/lib/economy/yard.ts`): plots with
+ * plants, the watering can, weeds and the fruit basket. Pure functions over
+ * `GardenState`: every operation returns a new state, never throws, and
+ * nothing here reads the clock. The API, the browser and `user:rebuild` run
+ * them alike, driven by the games of the ledger (`yard.ts`). Relative
+ * imports only.
  *
  * - Plants grow in half steps: a full can (a watering) is one step, every
  *   game the child plays elsewhere half a step ("rain"). A flower is grown
  *   after 1 step, a bush 2, a tree 4. Nothing wilts, dies or shrinks.
- * - About every 4th game a weed appears (at most 3): one question on a known
- *   item due again; a right answer pulls it, a wrong one leaves it. Weeds
- *   never harm a plant.
- * - A grown fruit plant bears fruit about every 5th game (at most 3 waiting);
- *   a tree watered since its last harvest gives one fruit more.
+ * - Every 4th game a weed comes up (at most 3); which known item it asks
+ *   about is chosen when it is shown (`weedCandidates`). A right answer
+ *   pulls it, a wrong one leaves it. Weeds never harm a plant.
+ * - A grown fruit plant bears fruit every 5th game (at most 3 waiting); a
+ *   tree watered since its last harvest gives one fruit more.
  */
-import type { ItemKey } from '../progress/items.js';
-import { freshGames, isCount, isRecord, parseSeen, withSeen, type GameTick } from './games.js';
-import {
-  areaOf,
-  CAN_SIZE,
-  FRUIT_EVERY,
-  FRUITS,
-  getSeed,
-  MAX_FRUIT,
-  MAX_PLOTS,
-  MAX_WEEDS,
-  PLOTS_PER_PAGE,
-  START_PLOTS,
-  WATERINGS_TO_GROW,
-  WEED_EVERY,
-  type AreaId,
-  type FruitId,
-  type Seed,
-} from './seeds.js';
+import { GARDEN } from '../economy/numbers.js';
+import { areaOf, FRUITS, getSeed, type AreaId, type FruitId, type Seed } from './seeds.js';
 
 export interface Plant {
   seed: string;
@@ -44,27 +29,17 @@ export interface Plant {
   cared: boolean;
 }
 
-export interface Weed {
-  /** `w1`, `w2`, ... (never reused in a garden). */
-  id: string;
-  /** The known item the weed asks about. */
-  item: ItemKey;
-}
-
 export interface GardenState {
   version: 1;
   area: AreaId;
   /** One entry per plot, empty or a plant; never shorter than once opened. */
   plots: (Plant | null)[];
-  /** Drops in the can (0 to CAN_SIZE − 1: a full can waters at once). */
+  /** Drops in the can (0 to `canSize` − 1: a full can waters at once). */
   water: number;
-  /** Games counted (rain, weeds and fruit follow this count). */
+  /** Games counted as rain (weeds and fruit follow this count). */
   games: number;
-  /** Game ids already counted, null before the first sync. */
-  seen: string[] | null;
-  weeds: Weed[];
-  /** The next weed's number. */
-  nextWeed: number;
+  /** Weeds up (0 to `maxWeeds`). */
+  weeds: number;
   /** Fruit picked, for the owl. */
   basket: Partial<Record<FruitId, number>>;
 }
@@ -75,22 +50,29 @@ export function emptyGarden(grade: string): GardenState {
   return {
     version: 1,
     area: areaOf(grade),
-    plots: Array.from({ length: START_PLOTS }, () => null),
+    plots: Array.from({ length: GARDEN.startPlots }, () => null),
     water: 0,
     games: 0,
-    seen: null,
-    weeds: [],
-    nextWeed: 1,
+    weeds: 0,
     basket: {},
   };
 }
 
-/** Plots open with `pages` completed album pages (6, then 6 more per page, at most 24). */
-export const plotCount = (pages: number): number =>
-  Math.min(MAX_PLOTS, START_PLOTS + PLOTS_PER_PAGE * Math.max(0, Math.floor(pages)));
+/**
+ * Plots open with `stickers` album stickers reached in the grade: 6, then 6
+ * more per 10 stickers (about an album page), at most 24. Counted from
+ * progress.json alone, so the API checks a seed's plot without the content.
+ */
+export const plotCount = (stickers: number): number =>
+  Math.min(
+    GARDEN.maxPlots,
+    GARDEN.startPlots +
+      GARDEN.plotsPerStep * Math.floor(Math.max(0, stickers) / GARDEN.stickersPerStep),
+  );
 
 /** Half steps a plant of this seed needs to be grown. */
-export const fullGrowth = (seed: Pick<Seed, 'kind'>): number => 2 * WATERINGS_TO_GROW[seed.kind];
+export const fullGrowth = (seed: Pick<Seed, 'kind'>): number =>
+  2 * GARDEN.wateringsToGrow[seed.kind];
 
 export function stage(plant: Plant): Stage {
   const seed = getSeed(plant.seed);
@@ -109,8 +91,6 @@ export function wateringsLeft(plant: Plant): number {
 const clone = (s: GardenState): GardenState => ({
   ...s,
   plots: s.plots.map((p) => (p ? { ...p } : null)),
-  seen: s.seen && [...s.seen],
-  weeds: s.weeds.map((w) => ({ ...w })),
   basket: { ...s.basket },
 });
 
@@ -122,58 +102,37 @@ function grow(state: GardenState, half: number): void {
   }
 }
 
-/** The plots at least `count` long (new plots empty); never shorter. */
+/** The plots at least `count` long (new plots empty, at most `maxPlots`); never shorter. */
 export function withPlots(state: GardenState, count: number): GardenState {
-  if (state.plots.length >= count) return state;
+  const want = Math.min(GARDEN.maxPlots, count);
+  if (state.plots.length >= want) return state;
   const next = clone(state);
-  while (next.plots.length < Math.min(MAX_PLOTS, count)) next.plots.push(null);
+  while (next.plots.length < want) next.plots.push(null);
   return next;
 }
 
 /**
- * The games since the last sync: each grows every plant half a step (rain),
- * every 4th brings a weed (at most 3; on the first of `weedItems` not
- * already a weed, none when there is none), every 5th a fruit on every grown
- * fruit plant. `weedItems`: known items, those due again first
- * (`weedCandidates`). The first sync only notes the games already played.
+ * One game played elsewhere: rain grows every plant half a step; every 4th
+ * game a weed comes up (at most 3), every 5th a fruit on every grown fruit
+ * plant (at most 3 waiting).
  */
-export function syncGarden(
-  state: GardenState,
-  games: readonly GameTick[],
-  weedItems: readonly ItemKey[] = [],
-): { state: GardenState; rain: number; newWeeds: number; newFruit: number } {
-  const { fresh, seen } = freshGames(state.seen, games);
+export function rain(state: GardenState): GardenState {
   const next = clone(state);
-  next.seen = seen;
-  let newWeeds = 0;
-  let newFruit = 0;
-  for (let i = 0; i < fresh.length; i++) {
-    next.games++;
-    grow(next, 1);
-    if (next.games % WEED_EVERY === 0 && next.weeds.length < MAX_WEEDS) {
-      const taken = new Set(next.weeds.map((w) => w.item));
-      const item = weedItems.find((k) => !taken.has(k));
-      if (item) {
-        next.weeds.push({ id: `w${next.nextWeed++}`, item });
-        newWeeds++;
-      }
+  next.games++;
+  grow(next, 1);
+  if (next.games % GARDEN.weedEvery === 0 && next.weeds < GARDEN.maxWeeds) next.weeds++;
+  if (next.games % GARDEN.fruitEvery === 0)
+    for (const plant of next.plots) {
+      const seed = plant && getSeed(plant.seed);
+      if (plant && seed?.fruit && stage(plant) === 'grown' && plant.fruit < GARDEN.maxFruit)
+        plant.fruit++;
     }
-    if (next.games % FRUIT_EVERY === 0)
-      for (const plant of next.plots) {
-        const seed = plant && getSeed(plant.seed);
-        if (plant && seed?.fruit && stage(plant) === 'grown' && plant.fruit < MAX_FRUIT) {
-          plant.fruit++;
-          newFruit++;
-        }
-      }
-  }
-  return { state: next, rain: fresh.length, newWeeds, newFruit };
+  return next;
 }
 
-/** Games the garden must never count as rain: its own watering and weeding rounds. */
-export function markOwnGames(state: GardenState, ids: readonly string[]): GardenState {
-  return { ...clone(state), seen: withSeen(state.seen, ids) };
-}
+/** Fruit waiting on the plants (the "dozrálo ovoce" line). */
+export const fruitWaiting = (state: GardenState): number =>
+  state.plots.reduce((n, p) => n + (p ? harvestYield(p) : 0), 0);
 
 /**
  * Water from a watering round: a drop per question answered, right or wrong.
@@ -185,20 +144,17 @@ export function water(
 ): { state: GardenState; waterings: number } {
   const next = clone(state);
   const total = next.water + Math.max(0, Math.floor(drops));
-  const waterings = Math.floor(total / CAN_SIZE);
-  next.water = total % CAN_SIZE;
+  const waterings = Math.floor(total / GARDEN.canSize);
+  next.water = total % GARDEN.canSize;
   for (let i = 0; i < waterings; i++) grow(next, 2);
   if (waterings > 0)
     for (const plant of next.plots) if (plant && getSeed(plant.seed)) plant.cared = true;
   return { state: next, waterings };
 }
 
-/** A weed answered: right pulls it, wrong leaves it for next time. */
-export function answerWeed(state: GardenState, weedId: string, right: boolean): GardenState {
-  if (!right || !state.weeds.some((w) => w.id === weedId)) return state;
-  const next = clone(state);
-  next.weeds = next.weeds.filter((w) => w.id !== weedId);
-  return next;
+/** A weed's question answered right: one weed fewer. */
+export function pullWeed(state: GardenState): GardenState {
+  return state.weeds > 0 ? { ...clone(state), weeds: state.weeds - 1 } : state;
 }
 
 /** What picking a plant's fruit gives: its fruit, one more for a cared-for tree. */
@@ -220,7 +176,7 @@ export function harvest(state: GardenState, plot: number): GardenState {
   return next;
 }
 
-/** Gives one fruit from the basket to the owl. */
+/** Gives one fruit from the basket to the owl (free). */
 export function giveFruit(state: GardenState, fruit: FruitId): GardenState {
   if (!state.basket[fruit]) return state;
   const next = clone(state);
@@ -229,16 +185,16 @@ export function giveFruit(state: GardenState, fruit: FruitId): GardenState {
   return next;
 }
 
-/** A seed in an empty open plot (paying is the purchase's, purchases.ts). */
+export const isFree = (state: GardenState, plot: number): boolean =>
+  Number.isInteger(plot) && plot >= 0 && plot < state.plots.length && state.plots[plot] === null;
+
+/** A seed in an empty plot (paying is the purchase's, `kinds/seed.ts`). */
 export function plant(state: GardenState, plot: number, seedId: string): GardenState {
   if (!getSeed(seedId) || !isFree(state, plot)) return state;
   const next = clone(state);
   next.plots[plot] = { seed: seedId, growth: 0, fruit: 0, cared: false };
   return next;
 }
-
-export const isFree = (state: GardenState, plot: number): boolean =>
-  Number.isInteger(plot) && plot >= 0 && plot < state.plots.length && state.plots[plot] === null;
 
 /** Pulls a plant out (the child's choice, after a confirm): the seed is gone. */
 export function removePlant(state: GardenState, plot: number): GardenState {
@@ -250,14 +206,21 @@ export function removePlant(state: GardenState, plot: number): GardenState {
 
 /** Moves a plant to another plot (free); onto a planted plot the two swap. */
 export function movePlant(state: GardenState, from: number, to: number): GardenState {
-  const n = state.plots.length;
-  if (!state.plots[from] || from === to || !Number.isInteger(to) || to < 0 || to >= n) return state;
+  if (!canMove(state, from, to)) return state;
   const next = clone(state);
   [next.plots[from], next.plots[to]] = [next.plots[to], next.plots[from]];
   return next;
 }
 
+export const canMove = (state: GardenState, from: number, to: number): boolean =>
+  !!state.plots[from] && Number.isInteger(to) && to >= 0 && to < state.plots.length && to !== from;
+
 // ---------------------------------------------------------------- storage
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isCount = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
 function parsePlant(raw: unknown): Plant | null {
   if (!isRecord(raw) || typeof raw.seed !== 'string') return null;
@@ -266,45 +229,29 @@ function parsePlant(raw: unknown): Plant | null {
   return {
     seed: seed.id,
     growth: isCount(raw.growth) ? Math.min(raw.growth, fullGrowth(seed)) : 0,
-    fruit: seed.fruit && isCount(raw.fruit) ? Math.min(raw.fruit, MAX_FRUIT) : 0,
+    fruit: seed.fruit && isCount(raw.fruit) ? Math.min(raw.fruit, GARDEN.maxFruit) : 0,
     cared: raw.cared === true,
   };
 }
 
 /**
- * A stored or received garden made valid (version 1): unknown seeds and
- * weeds dropped, counts clamped. Anything unreadable gives the empty garden
- * of the grade; never throws.
+ * A stored garden made valid (version 1): unknown seeds dropped, counts
+ * clamped. Anything unreadable gives the empty garden of the grade; never
+ * throws.
  */
 export function normalizeGarden(raw: unknown, grade: string): GardenState {
   const state = emptyGarden(grade);
   if (!isRecord(raw) || raw.version !== 1) return state;
   if (Array.isArray(raw.plots)) {
-    const plots = raw.plots.slice(0, MAX_PLOTS).map(parsePlant);
-    while (plots.length < START_PLOTS) plots.push(null);
+    const plots = raw.plots.slice(0, GARDEN.maxPlots).map(parsePlant);
+    while (plots.length < GARDEN.startPlots) plots.push(null);
     state.plots = plots;
   }
-  if (isCount(raw.water)) state.water = Math.min(raw.water, CAN_SIZE - 1);
+  if (isCount(raw.water)) state.water = Math.min(raw.water, GARDEN.canSize - 1);
   if (isCount(raw.games)) state.games = raw.games;
-  state.seen = parseSeen(raw.seen);
-  if (Array.isArray(raw.weeds))
-    for (const w of raw.weeds)
-      if (
-        isRecord(w) &&
-        typeof w.id === 'string' &&
-        typeof w.item === 'string' &&
-        w.item.includes(':') &&
-        state.weeds.length < MAX_WEEDS &&
-        !state.weeds.some((o) => o.id === w.id)
-      )
-        state.weeds.push({ id: w.id, item: w.item });
-  if (isCount(raw.nextWeed)) state.nextWeed = Math.max(1, raw.nextWeed);
-  for (const w of state.weeds) {
-    const n = Number(w.id.slice(1));
-    if (Number.isInteger(n) && n >= state.nextWeed) state.nextWeed = n + 1;
-  }
+  if (isCount(raw.weeds)) state.weeds = Math.min(raw.weeds, GARDEN.maxWeeds);
   if (isRecord(raw.basket))
     for (const [id, n] of Object.entries(raw.basket))
-      if (id in FRUITS && isCount(n) && n > 0) state.basket[id as FruitId] = n;
+      if (Object.hasOwn(FRUITS, id) && isCount(n) && n > 0) state.basket[id as FruitId] = n;
   return state;
 }

@@ -1,20 +1,12 @@
 /**
  * The feeder for forest visitors (accounts plan, F6 decisions, "Spending"):
- * the child puts food in it (bought with acorns), the visitor that food
- * brings comes with the next game played and stays that local day. Who
- * comes is decided by the food, never by chance. Each new visitor is an
- * album sticker ("Návštěvy"). One feeder per child (user level, not per
- * grade). Pure functions over `FeederState`; relative imports only.
+ * the child puts food in it (bought with acorns, `kinds/feeder.ts`), the
+ * visitor that food brings comes with the next game finished and stays that
+ * local day (the game's). Who comes is decided by the food, never by chance.
+ * Each new visitor is an album sticker ("Návštěvy"). One feeder per child,
+ * kept in the wallet (`src/lib/economy/yard.ts`). Pure; relative imports only.
  */
-import {
-  dayOf,
-  freshGames,
-  isRecord,
-  parseSeen,
-  DAY_PATTERN,
-  type GameTick,
-} from '../garden/games.js';
-import type { UnlockRule } from './catalogue.js';
+import { FEEDER_TERMS, type Unlock } from '../economy/numbers.js';
 
 export type VisitorId = 'squirrel' | 'sparrow' | 'hedgehog' | 'jay' | 'hare' | 'deer' | 'badger';
 
@@ -44,80 +36,70 @@ export interface FeederFood {
   /** "Dát do krmítka žaludy za 1 🌰?" */
   accusative: string;
   emoji: string;
-  price: number;
   /** The one visitor this food brings. */
   visitor: VisitorId;
-  unlock: UnlockRule;
+  /** From `FEEDER_TERMS`. */
+  price: number;
+  unlock: Unlock;
 }
 
-const none: UnlockRule = { kind: 'none' };
-
-/** Owner: acorn 1 squirrel, seeds 1 sparrow, apple 2 hedgehog, berries 2 jay; rarer guests unlock by learning. */
-export const FEEDER_FOODS: readonly FeederFood[] = [
+/** Owner: acorn squirrel, seeds sparrow, apple hedgehog, berries jay; rarer guests unlock by learning. */
+const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
   {
     id: 'acorns',
     name: 'Žaludy',
     accusative: 'žaludy',
     emoji: '🌰',
-    price: 1,
     visitor: 'squirrel',
-    unlock: none,
   },
   {
     id: 'seeds',
     name: 'Semínka',
     accusative: 'semínka',
     emoji: '🌻',
-    price: 1,
     visitor: 'sparrow',
-    unlock: none,
   },
   {
     id: 'apple',
     name: 'Jablíčko',
     accusative: 'jablíčko',
     emoji: '🍎',
-    price: 2,
     visitor: 'hedgehog',
-    unlock: none,
   },
   {
     id: 'berries',
     name: 'Bobule',
     accusative: 'bobule',
     emoji: '🫐',
-    price: 2,
     visitor: 'jay',
-    unlock: none,
   },
   {
     id: 'carrot',
     name: 'Mrkev',
     accusative: 'mrkev',
     emoji: '🥕',
-    price: 2,
     visitor: 'hare',
-    unlock: { kind: 'known-facts', count: 20 },
   },
   {
     id: 'hay',
     name: 'Seno',
     accusative: 'seno',
     emoji: '🌾',
-    price: 2,
     visitor: 'deer',
-    unlock: { kind: 'known-words', count: 20 },
   },
   {
     id: 'honey',
     name: 'Med',
     accusative: 'med',
     emoji: '🍯',
-    price: 2,
     visitor: 'badger',
-    unlock: { kind: 'known-words', count: 40 },
   },
 ];
+
+export const FEEDER_FOODS: readonly FeederFood[] = RAW.map((food) => ({
+  ...food,
+  ...FEEDER_TERMS[food.id],
+}));
 
 const FOOD_BY_ID = new Map(FEEDER_FOODS.map((f) => [f.id, f]));
 export const getFeederFood = (id: string): FeederFood | undefined => FOOD_BY_ID.get(id);
@@ -130,62 +112,57 @@ export interface FeederState {
   visitor: { id: VisitorId; day: string } | null;
   /** Every visitor that has come, in order of the first visit (the album's stickers). */
   visited: VisitorId[];
-  /** Game ids already counted, null before the first sync. */
-  seen: string[] | null;
 }
 
 export function emptyFeeder(): FeederState {
-  return { version: 1, food: null, visitor: null, visited: [], seen: null };
+  return { version: 1, food: null, visitor: null, visited: [] };
 }
 
 /** Food can go in only when the feeder is empty. */
 export const canFill = (state: FeederState): boolean => state.food === null;
 
-/** Puts food in (paying is the purchase's, purchases.ts). */
+/** Puts food in (paying is the purchase's). */
 export function fill(state: FeederState, foodId: string): FeederState {
   if (!getFeederFood(foodId) || !canFill(state)) return state;
   return { ...state, visited: [...state.visited], food: foodId };
 }
 
 /**
- * The games since the last sync: with food in the feeder, the first of them
- * brings the food's visitor (today, by the device's day `now`) and the food
- * is eaten. The first sync only notes the games already played.
+ * A game finished on the local day `day`: with food in the feeder, its
+ * visitor comes that day and the food is eaten.
  */
-export function syncFeeder(
-  state: FeederState,
-  games: readonly GameTick[],
-  now: number,
-): { state: FeederState; arrived: VisitorId | null; first: boolean } {
-  const { fresh, seen } = freshGames(state.seen, games);
-  const next: FeederState = { ...state, visited: [...state.visited], seen };
+export function visit(state: FeederState, day: string): FeederState {
   const food = state.food && getFeederFood(state.food);
-  if (fresh.length === 0 || !food) return { state: next, arrived: null, first: false };
-  const first = !next.visited.includes(food.visitor);
-  if (first) next.visited.push(food.visitor);
-  next.visitor = { id: food.visitor, day: dayOf(now) };
-  next.food = null;
-  return { state: next, arrived: food.visitor, first };
+  if (!food) return state;
+  const visited = state.visited.includes(food.visitor)
+    ? [...state.visited]
+    : [...state.visited, food.visitor];
+  return { ...state, food: null, visitor: { id: food.visitor, day }, visited };
 }
 
-/** The visitor in the nest today, or null (it stays the local day it came). */
-export function visitorToday(state: FeederState, now: number): VisitorId | null {
-  return state.visitor && state.visitor.day === dayOf(now) ? state.visitor.id : null;
+/** The visitor at the nest on the local day `today`, or null (it stays the day it came). */
+export function visitorToday(state: FeederState, today: string): VisitorId | null {
+  return state.visitor && state.visitor.day === today ? state.visitor.id : null;
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isVisitor = (v: unknown): v is VisitorId =>
+  typeof v === 'string' && Object.hasOwn(VISITORS, v);
+
+/** A stored feeder made valid (unknown food and visitors dropped); never throws. */
 export function normalizeFeeder(raw: unknown): FeederState {
   const state = emptyFeeder();
   if (!isRecord(raw) || raw.version !== 1) return state;
   if (typeof raw.food === 'string' && getFeederFood(raw.food)) state.food = raw.food;
   const v = raw.visitor;
-  if (isRecord(v) && typeof v.id === 'string' && v.id in VISITORS && typeof v.day === 'string')
-    if (DAY_PATTERN.test(v.day)) state.visitor = { id: v.id as VisitorId, day: v.day };
+  if (isRecord(v) && isVisitor(v.id) && typeof v.day === 'string' && DAY.test(v.day))
+    state.visitor = { id: v.id, day: v.day };
   if (Array.isArray(raw.visited))
     for (const id of raw.visited)
-      if (typeof id === 'string' && id in VISITORS && !state.visited.includes(id as VisitorId))
-        state.visited.push(id as VisitorId);
+      if (isVisitor(id) && !state.visited.includes(id)) state.visited.push(id);
   if (state.visitor && !state.visited.includes(state.visitor.id))
     state.visited.push(state.visitor.id);
-  state.seen = parseSeen(raw.seen);
   return state;
 }
