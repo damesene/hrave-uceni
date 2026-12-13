@@ -99,7 +99,7 @@
   function confirm() {
     if (phase !== 'playing' || !canConfirm) return;
     const fact = mathItem(problem.a, problem.op === 'add' ? '+' : '-', problem.b);
-    record.recordAnswer(fact, Number(input) === problem.answer, round);
+    record.recordAnswer(fact, Number(input) === problem.answer, round, input);
     if (Number(input) === problem.answer) {
       void playEffect('correct', destroyed);
       results = judged(results, round, 'right');

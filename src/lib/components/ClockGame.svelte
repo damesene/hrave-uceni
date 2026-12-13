@@ -248,6 +248,16 @@
       : analogMistakes(time, dialHours, dialMinutes);
   }
 
+  /** What the child answered, as short text (the parent's history): "7:45", "půl 8 večer". */
+  function given(): string {
+    const said = (text: string) =>
+      kind === 'digital' && part ? `${text} ${DAY_PART_INFO[part].word}` : text;
+    if (school && task === 'to-words')
+      return said(form ? `${SCHOOL_FORM_INFO[form].label} ${hours}`.replace('celá ', '') : hours);
+    if (!keypad) return `${dialHours}:${String(dialMinutes).padStart(2, '0')}`;
+    return said(`${hours || '?'}:${minutes === '' ? '?' : minutes.padStart(2, '0')}`);
+  }
+
   function confirm() {
     if (phase !== 'playing') return;
     if (keypad && active === 'hours' && !school) {
@@ -256,7 +266,7 @@
     }
     if (!ready) return;
     const wrong = wrongParts();
-    record.recordAnswer(clockItem(kind, task, time.minutes), !wrong.length, round);
+    record.recordAnswer(clockItem(kind, task, time.minutes), !wrong.length, round, given());
     void playEffect(wrong.length ? 'wrong' : 'correct', destroyed);
     if (!wrong.length) {
       results = judged(results, round, 'right');

@@ -129,7 +129,7 @@
       const right = c.status === 'correct';
       firstChecks[i] = right;
       const fact = cellFact(values, levelOps, i);
-      record.recordAnswer(mathItem(fact.a, fact.op, fact.b), right, i);
+      record.recordAnswer(mathItem(fact.a, fact.op, fact.b), right, i, c.value);
     });
     if (isSolved(cells)) {
       effects.stop();

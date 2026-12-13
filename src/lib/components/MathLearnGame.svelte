@@ -77,7 +77,7 @@
     const correct = parseInt(input, 10) === problem.answer;
     results = judged(results, round, correct ? 'right' : 'wrong');
     const op = kind === 'addition' ? '+' : '-';
-    record.recordAnswer(mathItem(problem.a, op, problem.b), correct, round);
+    record.recordAnswer(mathItem(problem.a, op, problem.b), correct, round, input);
     phase = correct ? 'correct' : 'wrong';
     void playEffect(correct ? 'correct' : 'wrong', destroyed);
     after(

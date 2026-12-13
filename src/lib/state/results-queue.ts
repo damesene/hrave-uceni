@@ -23,6 +23,7 @@
  */
 import {
   BATCH_LIMITS,
+  givenAnswer,
   randomId,
   type BatchAnswer,
   type BatchGame,
@@ -181,9 +182,12 @@ export class ResultsQueue {
     return game;
   }
 
-  answer(run: Run, item: ItemKey, right: boolean): void {
+  /** `given`: what the child answered, kept only for a wrong answer (the parent's history). */
+  answer(run: Run, item: ItemKey, right: boolean, given?: string | number): void {
     const s = this.#current();
     const answer: BatchAnswer = { item, right, at: new Date(this.#deps.now()).toISOString() };
+    const g = right ? undefined : givenAnswer(given);
+    if (g !== undefined) answer.g = g;
     const game = this.#game(s, run);
     if (game.answers.length < BATCH_LIMITS.answersPerGame) game.answers.push(answer);
     this.#save(s);

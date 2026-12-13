@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addParentAction,
+  applyParentAction,
   applyToHistory,
   applyToProgress,
   batchDays,
@@ -9,7 +11,7 @@ import {
   nextLevel,
   rebuildProgress,
 } from './apply.js';
-import type { BatchGame, ResultsBatch } from './batch.js';
+import type { BatchAnswer, BatchGame, ResultsBatch } from './batch.js';
 import { emptyHistory, emptyProgress } from './files.js';
 
 const NOW = '2026-12-13T10:00:00.000Z';
@@ -202,5 +204,90 @@ describe('recent games (Tento týden)', () => {
     delete withoutRecent.recent;
     const p = applyToProgress(withoutRecent, batch('batch-0001', old, game()), NOW);
     expect(p.recent?.map((r) => r.id)).toEqual(['game-0001']);
+  });
+});
+
+describe('known since (k, F3)', () => {
+  const answer = (right: boolean, at: string): BatchAnswer => ({ item: 'math:7+8', right, at });
+  const play = (...answers: BatchAnswer[]) =>
+    applyToProgress(
+      emptyProgress('2', NOW),
+      batch('batch-k', game({ answers, game: 'math:problems' })),
+      NOW,
+    ).items['math:7+8'];
+
+  it('is set when an item reaches 4 and kept while it stays there', () => {
+    const t = (m: number) => `2026-12-13T09:5${m}:00.000Z`;
+    expect(play(answer(true, t(1)))).not.toHaveProperty('k');
+    expect(play(answer(true, t(1)), answer(true, t(2)), answer(true, t(3)))).toMatchObject({
+      l: 4,
+      k: t(3),
+    });
+    expect(
+      play(answer(true, t(1)), answer(true, t(2)), answer(true, t(3)), answer(true, t(4))).k,
+    ).toBe(t(3));
+  });
+
+  it('is gone below 4', () => {
+    const t = (m: number) => `2026-12-13T09:5${m}:00.000Z`;
+    const item = play(
+      answer(true, t(1)),
+      answer(true, t(2)),
+      answer(true, t(3)),
+      answer(false, t(4)),
+    );
+    expect(item).toMatchObject({ l: 2 });
+    expect(item).not.toHaveProperty('k');
+  });
+});
+
+describe('parent actions (F3)', () => {
+  const at = '2026-12-13T11:00:00.000Z';
+  const base = applyToProgress(emptyProgress('2', NOW), batch('batch-0001', game()), NOW);
+
+  it('"known" sets level 4 now, keeping the counts', () => {
+    const p = applyParentAction(base, { item: 'en:hat:cs-en', action: 'known', at });
+    expect(p.items['en:hat:cs-en']).toEqual({ l: 4, r: 0, w: 1, t: at, k: at });
+    expect(base.items['en:hat:cs-en'].l).toBe(1);
+    const fresh = applyParentAction(base, { item: 'math:7+8', action: 'known', at });
+    expect(fresh.items['math:7+8']).toEqual({ l: 4, r: 0, w: 0, t: at, k: at });
+  });
+
+  it('"reset" forgets the item: level 0, no counts', () => {
+    const p = applyParentAction(base, { item: 'en:hat:cs-en', action: 'reset', at });
+    expect(p.items).not.toHaveProperty('en:hat:cs-en');
+    expect(applyParentAction(p, { item: 'en:hat:cs-en', action: 'reset', at })).toBe(p);
+  });
+
+  it('are kept in the day history once, in time order', () => {
+    const a = { item: 'en:hat:cs-en', action: 'known', at } as const;
+    const b = { item: 'math:7+8', action: 'reset', at: '2026-12-13T10:30:00.000Z' } as const;
+    const h = addParentAction(addParentAction(emptyHistory('2026-12-13'), a), b);
+    expect(h.actions).toEqual([b, a]);
+    expect(addParentAction(h, a)).toBe(h);
+  });
+
+  it('rebuild replays them between the games, in time order', () => {
+    const b1 = batch('batch-0001', game());
+    const b2 = batch(
+      'batch-0002',
+      game({
+        id: 'game-0002',
+        started: '2026-12-13T12:00:00.000Z',
+        answers: [{ item: 'en:hat:cs-en', right: false, at: '2026-12-13T12:00:10.000Z' }],
+      }),
+    );
+    const known = { item: 'en:hat:cs-en', action: 'known', at } as const;
+    const reset = { item: 'en:jacket:cs-en', action: 'reset', at } as const;
+    let progress = applyToProgress(emptyProgress('2', NOW), b1, NOW);
+    progress = applyParentAction(applyParentAction(progress, known), reset);
+    progress = applyToProgress(progress, b2, NOW);
+    let day = applyToHistory(applyToHistory(emptyHistory('2026-12-13'), b1), b2);
+    day = addParentAction(addParentAction(day, known), reset);
+    const rebuilt = rebuildProgress('2', [day], NOW);
+    expect(rebuilt.items).toEqual(progress.items);
+    // Known at 11:00, wrong at 12:00: two down.
+    expect(rebuilt.items['en:hat:cs-en']).toMatchObject({ l: 2, r: 0, w: 2 });
+    expect(rebuilt.items).not.toHaveProperty('en:jacket:cs-en');
   });
 });

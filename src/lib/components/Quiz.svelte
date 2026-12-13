@@ -159,6 +159,7 @@
       englishItem(question.id, englishDirection(primaryLang)),
       word.id === question.id,
       idx,
+      answerText(word),
     );
     if (word.id === question.id) {
       results = judged(results, idx, 'right');

@@ -233,3 +233,24 @@ describe('ResultsQueue (A2)', () => {
     expect(queue.pending).toBe(false);
   });
 });
+
+describe('given answers (F3)', () => {
+  it('keeps what the child answered on a wrong answer only, as the API takes it', async () => {
+    const { queue, sent } = setup();
+    const r = run('9');
+    queue.answer(r, 'math:7+8', false, 14);
+    queue.answer(r, 'math:6+8', true, 14);
+    queue.answer(r, 'en:hat:cs-en', false, '  a very long answer that goes on and on ');
+    queue.answer(r, 'math:5+8', false, '');
+    queue.finish(r, { correct: 1, total: 4, mode: 'score' }, 30);
+    await queue.send();
+    const answers = sent[0].games[0].answers;
+    expect(answers.map((a) => a.g)).toEqual([
+      '14',
+      undefined,
+      'a very long answer that',
+      undefined,
+    ]);
+    expect(parseBatch(sent[0], START)).not.toBeNull();
+  });
+});

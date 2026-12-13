@@ -42,6 +42,25 @@ export interface BatchAnswer {
   right: boolean;
   /** When it was answered (ISO time). */
   at: string;
+  /**
+   * What the child answered, for a wrong answer in the games that know it
+   * cheaply (F3: the parent's history shows it): the option chosen, the
+   * number typed, the time set, what the microphone heard. At most
+   * `MAX_GIVEN` characters; never on a right answer.
+   */
+  g?: string;
+}
+
+/** The longest given answer kept (`BatchAnswer.g`). */
+export const MAX_GIVEN = 24;
+
+/** A given answer as stored: trimmed, cut at `MAX_GIVEN`, control characters left out; undefined when empty. */
+export function givenAnswer(value: string | number | null | undefined): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  const chars = [...String(value)].filter((c) => c >= ' ' && c !== '\u007f');
+  const text = chars.join('').trim();
+  const cut = [...text].slice(0, MAX_GIVEN).join('').trim();
+  return cut === '' ? undefined : cut;
 }
 
 /**
@@ -143,11 +162,17 @@ function parseResult(value: unknown): BatchResult | null {
 }
 
 function parseAnswer(value: unknown, now: number): BatchAnswer | null {
-  if (!isRecord(value) || !hasOnly(value, ['item', 'right', 'at'])) return null;
-  const { item, right, at } = value;
+  if (!isRecord(value) || !hasOnly(value, ['item', 'right', 'at', 'g'])) return null;
+  const { item, right, at, g } = value;
   const when = time(at, now);
   if (!isItemKey(item) || typeof right !== 'boolean' || when === null) return null;
-  return { item, right, at: when };
+  const answer: BatchAnswer = { item, right, at: when };
+  if (g !== undefined) {
+    // Only on a wrong answer, and only as the app writes it.
+    if (right || typeof g !== 'string' || givenAnswer(g) !== g) return null;
+    answer.g = g;
+  }
+  return answer;
 }
 
 function parseGame(value: unknown, now: number): BatchGame | null {

@@ -11,6 +11,7 @@ import {
   type HistoryFile,
   type HistoryGame,
   type ItemProgress,
+  type ParentAction,
   type ProgressFile,
   type RecentGame,
 } from './files.js';
@@ -109,6 +110,10 @@ function applyGame(progress: ProgressFile, game: BatchGame, count: { items: numb
       w: it.w + (answer.right ? 0 : 1),
       t: it.t && it.t > answer.at ? it.t : answer.at,
     };
+    // Known since (the parent's "Vývoj"): set on reaching 4, kept while at 4
+    // (also when due again and answered right), gone below 4.
+    if (next.l < MAX_LEVEL) delete next.k;
+    else if (it.l < MAX_LEVEL || next.k === undefined) next.k = answer.at;
     progress.items[answer.item] = next;
   }
   for (const key of game.practised) {
@@ -154,6 +159,42 @@ export function applyToProgress(
   return next;
 }
 
+/**
+ * The progress after a parent's change to one item (F3, A19): `known` sets
+ * level 4 as if answered right just now (so it is not due at once), keeping
+ * its counts; `reset` forgets the item (level 0, counts cleared). The API and
+ * `rebuildProgress` (from the history) run the same code.
+ */
+export function applyParentAction(progress: ProgressFile, action: ParentAction): ProgressFile {
+  const items = { ...progress.items };
+  const old = items[action.item];
+  if (action.action === 'reset') {
+    if (!old) return progress;
+    delete items[action.item];
+  } else {
+    if (!old && Object.keys(items).length >= MAX_ITEMS) return progress;
+    const base = old ?? blankItem();
+    items[action.item] = {
+      ...base,
+      l: MAX_LEVEL,
+      t: base.t && base.t > action.at ? base.t : action.at,
+      k: base.l === MAX_LEVEL && base.k ? base.k : action.at,
+    };
+  }
+  return { ...progress, items, updated: action.at };
+}
+
+/** The history day with a parent's change added (in time order); the same change twice is kept once. */
+export function addParentAction(history: HistoryFile, action: ParentAction): HistoryFile {
+  const actions = history.actions ?? [];
+  if (
+    actions.some((a) => a.item === action.item && a.action === action.action && a.at === action.at)
+  )
+    return history;
+  const next = [...actions, action].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  return { ...history, actions: next };
+}
+
 /** The days a batch writes to. */
 export const batchDays = (batch: ResultsBatch): string[] =>
   [...new Set(batch.games.map((g) => dayOf(g.started)))].sort();
@@ -192,8 +233,9 @@ export function applyToHistory(history: HistoryFile, batch: ResultsBatch): Histo
 
 /**
  * progress.json made again from the history (`pnpm user:rebuild`): every
- * stored game replayed in order, so a hand edit of progress.json never
- * breaks anything for good.
+ * stored game and parent's change replayed in time order (a game at its
+ * start, a change at its time), so a hand edit of progress.json never breaks
+ * anything for good.
  */
 export function rebuildProgress(
   grade: string,
@@ -201,11 +243,20 @@ export function rebuildProgress(
   now: string,
 ): ProgressFile {
   let progress = emptyProgress(grade, now);
-  const games = histories
-    .flatMap((h) => h.games)
-    .sort((a, b) => (a.started < b.started ? -1 : a.started > b.started ? 1 : 0));
+  type Event = { at: string; game?: HistoryGame; action?: ParentAction };
+  const events: Event[] = [
+    ...histories.flatMap((h) => h.games.map((game): Event => ({ at: game.started, game }))),
+    ...histories.flatMap((h) =>
+      (h.actions ?? []).map((action): Event => ({ at: action.at, action })),
+    ),
+  ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const applied: string[] = [];
-  for (const game of games) {
+  for (const { game, action } of events) {
+    if (action) {
+      progress = applyParentAction(progress, action);
+      continue;
+    }
+    if (!game) continue;
     const { batches, ...rest } = game;
     progress = applyToProgress(
       progress,

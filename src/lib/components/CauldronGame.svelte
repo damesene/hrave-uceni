@@ -148,7 +148,7 @@
         kind = brewKind(measuredAmount, cur.correctAnswer);
         // The fact: the recipe's total less what is in the pot already.
         const fact = mathItem(cur.total, '-', cur.total - cur.correctAnswer);
-        record.recordAnswer(fact, kind === 'perfect', round);
+        record.recordAnswer(fact, kind === 'perfect', round, measuredAmount);
         phase = 'feedback';
         void playEffect(kind === 'perfect' ? 'correct' : 'wrong', destroyed);
         if (kind === 'perfect') {

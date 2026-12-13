@@ -79,7 +79,7 @@
 
   function submit(n: number) {
     if (phase !== 'playing' || !moved) return;
-    record.recordAnswer(mathItem(cur.total, '-', cur.taken), n === cur.answer, round);
+    record.recordAnswer(mathItem(cur.total, '-', cur.taken), n === cur.answer, round, n);
     if (n === cur.answer) {
       results = judged(results, round, 'right');
       phase = 'correct';

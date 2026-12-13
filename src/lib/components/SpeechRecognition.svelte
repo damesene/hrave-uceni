@@ -167,7 +167,7 @@
 
     const isCorrect = alternatives.some((alt) => matchesSpoken(alt, word, lookup));
 
-    record.recordAnswer(englishItem(word.id, 'say'), isCorrect, idx);
+    record.recordAnswer(englishItem(word.id, 'say'), isCorrect, idx, alternatives[0]);
     if (isCorrect) {
       if (!scored) {
         results = judged(results, idx, 'right');

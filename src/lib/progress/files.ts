@@ -15,7 +15,7 @@
  * The parsers accept what the API and the scripts write and reject anything
  * else, so a broken hand edit affects only that user and is logged.
  */
-import type { ItemKey } from './items.js';
+import { isItemKey, type ItemKey } from './items.js';
 import type { BatchAnswer, BatchResult, GameId } from './batch.js';
 
 export const FILE_VERSION = 1;
@@ -52,7 +52,7 @@ export interface UserFile {
   /** When the account was made (ISO time). */
   created: string;
   password: PasswordHash;
-  /** The parent view's PIN (A5), later. */
+  /** The parent view's PIN (A5): 4 digits, hashed like the password; null: no PIN (`pnpm user:pin`). */
   pin: PasswordHash | null;
   /** Bumped by `user:passwd` and "log out everywhere": older cookies stop working. */
   sessionVersion: number;
@@ -63,13 +63,21 @@ export interface UserFile {
    */
   failedLogins: number;
   lastAttempt: string | null;
+  /**
+   * The same for the parent view's PIN (F3), counted apart from logins: from
+   * 5 on, the next try waits a minute after `lastPinAttempt`. Left out until
+   * the first wrong PIN.
+   */
+  failedPins?: number;
+  lastPinAttempt?: string | null;
 }
 
 /**
  * An item's state (A10), with short names as progress.json may hold
  * thousands (the bucket's README.md explains them): `l` level 0 to 4, `r`
  * right and `w` wrong answers, `p` times practised (Learn, Pexeso; left out
- * when 0), `t` last answered (ISO time; left out when never answered).
+ * when 0), `t` last answered (ISO time; left out when never answered), `k`
+ * since when it is at level 4 (F3, the parent's "Vývoj"; left out below 4).
  */
 export interface ItemProgress {
   l: number;
@@ -77,6 +85,7 @@ export interface ItemProgress {
   w: number;
   p?: number;
   t?: string;
+  k?: string;
 }
 
 export interface BestResult extends BatchResult {
@@ -130,11 +139,29 @@ export interface HistoryGame {
   batches: string[];
 }
 
+/** What a parent may do to one item in the parent view (F3, A19). */
+export const PARENT_ACTIONS = ['known', 'reset'] as const;
+export type ParentActionKind = (typeof PARENT_ACTIONS)[number];
+
+/**
+ * A parent's change to one item, kept in the day's history so
+ * `user:rebuild` makes it again: `known` sets level 4 ("umí to"), `reset`
+ * forgets the item (level 0, counts cleared).
+ */
+export interface ParentAction {
+  item: ItemKey;
+  action: ParentActionKind;
+  /** ISO time. */
+  at: string;
+}
+
 export interface HistoryFile {
   version: 1;
   /** `YYYY-MM-DD` (UTC). */
   day: string;
   games: HistoryGame[];
+  /** The parent's changes that day, oldest first (F3; left out when none). */
+  actions?: ParentAction[];
 }
 
 /** The history days present, so the scripts find them (R2 cannot be listed through wrangler). */
@@ -200,6 +227,9 @@ export function parseUser(value: unknown): UserFile | null {
   if (v.pin !== null && !isHash(v.pin)) return null;
   if (!isCount(v.sessionVersion) || !isCount(v.failedLogins)) return null;
   if (v.lastAttempt !== null && !isString(v.lastAttempt)) return null;
+  if (v.failedPins !== undefined && !isCount(v.failedPins)) return null;
+  if (v.lastPinAttempt !== undefined && v.lastPinAttempt !== null && !isString(v.lastPinAttempt))
+    return null;
   return v as unknown as UserFile;
 }
 
@@ -219,6 +249,7 @@ export function parseProgress(value: unknown): ProgressFile | null {
     if (!isCount(item.r) || !isCount(item.w)) return null;
     if (item.p !== undefined && !isCount(item.p)) return null;
     if (item.t !== undefined && !isString(item.t)) return null;
+    if (item.k !== undefined && !isString(item.k)) return null;
   }
   return value as unknown as ProgressFile;
 }
@@ -231,7 +262,21 @@ export function parseHistory(value: unknown): HistoryFile | null {
     if (!Array.isArray(game.answers) || !Array.isArray(game.practised)) return null;
     if (!Array.isArray(game.batches)) return null;
   }
+  if (value.actions !== undefined) {
+    if (!Array.isArray(value.actions)) return null;
+    for (const a of value.actions) if (!isParentAction(a)) return null;
+  }
   return value as unknown as HistoryFile;
+}
+
+export function isParentAction(value: unknown): value is ParentAction {
+  return (
+    isRecord(value) &&
+    isItemKey(value.item) &&
+    PARENT_ACTIONS.includes(value.action as ParentActionKind) &&
+    isString(value.at) &&
+    Number.isFinite(Date.parse(value.at))
+  );
 }
 
 export function parseIndex(value: unknown): HistoryIndex | null {

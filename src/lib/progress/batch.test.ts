@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BATCH_LIMITS, dayOf, parseBatch, randomId, type ResultsBatch } from './batch.js';
+import {
+  BATCH_LIMITS,
+  MAX_GIVEN,
+  dayOf,
+  givenAnswer,
+  parseBatch,
+  randomId,
+  type ResultsBatch,
+} from './batch.js';
 
 const NOW = Date.parse('2026-12-13T10:00:00.000Z');
 
@@ -119,5 +127,33 @@ describe('helpers', () => {
 
   it('names the day of a time', () => {
     expect(dayOf('2026-12-31T23:59:59.000Z')).toBe('2026-12-31');
+  });
+});
+
+describe('given answers (F3)', () => {
+  const withGiven = (g: unknown, right = false) => {
+    const b = batch();
+    b.games[0].answers[1] = { ...b.games[0].answers[1], right, g } as never;
+    return b;
+  };
+
+  it('a wrong answer may carry what the child answered', () => {
+    expect(parseBatch(withGiven('cap'), NOW)?.games[0].answers[1].g).toBe('cap');
+  });
+
+  it('refuses one on a right answer, too long, untrimmed or not text', () => {
+    expect(parseBatch(withGiven('cap', true), NOW)).toBeNull();
+    expect(parseBatch(withGiven('x'.repeat(MAX_GIVEN + 1)), NOW)).toBeNull();
+    expect(parseBatch(withGiven(' cap'), NOW)).toBeNull();
+    expect(parseBatch(withGiven(''), NOW)).toBeNull();
+    expect(parseBatch(withGiven(14), NOW)).toBeNull();
+  });
+
+  it('givenAnswer makes what the parser takes', () => {
+    expect(givenAnswer(14)).toBe('14');
+    expect(givenAnswer('  hat\n')).toBe('hat');
+    expect(givenAnswer('')).toBeUndefined();
+    expect(givenAnswer(null)).toBeUndefined();
+    expect(givenAnswer('ž'.repeat(40))).toBe('ž'.repeat(MAX_GIVEN));
   });
 });
