@@ -12,6 +12,8 @@ Stack notes (SvelteKit 3):
 
 The app has six English games (Learn, Pexeso, Quiz, True/False, Memory Chain, Speech), five math games (Learn, Pyramids, Cauldron, Train, Příklady) and one Prvouka game (Kolik je hodin?, a clock), the English ones over word categories loaded per grade from `static/content/grade-<id>/english/words.json`. Users can also create a custom word selection from any combination of categories/words.
 
+Optional accounts (docs/plans/accounts.md, F1 done; setup in docs/accounts-setup.md): a child may log in to have games recorded; logged-out play is exactly as without accounts and makes no request. The API is Cloudflare Pages Functions in `functions/api/` with the data as JSON files in R2.
+
 ## Commands
 
 ```bash
@@ -24,12 +26,17 @@ pnpm lint            # Prettier check + ESLint (no warnings allowed)
 pnpm format          # Prettier write
 pnpm test:unit       # Vitest
 pnpm test:e2e        # Playwright: builds, serves build/ on E2E_PORT (default 4317)
-pnpm check:node      # tsc for scripts/ and e2e/
+pnpm check:node      # tsc for scripts/, e2e/ and functions/
 pnpm exec playwright install chromium   # once, before the first e2e run
 pnpm verify          # check, check:node, lint, test:unit, test:e2e; CI runs the same in parallel jobs (one e2e job per domain)
 pnpm test:e2e e2e/math/   # one domain's e2e tests only
 
 python scripts/generate-audio.py   # Generate TTS audio for all words
+
+pnpm dev:api         # build, then the app with the API (wrangler pages dev, local R2) on localhost:4319
+pnpm user:add anicka --name "Anička" --grade 2   # accounts and data in R2: user:passwd, user:remove,
+pnpm data:pull       # user:rebuild, data:pull, data:push, data:backup; --local, --preview (docs/accounts-setup.md)
+pnpm bench:pbkdf2    # password hashing time in workerd and Node (F0)
 ```
 
 ## Architecture
@@ -41,6 +48,7 @@ Every subject lives under a grade (D1): `/[grade=grade]/english`, `/[grade=grade
 - `/` redirects to the stored grade (`storedGrade` in `src/lib/state/grade.svelte.ts`, key `hrave-uceni:grade`), or to the grade picker `/grades` before the first choice or when the stored grade no longer exists
 - `/grades` is the only place that changes the stored grade (D11); links and legacy redirects to another grade never do
 - `/[grade]` lists the grade's subjects, or "Zatím tu nic není" when it has none (D3), with a badge "🎒 1. třída · změnit" to the picker; `/grades` and `/[grade]` share `LandingScene` and `LandingCard`
+- `/login` logs in (accounts, A6); `/[grade]/me` is "Můj pokrok" of a logged-in child (F1: the name, "Ukládá se později", "Odhlásit"); logged out it redirects to the grade
 - `/english/*` and `/math/*` are old URLs from before grades: `legacyTarget()` (`src/lib/legacy.ts`) sends them to `/1/...` in one hop, query kept (`/english/custom/latest/*` to `/1/english/custom/*`)
 
 Each subject has its own layout (`src/routes/[grade=grade]/<subject>/+layout.svelte`). The root layout (`src/routes/+layout.svelte`) is generic: global CSS, theme, settings.
@@ -193,6 +201,17 @@ e2e installs a recording `AudioContext` (`e2e/fakes.ts`); `effectLog(page)` (`e2
 - `timer.hide()`: hides and resets (in `onDestroy` of each game component)
 - `timer.seconds`, `timer.visible`, `timer.icon` are reactive; `formatTimer()` gives `MM:SS`, capped at `99:59`
 
+### Accounts (optional)
+
+docs/plans/accounts.md has the decisions (A1 to A20), docs/accounts-setup.md the Cloudflare setup and the owner's scripts.
+
+- **Request budget (A2)**: logged out, zero requests. Logged in: the progress once per app start (`startAccount()` in the root layout; the login response brings it too), results in batches at a game end at most every 2 minutes (`SEND_EVERY_MS`) and with `sendBeacon` on page hide, never during a game or on navigation. Only `src/lib/state/account.svelte.ts` calls the API (`API`); `src/lib/state/recording.guard.test.ts` fails on any other file naming `/api/` or `sendBeacon`, and every e2e test fails on an `/api/` request unless it installs a fake API (`fixtures.ts`; `fakeApi` in `e2e/app/accounts.spec.ts`, which counts the requests).
+- **Pure shared logic** in `src/lib/progress/` (relative imports only, so the Functions bundle it): item keys (`items.ts`, A9), the batch format and its strict parser (`batch.ts`, `GAME_IDS`), the R2 files and their parsers (`files.ts`), applying a batch to progress.json and a history month and rebuilding from history (`apply.ts`; levels per A10, best result per game and variant). Not to be confused with `src/lib/progress.ts` (the pills).
+- **Recording**: a game makes `const record = gameRecorder('<subject>:<game>', variant?)` (`src/lib/state/recorder.ts`) during init and calls `record.recordAnswer(item, right, round)` where it judges a round's first try (a later call for the same round is ignored), `record.recordGame(result)` at its end, Learn and Pexeso `record.recordPractice(item)`. All are no-ops logged out and outside the account's grade (`setPlayGrade` from `SubjectLayout`). Items: `englishItem(wordId, englishDirection(primary))` (`say` for Speech), `mathItem(a, op, b)` (a Pyramid cell is `cellFact`), `clockItem(kind, task, minutes)`. `recording.guard.test.ts` fails on a game that does not.
+- **Queue** (`src/lib/state/results-queue.ts`, `hrave-uceni:results-queue`): games, then sealed batches with an id in an outbox until the API answers (a batch sent twice is stored once); a beaconed batch stays until the progress lists its id; a failed send keeps all and sets "Ukládá se později" (`account.savingLater`).
+- **API** (`functions/api/` routes to `functions/_lib/api.ts`): the user is only the one in the signed cookie (`hu_session`, `functions/_lib/session.ts`, `SESSION_KEY`), the grade written is the user's from user.json; files are written whole with an etag condition and retried (`bucket.ts`). Unit tests: `tests/unit/api/` with an in-memory bucket.
+- Stored in the browser: `hrave-uceni:account` (the profile; the cookie is httpOnly), `hrave-uceni:account-progress`, `hrave-uceni:results-queue`.
+
 ### Stored state
 
 - `src/lib/state/storage.ts`: `appStorage`, a localStorage wrapper that never throws (blocked or full storage falls back to memory). Never use `localStorage` directly.
@@ -265,7 +284,7 @@ The `id` field is used in URLs; keep it URL-safe (lowercase, no spaces).
 
 ### E2E tests
 
-Playwright specs live in one folder per domain: `e2e/english/`, `e2e/math/`, `e2e/world/` (a subject each) and `e2e/app/` (grades, landing smoke test, legacy URLs, not-found and broken content, stored state, theme, scroll). Helpers stay in `e2e/` (`fixtures.ts`, `fakes.ts`, `play.ts`, `data.ts`, `routes.ts`); a spec left in `e2e/` itself fails CI. CI (`.github/workflows/verify.yml`) runs one e2e job per folder with spec files; a folder too slow for one runner gets a file `shards` holding N and runs as N jobs (`e2e/world/shards`). The e2e jobs run in Playwright's Docker image of the lockfile's version (Chromium and its libraries included). The required check is the final `verify` job. Production deploys only after it: on a push to main the `deploy` job calls the Cloudflare Pages deploy hook (secret `CLOUDFLARE_DEPLOY_HOOK`); Cloudflare's own automatic deploys of main are off.
+Playwright specs live in one folder per domain: `e2e/english/`, `e2e/math/`, `e2e/world/` (a subject each) and `e2e/app/` (grades, landing smoke test, legacy URLs, not-found and broken content, stored state, theme, scroll, accounts against a fake API). Helpers stay in `e2e/` (`fixtures.ts`, `fakes.ts`, `play.ts`, `data.ts`, `routes.ts`); a spec left in `e2e/` itself fails CI. CI (`.github/workflows/verify.yml`) runs one e2e job per folder with spec files; a folder too slow for one runner gets a file `shards` holding N and runs as N jobs (`e2e/world/shards`). The e2e jobs run in Playwright's Docker image of the lockfile's version (Chromium and its libraries included). The required check is the final `verify` job. Production deploys only after it: on a push to main the `deploy` job calls the Cloudflare Pages deploy hook (secret `CLOUDFLARE_DEPLOY_HOOK`); Cloudflare's own automatic deploys of main are off.
 
 Two projects: `desktop` runs every test; `android` (Pixel 7, touch) runs only the tests tagged `@touch` (`test('...', { tag: '@touch' }, ...)`): one play-through of each game by touch, dragging, and layouts on narrow screens. Tag a new game's main play-through and any test of touch or a phone layout; keyboard tests and variants of the same logic stay desktop only.
 
@@ -307,9 +326,10 @@ Run `pnpm verify` after each. The invariant tests (`grades.test.ts`, `games.test
    - English: add the slug to `ENGLISH_GAMES` and to `ENGLISH_GAME_SLUGS` in `src/params.ts`, and a branch to the component map in `english/[wordSet]/[game=englishGame]/+page.svelte`.
    - Math: add the slug to `MATH_SECTIONS`, a section folder with a `+layout.ts` using `mathSection()` (`src/lib/math-section.ts`), play pages whose loads call `requireGame`, and a builder in `routes.math`.
    - Prvouka: add the slug to `WORLD_GAMES`, a section folder `src/routes/[grade=grade]/world/<game>/` whose `+layout.ts` calls `requireGame(grade, 'world', <game>)` and sets `back`, `subtitle` and `subtitleIcon: gameDef('world', <game>).icon` (like `world/clock`), play pages (`requireVariant` when it has variants) and a builder in `routes.world`.
-3. A new scoring mode: add it to `SCORING_MODES` (`src/lib/data/scoring.ts`); the results URL accepts it from there.
-4. If it needs content, add the kind to `NEEDS` in `grades.test.ts` and a validator in `src/lib/content/validate.ts`.
-5. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through in `e2e/<subject>/`, the play-through tagged `@touch`.
+3. Record it (Accounts): add `'<subject>:<game>'` to `GAME_IDS` (`src/lib/progress/batch.ts`), make a `gameRecorder` during init and call `recordAnswer(item, right, round)` at the first-try judging point with an item key from `src/lib/progress/items.ts` (a new kind of item: a builder there and its pattern in `isItemKey`), and `recordGame(result)` at the end (`recordPractice(item)` for a game without judged rounds). `recording.guard.test.ts` and `src/lib/progress/registry.test.ts` fail until it does.
+4. A new scoring mode: add it to `SCORING_MODES` (`src/lib/data/scoring.ts`); the results URL accepts it from there.
+5. If it needs content, add the kind to `NEEDS` in `grades.test.ts` and a validator in `src/lib/content/validate.ts`.
+6. Enable it in the grades that have it (the order in `games` is the menu order); add e2e route table rows and a play-through in `e2e/<subject>/`, the play-through tagged `@touch`.
 
 ### Add a variant
 
@@ -343,6 +363,7 @@ One place for each shared piece; a change there reaches every game, and the test
 | Menu and landing cards | `MenuCard.svelte`, `LandingCard.svelte`, `LandingScene.svelte`, `.menu-grid` in `global.css` | `MenuCard.svelte.test.ts`, `e2e/app/grades.spec.ts`, `fit.spec.ts` |
 | Subject motif, waves | `src/lib/motif.ts`, `src/lib/motif-words.ts`, `Waves.svelte` (drawn by `SubjectShell`, or the root layout outside a subject and on error pages) | `motif.test.ts`, `motif-words.test.ts`, `e2e/app/motion.spec.ts` |
 | Icons | `src/lib/icons/icons.ts` (drawings), `glyphs.ts`, `Icon.svelte` | `icons.test.ts` |
+| Recording games (accounts) | `gameRecorder()` in `src/lib/state/recorder.ts`, item keys in `src/lib/progress/items.ts`, the API only in `src/lib/state/account.svelte.ts` | `recording.guard.test.ts` (every game reports, nobody else calls the API), `account.svelte.test.ts`, `results-queue.test.ts`, `e2e/app/accounts.spec.ts` (request budget) |
 | Owl | `src/lib/owl/owl.ts`, its props in `src/lib/owl/props/`, `Owl.svelte`, `OwlGuide.svelte` | `owl.test.ts`, `OwlGuide.svelte.test.ts` |
 
 ## Design system

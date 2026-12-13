@@ -1,6 +1,6 @@
 # Plan: optional accounts, progress, practice and acorns
 
-Status: **approved design, not implemented**. Implementation starts only on the owner's explicit command, phase by phase (F0 first), each phase its own branch and PR. Decisions by the owner are marked *(owner)*; the rest are the recommended defaults the owner accepted.
+Status: **F0 (local part) and F1 implemented** on branch `feature/accounts` (not deployed; the Cloudflare checks of F0 wait for the owner, see docs/accounts-setup.md). F2 onwards not started. Implementation goes phase by phase on the owner's explicit command, each phase its own branch and PR. Decisions by the owner are marked *(owner)*; the rest are the recommended defaults the owner accepted.
 
 ## Goals
 
@@ -94,6 +94,14 @@ users/
 - **Chosen: 10,000 iterations** (about 3.4 ms, a third of the free plan's 10 ms CPU; 20,000 would leave too little for the rest of the login on slower hardware). The count is stored with each hash (`password.iterations` in `user.json`), so it can be raised later without breaking existing passwords. 10,000 is far below OWASP's advice for PBKDF2; the login delay after 5 failed attempts and keeping `user.json` private carry the rest.
 - Local workerd accepted 100,001 iterations, so the 100,000 cap of production Workers is not visible locally; it does not matter at 10,000.
 - Not checkable here (no Cloudflare account): real CPU time on Cloudflare and whether R2 asks for a payment card. Both are steps in `docs/accounts-setup.md`; stop and report if either fails.
+
+## F1 notes
+
+- Login: the response brings progress.json, so logging in is one request. The cookie (`hu_session`, `Path=/api`) holds the user's folder, `sessionVersion` and its end; without "Zůstat přihlášený" it is a browser-session cookie whose payload ends after 24 hours. 5 failed logins in a row: 30 s wait, then each further failure waits again.
+- Only games played in the account's grade are recorded (the API writes to the grade in user.json); a game in another grade is not sent.
+- A10 as written: the first right answer takes an item from 0 to 1 ("nejde mi"). To be tuned before F2 shows levels (a first right answer may better go to 2).
+- Items: English directions `cs-en`, `en-cs` and `say` (Speech); Cauldron and Train count as subtraction facts (`math:12-5`); clock kinds `hour`, `half`, `quarter`, `five`.
+- R2 has no folder listing through wrangler: the scripts find a user's files from the layout (grades from `src/params.ts`, months from progress.json's `months`; `user:rebuild` also tries every month since the account was made).
 
 ## Sources checked (2026-12-13)
 

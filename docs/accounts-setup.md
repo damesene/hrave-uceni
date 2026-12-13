@@ -1,0 +1,70 @@
+# Accounts: setup and owner tools
+
+How to run the optional accounts (docs/plans/accounts.md) on Cloudflare's free plan, try them locally, and manage children's accounts and data. Nothing here is needed to play without an account.
+
+What lives where:
+
+- `functions/api/`: the API as Pages Functions (`/api/login`, `/api/logout`, `/api/progress/:grade`, `/api/results`); the logic is in `functions/_lib/` and `src/lib/progress/`.
+- `static/_routes.json` (copied to `build/`): only `/api/*` runs Functions; every other request is a free static file.
+- `wrangler.toml`: the compatibility date and the R2 binding `DATA` (`hrave-uceni-data` in production, `hrave-uceni-preview` in previews).
+- `scripts/accounts.ts`: the `user:*` and `data:*` commands below.
+
+## One-time setup in Cloudflare
+
+Not done or checked from this repository (no Cloudflare account here). The dashboard's wording may differ from what is written here; stop and report if a step asks for anything that could cost money.
+
+**Do these before merging the accounts work to main**: `wrangler.toml` names the buckets, and a deploy whose bindings point at buckets that do not exist may fail.
+
+1. **R2** (Dashboard, R2 Object Storage):
+   - If R2 asks to be activated or for a payment card: the owner decides (A1). The free plan includes 10 GB-month, 1M Class A and 10M Class B operations a month; this app uses a tiny part. Note whether a card was asked for (F0 open question).
+   - Create bucket `hrave-uceni-data` (location: automatic).
+   - Create bucket `hrave-uceni-preview`.
+   - Leave public access off on both (no public bucket URL, no custom domain).
+2. **Pages project** (Dashboard, Workers & Pages, the project):
+   - Settings, Build: root directory is the repository root (where `functions/` is), build command `pnpm build`, output `build`. Unchanged from today.
+   - `wrangler.toml`: its `name` must be the Pages project's name; change `name = "hrave-uceni"` if the project is called otherwise. With this file in the repository, Pages takes the bindings and the compatibility date from it, and the dashboard shows them read-only.
+   - Settings, Variables and Secrets: add a **secret** `SESSION_KEY` for Production with a long random value (`openssl rand -base64 32`), and another one with a different value for Preview. Never put it in `wrangler.toml`.
+   - Settings, Bindings: check that `DATA` shows `hrave-uceni-data` for Production and `hrave-uceni-preview` for Preview.
+3. **Usage alerts** (Dashboard, Notifications): add an alert for R2 and Workers usage if the free plan offers one (not verified). Without a payment card nothing can be charged: Workers stop answering past 100,000 requests a day, which logged-out play never reaches (it makes no API request).
+4. **Deploy**: the deploy hook (main) works as before; the build also compiles `functions/`. After the first deploy, open `https://<site>/api/progress/1`: it should answer `{"error":"logged-out"}` with status 401, and `/1` should be the app as before.
+
+## Checks on the real Cloudflare (rest of F0)
+
+Run once after the first deploy to a preview or production, then note the results in docs/plans/accounts.md (F0 results):
+
+- [ ] R2: did creating the buckets ask for a payment card? (yes or no)
+- [ ] Create a test user in the preview bucket: `pnpm user:add test --name "Test" --grade 1 --preview`.
+- [ ] Log in on the preview site 5 times, then open Workers & Pages, the project, Functions metrics (or Logs): the CPU time of `/api/login` must stay well under 10 ms (expected about 3 to 4 ms at 10,000 iterations; locally 3.4 ms). If it is near 10 ms, stop and report.
+- [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-preview`, shows `users/test/grade-1/progress.json` and `history/<month>.json`.
+- [ ] Play logged out: the Functions request count does not change.
+- [ ] `pnpm user:remove test --preview` afterwards.
+
+## Owner tools
+
+Install once: `pnpm install`, then `pnpm exec wrangler login` (opens the browser). Every command works on the production bucket; add `--preview` for the previews' bucket or `--local` for the local copy (see Local testing). The scripts write without conditions: run them while no child is playing.
+
+| Command | What it does |
+|---|---|
+| `pnpm user:add anicka --name "Anička" --grade 2 [--avatar 🦊]` | Asks the password twice (at least 6 characters), hashes it here (PBKDF2-SHA256, 10,000 iterations), writes `users/anicka/user.json` and the entry in `users.json` |
+| `pnpm user:passwd anicka` | A new password; every device is logged out (`sessionVersion` + 1) and failed logins reset |
+| `pnpm user:remove anicka` | Asks you to type the name, then deletes the entry and every file of the user (`--yes` skips the question) |
+| `pnpm user:rebuild anicka [--grade 2]` | Makes `progress.json` again from the history months (after a hand edit went wrong) |
+| `pnpm data:pull [--out r2-data]` | Copies all data to a local folder with the same layout (`r2-data/` is ignored by git) |
+| `pnpm data:push r2-data/users/anicka/user.json [--root r2-data]` | Sends one edited file back; checks it is JSON in the format the app writes first |
+| `pnpm data:backup` | A dated copy in `backups/` (R2 keeps no versions; ignored by git) |
+
+Hand edits: pull, edit (display name, avatar, grade in `user.json`; `active` in `users.json`), push. To log a child out everywhere, raise `sessionVersion` in `user.json`. The bucket's `README.md` describes the files.
+
+## Local testing
+
+No Cloudflare account needed: wrangler runs the Functions in workerd and keeps R2 in `.wrangler/state` (ignored by git).
+
+```bash
+echo 'SESSION_KEY=local-dev-only' > .dev.vars                 # once (ignored by git)
+pnpm user:add anicka --name "Anička" --grade 2 --local        # a local user
+pnpm dev:api                                                  # build, then http://localhost:4319 with /api
+```
+
+`pnpm dev` (Vite on 5173) has no API: logging in there says "Teď se přihlásit nedá". The unit tests run the API on an in-memory bucket (`tests/unit/api/`), the e2e tests against a fake API (`e2e/app/accounts.spec.ts`); CI needs no Cloudflare.
+
+`pnpm bench:pbkdf2` measures the password hashing in workerd and Node (F0).
