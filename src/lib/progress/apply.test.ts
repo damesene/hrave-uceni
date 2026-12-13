@@ -309,10 +309,25 @@ describe('parent actions (F3)', () => {
 
   it('"known" sets level 4 now, keeping the counts', () => {
     const p = applyParentAction(base, { item: 'en:hat:cs-en', action: 'known', at });
-    expect(p.items['en:hat:cs-en']).toEqual({ l: 4, r: 0, w: 1, t: at, k: at });
+    expect(p.items['en:hat:cs-en']).toEqual({ l: 4, r: 0, w: 1, t: at, k: at, s: 2 });
     expect(base.items['en:hat:cs-en'].l).toBe(1);
     const fresh = applyParentAction(base, { item: 'math:7+8', action: 'known', at });
-    expect(fresh.items['math:7+8']).toEqual({ l: 4, r: 0, w: 0, t: at, k: at });
+    expect(fresh.items['math:7+8']).toEqual({ l: 4, r: 0, w: 0, t: at, k: at, s: 2 });
+  });
+
+  it('"known" gives the album sticker as reached, an Odvážlivec stays one', () => {
+    // "nejde mi" (s 1) marked known by the parent: reached, not Odvážlivec.
+    expect(base.items['en:hat:cs-en'].s).toBe(1);
+    const p = applyParentAction(base, { item: 'en:hat:cs-en', action: 'known', at });
+    expect(p.items['en:hat:cs-en'].s).toBe(2);
+    const brave = {
+      ...base,
+      items: { ...base.items, 'en:hat:cs-en': { l: 2, r: 2, w: 1, s: 3 as const } },
+    };
+    expect(
+      applyParentAction(brave, { item: 'en:hat:cs-en', action: 'known', at }).items['en:hat:cs-en']
+        .s,
+    ).toBe(3);
   });
 
   it('"reset" forgets the item: level 0, no counts', () => {

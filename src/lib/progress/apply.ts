@@ -183,7 +183,8 @@ export function applyToProgress(
 /**
  * The progress after a parent's changes (F3, A19), in order: `known` sets
  * level 4 as if answered right just now (so it is not due at once), keeping
- * its counts; `reset` forgets the item (level 0, counts cleared). The API and
+ * its counts, and gives the album sticker as reached (`s` 2, an earned 3
+ * kept); `reset` forgets the item (level 0, counts and sticker cleared). The API and
  * `rebuildProgress` (from the history) run the same code. One copy of the
  * items for all changes ("Umí to" for 100 words at once stays cheap).
  */
@@ -209,6 +210,9 @@ export function applyParentActions(
         l: MAX_LEVEL,
         t: base.t && base.t > action.at ? base.t : action.at,
         k: base.l === MAX_LEVEL && base.k ? base.k : action.at,
+        // The album keeps the sticker (A14): reached, never Odvážlivec, as
+        // the child did not climb from "nejde mi" in a game.
+        s: base.s === 2 || base.s === 3 ? base.s : 2,
       };
     }
     updated = action.at;
