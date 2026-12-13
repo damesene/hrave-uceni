@@ -3,7 +3,18 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SUBJECTS } from '#lib/curriculum/games.js';
 import type { Reaction } from '#lib/data/scoring.js';
-import { OWL_REACTIONS, OWL_SUBJECTS, SLOTS } from '#lib/owl/owl.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ITEMS } from '#lib/nest/catalogue.js';
+import { OWL_ART } from '#lib/nest/art.js';
+import {
+  OWL_ANIMATIONS,
+  OWL_REACTIONS,
+  OWL_SUBJECTS,
+  SLOTS,
+  type OwlAnimation,
+  type OwlProp,
+} from '#lib/owl/owl.js';
 import OwlGuide from './OwlGuide.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -13,7 +24,12 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function owl(props: { subject?: (typeof SUBJECTS)[number]['id']; reaction?: Reaction }) {
+function owl(props: {
+  subject?: (typeof SUBJECTS)[number]['id'];
+  reaction?: Reaction;
+  worn?: OwlProp[];
+  play?: OwlAnimation;
+}) {
   app = mount(OwlGuide, { target: document.body, props });
   flushSync();
   return document.body.querySelector('[data-testid="owl-guide"]')!;
@@ -71,4 +87,29 @@ describe('OwlGuide', () => {
     expect(wings).toEqual(pose.wings);
     expect(el.querySelector('svg')!.classList.contains('anim-wave')).toBe(reaction === 'gold');
   });
+
+  it('has a rule for every animation, each ending where it starts', () => {
+    const css = readFileSync(join(import.meta.dirname, 'OwlGuide.svelte'), 'utf8');
+    for (const name of OWL_ANIMATIONS) expect(css, name).toMatch(new RegExp(`\\.anim-${name} `));
+  });
+
+  it('plays a trick once on top of the pose', () => {
+    const svg = owl({ play: 'dance' }).querySelector('svg')!;
+    expect(svg.classList.contains('anim-dance')).toBe(true);
+    expect(svg.classList.contains('anim-blink')).toBe(true);
+  });
+
+  it.each(ITEMS.filter((i) => OWL_ART[i.id]).map((i) => [i.id, i] as const))(
+    'wears %s in its slot',
+    (id, item) => {
+      if (!('slot' in item)) throw new Error(id);
+      const art = OWL_ART[id];
+      const el = owl({
+        worn: [{ slot: item.slot as keyof typeof SLOTS, prop: art.prop, args: art.args }],
+      });
+      const g = el.querySelector(`[data-slot="${item.slot}"]`)!;
+      expect(g, id).not.toBeNull();
+      expect(g.firstElementChild?.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    },
+  );
 });

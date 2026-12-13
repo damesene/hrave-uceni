@@ -139,6 +139,7 @@ const EFFECT_NOTES: Record<string, number[]> = {
   correct: [76, 79, 84, 100, 103, 108],
   wrong: [69, 72, 93, 96],
   finish: [72, 72, 72, 76, 79, 79, 84],
+  hoot: [64, 67],
 };
 
 /** Names of the effects the app played, in order; an unknown one as its notes. */

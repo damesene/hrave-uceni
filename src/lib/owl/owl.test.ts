@@ -36,6 +36,20 @@ describe('owl guide', () => {
     expect(owlOutfit({})).toEqual({ pose: BASE_POSE, props: [] });
   });
 
+  it('lets worn things take their slot, the outfit keeps the others', () => {
+    const Hat = OWL_SUBJECTS.math.props[0].prop;
+    const outfit = owlOutfit({ subject: 'world', worn: [{ slot: 'head', prop: Hat }] });
+    expect(outfit.props.filter((p) => p.slot === 'head')).toEqual([{ slot: 'head', prop: Hat }]);
+    expect(outfit.props.map((p) => p.slot).sort()).toEqual(['beside', 'ground', 'head']);
+    expect(owlOutfit({ worn: [] })).toEqual(owlOutfit({}));
+  });
+
+  it('has the nest slots: glasses in front, a scarf under the head, a cape behind', () => {
+    expect(SLOTS.eyes.layer).toBe('front');
+    expect(SLOTS.neck.layer).toBe('hand');
+    expect(SLOTS.back.layer).toBe('behind');
+  });
+
   it('turns every wing position it uses', () => {
     const outfits = [...Object.values(OWL_SUBJECTS), ...Object.values(OWL_REACTIONS)];
     for (const outfit of outfits)
