@@ -79,7 +79,7 @@ test.describe('nest', () => {
   test('every tab, every card; the balance from the account', async ({ page }) => {
     const api = await open(page);
     await page.goto('/1/me/nest');
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
     await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-nest');
     await expect(owl(page).locator('[data-slot="bubble"]')).toHaveCount(1);
     for (const tab of ['wear', 'friends', 'decor', 'home', 'sky', 'tricks', 'bubbles', 'food']) {
@@ -104,7 +104,7 @@ test.describe('nest', () => {
       await expect(dialog).toContainText('Koupit mašli za 5 🌰?');
       await dialog.getByTestId('nest-yes').click();
       await expect(dialog).toBeHidden();
-      await expect(page.getByTestId('nest-balance')).toHaveText('🌰 95');
+      await expect(page.getByTestId('header-balance')).toHaveText('🌰 95');
       await expect(page.getByTestId('nest-message')).toHaveText('Hurá, koupeno! 🎉');
       await expect(card).toHaveAttribute('data-state', 'used');
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(1);
@@ -115,7 +115,7 @@ test.describe('nest', () => {
       await card.getByTestId('nest-use-bow').click();
       await expect(card).toHaveAttribute('data-state', 'owned');
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(0);
-      await expect(page.getByTestId('nest-balance')).toHaveText('🌰 95');
+      await expect(page.getByTestId('header-balance')).toHaveText('🌰 95');
       expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/shop']);
 
       // It rides with the next results batch (here the one the next start sends).
@@ -132,7 +132,7 @@ test.describe('nest', () => {
     await page.getByTestId('nest-buy-beanie').click();
     await page.getByTestId('nest-no').click();
     await expect(page.getByTestId('nest-confirm')).toBeHidden();
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
     await expect(page.getByTestId('nest-item-beanie')).toHaveAttribute('data-state', 'buy');
     expect(shopCalls(api)).toEqual([]);
   });
@@ -207,7 +207,7 @@ test.describe('nest', () => {
       await expect(page.getByTestId('nest-hue-0')).toHaveAttribute('aria-pressed', 'true');
       await page.getByTestId('nest-hue-2').click();
       await expect(page.getByTestId('nest-hue-2')).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByTestId('nest-balance')).toHaveText('🌰 1');
+      await expect(page.getByTestId('header-balance')).toHaveText('🌰 1');
       expect(shopCalls(api)).toHaveLength(1);
       expect(api.wallet().nest.colors).toEqual({ bow: 2 });
       await page.getByTestId('nest-palette-done').click();
@@ -229,7 +229,7 @@ test.describe('nest', () => {
     );
     await page.getByTestId('nest-yes').click();
     await expect(page.getByTestId('nest-message')).toHaveText('Kouzlo platí do půlnoci ✨');
-    await expect(page.getByTestId('nest-balance')).toHaveText(`🌰 ${100 - SPELL_PRICE}`);
+    await expect(page.getByTestId('header-balance')).toHaveText(`🌰 ${100 - SPELL_PRICE}`);
     const spells = page.getByTestId('nest-spells');
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
     await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'used');
@@ -279,12 +279,19 @@ test.describe('nest', () => {
       }
       // The shop scrolls up past the owl and back down to it, twice (the wheel: a
       // synthetic touch fling does not scroll headless Chromium).
+      // With a mouse the content area under the header scrolls, on a phone the page.
+      const scrolled = () =>
+        page.evaluate(
+          () =>
+            scrollY +
+            (document.querySelector<HTMLElement>('[data-testid="scroll-area"]')?.scrollTop ?? 0),
+        );
       for (let i = 0; i < 2; i++) {
         await page.mouse.move(180, 400);
         await page.mouse.wheel(0, 1500);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300);
+        await expect.poll(scrolled).toBeGreaterThan(300);
         await page.mouse.wheel(0, -3000);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+        await expect.poll(scrolled).toBe(0);
       }
       for (const side of ['l', 'r']) {
         const eye = owl(page).locator(`.owl-eye-${side}`);
@@ -314,7 +321,7 @@ test.describe('nest', () => {
     await expect(owl(page).locator('[data-slot="hand"]')).toHaveCount(0);
     await page.getByTestId('nest-buy-food-apple').click();
     await page.getByTestId('nest-yes').click();
-    await expect(page.getByTestId('nest-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
   });
 
   test('the dressed owl on the menus and "Můj pokrok", in its colour', async ({ page }) => {

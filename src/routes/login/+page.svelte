@@ -44,7 +44,7 @@
   <title>Hravé učení: přihlášení</title>
 </svelte:head>
 
-<LandingScene prompt="Přihlas se, ať si pamatujeme, co už umíš:">
+<LandingScene framed prompt="Přihlas se, ať si pamatujeme, co už umíš:">
   <form class="login glass" onsubmit={submit} data-testid="login-form">
     <label class="field">
       <span>Jméno</span>

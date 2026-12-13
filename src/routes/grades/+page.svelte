@@ -20,20 +20,10 @@
 </svelte:head>
 
 <LandingScene
+  framed
   prompt="Do které třídy chodíš?"
   owlHref={account.loggedIn && storedGrade.value ? routes.me(storedGrade.value) : undefined}
 >
-  {#snippet top()}
-    {#if storedGrade.value}
-      <a
-        class="btn btn-secondary btn-sm back"
-        href={routes.gradeHome(storedGrade.value)}
-        data-testid="grades-back"
-      >
-        ⬅ Zpět
-      </a>
-    {/if}
-  {/snippet}
   {#each GRADES as grade (grade.id)}
     <LandingCard
       number={grade.id}
@@ -45,9 +35,3 @@
     />
   {/each}
 </LandingScene>
-
-<style>
-  .back {
-    margin-top: 8px;
-  }
-</style>

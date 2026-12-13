@@ -7,7 +7,6 @@
   import { dressedOwl } from '#lib/state/owl-outfit.js';
   import type { Word } from '#lib/content/types.js';
   import type { IconId } from '#lib/icons/icons.js';
-  import { routes } from '#lib/routes.js';
   import { nestAlbumPages } from '#lib/nest/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
   import { feederShown, wishesShown } from '#lib/state/garden.js';
@@ -37,18 +36,9 @@
   <title>Hravé učení: {page?.title ?? 'moje album'}</title>
 </svelte:head>
 
-<LandingScene>
+<LandingScene framed>
   {#snippet owl()}
     <div class="owl"><OwlGuide subject={page?.subject} worn={dressedOwl()} /></div>
-  {/snippet}
-  {#snippet top()}
-    <a
-      class="btn btn-secondary btn-sm back"
-      href={routes.album(data.grade)}
-      data-testid="album-page-back"
-    >
-      ⬅ Album
-    </a>
   {/snippet}
   {#if page}
     <section
@@ -79,10 +69,6 @@
 </LandingScene>
 
 <style>
-  .back {
-    margin-top: 8px;
-  }
-
   .owl {
     width: 120px;
   }

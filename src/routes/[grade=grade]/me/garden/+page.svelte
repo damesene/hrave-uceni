@@ -346,21 +346,6 @@
 </svelte:head>
 
 <div class="page" data-subject="world" data-testid="garden">
-  <header class="top">
-    <a class="btn btn-secondary btn-sm" href={routes.me(data.grade)} data-testid="garden-back">
-      ⬅ Zpět
-    </a>
-    <h1>Zahrádka</h1>
-    <span
-      class="balance"
-      data-testid="garden-balance"
-      data-balance={balance}
-      aria-label="Máš {balance} žaludů"
-    >
-      🌰 {balance}
-    </span>
-  </header>
-
   <div class="message" aria-live="polite">
     {#if message}
       <Feedback kind={message.kind} text={message.text} testid="garden-message" />
@@ -869,46 +854,6 @@
     --cell: 64px;
     --cell-h: 74px;
   }
-  /* Room on the right for the theme button (fixed, 44px). */
-  .top {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-right: 52px;
-  }
-  h1 {
-    flex: 1;
-    min-width: 0;
-    font-family: var(--font-display);
-    font-size: var(--fs-2xl);
-    line-height: 1.2;
-    text-align: center;
-  }
-  .balance {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: var(--radius-pill);
-    background: var(--card-solid);
-    border: 2px solid var(--border-strong);
-    font-family: var(--font-display);
-    font-size: var(--fs-lg);
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  @media (max-width: 420px) {
-    .top {
-      gap: 6px;
-    }
-    h1 {
-      font-size: var(--fs-xl);
-    }
-    .balance {
-      padding: 0 10px;
-      font-size: var(--fs-md);
-    }
-  }
   .note {
     font-size: var(--fs-sm);
     font-weight: 700;
@@ -1281,9 +1226,6 @@
       padding: 10px 10px 28px;
       --cell: 48px;
       --cell-h: 56px;
-    }
-    h1 {
-      font-size: var(--fs-xl);
     }
     .bed-box {
       padding: 6px;

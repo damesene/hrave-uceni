@@ -227,21 +227,6 @@
 {/snippet}
 
 <div class="page" data-testid="nest">
-  <header class="top">
-    <a class="btn btn-secondary btn-sm" href={routes.me(data.grade)} data-testid="nest-back">
-      ⬅ Zpět
-    </a>
-    <h1>Hnízdo</h1>
-    <span
-      class="balance"
-      data-testid="nest-balance"
-      data-balance={balance}
-      aria-label="Máš {balance} žaludů"
-    >
-      🌰 {balance}
-    </span>
-  </header>
-
   <div class="layout">
     <section class="home" aria-label="Hnízdo">
       <NestScene state={nest} {play} {run} {eating} spells={spellsOn} onowl={owlTapped} />
@@ -486,35 +471,6 @@
     color: var(--text);
   }
 
-  /* Room on the right for the theme button (fixed, 44px). */
-  .top {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-right: 52px;
-  }
-  h1 {
-    flex: 1;
-    min-width: 0;
-    font-family: var(--font-display);
-    font-size: var(--fs-2xl);
-    line-height: 1.2;
-    text-align: center;
-  }
-  .balance {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: var(--radius-pill);
-    background: var(--card-solid);
-    border: 2px solid var(--border-strong);
-    font-family: var(--font-display);
-    font-size: var(--fs-lg);
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
   .layout {
     display: grid;
     gap: 16px;
@@ -733,9 +689,6 @@
   @media (max-width: 420px) {
     .page {
       padding: 10px 10px 28px;
-    }
-    h1 {
-      font-size: var(--fs-xl);
     }
     .items {
       grid-template-columns: repeat(2, minmax(0, 1fr));

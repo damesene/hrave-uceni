@@ -17,10 +17,12 @@ import { account } from '#lib/state/account.svelte.js';
 export const load: LayoutLoad = async ({ parent, fetch, route }) => {
   const { grade } = await parent();
   if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
+  // The header (PageLayout) of "Můj pokrok"; the pages below set their own.
+  const header = { title: 'Můj pokrok', titleEmoji: '⭐', back: routes.gradeHome(grade) };
   if (route.id === '/[grade=grade]/me/nest' || route.id === '/[grade=grade]/me/feeder')
-    return { categories: [] as Category[] };
+    return { ...header, categories: [] as Category[] };
   const categories: Category[] = gradeHasSubject(grade, 'english')
     ? await loadContent(fetch, gradeContent(grade, 'english', 'words'), validateCategories)
     : [];
-  return { categories };
+  return { ...header, categories };
 };

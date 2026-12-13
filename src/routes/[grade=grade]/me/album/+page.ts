@@ -7,5 +7,5 @@ import { gradeProgress } from '#lib/state/shown-progress.js';
 export const load: PageLoad = async ({ parent }) => {
   const { grade } = await parent();
   if (!gradeProgress(grade)) redirect(307, routes.me(grade));
-  return {};
+  return { title: 'Moje album', titleEmoji: '📒', back: routes.me(grade) };
 };

@@ -142,20 +142,6 @@
 </svelte:head>
 
 <div class="page" data-subject="world" data-testid="feeder">
-  <header class="top">
-    <a class="btn btn-secondary btn-sm" href={routes.nest(data.grade)} data-testid="feeder-back">
-      ⬅ Zpět
-    </a>
-    <h1>Krmítko</h1>
-    <span
-      class="balance"
-      data-testid="feeder-balance"
-      data-balance={balance}
-      aria-label="Máš {balance} žaludů"
-    >
-      🌰 {balance}
-    </span>
-  </header>
   <div class="message" aria-live="polite">
     {#if message}
       <Feedback kind={message.kind} text={message.text} testid="feeder-message" />
@@ -338,37 +324,10 @@
     padding: 12px 16px 32px;
     color: var(--text);
   }
-  .top {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-right: 52px;
-  }
-  h1 {
-    flex: 1;
-    min-width: 0;
-    font-family: var(--font-display);
-    font-size: var(--fs-2xl);
-    line-height: 1.2;
-    text-align: center;
-  }
   h2 {
     font-family: var(--font-display);
     font-size: var(--fs-lg);
     line-height: 1.2;
-  }
-  .balance {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: var(--radius-pill);
-    background: var(--card-solid);
-    border: 2px solid var(--border-strong);
-    font-family: var(--font-display);
-    font-size: var(--fs-lg);
-    font-weight: 700;
-    white-space: nowrap;
   }
   .note {
     font-size: var(--fs-sm);
@@ -513,9 +472,6 @@
   @media (max-width: 420px) {
     .page {
       padding: 10px 10px 28px;
-    }
-    h1 {
-      font-size: var(--fs-xl);
     }
     .foods {
       grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -186,6 +186,34 @@ test.describe('logged out', () => {
 test.describe('logged in', () => {
   test.use({ storage: LOGGED_IN });
 
+  test('the header on every page: its title, the acorns, back one level up', async ({ page }) => {
+    await open(page, purse());
+    const header = async (title: string, back: string, balance: boolean) => {
+      await expect(page.getByTestId('header-title')).toHaveText(new RegExp(`${title}$`));
+      await expect(page.getByTestId('header-back')).toHaveAttribute('href', back);
+      await expect(page.getByTestId('header-balance')).toHaveCount(balance ? 1 : 0);
+      if (balance) await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
+      // The only way back is the header's.
+      await expect(page.getByRole('link', { name: /Zpět|Domů|⬅/ })).toHaveCount(1);
+    };
+    await page.goto('/1/me/garden');
+    await header('Zahrádka', '/1/me/nest', true);
+    await page.goto('/1/me/feeder');
+    await header('Krmítko', '/1/me/nest', true);
+    await page.getByTestId('header-back').click();
+    await expect(page).toHaveURL('/1/me/nest');
+    await header('Hnízdo', '/1/me', true);
+    await page.getByTestId('header-back').click();
+    await expect(page).toHaveURL('/1/me');
+    await header('Můj pokrok', '/1', false);
+    // Logging out is in the menu only; the way for the parent stays.
+    await expect(page.getByTestId('me-logout')).toHaveCount(0);
+    await expect(page.getByTestId('me-parent')).toBeVisible();
+    await page.getByTestId('header-back').click();
+    await expect(page).toHaveURL('/1');
+    await expect(page.getByTestId('header-back')).toHaveCount(0);
+  });
+
   test('just looking asks nothing: only the app start', async ({ page }) => {
     const api = await open(page, purse());
     await page.goto('/1/me');
@@ -232,7 +260,7 @@ test.describe('logged in', () => {
   }) => {
     const api = await open(page, purse());
     await page.goto('/1/me/garden');
-    await expect(page.getByTestId('garden-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
     // Sowing: pick a seed, see where it grows, confirm with its price.
     await page.getByTestId(cell(0, 1)).click();
     await page.getByTestId('garden-pick-daisy').click();
@@ -241,7 +269,7 @@ test.describe('logged in', () => {
     );
     await expect(page.locator('[data-testid="garden-where"] [data-here="true"]')).toHaveCount(1);
     await page.getByTestId('garden-yes').click();
-    await expect(page.getByTestId('garden-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
     await expect(page.getByTestId(at0(0, 1))).toHaveAttribute('data-stage', 'seed');
     expect(beyondStart(api)).toEqual(['POST /api/shop']);
     expect(api.wallet().acorns).toBe(98);
@@ -249,7 +277,7 @@ test.describe('logged in', () => {
     // One can for the grade: a round of 5 across English and math, by keyboard.
     await page.getByTestId('garden-water').click();
     await expect(page).toHaveURL('/1/me/garden/water');
-    await expect(page.getByTestId('watering-back')).toHaveAttribute('href', '/1/me/garden');
+    await expect(page.getByTestId('header-back')).toHaveAttribute('href', '/1/me/garden');
     const subjects = await water(page, 5, { wrong: [2] });
     // Both subjects wait (weak items in each): both are asked, one after another, never 3 in a row.
     expect(new Set(subjects)).toEqual(new Set(['english', 'math']));
@@ -300,14 +328,14 @@ test.describe('logged in', () => {
     await water(page, 1);
     await page.getByTestId('garden-done-back').click();
     await expect(column).toHaveAttribute('data-state', 'buy');
-    const before = Number(await page.getByTestId('garden-balance').getAttribute('data-balance'));
+    const before = Number(await page.getByTestId('header-balance').getAttribute('data-balance'));
     await page.getByTestId(`garden-widen-${BED}`).click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
       'Rozšířit záhon za 5 🌰?',
     );
     await page.getByTestId('garden-yes').click();
     await expect(page.getByTestId(`garden-area-${BED}`)).toHaveAttribute('data-columns', '2');
-    await expect(page.getByTestId('garden-balance')).toHaveAttribute(
+    await expect(page.getByTestId('header-balance')).toHaveAttribute(
       'data-balance',
       String(before - 5),
     );
@@ -550,7 +578,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', '');
     await page.getByTestId('feeder-basket-carrot').click();
     await expect(page.getByTestId('feeder-food')).toHaveAttribute('data-food', 'carrot');
-    await expect(page.getByTestId('feeder-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
     expect(beyondStart(api)).toEqual([]);
     await page.goto('/1/english/unit1/quiz');
     await answerQuiz(page, 3);
@@ -577,7 +605,7 @@ test.describe('logged in', () => {
       'Dát do krmítka jablíčko za 2 🌰?',
     );
     await page.getByTestId('feeder-yes').click();
-    await expect(page.getByTestId('feeder-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
     await expect(page.getByTestId('feeder-food')).toHaveAttribute('data-food', 'apple');
     await expect(page.getByTestId('feeder-food-seeds')).toHaveAttribute('data-state', 'full');
     expect(shops(api)).toBe(1);
@@ -623,7 +651,7 @@ test.describe('logged in', () => {
     );
     await page.getByTestId('feeder-yes').click();
     await expect(page.getByTestId('feeder-joy')).toHaveText('🐌 Šnek má radost! 💛');
-    await expect(page.getByTestId('feeder-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
     // The wish never comes back by itself; the sticker is in the album.
     await page.reload();
     await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', '');

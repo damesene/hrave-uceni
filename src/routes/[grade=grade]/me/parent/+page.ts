@@ -13,5 +13,5 @@ import { account } from '#lib/state/account.svelte.js';
 export const load: PageLoad = async ({ parent }) => {
   const { grade, categories } = await parent();
   if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
-  return { categories };
+  return { categories, title: 'Pro rodiče', titleEmoji: '👪', back: routes.me(grade) };
 };

@@ -219,17 +219,8 @@
   <title>Hravé učení: pro rodiče</title>
 </svelte:head>
 
-<LandingScene prompt="">
+<LandingScene prompt="" framed>
   {#snippet owl()}{/snippet}
-  {#snippet top()}
-    <a
-      class="btn btn-secondary btn-sm back no-print"
-      href={routes.me(data.grade)}
-      data-testid="parent-back"
-    >
-      ⬅ Můj pokrok
-    </a>
-  {/snippet}
   {#if profile}
     <div class="parent" data-testid="parent">
       {#if phase === 'gate'}
@@ -336,10 +327,6 @@
 </LandingScene>
 
 <style>
-  .back {
-    margin-top: 8px;
-  }
-
   .parent {
     grid-column: 1 / -1;
     justify-self: center;

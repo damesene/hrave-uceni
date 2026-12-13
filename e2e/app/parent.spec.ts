@@ -125,9 +125,9 @@ test.describe('without a PIN', () => {
       expect(overflow).toBe(false);
 
       // Leaving forgets the unlock: back on the child's pages, nothing more is asked.
-      await page.getByTestId('parent-back').click();
+      await page.getByTestId('header-back').click();
       await expect(page).toHaveURL('/1/me');
-      await page.getByTestId('me-back').click();
+      await page.getByTestId('header-back').click();
       await expect(page).toHaveURL('/1');
       expect(api.calls()).toHaveLength(5);
       await page.goto('/1/me/parent');
@@ -178,7 +178,7 @@ test.describe('without a PIN', () => {
     });
 
     // "Můj pokrok" follows at once, with no request: pen known, the fact forgotten.
-    await page.getByTestId('parent-back').click();
+    await page.getByTestId('header-back').click();
     await expect(page.getByTestId('me-english-known')).toHaveText('umím 2 slovíčka');
     await expect(page.getByTestId('me-math-known')).toHaveText('umím 1 příklad');
     await expect(page.getByTestId('me-math-learning')).toHaveText('učím se 1');

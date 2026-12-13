@@ -95,19 +95,19 @@ test.describe('logged in', () => {
     );
     await expect(page.getByTestId('album-legend')).toContainText('Odvážlivec');
 
-    await page.getByTestId('album-page-back').click();
+    await page.getByTestId('header-back').click();
     await page.getByTestId('album-page-math-add-10').click();
     await expect(page).toHaveURL('/1/me/album/math-add-10');
     // 3 + 4 shows as its pair, "4 + 3"; a math sticker is not a button.
     await expect(sticker(page, 'math:4+3')).toHaveAttribute('data-state', 'known');
     await expect(sticker(page, 'math:4+3')).toContainText('4 + 3');
     await expect(page.getByTestId('album-stickers').getByRole('button')).toHaveCount(0);
-    await page.getByTestId('album-page-back').click();
+    await page.getByTestId('header-back').click();
     await page.getByTestId('album-page-math-sub-20').click();
     await expect(sticker(page, 'math:15-')).toHaveAttribute('data-state', 'learning');
 
-    await page.getByTestId('album-page-back').click();
-    await page.getByTestId('album-back').click();
+    await page.getByTestId('header-back').click();
+    await page.getByTestId('header-back').click();
     await expect(page).toHaveURL('/1/me');
     await page.getByTestId('me-new').click();
     await expect(page).toHaveURL('/1/english/unit1/learn');
@@ -183,7 +183,7 @@ test.describe('logged in', () => {
     await expect(sticker(page, 'math:4+3').getByRole('img')).toHaveAccessibleName(
       '4 + 3: umím, Odvážlivec',
     );
-    await page.getByTestId('album-page-back').click();
+    await page.getByTestId('header-back').click();
     await page.getByTestId('album-page-math-sub-10').click();
     await expect(sticker(page, 'math:5-2')).toHaveAttribute('data-state', 'learning');
     await expect.poll(() => api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);

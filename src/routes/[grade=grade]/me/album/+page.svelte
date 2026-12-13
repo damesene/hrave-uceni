@@ -37,14 +37,9 @@
   <title>Hravé učení: moje album</title>
 </svelte:head>
 
-<LandingScene>
+<LandingScene framed>
   {#snippet owl()}
     <div class="owl"><OwlGuide worn={dressedOwl()} /></div>
-  {/snippet}
-  {#snippet top()}
-    <a class="btn btn-secondary btn-sm back" href={routes.me(data.grade)} data-testid="album-back">
-      ⬅ Můj pokrok
-    </a>
   {/snippet}
   <div class="album" data-testid="album">
     <header class="head glass">
@@ -98,10 +93,6 @@
 </LandingScene>
 
 <style>
-  .back {
-    margin-top: 8px;
-  }
-
   .owl {
     width: 120px;
   }

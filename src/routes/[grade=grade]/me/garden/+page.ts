@@ -6,6 +6,7 @@ import { GRADE_IDS, gradeContent, gradeHasSubject } from '#lib/curriculum/index.
 import { areaOfGrade } from '#lib/garden/seeds.js';
 import { gradeWords } from '#lib/games/practice.js';
 import { requireGarden } from '#lib/state/garden.js';
+import { routes } from '#lib/routes.js';
 
 /**
  * The account's garden (accounts plan, "Garden v2"), logged in: everything
@@ -25,5 +26,13 @@ export const load: PageLoad = async ({ parent, fetch }) => {
         gradeContent(other, 'english', 'words'),
         validateCategories,
       );
-  return { words: gradeWords(categories), byGrade };
+  return {
+    words: gradeWords(categories),
+    byGrade,
+    title: 'Zahrádka',
+    titleEmoji: '🌻',
+    back: routes.nest(grade),
+    balance: true,
+    wide: true,
+  };
 };
