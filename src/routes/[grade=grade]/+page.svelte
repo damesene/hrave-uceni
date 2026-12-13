@@ -1,12 +1,10 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import AccountCorner from '#lib/components/AccountCorner.svelte';
   import LandingCard from '#lib/components/LandingCard.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
   import { describe } from '#lib/curriculum/games.js';
   import { EMPTY_GRADE, getGrade, gradeSubjects, hubGames } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
-  import { account } from '#lib/state/account.svelte.js';
 
   let { data }: PageProps = $props();
 
@@ -17,13 +15,6 @@
 <svelte:head>
   <title>Hravé učení: {gradeName}</title>
 </svelte:head>
-
-<!-- Accounts plan, A6: the only way to log in, small, in a corner. -->
-<AccountCorner
-  profile={account.profile}
-  loginHref={routes.login(data.grade)}
-  meHref={routes.me(data.grade)}
-/>
 
 <LandingScene prompt={subjects.length > 0 ? 'Vyber si, co chceš procvičovat:' : ''} wide>
   {#snippet top()}
