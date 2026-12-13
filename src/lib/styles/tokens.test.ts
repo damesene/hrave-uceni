@@ -118,6 +118,71 @@ describe('the read-aloud highlight', () => {
     ])
       expect(rule).toContain(part);
   });
+
+  /*
+   * The pulse is the `animation` of the card being read, so it replaces the
+   * card's own; when the reading ends the card's animation starts again (a
+   * Memory Chain card slid in anew). A card that can be read has no CSS
+   * animation of its own: animate it in with a Svelte transition (Web
+   * Animations, untouched by `.speaking`) or animate a child.
+   */
+  const comments = (text: string) =>
+    text.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  /** [selector, body] of every innermost rule. */
+  const cssRules = (css: string) =>
+    [...comments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => [sel, body]);
+  /** Classes of every element that takes class:speaking, static and directive. */
+  const speakingElements = (source: string) =>
+    [...source.matchAll(/class:speaking\b/g)].map((m) => {
+      const start = [...source.slice(0, m.index).matchAll(/<[a-zA-Z]/g)].pop()!.index;
+      const tag = source.slice(start, source.slice(m.index).search(/\n\s*\/?>/) + m.index);
+      const names = new Set<string>();
+      for (const [, list] of tag.matchAll(/\sclass="([^"]*)"/g))
+        for (const name of list.split(/\s+/)) if (/^[\w-]+$/.test(name)) names.add(name);
+      for (const [, name] of tag.matchAll(/\sclass:([\w-]+)/g)) names.add(name);
+      return names;
+    });
+  const globalRules = cssRules(readFileSync(join(import.meta.dirname, 'global.css'), 'utf8'));
+  const reading = files.filter((f) =>
+    readFileSync(join(src, f), 'utf8').includes('class:speaking'),
+  );
+
+  it('finds every card that can be read', () => {
+    expect(reading.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it.each(reading)('%s gives no card being read a CSS animation of its own', (file) => {
+    const source = readFileSync(join(src, file), 'utf8');
+    const rules = [...cssRules(source.slice(source.indexOf('<style'))), ...globalRules];
+    const found: string[] = [];
+    for (const names of speakingElements(source)) {
+      expect(names.size, file).toBeGreaterThan(1);
+      for (const [selectors, body] of rules) {
+        if (!/(^|[\s;])animation(-name)?\s*:/.test(body)) continue;
+        for (const selector of selectors.split(',')) {
+          if (selector.includes('.speaking')) continue; // the pulse itself
+          const last =
+            selector
+              .trim()
+              .split(/[\s>+~]+/)
+              .pop() ?? '';
+          const classes = [...last.matchAll(/\.([\w-]+)/g)].map(([, c]) => c);
+          if (classes.length > 0 && classes.every((c) => names.has(c))) found.push(selector.trim());
+        }
+      }
+    }
+    expect(found, 'animate the card in with a Svelte transition').toEqual([]);
+  });
+
+  it('the check catches a card with an entry animation', () => {
+    const source = `<button\n    class="card memorize"\n    class:speaking={r}\n  >x</button>\n<style>\n  .card.memorize {\n    animation: slideUp 0.4s;\n  }\n</style>`;
+    const [names] = speakingElements(source);
+    expect([...names]).toEqual(['card', 'memorize', 'speaking']);
+    const hit = cssRules(source.slice(source.indexOf('<style'))).some(
+      ([sel, body]) => sel.includes('.memorize') && /animation/.test(body),
+    );
+    expect(hit).toBe(true);
+  });
 });
 
 /*
