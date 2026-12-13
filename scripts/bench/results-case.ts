@@ -1,11 +1,13 @@
 /**
  * The worst realistic POST /api/results (accounts plan, F1 review): a child
  * with 2,000 items in progress.json who played 40 games today, sending the
- * 41st (or, after a day offline, 10 games at once). Runs the real handler
- * against an in-memory bucket, so only CPU is measured, no storage.
+ * 41st (or, after a day offline, 10 games at once). Runs the real API core
+ * (through its router) against the in-memory store, so only CPU is
+ * measured, no storage.
  */
-import { results, type Env } from '../../functions/_lib/api.ts';
-import { signSession } from '../../functions/_lib/session.ts';
+import { MemoryStore } from '../../server/core/memory-store.ts';
+import { handle } from '../../server/core/router.ts';
+import { signSession } from '../../server/core/session.ts';
 import type { ResultsBatch } from '../../src/lib/progress/batch.ts';
 import {
   formatFile,
@@ -16,7 +18,6 @@ import {
   type HistoryFile,
   type ProgressFile,
 } from '../../src/lib/progress/files.ts';
-import { MemoryBucket } from '../../tests/unit/api/memory-bucket.ts';
 
 export const NOW = Date.parse('2026-12-13T18:00:00.000Z');
 const KEY = 'bench-session-key';
@@ -103,15 +104,15 @@ export async function run(games: number, count: number): Promise<number[]> {
   const texts = files();
   const statuses: number[] = [];
   for (let n = 0; n < count; n++) {
-    const bucket = new MemoryBucket();
-    for (const [key, text] of texts) bucket.set(key, text);
-    const env: Env = { DATA: bucket, SESSION_KEY: KEY };
+    const store = new MemoryStore();
+    for (const [key, text] of texts) store.set(key, text);
     const request = new Request(`${ORIGIN}/api/results`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
       body: JSON.stringify(batch(games, n)),
     });
-    statuses.push((await results(request, env, NOW)).status);
+    const ctx = { store, secrets: { sessionKey: KEY }, now: NOW, log: console };
+    statuses.push((await handle(request, ctx)).status);
   }
   return statuses;
 }

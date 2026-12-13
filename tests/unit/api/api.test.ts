@@ -7,11 +7,12 @@ import {
   logout,
   progress,
   results,
-  type Env,
-} from '../../../functions/_lib/api.js';
-import { WRITE_TRIES, updateFile } from '../../../functions/_lib/bucket.js';
-import { hashPassword } from '../../../functions/_lib/password.js';
-import { signSession } from '../../../functions/_lib/session.js';
+} from '../../../server/core/accounts.js';
+import type { Context } from '../../../server/core/http.js';
+import { MemoryStore } from '../../../server/core/memory-store.js';
+import { hashPassword } from '../../../server/core/password.js';
+import { signSession } from '../../../server/core/session.js';
+import { WRITE_TRIES, updateFile } from '../../../server/core/store.js';
 import type { ResultsBatch } from '../../../src/lib/progress/batch.js';
 import {
   historyIndexKey,
@@ -21,12 +22,18 @@ import {
   usersKey,
   type UserFile,
 } from '../../../src/lib/progress/files.js';
-import { MemoryBucket } from './memory-bucket.js';
 
 const NOW = Date.parse('2026-12-13T10:00:00.000Z');
 const KEY = 'test-session-key';
-let bucket: MemoryBucket;
-let env: Env;
+let bucket: MemoryStore;
+/** The context of a request at `now` (the store, the session key, the log). */
+const at = (now: number, over: Partial<Context> = {}): Context => ({
+  store: bucket,
+  secrets: { sessionKey: KEY },
+  now,
+  log: console,
+  ...over,
+});
 
 async function addUser(login: string, password: string, over: Partial<UserFile> = {}) {
   const user: UserFile = {
@@ -71,7 +78,7 @@ async function loggedIn(login = 'anicka'): Promise<string> {
   return cookieOf(res);
 }
 const login_ = (name: string, password: string, remember?: boolean, now = NOW) =>
-  login(post('/api/login', { login: name, password, remember }), env, now);
+  login(post('/api/login', { login: name, password, remember }), at(now), {});
 
 const batch = (id = 'batch-0001'): ResultsBatch => ({
   version: 1,
@@ -94,8 +101,7 @@ const batch = (id = 'batch-0001'): ResultsBatch => ({
 });
 
 beforeEach(async () => {
-  bucket = new MemoryBucket();
-  env = { DATA: bucket, SESSION_KEY: KEY };
+  bucket = new MemoryStore();
   await addUser('anicka', 'tajne-heslo');
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -179,21 +185,21 @@ describe('POST /api/login', () => {
   });
 
   it('an unknown name answers like a wrong password and writes nothing', async () => {
-    const before = bucket.puts;
+    const before = bucket.writes;
     for (let i = 0; i < 8; i++) {
       const res = await login_('nikdo', 'spatne');
       expect(res.status).toBe(401);
       expect(await res.json()).toEqual({ error: 'wrong' });
     }
-    expect(bucket.puts).toBe(before);
+    expect(bucket.writes).toBe(before);
   });
 
   it('refuses a login from another site', async () => {
     for (const origin of ['https://evil.test', '']) {
       const res = await login(
         post('/api/login', { login: 'anicka', password: 'tajne-heslo' }, { origin }),
-        env,
-        NOW,
+        at(NOW),
+        {},
       );
       expect(res.status).toBe(403);
     }
@@ -201,14 +207,14 @@ describe('POST /api/login', () => {
 
   it('rejects requests that are not a login', async () => {
     for (const body of ['not json', '[]', '{"login":"anicka"}', 'x'.repeat(2000)])
-      expect((await login(post('/api/login', body), env, NOW)).status).toBe(400);
+      expect((await login(post('/api/login', body), at(NOW), {})).status).toBe(400);
   });
 
   it('refuses to log in without a session key', async () => {
     const res = await login(
       post('/api/login', { login: 'anicka', password: 'tajne-heslo' }),
-      { ...env, SESSION_KEY: '' },
-      NOW,
+      at(NOW, { secrets: { sessionKey: '' } }),
+      {},
     );
     expect(res.status).toBe(500);
   });
@@ -216,10 +222,10 @@ describe('POST /api/login', () => {
 
 describe('POST /api/logout', () => {
   it('clears the cookie', async () => {
-    expect((await logout(post('/api/logout', '', { origin: 'https://evil.test' }))).status).toBe(
-      403,
-    );
-    const res = await logout(post('/api/logout', ''));
+    expect(
+      (await logout(post('/api/logout', '', { origin: 'https://evil.test' }), at(NOW), {})).status,
+    ).toBe(403);
+    const res = await logout(post('/api/logout', ''), at(NOW), {});
     expect(res.status).toBe(204);
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
   });
@@ -229,9 +235,8 @@ describe('GET /api/progress/:grade', () => {
   const get = (cookie: string, grade = '2', now = NOW) =>
     progress(
       new Request('https://hrave-uceni.test/api/progress/2', { headers: { cookie } }),
-      env,
-      grade,
-      now,
+      at(now),
+      { grade },
     );
 
   it('gives the profile and an empty progress to a new user', async () => {
@@ -268,7 +273,7 @@ describe('GET /api/progress/:grade', () => {
 
 describe('POST /api/results', () => {
   const send = (cookie: string, body: unknown) =>
-    results(post('/api/results', body, { cookie }), env, NOW);
+    results(post('/api/results', body, { cookie }), at(NOW), {});
 
   it("stores the games in the history month and the progress of the user's grade", async () => {
     const res = await send(await loggedIn(), batch());
@@ -294,8 +299,8 @@ describe('POST /api/results', () => {
     const cookie = await loggedIn();
     const res = await results(
       post('/api/results', batch(), { cookie, 'content-type': 'text/plain;charset=UTF-8' }),
-      env,
-      NOW,
+      at(NOW),
+      {},
     );
     expect(res.status).toBe(200);
   });
@@ -337,8 +342,8 @@ describe('POST /api/results', () => {
     const cookie = await loggedIn();
     const res = await results(
       post('/api/results', batch(), { cookie, origin: 'https://evil.test' }),
-      env,
-      NOW,
+      at(NOW),
+      {},
     );
     expect(res.status).toBe(403);
   });
@@ -358,17 +363,17 @@ describe('POST /api/results', () => {
   it('a new day goes into history/index.json once', async () => {
     const cookie = await loggedIn();
     await send(cookie, batch('batch-0001'));
-    const putsBefore = bucket.puts;
+    const writesBefore = bucket.writes;
     const second = batch('batch-0002');
     second.games[0].id = 'game-0002';
     await send(cookie, second);
     // The day file and progress.json only: the index already has the day.
-    expect(bucket.puts - putsBefore).toBe(2);
+    expect(bucket.writes - writesBefore).toBe(2);
   });
 
   it('lists a day before writing it, so a send that failed half way leaves no day unlisted', async () => {
     const cookie = await loggedIn();
-    bucket.beforePut = (key) => {
+    bucket.beforeWrite = (key) => {
       if (key.includes('/history/2026-')) throw new Error('R2 down');
     };
     expect((await send(cookie, batch())).status).toBe(500);
@@ -376,7 +381,7 @@ describe('POST /api/results', () => {
       version: 1,
       days: ['2026-12-13'],
     });
-    bucket.beforePut = null;
+    bucket.beforeWrite = null;
     // Sent again: stored, the index unchanged.
     expect((await send(cookie, batch())).status).toBe(200);
     expect(bucket.files.has(historyKey('anicka', '2', '2026-12-13'))).toBe(true);
@@ -386,7 +391,7 @@ describe('POST /api/results', () => {
     const cookie = await loggedIn();
     await send(cookie, batch('batch-0001'));
     let raced = false;
-    bucket.beforePut = (key) => {
+    bucket.beforeWrite = (key) => {
       if (raced || !key.endsWith('progress.json')) return;
       raced = true;
       // Another device stores its batch first.
@@ -403,9 +408,9 @@ describe('POST /api/results', () => {
 
 describe('updateFile', () => {
   it('gives up after a few tries when another writer always wins', async () => {
-    const b = new MemoryBucket();
+    const b = new MemoryStore();
     b.set('x.json', { n: 0 });
-    b.beforePut = () => b.set('x.json', { n: 0 });
+    b.beforeWrite = () => b.set('x.json', { n: 0 });
     await expect(
       updateFile(
         b,
@@ -415,6 +420,6 @@ describe('updateFile', () => {
         (v) => ({ n: v.n + 1 }),
       ),
     ).rejects.toThrow('write conflict');
-    expect(b.puts).toBe(WRITE_TRIES);
+    expect(b.writes).toBe(WRITE_TRIES);
   });
 });
