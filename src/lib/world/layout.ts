@@ -1,0 +1,199 @@
+/**
+ * Where things stand in the owl's world, in world units (owner, "the owl's
+ * world"): the world is `WORLD.width` × `WORLD.height`, a place one cell of
+ * `WORLD.col` × `WORLD.row` (`PLACES` gives each place its cell). The page
+ * scales it as a whole. Pure data and small rules, unit-tested; the drawings
+ * live in `src/lib/world/art/`.
+ */
+import { GARDEN } from '../economy/numbers.js';
+import type { AreaState } from '../garden/garden.js';
+import { cellsOf } from '../garden/garden.js';
+import type { AnimalId, FeedingPlaceId } from '../nest/animals.js';
+import { getPlace, type PlaceId } from './places.js';
+
+export const WORLD = {
+  width: 1080,
+  height: 1000,
+  col: 360,
+  row: 500,
+  /** Scenery drawn past the sides, seen when a wide screen shows the world whole. */
+  bleed: 700,
+  /** The sky's lower edge. */
+  horizon: 170,
+} as const;
+
+/** A place's top left corner. */
+export function originOf(place: PlaceId): { x: number; y: number } {
+  const p = getPlace(place);
+  return { x: p.col * WORLD.col, y: p.row * WORLD.row };
+}
+
+/** The tree with the nest: its trunk's foot and scale; the nest is in its fork. */
+export const TREE = { x: 160, y: 926, k: 0.9 } as const;
+/** The owl in the nest (a box in world units). */
+export const OWL = { x: TREE.x - 62, y: 588, width: 124 } as const;
+
+/** A feeding place: where its drawing stands (x, y) and its tap area. */
+export interface FeedingSpot {
+  x: number;
+  y: number;
+  hit: { x: number; y: number; width: number; height: number };
+}
+
+export const FEEDING_SPOTS: Record<FeedingPlaceId, FeedingSpot> = {
+  // On the tree's long branch.
+  'bird-feeder': { x: 296, y: 682, hit: { x: 246, y: 682, width: 100, height: 110 } },
+  // At the tree's foot.
+  'nut-bowl': { x: 58, y: 978, hit: { x: 14, y: 936, width: 88, height: 56 } },
+  // At the forest edge.
+  krmelec: { x: 900, y: 444, hit: { x: 812, y: 300, width: 176, height: 160 } },
+  // By the fence.
+  bowl: { x: 880, y: 788, hit: { x: 836, y: 748, width: 88, height: 56 } },
+};
+
+/** How a feeding place's drawing is scaled. */
+export const FEEDING_SCALE: Record<FeedingPlaceId, number> = {
+  'bird-feeder': 0.82,
+  'nut-bowl': 0.9,
+  krmelec: 0.92,
+  bowl: 1,
+};
+
+/** Where an animal is drawn: its foot (x, y), its scale (negative x: it faces left). */
+export interface AnimalSpot {
+  x: number;
+  y: number;
+  k: number;
+  flip?: boolean;
+}
+
+/** The feeding animals and the owlet: fixed spots by their place. */
+const FIXED: Partial<Record<AnimalId, AnimalSpot>> = {
+  sparrow: { x: 322, y: 792, k: 0.82 },
+  tit: { x: 268, y: 752, k: 1 },
+  jay: { x: 270, y: 800, k: 0.82, flip: true },
+  squirrel: { x: 112, y: 972, k: 1.05 },
+  deer: { x: 784, y: 458, k: 1.35 },
+  hare: { x: 1030, y: 462, k: 1.15, flip: true },
+  hedgehog: { x: 800, y: 808, k: 1.2 },
+  badger: { x: 978, y: 816, k: 1.2, flip: true },
+  owlet: { x: 92, y: 646, k: 0.9 },
+};
+
+/** The garden animals: by the bed they stay at, from its place's corner and its bed top. */
+const BY_BED: Partial<Record<AnimalId, { dx: number; dy: number; k: number; flip?: boolean }>> = {
+  snail: { dx: 330, dy: 214, k: 1 },
+  butterfly: { dx: 300, dy: -36, k: 1 },
+  ladybird: { dx: 28, dy: -16, k: 1.2 },
+  mouse: { dx: 228, dy: 262, k: 1 },
+};
+
+/** Where an animal is drawn at its place (`placeOfAnimal`). */
+export function animalSpot(id: AnimalId, place: PlaceId): AnimalSpot {
+  const fixed = FIXED[id];
+  if (fixed) return fixed;
+  const rel = BY_BED[id] ?? { dx: 180, dy: -20, k: 1 };
+  const o = originOf(place);
+  return { x: o.x + rel.dx, y: (BED_TOP[place] ?? o.y + 150) + rel.dy, k: rel.k, flip: rel.flip };
+}
+
+/**
+ * The top of the signs' band (world units), in the path between the rows:
+ * on a far place under its can and basket, on a near place over its beds
+ * (with the place's name above it).
+ */
+export const SIGN_BAND = { far: 490, near: 556 } as const;
+/** A place whose band stands elsewhere: at the nest higher, clear of the owl and her bubble. */
+const SIGN_BAND_AT: Partial<Record<PlaceId, number>> = { nest: 496 };
+/** The signs' band at a place (world units). */
+export function signBand(place: PlaceId): number {
+  const p = getPlace(place);
+  return SIGN_BAND_AT[place] ?? SIGN_BAND[p.row === 0 ? 'far' : 'near'];
+}
+
+/** The wish bubble's size in world units. */
+export const WISH_BOX = { width: 60, height: 52 } as const;
+
+/**
+ * Where a wish bubble stands by its animal (top left, world units): above
+ * it, else to its right or left, the first spot that covers no feeding place
+ * and stays in the world (a bubble over the feeder would take its taps).
+ */
+export function wishSpot(spot: AnimalSpot): { x: number; y: number } {
+  const top = spot.y - 56 * spot.k;
+  const candidates = [
+    { x: spot.x - WISH_BOX.width / 2, y: top - WISH_BOX.height - 6 },
+    { x: spot.x + 34 * spot.k + 4, y: top - WISH_BOX.height / 2 },
+    { x: spot.x - 34 * spot.k - 4 - WISH_BOX.width, y: top - WISH_BOX.height / 2 },
+  ];
+  const clear = (b: { x: number; y: number }) =>
+    b.x >= 0 &&
+    b.y >= 0 &&
+    b.x + WISH_BOX.width <= WORLD.width &&
+    Object.values(FEEDING_SPOTS).every(
+      ({ hit }) =>
+        b.x + WISH_BOX.width <= hit.x ||
+        b.x >= hit.x + hit.width ||
+        b.y + WISH_BOX.height <= hit.y ||
+        b.y >= hit.y + hit.height,
+    );
+  return candidates.find(clear) ?? candidates[0]!;
+}
+
+/** A bed's top edge in world units, by its place. */
+export const BED_TOP: Partial<Record<PlaceId, number>> = { meadow: 206, flowerbed: 650 };
+
+/** A bed cell's width in world units (narrower for a wide bed, so it stays in its place). */
+export function cellWidth(columns: number, fence: boolean): number {
+  return Math.min(64, Math.floor(320 / (columns + (fence ? 0.7 : 0))));
+}
+/** A bed row's height in world units. */
+export const rowHeight = (cell: number): number => Math.round(cell * 1.28);
+
+/** A bed's box in world units: centred in its place, under its top edge. */
+export function bedBox(
+  place: PlaceId,
+  columns: number,
+  fence: boolean,
+): { x: number; y: number; cell: number; row: number; width: number; height: number } {
+  const cell = cellWidth(columns, fence);
+  const row = rowHeight(cell);
+  const width = (columns + (fence ? 0.7 : 0)) * cell;
+  const o = originOf(place);
+  return {
+    x: o.x + (WORLD.col - width) / 2,
+    y: BED_TOP[place] ?? o.y + 150,
+    cell,
+    row,
+    width,
+    height: row * GARDEN.rows + 26,
+  };
+}
+
+/** The can's and the basket's spots by a bed (world units): under it, never over a plant. */
+export function bedTools(place: PlaceId): {
+  can: { x: number; y: number };
+  basket: { x: number; y: number };
+} {
+  const o = originOf(place);
+  const top = BED_TOP[place] ?? o.y + 150;
+  return { can: { x: o.x + 50, y: top + 206 }, basket: { x: o.x + 258, y: top + 200 } };
+}
+
+/** The can's size in world units. */
+export const CAN_BOX = { width: 100, height: 75 } as const;
+
+/**
+ * Where the weeds of an area stand: in its soil, on free cells first (left
+ * to right, the far row first), then between plants; `count` of them.
+ */
+export function weedCells(area: AreaState, count: number): { col: number; row: number }[] {
+  const taken = new Set(area.plants.flatMap((p) => cellsOf(p).map(([c, r]) => `${c}:${r}`)));
+  const free: { col: number; row: number }[] = [];
+  const busy: { col: number; row: number }[] = [];
+  for (let row = 0; row < GARDEN.rows; row++)
+    for (let col = 0; col < area.columns; col++)
+      (taken.has(`${col}:${row}`) ? busy : free).push({ col, row });
+  const order = [...free, ...busy];
+  return Array.from({ length: count }, (_, i) => order[i % Math.max(1, order.length)]!);
+}

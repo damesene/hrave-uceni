@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { GARDEN } from '../economy/numbers.js';
+import { emptyGarden } from '../garden/garden.js';
+import { ANIMAL_IDS } from '../nest/animals.js';
+import {
+  animalSpot,
+  BED_TOP,
+  bedBox,
+  bedTools,
+  CAN_BOX,
+  FEEDING_SPOTS,
+  originOf,
+  OWL,
+  signBand,
+  WISH_BOX,
+  wishSpot,
+  weedCells,
+  WORLD,
+} from './layout.js';
+import { PLACES, placeOfAnimal, type PlaceId } from './places.js';
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const inPlace = (place: PlaceId, b: Box) => {
+  const o = originOf(place);
+  return (
+    b.x >= o.x &&
+    b.y >= o.y &&
+    b.x + b.width <= o.x + WORLD.col &&
+    b.y + b.height <= o.y + WORLD.row
+  );
+};
+/** The tallest a sign gets in world units: 44px at the smallest scale (0.75). */
+const SIGN = 44 / 0.75;
+const BED_PLACES = Object.keys(BED_TOP) as PlaceId[];
+const COLUMNS = Array.from({ length: GARDEN.maxColumns }, (_, i) => i + 1);
+
+describe('the world', () => {
+  it('is three places wide and two deep', () => {
+    expect(WORLD.width).toBe(3 * WORLD.col);
+    expect(WORLD.height).toBe(2 * WORLD.row);
+    for (const p of PLACES)
+      expect(originOf(p.id)).toEqual({ x: p.col * WORLD.col, y: p.row * WORLD.row });
+  });
+
+  it.each(BED_PLACES)(
+    'the bed at %s stays in its place at every width, fence included',
+    (place) => {
+      for (const columns of COLUMNS)
+        for (const fence of [true, false])
+          expect(inPlace(place, bedBox(place, columns, fence))).toBe(true);
+    },
+  );
+
+  it.each(BED_PLACES)('the can and the basket at %s stand under the bed, in its place', (place) => {
+    const { can, basket } = bedTools(place);
+    for (const columns of COLUMNS) {
+      const bed = bedBox(place, columns, true);
+      expect(can.y).toBeGreaterThanOrEqual(bed.y + bed.height);
+      expect(basket.y).toBeGreaterThanOrEqual(bed.y + bed.height - 10);
+    }
+    expect(inPlace(place, { ...can, ...CAN_BOX })).toBe(true);
+  });
+
+  it('the signs stand where no bed, can, basket, feeding place or the owl is', () => {
+    const beds = BED_PLACES.flatMap((place) => {
+      const bed = bedBox(place, GARDEN.maxColumns, true);
+      const { can, basket } = bedTools(place);
+      return [bed, { ...can, ...CAN_BOX }, { ...basket, width: 90, height: 80 }];
+    });
+    const things = [
+      ...beds,
+      ...Object.values(FEEDING_SPOTS).map((f) => f.hit),
+      { x: OWL.x, y: OWL.y - 30, width: OWL.width, height: 120 },
+    ];
+    for (const p of PLACES) {
+      const o = originOf(p.id);
+      const band = { x: o.x, y: signBand(p.id), width: WORLD.col, height: SIGN };
+      // The place's own name above the band on a near place.
+      const name = { ...band, y: band.y - SIGN };
+      for (const t of things) {
+        expect(overlaps(band, t), `${p.id} band`).toBe(false);
+        if (p.row === 1) expect(overlaps(name, t), `${p.id} name`).toBe(false);
+      }
+    }
+  });
+
+  it('every animal is drawn in the world, and its wish bubble covers no feeding place', () => {
+    const garden = emptyGarden();
+    for (const id of ANIMAL_IDS) {
+      const spot = animalSpot(id, placeOfAnimal(id, garden));
+      expect(spot.x).toBeGreaterThanOrEqual(0);
+      expect(spot.x).toBeLessThanOrEqual(WORLD.width);
+      expect(spot.y).toBeLessThanOrEqual(WORLD.height);
+      const bubble = { ...wishSpot(spot), ...WISH_BOX };
+      for (const { hit } of Object.values(FEEDING_SPOTS))
+        expect(overlaps(bubble, hit), `${id} wish`).toBe(false);
+    }
+  });
+
+  it('weeds stand on free cells first, then between plants, inside the bed', () => {
+    const area = {
+      columns: 2,
+      plants: [{ seed: 'daisy', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
+    };
+    const cells = weedCells(area, 4);
+    expect(cells).toHaveLength(4);
+    expect(cells.slice(0, 3)).not.toContainEqual({ col: 0, row: 0 });
+    for (const c of cells) {
+      expect(c.col).toBeLessThan(2);
+      expect(c.row).toBeLessThan(GARDEN.rows);
+    }
+  });
+});

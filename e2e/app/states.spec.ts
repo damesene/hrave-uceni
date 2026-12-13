@@ -416,6 +416,10 @@ test.describe('Nest', () => {
       }),
     });
     await page.goto('/1/me/nest');
+    await page.getByTestId('nest-open-things').click();
+    await page.getByTestId('nest-tab-tricks').click();
+    // One trick on: the other two slots are free places.
+    await expectState(page.getByTestId('nest-slot-1'), 'empty');
     await page.getByTestId('nest-tab-bubbles').click();
     await expectState(page.getByTestId('nest-item-bubble-ahoj'), 'chosen');
     await page.getByTestId('nest-tab-wear').click();
@@ -446,6 +450,16 @@ test.describe('Nest', () => {
     await page.getByTestId('garden-move').click();
     await expectState(daisy, 'chosen');
     await expectState(page.getByTestId('garden-cell-flowerbed-0-1'), 'empty');
+  });
+
+  test('Garden: the bed being changed (✋), chosen', async ({ page }) => {
+    const garden = { ...emptyGarden(), areas: { flowerbed: { columns: 1, plants: [] } } };
+    const w = wallet({ acorns: 10 });
+    await fakeApi(page, {}, PROGRESS, PROFILE, { wallet: { ...w, parts: { ...w.parts, garden } } });
+    await page.goto('/1/me/garden');
+    const edit = page.getByTestId('garden-edit-flowerbed');
+    await edit.click();
+    await expectState(edit, 'chosen');
   });
 
   test('Garden: where a moving tree cannot go, off', async ({ page }) => {

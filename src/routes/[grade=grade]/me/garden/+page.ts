@@ -9,7 +9,8 @@ import { requireGarden } from '#lib/state/garden.js';
 import { routes } from '#lib/routes.js';
 
 /**
- * The account's garden (accounts plan, "Garden v2"), logged in: everything
+ * The owl's world (owner, "the owl's world"): the garden, the feeding places
+ * and the nest tree, logged in: everything
  * shown is the wallet loaded at the app start (no request). The grade's
  * words (from the /me layout) say which English items can be asked; every
  * other grade with an area gets its words too (static files), as its album
@@ -29,9 +30,9 @@ export const load: PageLoad = async ({ parent, fetch }) => {
   return {
     words: gradeWords(categories),
     byGrade,
-    title: 'Zahrádka',
-    titleEmoji: '🌻',
-    back: routes.nest(grade),
+    title: 'U sovy',
+    titleEmoji: '🌳',
+    back: routes.me(grade),
     balance: true,
     wide: true,
   };
