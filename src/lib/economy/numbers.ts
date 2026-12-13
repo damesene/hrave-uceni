@@ -121,7 +121,6 @@ export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock
   'sky-leaves': { price: 10, unlock: none },
   'sky-snow': { price: 12, unlock: facts(5) },
   'sky-fireflies': { price: 20, unlock: none },
-  'sky-rainbow': { price: 25, unlock: games(15) },
   'sky-aurora': { price: 45, unlock: facts(40) },
   // Triky
   'trick-wave': { price: 0, unlock: none },

@@ -91,8 +91,11 @@ export type UnlockRule = Unlock;
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-/** Owl tricks (OwlAnimation names drawn by OwlGuide as `.anim-<name>`). */
+/** Owl tricks (OwlAnimation names drawn by OwlGuide as `.anim-<name>`; their show in tricks.ts). */
 export type TrickName = 'wave' | 'wink' | 'dance' | 'hoot' | 'spin';
+
+/** At most this many owned tricks are active: tapping the owl plays them in turn. */
+export const MAX_ACTIVE_TRICKS = 3;
 
 interface ItemBase {
   id: string;
@@ -369,13 +372,6 @@ const RAW: readonly DistributiveOmit<NestItem, 'price' | 'unlock'>[] = [
     slot: 'sky',
     name: 'Světlušky',
     accusative: 'světlušky',
-  },
-  {
-    id: 'sky-rainbow',
-    category: 'sky',
-    slot: 'sky',
-    name: 'Duha',
-    accusative: 'duhu',
   },
   {
     id: 'sky-aurora',

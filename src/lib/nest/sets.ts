@@ -43,7 +43,7 @@ export const SETS: readonly ItemSet[] = [
     id: 'party',
     name: 'Oslava',
     emoji: '🎉',
-    items: ['garland', 'sky-rainbow', 'trick-dance', 'bubble-hello'],
+    items: ['garland', 'sky-fireflies', 'trick-dance', 'bubble-hello'],
   },
 ];
 

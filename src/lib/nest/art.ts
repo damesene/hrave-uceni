@@ -51,7 +51,6 @@ import Rug from './art/Rug.svelte';
 import SkyAurora from './art/SkyAurora.svelte';
 import SkyFireflies from './art/SkyFireflies.svelte';
 import SkyLeaves from './art/SkyLeaves.svelte';
-import SkyRainbow from './art/SkyRainbow.svelte';
 import SkySnow from './art/SkySnow.svelte';
 import SkyStars from './art/SkyStars.svelte';
 import Snail from './art/Snail.svelte';
@@ -109,7 +108,6 @@ export const SCENE_ART: Record<string, Drawing> = {
   'sky-leaves': SkyLeaves,
   'sky-snow': SkySnow,
   'sky-fireflies': SkyFireflies,
-  'sky-rainbow': SkyRainbow,
   'sky-aurora': SkyAurora,
 };
 
