@@ -4,7 +4,7 @@
  * one conditional write of nest.json and a ledger line `why: 'parent'`, so
  * `user:rebuild` makes it again (`applyParentLine`). Taking never goes below
  * zero: the change is cut to the balance. The child sees additions only
- * ("Rodiče ti poslali 10 🌰", once per device: `unseenGifts`), never a
+ * ("Rodiče ti poslali 10 žaludů", once per device: `unseenGifts`), never a
  * removal or the note. Pure, relative imports only.
  */
 import { isBatchId } from '../progress/batch.js';

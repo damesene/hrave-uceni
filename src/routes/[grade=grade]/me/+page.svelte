@@ -1,6 +1,8 @@
 <script lang="ts">
   import { plural } from '#lib/czech.js';
   import type { PageProps } from './$types';
+  import Acorn from '#lib/components/Acorn.svelte';
+  import AcornAmount from '#lib/components/AcornAmount.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
@@ -149,7 +151,9 @@
         </div>
         {#if gift > 0}
           <div class="saving">
-            <Feedback kind="info" text="Rodiče ti poslali {gift} 🌰 💛" testid="me-parent-gift" />
+            <Feedback kind="info" testid="me-parent-gift">
+              Rodiče ti poslali <AcornAmount n={gift} /> 💛
+            </Feedback>
           </div>
         {/if}
         {#if account.savingLater}
@@ -225,7 +229,8 @@
               <h3 class="tile-title">🪺 Hnízdo</h3>
               <span class="tile-what" data-testid="me-nest-acorns" data-acorns={wallet.acorns}>
                 <!-- Never a zero: before the first acorn, what it is for. -->
-                {#if wallet.acorns > 0}🌰&nbsp;{wallet.acorns}{:else}Tady utratíš žaludy&nbsp;🌰{/if}
+                {#if wallet.acorns > 0}<AcornAmount n={wallet.acorns} lead />{:else}Tady utratíš
+                  žaludy<Acorn />{/if}
               </span>
             </a>
           {/if}
@@ -258,11 +263,11 @@
                 <span class="challenge-count">
                   <!-- Never a zero: what it pays until the first step. -->
                   {#if c.done || c.count === 0}
-                    +{c.pays}&nbsp;🌰
+                    <AcornAmount n={c.pays} sign="+" />
                   {:else if c.target > 1}
                     {c.count}&nbsp;z&nbsp;{c.target}
                   {:else}
-                    +{c.pays}&nbsp;🌰
+                    <AcornAmount n={c.pays} sign="+" />
                   {/if}
                 </span>
               </li>

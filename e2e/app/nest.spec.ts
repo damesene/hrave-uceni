@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { ACORN_FORMS } from '../../src/lib/acorns';
+import { plural } from '../../src/lib/czech';
 import { deviceOffset, localDayAt } from '../../src/lib/economy/days';
 import {
   DAILY_GAME_CAP,
@@ -20,6 +22,9 @@ import {
 } from '../accounts-fake';
 import { effectLog, expect, MINIMAL_SETTINGS, test } from '../fixtures';
 import { answerQuiz, skipPause } from '../play';
+
+/** An amount as the page reads it: the number and the noun (the acorn is a picture). */
+const acornsText = (n: number) => plural(n, ACORN_FORMS);
 
 /*
  * The owl's nest and shop on the account (accounts plan, A18, F6) against
@@ -85,7 +90,9 @@ test.describe('nest', () => {
   test('every tab, every card; the balance from the account', async ({ page }) => {
     const api = await open(page);
     await page.goto('/1/me/nest');
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('100 žaludů');
+    // The drawn acorn, never the chestnut emoji (owner).
+    await expect(page.getByTestId('header-balance').locator('svg.acorn')).toBeVisible();
     await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-nest');
     await expect(owl(page).locator('[data-slot="bubble"]')).toHaveCount(1);
     for (const tab of ['wear', 'friends', 'decor', 'home', 'sky', 'tricks', 'bubbles', 'food']) {
@@ -104,13 +111,13 @@ test.describe('nest', () => {
       const api = await open(page);
       await page.goto('/1/me/nest');
       const card = page.getByTestId('nest-item-bow');
-      await expect(page.getByTestId('nest-price-bow')).toHaveText('5 🌰');
+      await expect(page.getByTestId('nest-price-bow')).toHaveText('5 žaludů');
       await card.getByTestId('nest-buy-bow').click();
       const dialog = page.getByTestId('nest-confirm');
-      await expect(dialog).toContainText('Koupit mašli za 5 🌰?');
+      await expect(dialog).toContainText('Koupit mašli za 5 žaludů?');
       await dialog.getByTestId('nest-yes').click();
       await expect(dialog).toBeHidden();
-      await expect(page.getByTestId('header-balance')).toHaveText('🌰 95');
+      await expect(page.getByTestId('header-balance')).toHaveText('95 žaludů');
       await expect(page.getByTestId('nest-message')).toHaveText('Hurá, koupeno! 🎉');
       await expect(card).toHaveAttribute('data-state', 'used');
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(1);
@@ -121,7 +128,7 @@ test.describe('nest', () => {
       await card.getByTestId('nest-use-bow').click();
       await expect(card).toHaveAttribute('data-state', 'owned');
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(0);
-      await expect(page.getByTestId('header-balance')).toHaveText('🌰 95');
+      await expect(page.getByTestId('header-balance')).toHaveText('95 žaludů');
       expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/shop']);
 
       // It rides with the next results batch (here the one the next start sends).
@@ -138,7 +145,7 @@ test.describe('nest', () => {
     await page.getByTestId('nest-buy-beanie').click();
     await page.getByTestId('nest-no').click();
     await expect(page.getByTestId('nest-confirm')).toBeHidden();
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('100 žaludů');
     await expect(page.getByTestId('nest-item-beanie')).toHaveAttribute('data-state', 'buy');
     expect(shopCalls(api)).toEqual([]);
   });
@@ -152,7 +159,7 @@ test.describe('nest', () => {
       '🔒 Odemkne se, až budeš umět 30 slovíček',
     );
     await expect(card.getByRole('button')).toHaveCount(0);
-    await expect(page.getByTestId('nest-price-wizard-hat')).toHaveText('45 🌰');
+    await expect(page.getByTestId('nest-price-wizard-hat')).toHaveText('45 žaludů');
     // Homes by album stickers.
     await page.getByTestId('nest-tab-home').click();
     await expect(page.getByTestId('nest-locked-home-hollow')).toHaveText(
@@ -164,7 +171,7 @@ test.describe('nest', () => {
     await open(page, { acorns: 3 });
     await page.goto('/1/me/nest');
     const note = page.getByTestId('nest-short-bow');
-    await expect(note).toHaveText('Ještě nasbírej 2 🌰');
+    await expect(note).toHaveText('Ještě nasbírej 2 žaludy');
     await expect(page.getByTestId('nest-buy-bow')).toHaveCount(0);
     const [color, muted] = await note.evaluate((el) => {
       const p = document.createElement('span');
@@ -208,12 +215,12 @@ test.describe('nest', () => {
       await page.goto('/1/me/nest');
       await page.getByTestId('nest-paint-bow').click();
       const palette = page.getByTestId('nest-palette');
-      await expect(palette).toContainText(`Každá změna stojí ${RECOLOR_PRICE} 🌰`);
+      await expect(palette).toContainText(`Každá změna stojí ${acornsText(RECOLOR_PRICE)}`);
       await expect(palette.locator('[data-testid^="nest-hue-"]')).toHaveCount(6);
       await expect(page.getByTestId('nest-hue-0')).toHaveAttribute('aria-pressed', 'true');
       await page.getByTestId('nest-hue-2').click();
       await expect(page.getByTestId('nest-hue-2')).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByTestId('header-balance')).toHaveText('🌰 1');
+      await expect(page.getByTestId('header-balance')).toHaveText('1 žalud');
       expect(shopCalls(api)).toHaveLength(1);
       expect(api.wallet().nest.colors).toEqual({ bow: 2 });
       await page.getByTestId('nest-palette-done').click();
@@ -233,11 +240,11 @@ test.describe('nest', () => {
     await page.getByTestId('nest-tab-sky').click();
     await page.getByTestId('nest-cast-fireworks').click();
     await expect(page.getByTestId('nest-confirm')).toContainText(
-      `Kouzlit ohňostroj za ${SPELL_PRICE} 🌰?`,
+      `Kouzlit ohňostroj za ${acornsText(SPELL_PRICE)}?`,
     );
     await page.getByTestId('nest-yes').click();
     await expect(page.getByTestId('nest-message')).toHaveText('Kouzlo platí do půlnoci ✨');
-    await expect(page.getByTestId('header-balance')).toHaveText(`🌰 ${100 - SPELL_PRICE}`);
+    await expect(page.getByTestId('header-balance')).toHaveText(acornsText(100 - SPELL_PRICE));
     const spells = page.getByTestId('nest-spells');
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
     await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'used');
@@ -247,7 +254,7 @@ test.describe('nest', () => {
     await expect(page.getByTestId('nest-cast-fireworks')).toHaveCount(0);
     await page.getByTestId('nest-cast-bubbles').click();
     await expect(page.getByTestId('nest-confirm-spell')).toHaveText(
-      `Teď kouzlí ohňostroj. Vyměnit ho za bubliny za ${SPELL_PRICE}\u00a0🌰?`,
+      `Teď kouzlí ohňostroj. Vyměnit ho za bubliny za ${acornsText(SPELL_PRICE)}?`,
     );
     await page.getByTestId('nest-no').click();
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
@@ -267,7 +274,7 @@ test.describe('nest', () => {
     await page.getByTestId('nest-yes').click();
     await expect(spells).toHaveAttribute('data-spells', 'bubbles');
     await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'buy');
-    await expect(page.getByTestId('header-balance')).toHaveText(`🌰 ${100 - 2 * SPELL_PRICE}`);
+    await expect(page.getByTestId('header-balance')).toHaveText(acornsText(100 - 2 * SPELL_PRICE));
     expect(shopCalls(api)).toHaveLength(2);
 
     // Past midnight it is gone, and can be cast again.
@@ -468,7 +475,9 @@ test.describe('nest', () => {
     await expect(page.getByTestId('nest-fullness')).toHaveAttribute('data-fullness', 'content');
     await page.getByTestId('nest-tab-food').click();
     await page.getByTestId('nest-buy-food-apple').click();
-    await expect(page.getByTestId('nest-confirm')).toContainText('Koupit sově jablíčko za 1 🌰?');
+    await expect(page.getByTestId('nest-confirm')).toContainText(
+      'Koupit sově jablíčko za 1 žalud?',
+    );
     await page.getByTestId('nest-yes').click();
     await expect(page.getByTestId('nest-message')).toHaveText('Mňam, děkuju!');
     await expect(owl(page)).toHaveAttribute('data-play', 'eat');
@@ -477,7 +486,7 @@ test.describe('nest', () => {
     await expect(owl(page).locator('[data-slot="hand"]')).toHaveCount(0);
     await page.getByTestId('nest-buy-food-apple').click();
     await page.getByTestId('nest-yes').click();
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('98 žaludů');
   });
 
   test('the dressed owl on the menus and "Můj pokrok", in its colour', async ({ page }) => {
@@ -492,7 +501,7 @@ test.describe('nest', () => {
     // Each a reload here (an app start): the progress each time, nothing more.
     expect(api.calls()).toEqual(Array(5).fill('GET /api/progress'));
     // "Můj pokrok": the nest tile with the balance.
-    await expect(page.getByTestId('me-nest-acorns')).toHaveText('🌰 100');
+    await expect(page.getByTestId('me-nest-acorns')).toHaveText('100 žaludů');
     await page.getByTestId('me-nest').click();
     await expect(page).toHaveURL('/1/me/nest');
   });
@@ -508,7 +517,7 @@ test.describe('nest', () => {
       await expect(play).toHaveAttribute('data-done', 'false');
       await expect(page.getByTestId('me-challenge')).toHaveCount(3);
       // Never a zero: no acorns yet says what they are for; a challenge not begun, what it pays.
-      await expect(page.getByTestId('me-nest-acorns')).toHaveText('Tady utratíš žaludy 🌰');
+      await expect(page.getByTestId('me-nest-acorns')).toHaveText('Tady utratíš žaludy');
       await expect(page.getByTestId('me')).not.toContainText(/\b0\b/);
 
       await page.goto('/1/english/unit1/quiz');
@@ -516,15 +525,15 @@ test.describe('nest', () => {
       await expect(page).toHaveURL(/results/);
       // Finished, good (2 stars), the challenge.
       const earned = EARN.finished + EARN.good + EARN.challenge;
-      await expect(page.getByTestId('done-acorns')).toHaveText(`+${earned} 🌰`);
+      await expect(page.getByTestId('done-acorns')).toHaveText(`+${acornsText(earned)}`);
       await expect.poll(() => api.wallet().acorns).toBe(earned);
       expect(shopCalls(api)).toEqual([]);
 
       await page.getByTestId('done-home').click();
       await page.goto('/1/me');
       await expect(play).toHaveAttribute('data-done', 'true');
-      await expect(play).toContainText(`+${EARN.challenge} 🌰`);
-      await expect(page.getByTestId('me-nest-acorns')).toHaveText(`🌰 ${earned}`);
+      await expect(play).toContainText(`+${acornsText(EARN.challenge)}`);
+      await expect(page.getByTestId('me-nest-acorns')).toHaveText(acornsText(earned));
     },
   );
 
@@ -536,7 +545,7 @@ test.describe('nest', () => {
     await answerQuiz(page, 3, { wrong: [2] });
     await expect(page).toHaveURL(/results/);
     await expect(page.getByTestId('done-acorns')).toHaveText(
-      'Dnes už máš všechny žaludy 🌰, zítra další',
+      'Dnes už máš všechny žaludy, zítra další',
     );
     await expect(page.getByTestId('done-acorns')).toHaveAttribute('data-capped', 'true');
   });

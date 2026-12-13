@@ -2,6 +2,9 @@
   import type { ResolvedPathname } from '$app/types';
   import type { IconId } from '#lib/icons/icons.js';
   import { formatTimer, timer } from '#lib/state/timer.svelte.js';
+  import { ACORN_FORMS } from '#lib/acorns.js';
+  import { plural } from '#lib/czech.js';
+  import AcornAmount from './AcornAmount.svelte';
   import Icon from './Icon.svelte';
 
   interface Props {
@@ -104,9 +107,9 @@
           class="chip balance"
           data-testid="header-balance"
           data-balance={balance}
-          aria-label="Máš {balance} žaludů"
+          aria-label="Máš {plural(balance, ACORN_FORMS)}"
         >
-          🌰 {balance}
+          <AcornAmount n={balance} lead />
         </span>
       {/if}
       {#if timer.visible}

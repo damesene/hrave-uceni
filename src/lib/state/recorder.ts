@@ -89,7 +89,7 @@ export function gameRecorder(
       if (!recording()) return noteAward(null);
       const played = current();
       queue.finish(played, result, result?.time ?? timer.seconds);
-      // The acorns it brought, for the done screen ("+2 🌰"), counted at once.
+      // The acorns it brought, for the done screen ("+2" and the acorn), counted at once.
       noteAward(played.id);
       // "Play again" is a new game.
       run = null;

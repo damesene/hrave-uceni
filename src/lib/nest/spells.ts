@@ -5,13 +5,15 @@
  * Pure data; the drawings are in src/lib/nest/art/Spells.svelte, still with
  * reduced motion.
  */
+import { acornText, acorns, type AcornText } from '../acorns.js';
+
 export const SPELL_IDS = ['fireworks', 'bubbles', 'balloons', 'confetti', 'rainbow'] as const;
 export type SpellId = (typeof SPELL_IDS)[number];
 
 export interface SpellDef {
   id: SpellId;
   name: string;
-  /** After "Kouzlit" ("Kouzlit ohňostroj za 2 🌰?"). */
+  /** After "Kouzlit" ("Kouzlit ohňostroj za 2 žaludy?"). */
   accusative: string;
   /** The pronoun after "Vyměnit" ("Vyměnit ho za bubliny"). */
   pronoun: 'ho' | 'je' | 'ji';
@@ -60,13 +62,14 @@ export function oneSpell(spells: Record<string, string>): Record<string, string>
 }
 
 /**
- * The confirm for a spell: "Kouzlit bubliny za 2 🌰?", or with another
- * active "Teď kouzlí ohňostroj. Vyměnit ho za bubliny za 2 🌰?" (the old one
- * ends, nothing back).
+ * The confirm for a spell: "Kouzlit bubliny za 2 žaludy?", or with another
+ * active "Teď kouzlí ohňostroj. Vyměnit ho za bubliny za 2 žaludy?" (the old
+ * one ends, nothing back); the amount drawn with the acorn (`AcornText`).
  */
-export function castQuestion(next: SpellDef, active: SpellDef | null, price: number): string {
-  if (!active || active.id === next.id) return `Kouzlit ${next.accusative} za ${price}\u00a0🌰?`;
-  return `Teď kouzlí ${active.name.toLocaleLowerCase('cs')}. Vyměnit ${active.pronoun} za ${next.accusative} za ${price}\u00a0🌰?`;
+export function castQuestion(next: SpellDef, active: SpellDef | null, price: number): AcornText {
+  if (!active || active.id === next.id)
+    return acornText`Kouzlit ${next.accusative} za ${acorns(price)}?`;
+  return acornText`Teď kouzlí ${active.name.toLocaleLowerCase('cs')}. Vyměnit ${active.pronoun} za ${next.accusative} za ${acorns(price)}?`;
 }
 
 /** A spell card before today's games (child words): "Kouzlit jde po 2 hrách dnes (zbývá 1)". */

@@ -1,12 +1,16 @@
 <script lang="ts">
+  import Acorn from '#lib/components/Acorn.svelte';
+  import AcornAmount from '#lib/components/AcornAmount.svelte';
+  import AcornText from '#lib/components/AcornText.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
+  import { acornText, acorns } from '#lib/acorns.js';
   import { PARENT_ACORNS_MAX, PARENT_NOTE_MAX } from '#lib/economy/numbers.js';
   import { parentChange } from '#lib/economy/parent-acorns.js';
   import type { LedgerEntry } from '#lib/progress/files.js';
   import { localDay } from '#lib/progress/parent.js';
 
   /**
-   * "🌰 Žaludy" in the parent view (A19): the balance, a whole number to add
+   * "Žaludy" (with the acorn) in the parent view (A19): the balance, a whole number to add
    * or take (digits only, no sign; taking is cut to the balance, as the API
    * does), an optional note, a confirm that says the new balance, then one
    * request (`onchange`). Below, the parent's earlier changes with their notes
@@ -61,8 +65,8 @@
 
   const question = $derived(
     confirming === 'add'
-      ? `Přidat ${amount} 🌰? ${name} bude mít ${have + amount} 🌰.`
-      : `Ubrat ${taken} 🌰? ${name} bude mít ${have - taken} 🌰.`,
+      ? acornText`Přidat ${acorns(amount)}? ${name} bude mít ${acorns(have + amount)}.`
+      : acornText`Ubrat ${acorns(taken)}? ${name} bude mít ${acorns(have - taken)}.`,
   );
   const dayLabel = (at: string) => {
     const day = localDay(Date.parse(at));
@@ -71,12 +75,12 @@
 </script>
 
 <section class="acorns glass no-print" data-testid="parent-acorns">
-  <h3>🌰 Žaludy</h3>
+  <h3><Acorn size="1.1em" /> Žaludy</h3>
   <p class="balance" data-testid="parent-acorns-balance">
     {#if balance === null}
       Žaludy se ještě načítají.
     {:else}
-      Teď má <strong>{balance} 🌰</strong>
+      Teď má <strong><AcornAmount n={balance} /></strong>
     {/if}
   </p>
   <div class="fields">
@@ -108,7 +112,7 @@
   </div>
   {#if confirming}
     <div class="ask" data-testid="parent-acorns-confirm">
-      <span>{question}</span>
+      <span><AcornText text={question} /></span>
       <span class="buttons">
         <button
           class="btn btn-primary btn-sm"
@@ -161,7 +165,7 @@
       {#each lines.slice(0, 5) as line (line.p ?? line.at)}
         <li data-testid="parent-acorns-line">
           <span class="day">{dayLabel(line.at)}</span>
-          <span class="n">{line.n > 0 ? `+${line.n}` : `−${-line.n}`} 🌰</span>
+          <span class="n"><AcornAmount n={Math.abs(line.n)} sign={line.n > 0 ? '+' : '−'} /></span>
           {#if line.note}<span class="what">{line.note}</span>{/if}
         </li>
       {/each}

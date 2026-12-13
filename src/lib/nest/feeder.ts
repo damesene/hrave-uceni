@@ -6,6 +6,7 @@
  * Each new visitor is an album sticker ("Návštěvy"). One feeder per child,
  * kept in the wallet (`src/lib/economy/yard.ts`). Pure; relative imports only.
  */
+import { ACORN_PICTURE } from '../acorns.js';
 import { FEEDER_TERMS, type Unlock } from '../economy/numbers.js';
 import type { ProduceId } from '../garden/seeds.js';
 
@@ -34,8 +35,9 @@ export const VISITORS: Record<VisitorId, Visitor> = {
 export interface FeederFood {
   id: string;
   name: string;
-  /** "Dát do krmítka žaludy za 1 🌰?" */
+  /** "Dát do krmítka žaludy za 1 žalud?" */
   accusative: string;
+  /** An emoji, or `ACORN_PICTURE`: the acorns are the drawn acorn, never the chestnut emoji. */
   emoji: string;
   /** The one visitor this food brings. */
   visitor: VisitorId;
@@ -60,7 +62,7 @@ const RAW: readonly Omit<FeederFood, 'price' | 'unlock'>[] = [
     id: 'acorns',
     name: 'Žaludy',
     accusative: 'žaludy',
-    emoji: '🌰',
+    emoji: ACORN_PICTURE,
     visitor: 'squirrel',
     produce: ['hazelnut'],
   },

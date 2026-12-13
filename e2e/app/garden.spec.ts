@@ -197,7 +197,7 @@ test.describe('logged in', () => {
       await expect(page.getByTestId('header-title')).toHaveText(new RegExp(`${title}$`));
       await expect(page.getByTestId('header-back')).toHaveAttribute('href', back);
       await expect(page.getByTestId('header-balance')).toHaveCount(balance ? 1 : 0);
-      if (balance) await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
+      if (balance) await expect(page.getByTestId('header-balance')).toHaveText('100 žaludů');
       // The only way back is the header's.
       await expect(page.getByRole('link', { name: /Zpět|Domů|⬅/ })).toHaveCount(1);
     };
@@ -270,16 +270,16 @@ test.describe('logged in', () => {
   }) => {
     const api = await open(page, purse());
     await page.goto('/1/me/garden');
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('100 žaludů');
     // Sowing: pick a seed, see where it grows, confirm with its price.
     await page.getByTestId(cell(0, 1)).click();
     await page.getByTestId('garden-pick-daisy').click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
-      'Zasadit sedmikrásku za 2 🌰?',
+      'Zasadit sedmikrásku za 2 žaludy?',
     );
     await expect(page.locator('[data-testid="garden-where"] [data-here="true"]')).toHaveCount(1);
     await page.getByTestId('garden-yes').click();
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('98 žaludů');
     await expect(page.getByTestId(at0(0, 1))).toHaveAttribute('data-stage', 'seed');
     expect(beyondStart(api)).toEqual(['POST /api/shop']);
     expect(api.wallet().acorns).toBe(98);
@@ -341,7 +341,7 @@ test.describe('logged in', () => {
     const before = Number(await page.getByTestId('header-balance').getAttribute('data-balance'));
     await page.getByTestId(`garden-widen-${BED}`).click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
-      'Rozšířit záhon za 5 🌰?',
+      'Rozšířit záhon za 5 žaludů?',
     );
     await page.getByTestId('garden-yes').click();
     await expect(page.getByTestId(`garden-area-${BED}`)).toHaveAttribute('data-columns', '2');
@@ -588,7 +588,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', '');
     await page.getByTestId('feeder-basket-carrot').click();
     await expect(page.getByTestId('feeder-food')).toHaveAttribute('data-food', 'carrot');
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 100');
+    await expect(page.getByTestId('header-balance')).toHaveText('100 žaludů');
     expect(beyondStart(api)).toEqual([]);
     await page.goto('/1/english/unit1/quiz');
     await answerQuiz(page, 3);
@@ -612,10 +612,10 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('feeder-food-apple')).toContainText('Ježek');
     await page.getByTestId('feeder-buy-apple').click();
     await expect(page.getByTestId('feeder-confirm').getByRole('heading')).toHaveText(
-      'Dát do krmítka jablíčko za 2 🌰?',
+      'Dát do krmítka jablíčko za 2 žaludy?',
     );
     await page.getByTestId('feeder-yes').click();
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('98 žaludů');
     await expect(page.getByTestId('feeder-food')).toHaveAttribute('data-food', 'apple');
     await expect(page.getByTestId('feeder-food-seeds')).toHaveAttribute('data-state', 'full');
     expect(shops(api)).toBe(1);
@@ -676,11 +676,11 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('feeder-gift-basket')).toHaveCount(0);
     await page.getByTestId('feeder-gift').click();
     await expect(page.getByTestId('feeder-confirm').getByRole('heading')).toHaveText(
-      'Darovat salát za 2 🌰?',
+      'Darovat salát za 2 žaludy?',
     );
     await page.getByTestId('feeder-yes').click();
     await expect(page.getByTestId('feeder-joy')).toHaveText('🐌 Šnek má radost! 💛');
-    await expect(page.getByTestId('header-balance')).toHaveText('🌰 98');
+    await expect(page.getByTestId('header-balance')).toHaveText('98 žaludů');
     // The wish never comes back by itself; the sticker is in the album.
     await page.reload();
     await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', '');

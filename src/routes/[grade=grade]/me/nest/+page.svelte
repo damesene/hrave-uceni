@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { PageProps } from './$types';
+  import AcornAmount from '#lib/components/AcornAmount.svelte';
+  import AcornText from '#lib/components/AcornText.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
   import NestScene from '#lib/components/NestScene.svelte';
   import OwlThought from '#lib/components/OwlThought.svelte';
@@ -330,7 +332,7 @@
 </svelte:head>
 
 {#snippet short(missing: number, id: string)}
-  <span class="note" data-testid="nest-short-{id}">Ještě nasbírej {missing}&nbsp;🌰</span>
+  <span class="note" data-testid="nest-short-{id}">Ještě nasbírej <AcornAmount n={missing} /></span>
 {/snippet}
 
 <div class="page" data-testid="nest">
@@ -468,7 +470,9 @@
                   {/if}
                 </div>
               {:else}
-                <span class="price" data-testid="nest-price-{item.id}">{item.price}&nbsp;🌰</span>
+                <span class="price" data-testid="nest-price-{item.id}">
+                  <AcornAmount n={item.price} />
+                </span>
                 {#if s === 'buy'}
                   <button
                     class="btn btn-primary btn-block"
@@ -512,7 +516,7 @@
                 {#if on}
                   <span class="note">Kouzlí do půlnoci ✨</span>
                 {:else}
-                  <span class="price">{SPELL_PRICE}&nbsp;🌰</span>
+                  <span class="price"><AcornAmount n={SPELL_PRICE} /></span>
                   {#if spellLeft > 0}
                     <span class="note" data-testid="nest-spell-locked-{spell.id}">
                       🔒 {spellLockText(SPELL_GAMES_TODAY, spellLeft)}
@@ -551,12 +555,12 @@
         <span class="picture big"><ItemPicture id={confirming.item.id} /></span>
         <h2 id="nest-confirm-title">
           {confirming.item.category === 'food' ? 'Koupit sově' : 'Koupit'}
-          {confirming.item.accusative} za {confirming.item.price}&nbsp;🌰?
+          {confirming.item.accusative} za <AcornAmount n={confirming.item.price} />?
         </h2>
       {:else}
         <span class="picture big spell-picture" aria-hidden="true">{confirming.spell.emoji}</span>
         <h2 id="nest-confirm-title" data-testid="nest-confirm-spell">
-          {castQuestion(confirming.spell, spellOn, SPELL_PRICE)}
+          <AcornText text={castQuestion(confirming.spell, spellOn, SPELL_PRICE)} />
         </h2>
         <p class="hint">
           {spellOn && spellOn.id !== confirming.spell.id
@@ -625,7 +629,7 @@
     {#if painting}
       {@const current = hueOf(nest, painting.id)}
       <h2 id="nest-palette-title">Barva: {painting.name.toLowerCase()}</h2>
-      <p class="hint">Každá změna stojí {RECOLOR_PRICE}&nbsp;🌰</p>
+      <p class="hint">Každá změna stojí <AcornAmount n={RECOLOR_PRICE} /></p>
       <div class="swatches">
         {#each HUES as _, hue (hue)}
           <button
@@ -644,7 +648,7 @@
       </div>
       {#if balance < RECOLOR_PRICE}
         <p class="hint" data-testid="nest-palette-short">
-          Ještě nasbírej {RECOLOR_PRICE - balance}&nbsp;🌰
+          Ještě nasbírej <AcornAmount n={RECOLOR_PRICE - balance} />
         </p>
       {/if}
       <div class="actions">

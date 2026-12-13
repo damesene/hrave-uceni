@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { ACORN_PICTURE } from '#lib/acorns.js';
+  import Acorn from '#lib/components/Acorn.svelte';
+  import AcornAmount from '#lib/components/AcornAmount.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
   import { deviceOffset, localDayAt } from '#lib/economy/days.js';
   import { VISITOR_ART } from '#lib/garden/art.js';
@@ -181,13 +184,15 @@
         {#each FEEDER_FOODS as food (food.id)}
           {@const s = foodState(food)}
           <li class="food glass" data-testid="feeder-food-{food.id}" data-state={s}>
-            <span class="food-emoji" aria-hidden="true">{food.emoji}</span>
+            <span class="food-emoji" aria-hidden="true">
+              {#if food.emoji === ACORN_PICTURE}<Acorn size="1em" />{:else}{food.emoji}{/if}
+            </span>
             <span class="name">{food.name}</span>
             <span class="who">
               <span class="who-picture"><VisitorPicture id={food.visitor} still /></span>
               {VISITORS[food.visitor].name}
             </span>
-            <span class="price">{food.price}&nbsp;🌰</span>
+            <span class="price"><AcornAmount n={food.price} /></span>
             {#if !feeder.food && fromBasket(food.produce)}
               {@const produce = fromBasket(food.produce)!}
               <button
@@ -212,7 +217,7 @@
             {:else if s === 'full'}
               <span class="note">Krmítko je plné</span>
             {:else if s === 'short'}
-              <span class="note">Ještě nasbírej {food.price - balance}&nbsp;🌰</span>
+              <span class="note">Ještě nasbírej <AcornAmount n={food.price - balance} /></span>
             {:else}
               <span class="note">🔒 {unlockText(food.unlock)}</span>
             {/if}
@@ -248,13 +253,13 @@
             disabled={busy}
             data-testid="feeder-gift"
           >
-            {wish.gift.emoji} Darovat {wish.gift.accusative} za {wish.gift.price}&nbsp;🌰
+            {wish.gift.emoji} Darovat {wish.gift.accusative} za <AcornAmount n={wish.gift.price} />
           </button>
         {:else}
           <p class="note" data-testid="feeder-gift-short">
             {wish.gift.emoji}
-            {wish.gift.name} za {wish.gift.price}&nbsp;🌰. Ještě nasbírej
-            {wish.gift.price - balance}&nbsp;🌰, přání počká.
+            {wish.gift.name} za <AcornAmount n={wish.gift.price} />. Ještě nasbírej
+            <AcornAmount n={wish.gift.price - balance} />, přání počká.
           </p>
         {/if}
       {:else if joy}
@@ -304,9 +309,9 @@
     {#if confirming}
       <h2 id="feeder-confirm-title">
         {#if confirming.kind === 'food'}
-          Dát do krmítka {confirming.food.accusative} za {confirming.food.price}&nbsp;🌰?
+          Dát do krmítka {confirming.food.accusative} za <AcornAmount n={confirming.food.price} />?
         {:else if wish}
-          Darovat {wish.gift.accusative} za {wish.gift.price}&nbsp;🌰?
+          Darovat {wish.gift.accusative} za <AcornAmount n={wish.gift.price} />?
         {/if}
       </h2>
       <div class="actions">
@@ -393,6 +398,11 @@
   .food-emoji {
     font-size: 2rem;
     line-height: 1;
+  }
+  /* The acorns' picture stands alone, as the other foods' emoji. */
+  .food-emoji :global(.acorn) {
+    margin: 0;
+    vertical-align: top;
   }
   .name {
     font-family: var(--font-display);

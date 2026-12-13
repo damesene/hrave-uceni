@@ -77,7 +77,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
     );
     expect(code).not.toMatch(/catalogue|price|balance|acorn|canBuy/);
     for (const t of thoughts) {
-      expect(t.text, t.text).not.toMatch(/🌰|\d/);
+      expect(t.text, t.text).not.toMatch(/\u{1F330}|žalud|\d/u);
       expect(['feeder', 'garden', 'food']).toContain(t.target.to);
       expect(Object.keys(t).sort()).toEqual(['kind', 'target', 'text']);
     }

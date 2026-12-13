@@ -1,5 +1,5 @@
 /**
- * "Rodiče ti poslali 10 🌰" (A19): the acorns the parent added, told to the
+ * "Rodiče ti poslali 10 žaludů" (A19): the acorns the parent added, told to the
  * child once per device on "Můj pokrok". The additions are in the wallet
  * (`parentGifts`, synced); this keeps only the newest one shown here
  * (`hrave-uceni:parent-gifts-seen`, with the login, so another child on the

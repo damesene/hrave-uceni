@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { acornPlain } from '../acorns.js';
 import { activeSpell, castQuestion, getSpell, oneSpell, spellLockText, SPELLS } from './spells.js';
 
 const spell = (id: string) => getSpell(id)!;
 
 describe('spells: one at a time (owner)', () => {
   it('asks to swap when another is active, plainly otherwise', () => {
-    expect(castQuestion(spell('bubbles'), null, 2)).toBe('Kouzlit bubliny za 2 🌰?');
-    expect(castQuestion(spell('bubbles'), spell('fireworks'), 2)).toBe(
-      'Teď kouzlí ohňostroj. Vyměnit ho za bubliny za 2 🌰?',
+    const ask = (next: string, active: string | null) =>
+      acornPlain(castQuestion(spell(next), active ? spell(active) : null, 2));
+    expect(ask('bubbles', null)).toBe('Kouzlit bubliny za 2\u00a0žaludy?');
+    expect(ask('bubbles', 'fireworks')).toBe(
+      'Teď kouzlí ohňostroj. Vyměnit ho za bubliny za 2\u00a0žaludy?',
     );
-    expect(castQuestion(spell('fireworks'), spell('rainbow'), 2)).toBe(
-      'Teď kouzlí duha nad hnízdem. Vyměnit ji za ohňostroj za 2 🌰?',
+    expect(ask('fireworks', 'rainbow')).toBe(
+      'Teď kouzlí duha nad hnízdem. Vyměnit ji za ohňostroj za 2\u00a0žaludy?',
     );
+    expect(castQuestion(spell('bubbles'), null, 2)).toContainEqual({ acorns: 2 });
     for (const s of SPELLS) expect(['ho', 'je', 'ji']).toContain(s.pronoun);
   });
 

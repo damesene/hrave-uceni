@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { PageProps } from './$types';
+  import { ACORN_FORMS } from '#lib/acorns.js';
+  import AcornAmount from '#lib/components/AcornAmount.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
+  import { plural } from '#lib/czech.js';
   import AreaBackdrop from '#lib/garden/art/AreaBackdrop.svelte';
   import PlotPicture from '#lib/garden/art/PlotPicture.svelte';
   import WateringCan from '#lib/garden/art/WateringCan.svelte';
@@ -533,18 +536,18 @@
                 >
                   {#if balance < price}
                     <span class="lock" aria-hidden="true">➕</span>
-                    <span class="price">{price}&nbsp;🌰</span>
+                    <span class="price"><AcornAmount n={price} /></span>
                   {:else}
                     <button
                       class="btn btn-primary widen"
                       type="button"
                       onclick={() => open({ kind: 'column', area: view.id, price })}
                       disabled={busy}
-                      aria-label="Rozšířit záhon za {price} žaludů"
+                      aria-label="Rozšířit záhon za {plural(price, ACORN_FORMS)}"
                       data-testid="garden-widen-{view.id}"
                     >
                       <span class="plus" aria-hidden="true">+</span>
-                      <span class="price" aria-hidden="true">{price}&nbsp;🌰</span>
+                      <span class="price" aria-hidden="true"><AcornAmount n={price} /></span>
                     </button>
                   {/if}
                 </div>
@@ -560,8 +563,9 @@
               </p>
             {:else if view.column.kind === 'buy' && balance < view.column.price}
               <p class="column-rule" data-testid="garden-column-rule-{view.id}">
-                Další sloupeček za {view.column.price}&nbsp;🌰. Ještě nasbírej {view.column.price -
-                  balance}&nbsp;🌰
+                Další sloupeček za <AcornAmount n={view.column.price} />. Ještě nasbírej <AcornAmount
+                  n={view.column.price - balance}
+                />
               </p>
             {/if}
           {:else if view.offer?.kind === 'locked'}
@@ -570,7 +574,9 @@
             {@const price = view.offer.price}
             {#if balance < price}
               <p class="offer note" data-testid="garden-area-lock-{view.id}">
-                Otevře se za {price}&nbsp;🌰. Ještě nasbírej {price - balance}&nbsp;🌰
+                Otevře se za <AcornAmount n={price} />. Ještě nasbírej <AcornAmount
+                  n={price - balance}
+                />
               </p>
             {:else}
               <button
@@ -580,7 +586,7 @@
                 disabled={busy}
                 data-testid="garden-area-buy-{view.id}"
               >
-                🌱 Otevřít {view.area?.accusative} za {price}&nbsp;🌰
+                🌱 Otevřít {view.area?.accusative} za <AcornAmount n={price} />
               </button>
             {/if}
           {/if}
@@ -637,7 +643,7 @@
             </span>
             <span class="seed-name">{seed.name}</span>
             <span class="seed-kind">
-              {KIND_NAMES[seed.kind]} · {SEED_PRICE[seed.kind]}&nbsp;🌰
+              {KIND_NAMES[seed.kind]} · <AcornAmount n={SEED_PRICE[seed.kind]} />
             </span>
             {#if state === 'buy'}
               <button
@@ -649,7 +655,9 @@
                 Vybrat
               </button>
             {:else if state === 'short'}
-              <span class="note">Ještě nasbírej {SEED_PRICE[seed.kind] - balance}&nbsp;🌰</span>
+              <span class="note">
+                Ještě nasbírej <AcornAmount n={SEED_PRICE[seed.kind] - balance} />
+              </span>
             {:else if state === 'nofit'}
               <span class="note">🚫 Sem se nevejde. {FIT_TEXT[seed.kind]}</span>
             {:else}
@@ -669,7 +677,7 @@
       {@const at = where(s, seed)}
       {@const a = garden.areas[s.area]}
       <h2 id="garden-dialog-title">
-        Zasadit {seed.accusative} za {SEED_PRICE[seed.kind]}&nbsp;🌰?
+        Zasadit {seed.accusative} za <AcornAmount n={SEED_PRICE[seed.kind]} />?
       </h2>
       {#if at && a}
         {@const cells = cellsOf({ seed: seed.id, col: at.col, row: at.row })}
@@ -710,8 +718,10 @@
       {@const s = sheet}
       <h2 id="garden-dialog-title">
         {s.kind === 'column'
-          ? `Rozšířit záhon za ${s.price}\u00a0🌰?`
-          : `Otevřít ${AREAS[s.area as keyof typeof AREAS]?.accusative ?? ''} za ${s.price}\u00a0🌰?`}
+          ? 'Rozšířit záhon'
+          : `Otevřít ${AREAS[s.area as keyof typeof AREAS]?.accusative ?? ''}`} za <AcornAmount
+          n={s.price}
+        />?
       </h2>
       <div class="actions">
         <button class="btn btn-secondary" type="button" onclick={close} data-testid="garden-no">

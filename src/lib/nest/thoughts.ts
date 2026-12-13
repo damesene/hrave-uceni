@@ -9,7 +9,7 @@
  *
  * Never pressing: no "must", no reproach, no numbers. A thought never names
  * a shop item or a price, so it never pushes the child toward a purchase
- * (owner: the saving goal "Chtěla bych mašli, ještě 1 🌰" was removed;
+ * (owner: the saving goal "Chtěla bych mašli, ještě 1 žalud" was removed;
  * thoughts.test.ts guards it). Pure.
  */
 import type { GardenState } from '../garden/garden.js';

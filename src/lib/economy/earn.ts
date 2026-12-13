@@ -7,7 +7,7 @@
  * daily challenge of the game's grade `EARN.challenge`, outside the cap.
  * Never taken away, never for a mistake.
  *
- * The browser (the acorns shown at once, "+2 🌰" on the done screen) and the
+ * The browser (the acorns shown at once, "+2" and the acorn on the done screen) and the
  * API (the wallet stored) run this same code on the same progress and batch,
  * so they agree; the API's ledger lines are the record (`LedgerEntry`). Pure,
  * relative imports only.
