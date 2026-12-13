@@ -237,9 +237,12 @@
               data-testid="nest-item-{item.id}"
               data-state={s}
             >
-              <span class="picture" class:scenic={item.category === 'home' || item.category === 'sky'}
-              ><ItemPicture id={item.id} /></span
-            >
+              <span
+                class="picture"
+                class:scenic={item.category === 'home' || item.category === 'sky'}
+              >
+                <ItemPicture id={item.id} />
+              </span>
               <span class="name">{item.name}</span>
               {#if s === 'used' || s === 'owned'}
                 {#if item.category === 'home' && s === 'used'}

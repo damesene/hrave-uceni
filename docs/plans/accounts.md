@@ -122,6 +122,47 @@ users/
 - Decisions after review (lead, for the owner, 2026-12-13): best results recorded in F1 without a word set stay unshown; the custom selection's menu shows **no stars** (the selection changes, so a best result there means nothing), its games are still recorded; English Learn and the Pyramid stay without stars; "umím 0 z 10" stays hidden while empty stars show; "nejde mi" is drawn in the star yellow, never red; "úkolů" is the word for the week's count; the bucket README is written only when missing (nothing deployed yet).
 - **Never a zero count** on "Můj pokrok": a subject shows only its non-zero parts (Prvouka with one item learning: just "učím se 1"), all zero is "Tady teprve začneme 🌱"; the week line leaves out "a 0 úkolů".
 
+## Nest (standalone)
+
+Built ahead of F6 as a self-contained mini-game *(owner)*: `/[grade]/me/nest`, no link to it yet, played with pretend acorns from a demo store. Code and how to add an item: CLAUDE.md, "Nest and shop".
+
+**Done**
+- Pure modules in `src/lib/nest/` (catalogue, state and rules, food, the store interface), unit-tested; the drawings by item id in `art.ts`.
+- Eight categories *(owner, after the first draft)*, 52 items (49 for sale, 3 starters): Na sovu 10, Kamarádi 6, Výzdoba hnízda 9, Domeček 4 (the plain nest free, then bought in order), Obloha a kouzla 6 (always on sale, never seasonal), Triky 5 (the wave free), Bubliny 4 ("Ahoj!" free), Jídlo 8. All drawn; none missing.
+- The owl's rig gained slots `eyes`, `neck` and `back`, worn props (each takes its slot, so a hat replaces the Prvouka leaf), and the animations wink, dance, spin, hoot and eat; a synthesized `hoot` effect (never speech).
+- The page: balance, the nest scene with the dressed owl (a button: her tricks in turn), tabs with big emoji, glass item cards with the price up front, a confirm step ("Koupit čepici za 30 🌰?"), buying puts the thing on at once, taking off and on is free, locked items say what unlocks them, too few acorns says "Ještě nasbírej 12 🌰" in the muted text colour. 48px controls; fits 360 × 740, 844 × 390 and 1280 × 800 in the morning and night themes.
+- e2e `e2e/app/nest.spec.ts`, including no `/api/` request.
+
+**Prices** (`ACORNS_PER_GAME` = 15, a typical game under A16: ten answers, about six right on items "učím se" or "nejde mi" at 2 each, 3 for finishing):
+
+| Category | Items and prices (🌰) |
+|---|---|
+| Na sovu | Mašle 15, Čepice 30, Brýle 35, Šála 40, Klobouk 45, Sluchátka 50, Batoh 55, Plášť 60, Kouzelnický klobouk 80 (20 known words), Koruna 100 (15 games) |
+| Kamarádi | Beruška 20, Šnek 30, Myška 40, Motýl 45, Ježek 55, Sovička 70 (10 games) |
+| Výzdoba | Kytka v květináči 20, Kobereček 30, Lucerna 35, Obrázek 40, Girlanda 45, Houbová lampička 50, Houpačka 55, Knihovnička 60, Houpací síť 65 (5 games) |
+| Domeček | Hnízdo (free), Útulné hnízdo 150, Dutina ve stromě 300, Domeček na stromě 600, each after the one before |
+| Obloha a kouzla | Hvězdy 25, Padající listí 35, Sněhové vločky 40, Světlušky 45, Duha 50, Polární záře 90 (20 known facts) |
+| Triky | Mávání (free), Mrknutí 20, Tanec 35, Hú hú 40, Otočka 50 |
+| Bubliny | Ahoj! (free), Hello! 15, Hú hú! 25, Jdeme na to! 30 |
+| Jídlo | Borůvky 5, Semínka 5, Jablíčko 8, Sušenka 8, Med 10, Palačinka 12, Polévka 12, Žaludový koláč 15 |
+
+- The cheapest things (15 to 25) come after one or two games, in six categories, so something is always in reach; most (30 to 60) every 2 to 4 games; long goals at 80 to 100 (6 or 7 games); the homes about 10, 20 and 40 games, 1,050 acorns in all: several weeks of normal play (2 or 3 games a day).
+- Food costs a game or less, so acorns keep a gentle use once everything is owned.
+
+**Decisions** (lead, for the owner)
+- Buying puts the thing on or in the nest at once (a trick plays, food is eaten); taking it off is one tap.
+- One thing per slot: a hat, glasses, a scarf or bow, a backpack or cape, a bubble on the owl; one friend, one sky, one home; decorations have fixed spots (the swing and the hammock share one).
+- Too few acorns shows no buy button, only how many to collect, in the muted text colour (never red, no pop-up).
+- Locked items keep their price on view and say the rule ("Odemkne se, až budeš umět 20 slovíček", "až dohraješ 15 her"); unlocks never depend on days.
+- Food is eaten at once, no pantry. Fullness is computed from `lastFedAt`, the last meal's size and the time: full for 8, 16 or 24 hours (snack, meal, feast), then content, from 72 hours "trochu hladová" and never anything worse (no starving, sickness, sadness, countdowns or notifications); a device clock that went back never makes her hungry; a full owl still eats ("Mňam, děkuju!"). `meals.fed` counts each food for fun. Hunger shows only in the nest; the owl looks and plays the same everywhere else. The tiny thought bubble on "Můj pokrok" the owner allowed is not built (optional; F6 may add it).
+- Previews on cards are still; only the scene moves, and reduced motion stops it on the same picture.
+- The demo store keeps its pretend nest in `hrave-uceni:nest-demo` (100 acorns, 12 known words, 25 known facts, 8 games, so some items are locked) and makes no request.
+
+**F6 wires** (TODO)
+- An account `NestStore` in `nestStore()` when logged in: `load` from the progress loaded at the app start (acorns, `nest.json`, stats from `summary.ts`: known words, known facts, games), `buy` as `POST /api/shop/buy` (one request; the server runs the same `buy` from `src/lib/nest/`, so the modules stay relative-import-safe), `save` riding with the next results batch (A2). Logged out: the demo or no nest, owner's call.
+- Earning acorns (A16), daily challenges and the weekly trip; the nest tile on "Můj pokrok".
+- The dressed owl across the app (menus, `GameDone`, progress): pass `wornProps(state)` to `OwlGuide`'s `worn`; the greeting bubble replaces the subject bubble on menus.
+
 ## Sources checked (2026-12-13)
 
 - Cloudflare R2 pricing (free: 10 GB-month, 1M Class A, 10M Class B operations a month): https://developers.cloudflare.com/r2/pricing/
