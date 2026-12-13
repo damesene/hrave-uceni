@@ -232,7 +232,7 @@ Prvouka (grade 2; docs/plans/clock.md):
 
 ### Card speaking behavior
 
-**All cards that are being read aloud must be visually highlighted**, by one shared definition: the component puts `class:speaking` on the card's framed element and styles nothing of it. `.speaking` in `global.css` draws the purple border, the background, the ring (dark themes, `--speaking-ring`) and the `speakPulse` glow; reduced motion stops the pulse, the ring and glow stay. A card joined under its progress strip (`.joined`: Quiz, True/False and Speech) shares the look with the strip, the rings meeting without a seam. A component may add to the glow (`--speaking-glow`, `--speaking-glow-strong`: Memory Chain), never replace the look. `tokens.test.ts` fails on a component that uses the speaking tokens or `speakPulse` itself; `e2e/app/motion.spec.ts` checks the ring at night with reduced motion in every game.
+**All cards that are being read aloud must be visually highlighted**, by one shared definition: the component puts `class:speaking` on the card's framed element and styles nothing of it. `.speaking` in `global.css` draws the purple border, the background, the ring (dark themes, `--speaking-ring`) and the `speakPulse` glow; reduced motion stops the pulse, the ring and glow stay. A card joined under its progress strip (`.joined`: Quiz, True/False and Speech) shares the look with the strip, the rings meeting without a seam. A component may add to the glow (`--speaking-glow`, `--speaking-glow-strong`: Memory Chain), never replace the look. The pulse is the card's `animation`, so a card that can be read has no CSS animation of its own (it would restart when the reading ends, the card animating in again): it comes in with a Svelte `in:` transition through `motion()` (Memory Chain's cards) or animates a child. `tokens.test.ts` fails on a component that uses the speaking tokens or `speakPulse` itself, or gives an element with `class:speaking` a CSS animation; `e2e/app/motion.spec.ts` checks the ring at night with reduced motion in every game.
 
 Rules for card click-to-speak:
 - **Same card**: cannot be clicked again while speaking (prevents interrupting its own speech)
@@ -330,7 +330,7 @@ One place for each shared piece; a change there reaches every game, and the test
 
 | What | The one place | Guarded by |
 | --- | --- | --- |
-| Read-aloud look | `.speaking` in `src/lib/styles/global.css` (components set `class:speaking`) | `tokens.test.ts` (no local copy), `e2e/app/motion.spec.ts` (ring in all eight games, night, reduced motion) |
+| Read-aloud look | `.speaking` in `src/lib/styles/global.css` (components set `class:speaking`) | `tokens.test.ts` (no local copy, no CSS animation on a card that can be read), `e2e/app/motion.spec.ts` (ring in all eight games, night, reduced motion; no entry replayed after a reading) |
 | Click-to-speak flow | `reader()` in `src/lib/speech/reader.svelte.ts` | `reader.svelte.test.ts`, `src/lib/components/shared-flows.test.ts` (no reading written out) |
 | Game keys (digits, Backspace, Enter) | `gameKeys()` in `src/lib/keys.ts` | `keys.test.ts`, `shared-flows.test.ts` (no `gameKey` or own Enter, Backspace, digit handling) |
 | Answer states (empty, typed, chosen, off, right, wrong) | `.is-empty`, `.is-typed`, `.is-chosen`, `.is-off`, `.is-right`, `.is-wrong` in `global.css` (components set the class) | `tokens.test.ts` (no local copy of a look, a count of bindings per component), `e2e/app/states.spec.ts` (every element with a class) |
@@ -383,7 +383,7 @@ One place for each shared piece; a change there reaches every game, and the test
 - Audio file naming: word id, underscore before the language suffix (`pencil-case_en.mp3`)
 - **Cards being read aloud must be highlighted**: `class:speaking`, the one look from `global.css`. Consistent across all games.
 - **Reduced motion**: with "reduce motion" in the system settings every CSS animation and transition ends at once (`global.css`), and Svelte transitions take their parameters through `motion()` (`src/lib/motion.ts`): `in:fly={motion({ x: 30, duration: 280 })}`. A state must not depend on motion: a card being read keeps its highlight, only its pulse stops. `motion.reduced.test.ts` fails on a transition or `animate:` directive in any `.svelte` file under `src/` without `motion()`.
-- **Don't use slideUp/entry animations on game cards** that re-render between questions: it causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead.
+- **Don't use slideUp/entry animations on game cards** that re-render between questions: it causes unwanted re-animation after speech ends. Use CSS transitions for property changes instead. A card read aloud never has a CSS `animation` (the pulse replaces it and it restarts after the reading); an entry is a Svelte `in:` transition (Card speaking behavior).
 - **Same card click-to-speak must be blocked while speaking**, but clicking a different card is allowed (interrupts previous)
 
 ## Common pitfalls

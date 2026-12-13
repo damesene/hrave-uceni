@@ -11,6 +11,13 @@
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import ScoreIcon from './ScoreIcon.svelte';
+  import { fly, scale } from 'svelte/transition';
+  import { backOut } from 'svelte/easing';
+  import { motion } from '#lib/motion.js';
+
+  // The cards come in with Svelte transitions (Web Animations), never a CSS
+  // animation on the card: .speaking sets `animation` for its pulse, and the
+  // card's own animation would restart when the reading ends.
 
   interface Props {
     /** Cards in the chain (setting `max-chain`). */
@@ -187,6 +194,7 @@
     {#each original as w, i (w.id)}
       <button
         class="chain-card memorize"
+        in:fly|global={motion({ y: 30, duration: 400, delay: i * 100, easing: backOut })}
         data-testid="chain-memorize-card"
         data-word={w.id}
         class:speaking={cardReader.isReading(`m:${w.id}`)}
@@ -222,6 +230,7 @@
     {#each sortCards as w, i (w.id)}
       <button
         class="chain-card sort"
+        in:scale|global={motion({ start: 0.9, duration: 300, delay: i * 100 })}
         data-testid="chain-sort-card"
         data-word={w.id}
         class:drag-over={dragOverIdx === i}
@@ -282,6 +291,7 @@
     {#each original as w, i (w.id)}
       <button
         class="chain-card original-reveal"
+        in:fly|global={motion({ y: 30, duration: 400, delay: i * 100, easing: backOut })}
         class:speaking={cardReader.isReading(`o:${w.id}`)}
         onclick={() => speakCardWord(w, primaryLang, `o:${w.id}`)}
       >
@@ -362,33 +372,8 @@
     transform: scale(0.96);
   }
 
-  .chain-card.memorize {
-    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-
-  .chain-card.memorize:nth-child(1) {
-    animation-delay: 0s;
-  }
-  .chain-card.memorize:nth-child(2) {
-    animation-delay: 0.1s;
-  }
-  .chain-card.memorize:nth-child(3) {
-    animation-delay: 0.2s;
-  }
-
   .chain-card.sort {
     cursor: grab;
-    animation: fadeIn 0.3s ease both;
-  }
-
-  .chain-card.sort:nth-child(1) {
-    animation-delay: 0s;
-  }
-  .chain-card.sort:nth-child(2) {
-    animation-delay: 0.1s;
-  }
-  .chain-card.sort:nth-child(3) {
-    animation-delay: 0.2s;
   }
 
   .chain-card.sort:active {
@@ -408,17 +393,6 @@
     cursor: pointer;
     border-color: var(--border);
     background: var(--card);
-    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-
-  .chain-card.original-reveal:nth-child(1) {
-    animation-delay: 0s;
-  }
-  .chain-card.original-reveal:nth-child(2) {
-    animation-delay: 0.1s;
-  }
-  .chain-card.original-reveal:nth-child(3) {
-    animation-delay: 0.2s;
   }
 
   .card-primary {

@@ -314,3 +314,39 @@ test.describe('night, reduced motion: the card being read has its ring in every 
       });
     });
 });
+
+// The read-aloud pulse (.speaking) must not replay a card's entry: when the
+// reading ends, nothing on the card starts again. With motion on, as the bug
+// only shows when animations run.
+test('a card read aloud does not animate in again when the reading ends', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/1/english/unit1/chain');
+  const card = page.getByTestId('chain-memorize-card').first();
+  await expect(card).toBeVisible();
+  const running = () =>
+    card.evaluate((el) => el.getAnimations().filter((a) => a.playState === 'running').length);
+  // The card has slid in and stands still.
+  await expect.poll(running).toBe(0);
+  // Note what runs on the card the moment the reading ends, past the colours
+  // easing back (getAnimations flushes the style, so a restarted animation is
+  // there at once).
+  await card.evaluate((el) => {
+    const w = window as unknown as { afterRead?: string[] };
+    let read = false;
+    new MutationObserver(() => {
+      const speaking = el.classList.contains('speaking');
+      if (speaking) {
+        el.getAnimations(); // style the speaking card, as a frame would
+        read = true;
+      } else if (read && !w.afterRead)
+        w.afterRead = el
+          .getAnimations()
+          .filter((a) => a.playState === 'running' && !(a instanceof CSSTransition))
+          .map((a) => (a instanceof CSSAnimation ? a.animationName : a.id));
+    }).observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+  await card.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { afterRead?: string[] }).afterRead))
+    .toEqual([]);
+});
