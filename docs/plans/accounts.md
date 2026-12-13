@@ -122,6 +122,15 @@ users/
 - Decisions after review (lead, for the owner, 2026-12-13): best results recorded in F1 without a word set stay unshown; the custom selection's menu shows **no stars** (the selection changes, so a best result there means nothing), its games are still recorded; English Learn and the Pyramid stay without stars; "umím 0 z 10" stays hidden while empty stars show; "nejde mi" is drawn in the star yellow, never red; "úkolů" is the word for the week's count; the bucket README is written only when missing (nothing deployed yet).
 - **Never a zero count** on "Můj pokrok": a subject shows only its non-zero parts (Prvouka with one item learning: just "učím se 1"), all zero is "Tady teprve začneme 🌱"; the week line leaves out "a 0 úkolů".
 
+## Storage and server (owner, 2026-12-13, before F3)
+
+*(owner)* "Clean and extensible, the storage layer easy to swap, e.g. if we migrate to our own server later." Done as the first commits of F3, behaviour unchanged:
+
+- The API is a framework-free core in `server/core/` (handlers of `Request` and a context of store, secrets, time and log; one route table); it imports no Cloudflare or Node API (a guard test). Pages Functions only wire it (`functions/api/[[path]].ts`, `r2Store`).
+- `Store` in our own terms (`read` with a version, conditional `write`, `delete`, optional `list`) with adapters for R2, a folder (`fsStore`: atomic rename, content-hash versions, per-key lock), memory and wrangler (the scripts). One contract test suite runs on memory, a folder and R2 (Miniflare).
+- `server/node.ts` (`pnpm serve:node`) serves the build and the API from a folder: a move to our own server is configuration. The scripts take `--dir` for such a folder.
+- `pnpm bench:results` unchanged on the core: 3.0 ms in workerd for one game, 3.7 ms for ten (was 3.1 and 3.7). No request changed.
+
 ## Sources checked (2026-12-13)
 
 - Cloudflare R2 pricing (free: 10 GB-month, 1M Class A, 10M Class B operations a month): https://developers.cloudflare.com/r2/pricing/

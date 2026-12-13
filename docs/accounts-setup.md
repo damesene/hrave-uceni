@@ -4,7 +4,7 @@ How to run the optional accounts (docs/plans/accounts.md) on Cloudflare's free p
 
 What lives where:
 
-- `functions/api/`: the API as Pages Functions (`/api/login`, `/api/logout`, `/api/progress/:grade`, `/api/results`); the logic is in `functions/_lib/` and `src/lib/progress/`.
+- `functions/api/[[path]].ts`: the API as one Pages Function (`/api/login`, `/api/logout`, `/api/progress/:grade`, `/api/results`); it only wires R2 and the secret into the framework-free core in `server/core/` (logic also in `src/lib/progress/`).
 - `static/_routes.json` (copied to `build/`): only `/api/*` runs Functions; every other request is a free static file.
 - `wrangler.toml`: the compatibility date and the R2 binding `DATA` (`hrave-uceni-data` in production, `hrave-uceni-preview` in previews).
 - `scripts/accounts.ts`: the `user:*` and `data:*` commands below.
@@ -73,3 +73,7 @@ pnpm dev:api                                                  # build, then http
 `pnpm dev` (Vite on 5173) has no API: logging in there says "Teď se přihlásit nedá". The unit tests run the API on an in-memory bucket (`tests/unit/api/`), the e2e tests against a fake API (`e2e/app/accounts.spec.ts`); CI needs no Cloudflare.
 
 `pnpm bench:pbkdf2` measures the password hashing in workerd and Node (F0); `pnpm bench:results` the CPU of the worst realistic results request.
+
+## Own server (not deployed)
+
+The same API runs without Cloudflare: `pnpm build`, then `SESSION_KEY=<long random text> DATA_DIR=./data pnpm serve:node` serves the app and `/api/*` on port 4320 with the data as files in `DATA_DIR` (the bucket's layout). `pnpm data:pull --out data` copies R2 there; every script takes `--dir data` to work on that folder instead of R2 (`pnpm user:add anicka --name "Anička" --grade 2 --dir data`). Put an https proxy in front: the session cookie is `Secure`.
