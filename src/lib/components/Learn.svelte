@@ -12,9 +12,11 @@
 
   interface Props {
     words: Word[];
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words }: Props = $props();
+  let { words, wordSet }: Props = $props();
 
   const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -33,7 +35,9 @@
   });
 
   /** Cards heard (practised), for a logged-in child (no-op otherwise); Learn has no end. */
-  const record = gameRecorder('english:learn');
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:learn', wordSet);
 
   /** Reading a card (by its index): the primary word, then the target one. */
   const cardReader = reader<number>(destroySignal());

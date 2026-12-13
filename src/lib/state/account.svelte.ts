@@ -16,7 +16,7 @@
  * ended.
  */
 import { applyToProgress } from '#lib/progress/apply.js';
-import { parseProgress, type ProgressFile } from '#lib/progress/files.js';
+import { emptyProgress, parseProgress, type ProgressFile } from '#lib/progress/files.js';
 import type { ResultsBatch } from '#lib/progress/batch.js';
 import { persisted } from './persisted.svelte.js';
 import { ResultsQueue, type QueueState, type SendResult } from './results-queue.js';
@@ -64,9 +64,28 @@ const progressCache = persisted<ProgressFile | null>('hrave-uceni:account-progre
 let playClaim: { grade: string } | null = null;
 /** What the page shows of the queue: the last send failed, and how much waits. */
 let queueState = $state({ failed: false, waiting: 0 });
-const summary = (s: QueueState) => ({
-  failed: s.failed,
-  waiting: s.games.length + s.outbox.length,
+/** What waits in the queue, for the progress shown (`account.shown`). */
+let waiting = $state.raw<Pick<QueueState, 'games' | 'outbox'>>({ games: [], outbox: [] });
+const summary = (s: QueueState) => {
+  waiting = { games: s.games, outbox: s.outbox };
+  return { failed: s.failed, waiting: s.games.length + s.outbox.length };
+};
+
+/**
+ * The progress as the child sees it: the cached progress (or none yet) with
+ * what waits in the queue applied by the same code, so stars and counts
+ * follow a game at once, before (and without) any request.
+ */
+const shown = $derived.by((): ProgressFile | null => {
+  const p = profile.value;
+  if (!p) return null;
+  const cached = progressCache.value;
+  const now = new Date().toISOString();
+  let progress = cached && cached.grade === p.grade ? cached : emptyProgress(p.grade, now);
+  for (const batch of waiting.outbox) progress = applyToProgress(progress, batch, now);
+  if (waiting.games.length > 0)
+    progress = applyToProgress(progress, { version: 1, id: 'waiting', games: waiting.games }, now);
+  return progress;
 });
 
 async function postBatch(batch: ResultsBatch): Promise<SendResult> {
@@ -127,6 +146,13 @@ export const account = {
   /** The progress loaded at the start (and after each send). */
   get progress(): ProgressFile | null {
     return progressCache.value;
+  },
+  /**
+   * The progress shown (stars, "Můj pokrok"): the account grade's progress
+   * with the games not sent yet; null logged out.
+   */
+  get shown(): ProgressFile | null {
+    return shown;
   },
   /** Results wait and the last send failed: "Ukládá se později". */
   get savingLater(): boolean {

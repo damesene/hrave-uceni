@@ -14,6 +14,7 @@ import {
 } from '#lib/content/validate.js';
 import type { CauldronData } from '#lib/content/types.js';
 import { wordAudioPath, spokenText } from '#lib/audio/keys.js';
+import { isVariant } from '#lib/progress/batch.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const STATIC = join(ROOT, 'static');
@@ -45,6 +46,10 @@ describe('vocabulary files', () => {
 
       it('passes the app validator', () => {
         expect(() => validateCategories(categories)).not.toThrow();
+      });
+
+      it('has unit ids an account records as the variant of a game (its stars)', () => {
+        expect(categories.map((c) => c.id).filter((id) => !isVariant(id))).toEqual([]);
       });
 
       it('repeats no English word within a category', () => {

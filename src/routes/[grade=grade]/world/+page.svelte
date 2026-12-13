@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { PageProps } from './$types';
   import { describe } from '#lib/curriculum/games.js';
-  import { gradeGames } from '#lib/curriculum/index.js';
+  import { gradeGames, gradeVariants } from '#lib/curriculum/index.js';
   import MenuCard from '#lib/components/MenuCard.svelte';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
   import { routes } from '#lib/routes.js';
+  import { cardStars } from '#lib/state/shown-progress.js';
 
   let { data }: PageProps = $props();
 </script>
@@ -18,6 +19,11 @@
       icon={game.icon}
       description={describe(game, 'cs')}
       testid="menu-{game.slug}"
+      stars={cardStars(
+        data.grade,
+        `world:${game.slug}`,
+        game.variants && gradeVariants(data.grade, 'world', game.slug),
+      )}
     />
   {/each}
 </div>

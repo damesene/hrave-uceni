@@ -22,9 +22,11 @@
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words, onfinish, maxWords }: Props = $props();
+  let { words, onfinish, maxWords, wordSet }: Props = $props();
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
@@ -42,7 +44,9 @@
 
   const destroyed = destroySignal();
   /** Answers and the result, for a logged-in child (no-op otherwise). */
-  const record = gameRecorder('english:quiz');
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:quiz', wordSet);
   /** Reading the question or previewing an option: a newer one stops the older. */
   const cardReader = reader<string>(destroyed);
   /** The 10 s preselection reset. */

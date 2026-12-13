@@ -17,7 +17,13 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function card(props: { icon?: IconId; emoji?: string; name: string }) {
+function card(props: {
+  icon?: IconId;
+  emoji?: string;
+  name: string;
+  stars?: number;
+  known?: { known: number; total: number };
+}) {
   const target = document.createElement('div');
   document.body.append(target);
   mounted.push(
@@ -59,5 +65,33 @@ describe('MenuCard', () => {
     const el = card({ emoji: '🎒', name: 'Škola' });
     expect(el.querySelector('svg[data-icon]')).toBeNull();
     expect(el.querySelector('.tile')?.textContent).toBe('🎒');
+  });
+
+  describe('logged in (accounts plan, A11)', () => {
+    it.each([0, 1, 2, 3])(
+      '%i stars: three drawn, that many earned, named for screen readers',
+      (n) => {
+        const el = card({ icon: 'english-quiz', name: 'Kvíz', stars: n });
+        const stars = el.querySelector('[data-testid="t-stars"]')!;
+        expect(stars.getAttribute('role')).toBe('img');
+        expect(stars.getAttribute('aria-label')).toBe(`Nejlepší výsledek: ${n} ze 3 hvězd`);
+        expect(stars.querySelectorAll('svg')).toHaveLength(3);
+        expect(stars.querySelectorAll('svg.earned')).toHaveLength(n);
+      },
+    );
+
+    it("shows a unit's words known in words and a bar", () => {
+      const el = card({ emoji: '🎒', name: 'Škola', known: { known: 6, total: 10 } });
+      const known = el.querySelector('[data-testid="t-known"]')!;
+      expect(known.textContent?.trim()).toBe('umím 6 z 10');
+      expect(known.querySelector<HTMLElement>('.known-bar > span')!.style.width).toBe('60%');
+    });
+
+    it('shows neither without them (logged out)', () => {
+      const el = card({ icon: 'english-quiz', name: 'Kvíz' });
+      expect(el.querySelector('[data-testid="t-stars"]')).toBeNull();
+      expect(el.querySelector('[data-testid="t-known"]')).toBeNull();
+      expect(el.querySelector('.stars')).toBeNull();
+    });
   });
 });

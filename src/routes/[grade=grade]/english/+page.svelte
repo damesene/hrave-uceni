@@ -2,6 +2,7 @@
   import MenuCard from '#lib/components/MenuCard.svelte';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
   import { routes } from '#lib/routes.js';
+  import { unitProgress } from '#lib/state/shown-progress.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -27,6 +28,7 @@
       description={count(cat.words.length)}
       testid="menu-category"
       category={cat.id}
+      known={unitProgress(data.grade, cat.words)}
     />
   {/each}
   <!-- The child's units first, the own selection after them. -->

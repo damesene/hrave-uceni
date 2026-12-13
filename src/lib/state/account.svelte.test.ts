@@ -173,3 +173,50 @@ describe('logged in', () => {
     expect(await logIn('anicka', 'x', true)).toBe('offline');
   });
 });
+
+describe('the progress shown (A11, A12)', () => {
+  it('is null logged out', async () => {
+    const { account } = await load();
+    expect(account.shown).toBeNull();
+  });
+
+  it('follows a game at once, before its batch is sent and when it never is', async () => {
+    localStorage.setItem('hrave-uceni:account', JSON.stringify(PROFILE));
+    // The progress loads; every send fails (offline).
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/progress/'))
+        return new Response(JSON.stringify({ profile: PROFILE, progress: EMPTY_PROGRESS }));
+      throw new TypeError('offline');
+    });
+    const { startAccount, claimPlayGrade, gameRecorder, account } = await load();
+    startAccount();
+    await vi.waitFor(() => expect(account.progress).not.toBeNull());
+    expect(account.shown?.best).toEqual({});
+    claimPlayGrade('2');
+    const record = gameRecorder('english:quiz', 'unit1');
+    for (let i = 0; i < 10; i++) record.recordAnswer(`en:w${i}:cs-en`, true, i);
+    flushSync();
+    expect(account.shown?.items['en:w0:cs-en']).toMatchObject({ l: 2 });
+    record.recordGame({ correct: 10, total: 10, mode: 'score' });
+    flushSync();
+    expect(account.shown?.best['english:quiz:unit1']).toMatchObject({ stars: 3 });
+    expect(account.shown?.recent).toHaveLength(1);
+    await vi.waitFor(() => expect(account.savingLater).toBe(true));
+    // Not stored: the cache stays as loaded, the queue keeps the game.
+    expect(account.progress?.best).toEqual({});
+    expect(account.shown?.best['english:quiz:unit1']).toMatchObject({ stars: 3 });
+  });
+
+  it('records a word set too long for the API without it', async () => {
+    localStorage.setItem('hrave-uceni:account', JSON.stringify(PROFILE));
+    const { startAccount, claimPlayGrade, gameRecorder, queue } = await load();
+    startAccount();
+    claimPlayGrade('2');
+    gameRecorder('english:quiz', 'a-very-long-unit-name-indeed').recordAnswer(
+      'en:a:cs-en',
+      true,
+      0,
+    );
+    expect(queue.state.games[0].variant).toBeUndefined();
+  });
+});

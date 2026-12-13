@@ -21,9 +21,11 @@
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words, onfinish, pairs }: Props = $props();
+  let { words, onfinish, pairs, wordSet }: Props = $props();
 
   /** Cards in the primary language show their word in --word-primary (CLAUDE.md). */
   const primaryType = $derived(primaryLanguage.value === 'cs' ? 'cz' : 'en');
@@ -44,7 +46,9 @@
 
   const destroyed = destroySignal();
   /** Pairs found (practised) and the result, for a logged-in child (no-op otherwise). */
-  const record = gameRecorder('english:pexeso');
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:pexeso', wordSet);
   /** Reading a card (by its id): another card stops the older reading. */
   const cardReader = reader<number>(destroyed);
 

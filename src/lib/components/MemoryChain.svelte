@@ -27,9 +27,11 @@
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words, onfinish, cards }: Props = $props();
+  let { words, onfinish, cards, wordSet }: Props = $props();
 
   const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -60,7 +62,9 @@
 
   const destroyed = destroySignal();
   /** Answers and the result, for a logged-in child (no-op otherwise). */
-  const record = gameRecorder('english:chain');
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:chain', wordSet);
   /** Reading a card (`m:`, `s:`, `r:`, `o:` and the word id): another card stops the older reading. */
   const cardReader = reader<string>(destroyed);
 

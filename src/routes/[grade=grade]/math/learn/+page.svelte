@@ -4,6 +4,7 @@
   import { KIND_ICONS } from '#lib/curriculum/games.js';
   import { gradeVariants } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
+  import { cardStars } from '#lib/state/shown-progress.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
@@ -25,6 +26,7 @@
         name="Sčítání"
         description="Spočítej tečky dohromady"
         testid="menu-addition"
+        stars={cardStars(data.grade, 'math:learn', ['addition'])}
       />
     {/if}
     {#if variants.includes('subtraction')}
@@ -34,6 +36,7 @@
         name="Odčítání"
         description="Spočítej zbývající tečky"
         testid="menu-subtraction"
+        stars={cardStars(data.grade, 'math:learn', ['subtraction'])}
       />
     {/if}
   </div>

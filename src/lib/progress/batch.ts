@@ -100,6 +100,10 @@ const ISO_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
 
+/** A variant the API takes (`addition`, `analog`, an English word set such as `unit1`). */
+export const isVariant = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 20 && VARIANT_PATTERN.test(value);
+
 export const isBatchId = (value: unknown): value is string =>
   typeof value === 'string' && ID_PATTERN.test(value);
 
@@ -161,9 +165,7 @@ function parseGame(value: unknown, now: number): BatchGame | null {
   if (!isRecord(value) || !hasOnly(value, keys)) return null;
   const { id, game, variant, started, finished, result, seconds, answers, practised } = value;
   if (!isBatchId(id) || !GAME_IDS.includes(game as GameId)) return null;
-  if (variant !== undefined && (typeof variant !== 'string' || !VARIANT_PATTERN.test(variant)))
-    return null;
-  if (variant !== undefined && variant.length > 20) return null;
+  if (variant !== undefined && !isVariant(variant)) return null;
   const start = time(started, now);
   if (start === null || typeof finished !== 'boolean') return null;
   if (seconds !== undefined && !isCount(seconds, BATCH_LIMITS.seconds)) return null;

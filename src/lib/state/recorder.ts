@@ -11,7 +11,7 @@
  * nothing. Nothing here waits for the network: a game never notices.
  */
 import type { BatchResult, GameId } from '#lib/progress/batch.js';
-import { randomId } from '#lib/progress/batch.js';
+import { isVariant, randomId } from '#lib/progress/batch.js';
 import type { ItemKey } from '#lib/progress/items.js';
 import { canRecord, queue } from './account.svelte.js';
 import type { Run } from './results-queue.js';
@@ -24,7 +24,13 @@ export interface GameRecorder {
   recordGame(result: BatchResult | null): void;
 }
 
-export function gameRecorder(game: GameId, variant?: string): GameRecorder {
+/**
+ * `variant`: the variant played, or an English game's word set; one the API
+ * would refuse (a word set id longer than 20 characters) is left out, so the
+ * batch is never refused for it (the game is then recorded without it).
+ */
+export function gameRecorder(game: GameId, played?: string): GameRecorder {
+  const variant = isVariant(played) ? played : undefined;
   let run: Run | null = null;
   let answered = new Set<number | string>();
   let practised = new Set<ItemKey>();

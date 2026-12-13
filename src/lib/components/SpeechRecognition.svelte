@@ -26,9 +26,11 @@
     onfinish: (result: GameResult) => void;
     /** Extra words the child may say, for homophone matching (loaded by the page). */
     dictionary: DictionaryEntry[];
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words, onfinish, dictionary, maxWords }: Props = $props();
+  let { words, onfinish, dictionary, maxWords, wordSet }: Props = $props();
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
@@ -50,7 +52,9 @@
 
   const destroyed = destroySignal();
   /** Answers and the result, for a logged-in child (no-op otherwise). */
-  const record = gameRecorder('english:speech');
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:speech', wordSet);
   /** Reading the card: listening or an answer stops it. */
   const cardReader = reader<'card'>(destroyed);
 
