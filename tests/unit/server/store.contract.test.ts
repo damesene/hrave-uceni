@@ -11,6 +11,8 @@ import { hashPassword } from '../../../server/core/password.js';
 import { handle } from '../../../server/core/router.js';
 import { readBytes, readFile, updateFile, type Store } from '../../../server/core/store.js';
 import { progressKey, userKey, usersKey } from '../../../src/lib/progress/files.js';
+import { devStore } from '../../../src/lib/dev/store.js';
+import { createStorage } from '../../../src/lib/state/storage.js';
 
 /**
  * One contract for every store (server/core/store.ts), run against each
@@ -49,6 +51,8 @@ const STORES: [string, () => Promise<Store>][] = [
       return fsStore(dir);
     },
   ],
+  // The dev account's store (pnpm dev only), here over memory instead of localStorage.
+  ['dev (browser storage)', async () => devStore(createStorage(() => null))],
   [
     'R2 (Miniflare)',
     async () => {
