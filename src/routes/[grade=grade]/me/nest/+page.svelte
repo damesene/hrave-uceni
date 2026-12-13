@@ -115,14 +115,16 @@
     if (!asked || busy) return;
     busy = true;
     if (asked.kind === 'spell') {
-      const result = await buy('spell', { spell: asked.spell.id });
+      const result = await buy(data.grade, 'spell', { spell: asked.spell.id });
       busy = false;
       if (notNow(result)) return;
       message = { kind: 'right', text: 'Kouzlo platí do půlnoci ✨' };
       return;
     }
     const item = asked.item;
-    const result = await buy(item.category === 'food' ? 'food' : 'item', { item: item.id });
+    const result = await buy(data.grade, item.category === 'food' ? 'food' : 'item', {
+      item: item.id,
+    });
     busy = false;
     if (notNow(result)) return;
     if (item.category === 'food') {
@@ -175,7 +177,7 @@
     const item = painting;
     if (!item || busy || hueOf(nest, item.id) === hue) return;
     busy = true;
-    const result = await buy('recolor', { item: item.id, hue });
+    const result = await buy(data.grade, 'recolor', { item: item.id, hue });
     busy = false;
     if (notNow(result)) closePalette();
   }

@@ -3,8 +3,7 @@ import { requireGarden } from '#lib/state/garden.js';
 
 /**
  * The feeder, the friends' wishes and the sets (accounts plan, F6b): all in
- * the wallet loaded at the app start (no request). Like the garden, under
- * the account's grade.
+ * the wallet loaded at the app start (no request), the same in every grade.
  */
 export const load: PageLoad = async ({ parent }) => {
   const { grade } = await parent();

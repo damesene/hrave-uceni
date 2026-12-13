@@ -5,9 +5,9 @@
  * - `startAccount()` (root layout, once per app start) loads the progress in
  *   one request and listens for page hide;
  * - games record through `gameRecorder()` (`recorder.ts`) into the results
- *   queue, which sends in batches (`results-queue.ts`);
- * - only games played in the account's grade are recorded (the API stores
- *   them in that grade);
+ *   queue, which sends in batches (`results-queue.ts`), in any grade: each
+ *   game names the grade it is played in, and the account keeps one
+ *   progress for all (a grade's pages read it through `inGrade`);
  * - a stored batch is applied to the cached progress here, with the same
  *   code as the API (`applyToProgress`), so the API answers only batch ids.
  *
@@ -38,7 +38,7 @@ import { appStorage } from './storage.js';
 export const API = {
   login: '/api/login',
   logout: '/api/logout',
-  progress: (grade: string) => `/api/progress/${encodeURIComponent(grade)}`,
+  progress: '/api/progress',
   results: '/api/results',
   shop: '/api/shop',
 } as const;
@@ -47,7 +47,6 @@ export interface Profile {
   login: string;
   name: string;
   avatar: string;
-  grade: string;
   /** The parent view asks for a PIN (F3); left out by an older API or cache. */
   pin?: boolean;
 }
@@ -57,7 +56,7 @@ function parseProfile(raw: string): Profile | null | undefined {
   if (value === null) return null;
   if (typeof value !== 'object') return undefined;
   const p = value as Record<string, unknown>;
-  const ok = ['login', 'name', 'avatar', 'grade'].every((k) => typeof p[k] === 'string');
+  const ok = ['login', 'name', 'avatar'].every((k) => typeof p[k] === 'string');
   if (p.pin !== undefined && typeof p.pin !== 'boolean') return undefined;
   return ok ? (value as Profile) : undefined;
 }
@@ -81,12 +80,6 @@ const walletCache = persisted<WalletFile | null>('hrave-uceni:account-wallet', {
 /** Purchases sent and not answered yet: shown at once, then the API's answer. */
 let buying = $state.raw<PurchaseRequest[]>([]);
 
-/**
- * The grade of the page being played (claimed by SubjectLayout); recording
- * needs it to be the account's. A claim is an object, so a layout's cleanup
- * clears only its own claim, never the one the next layout made already.
- */
-let playClaim: { grade: string } | null = null;
 /** What the page shows of the queue: the last send failed, and how much waits. */
 let queueState = $state({ failed: false, waiting: 0 });
 /** What waits in the queue, for the progress shown (`account.shown`). */
@@ -113,7 +106,7 @@ const shownAll = $derived.by(
     const cached = progressCache.value;
     const at = Date.now();
     const now = new Date(at).toISOString();
-    let progress = cached && cached.grade === p.grade ? cached : emptyProgress(p.grade, now);
+    let progress = cached ?? emptyProgress(now);
     let wallet = walletCache.value ?? emptyWallet(now);
     const awards: Record<string, GameAward> = {};
     const apply = (batch: ResultsBatch) => {
@@ -128,7 +121,6 @@ const shownAll = $derived.by(
         batch,
         now: at,
         login: p.login,
-        grade: p.grade,
       });
       progress = earned.progress;
       wallet = applyEarnings(wallet, earned.entries, batch.id, now, batch.nest);
@@ -148,7 +140,7 @@ const shownAll = $derived.by(
         PURCHASES,
         wallet,
         request,
-        purchaseContext(Date.now(), request.tz, p.grade, progress, wallet),
+        purchaseContext(Date.now(), request.tz, request.grade, progress, wallet),
       );
       if (done.ok) wallet = done.wallet;
     }
@@ -174,8 +166,7 @@ async function postBatch(batch: ResultsBatch): Promise<SendResult> {
       ? body.applied.filter((id): id is string => typeof id === 'string')
       : [];
     const cached = progressCache.value;
-    if (cached && cached.grade === profile.value?.grade)
-      progressCache.value = applyToProgress(cached, batch, new Date().toISOString());
+    if (cached) progressCache.value = applyToProgress(cached, batch, new Date().toISOString());
     // The wallet as stored, this batch's acorns in it.
     const wallet = parseWallet(body.wallet);
     if (wallet) walletCache.value = wallet;
@@ -226,12 +217,10 @@ export function parentChanged(change: {
   items?: Readonly<Record<string, ItemProgress | null>>;
   progress?: ProgressFile;
 }): void {
-  const p = profile.value;
-  if (!p) return;
-  if (change.progress && change.progress.grade === p.grade) progressCache.value = change.progress;
+  if (!profile.value) return;
+  if (change.progress) progressCache.value = change.progress;
   const cached = progressCache.value;
-  if (change.items && cached && cached.grade === p.grade)
-    progressCache.value = withStoredItems(cached, change.items);
+  if (change.items && cached) progressCache.value = withStoredItems(cached, change.items);
 }
 
 export const account = {
@@ -246,8 +235,9 @@ export const account = {
     return progressCache.value;
   },
   /**
-   * The progress shown (stars, "Můj pokrok"): the account grade's progress
-   * with the games not sent yet; null logged out.
+   * The progress shown (stars, "Můj pokrok"): the account's progress (every
+   * grade) with the games not sent yet; null logged out. A grade's pages
+   * read it through `gradeProgress` (`shown-progress.ts`).
    */
   get shown(): ProgressFile | null {
     return shown;
@@ -301,30 +291,33 @@ export function arrangeNest(nest: Arrangement): void {
 }
 
 /**
- * A free change of the garden (F6b: moving, pulling out, picking, giving
- * fruit): shown at once (`account.wallet`), sent with the next batch (A2).
+ * A free change of `grade`'s garden (F6b: moving, pulling out, picking,
+ * giving fruit): shown at once (`account.wallet`), sent with the next batch (A2).
  */
-export function changeGarden(kind: string, args: Record<string, unknown>): void {
+export function changeGarden(grade: string, kind: string, args: Record<string, unknown>): void {
   if (!profile.value) return;
-  queue.change({ kind, args });
+  queue.change({ kind, grade, args });
 }
 
 export type ShopResult = { ok: true } | ({ ok: false } & Refusal) | { ok: false; reason: 'later' };
 
 /**
- * One purchase (F6): checked here with the same pipeline as the API and
- * shown at once, then one request (`POST /api/shop`); the wallet becomes
- * what the API answers. Games waiting to be sent go first (their acorns must
+ * One purchase (F6) on a page of `grade` (a seed goes to its garden):
+ * checked here with the same pipeline as the API and shown at once, then
+ * one request (`POST /api/shop`); the wallet becomes what the API answers. Games waiting to be sent go first (their acorns must
  * be on the server to be spent; that send would happen anyway). Offline or a
  * refusal the API sees and the app did not: nothing is bought, `later`.
  */
-export async function buy(kind: string, args: Record<string, unknown>): Promise<ShopResult> {
+export async function buy(
+  grade: string,
+  kind: string,
+  args: Record<string, unknown>,
+): Promise<ShopResult> {
   if (!profile.value) return { ok: false, reason: 'later' };
   if (queue.pending) await queue.send();
   const all = shownAll;
-  const grade = profile.value?.grade;
-  if (!all || !grade) return { ok: false, reason: 'later' };
-  const request: PurchaseRequest = { id: randomId(), kind, tz: deviceOffset(), args };
+  if (!all) return { ok: false, reason: 'later' };
+  const request: PurchaseRequest = { id: randomId(), kind, tz: deviceOffset(), grade, args };
   const local = purchase(
     PURCHASES,
     all.wallet,
@@ -337,7 +330,7 @@ export async function buy(kind: string, args: Record<string, unknown>): Promise<
     const res = await fetch(API.shop, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: request.id, kind, tz: request.tz, ...args }),
+      body: JSON.stringify({ id: request.id, kind, tz: request.tz, grade, ...args }),
       credentials: 'same-origin',
     });
     if (res.status === 401) {
@@ -356,22 +349,9 @@ export async function buy(kind: string, args: Record<string, unknown>): Promise<
   }
 }
 
-/** Games are recorded only logged in and in the account's grade. */
+/** Games are recorded only logged in (in any grade). */
 export function canRecord(): boolean {
-  const p = profile.value;
-  return p !== null && playClaim?.grade === p.grade;
-}
-
-/**
- * The pages shown are of `grade` (SubjectLayout, before its children); the
- * returned release ends this claim only if no newer one replaced it.
- */
-export function claimPlayGrade(grade: string): () => void {
-  const claim = { grade };
-  playClaim = claim;
-  return () => {
-    if (playClaim === claim) playClaim = null;
-  };
+  return profile.value !== null;
 }
 
 export type LoginResult = 'ok' | 'wrong' | 'wait' | 'offline';
@@ -401,7 +381,7 @@ export async function logIn(
     started = true;
     listen();
     // The login answers only the profile; the progress comes in one request after it.
-    void loadProgress(p).then(() => {
+    void loadProgress().then(() => {
       if (queue.pending) void queue.send();
     });
     return 'ok';
@@ -447,14 +427,14 @@ export function startAccount(): void {
   if (!p) return;
   queue.useLogin(p.login);
   listen();
-  void loadProgress(p).then(() => {
+  void loadProgress().then(() => {
     if (queue.pending) void queue.send();
   });
 }
 
-async function loadProgress(p: Profile): Promise<void> {
+async function loadProgress(): Promise<void> {
   try {
-    const res = await fetch(API.progress(p.grade), { credentials: 'same-origin' });
+    const res = await fetch(API.progress, { credentials: 'same-origin' });
     if (res.status === 401) return forget();
     if (!res.ok) return;
     const body = (await res.json()) as { profile?: unknown; progress?: unknown; wallet?: unknown };

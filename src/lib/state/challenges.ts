@@ -1,15 +1,17 @@
 /**
- * The day's challenges on "Můj pokrok" (A17, F6): the three of the child's
- * local day (`dailyChallenges`), how far each is from the day's finished
- * games in the progress shown (games not sent yet included), and which are
- * paid (the wallet's day). No request: the API pays a finished one with the
- * results batch that finishes it. Only in the account's grade.
+ * The day's challenges on "Můj pokrok" (A17, F6): the grade's three of the
+ * child's local day (`dailyChallenges`), how far each is from the day's
+ * finished games of the grade in the progress shown (games not sent yet
+ * included), and which are paid (the wallet's day, `challengeKey`). No
+ * request: the API pays a finished one with the results batch that
+ * finishes it.
  */
 import { plural } from '#lib/czech.js';
 import { gameDef } from '#lib/curriculum/games.js';
 import type { SubjectId } from '#lib/curriculum/types.js';
 import {
   challengeCount,
+  challengeKey,
   dailyChallenges,
   dayGames,
   type Challenge,
@@ -57,14 +59,14 @@ export function challengeText(challenge: Challenge): string {
   }
 }
 
-/** Today's challenges in `grade` (the account's grade only), or null. */
+/** Today's challenges in `grade`, or null logged out. */
 export function todayChallenges(grade: string, now = Date.now()): ShownChallenge[] | null {
   const profile = account.profile;
   const progress = account.shown;
   const wallet = account.wallet;
-  if (!profile || profile.grade !== grade || !progress || !wallet) return null;
+  if (!profile || !progress || !wallet) return null;
   const day = localDayAt(now, deviceOffset(new Date(now)));
-  const games = dayGames(progress.recent, day);
+  const games = dayGames(progress.recent, day, grade);
   const paid = wallet.days[day]?.c ?? [];
   return dailyChallenges(day, profile.login, grade).map((challenge) => {
     const count = challengeCount(challenge, games);
@@ -73,7 +75,7 @@ export function todayChallenges(grade: string, now = Date.now()): ShownChallenge
       text: challengeText(challenge),
       count,
       target: challenge.target,
-      done: paid.includes(challenge.id) || count >= challenge.target,
+      done: paid.includes(challengeKey(grade, challenge.id)) || count >= challenge.target,
       pays: EARN.challenge,
     };
   });

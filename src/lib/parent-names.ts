@@ -1,11 +1,14 @@
 /**
  * Names in the parent view (F3): games, their variants and items in Czech
- * words, from the registry and the grade's English words (loaded with the
- * page from the static content, no API request).
+ * words, from the registry and the shown grade's English words (loaded with
+ * the page from the static content, no API request). The account's history
+ * holds every grade: a game of another grade says which ("· 2. třída"), and
+ * its English unit by id (the shown grade's units are other words).
  */
 import type { Category, Word } from '#lib/content/types.js';
 import { CUSTOM_WORD_SET } from '#lib/content/types.js';
 import { gameDef, KIND_NAMES } from '#lib/curriculum/games.js';
+import { getGrade, isGradeId } from '#lib/curriculum/index.js';
 import type { SubjectId } from '#lib/curriculum/types.js';
 import type { GameId } from '#lib/progress/batch.js';
 import type { ItemKey } from '#lib/progress/items.js';
@@ -18,8 +21,8 @@ import {
 } from '#lib/progress/parent.js';
 
 export interface ParentNames {
-  /** "Kvíz · Unit 1 – Škola", "Pyramidy · Sčítání". */
-  game(game: GameId, variant?: string): string;
+  /** "Kvíz · Unit 1 – Škola", "Pyramidy · Sčítání"; played in another grade: "Kvíz · unit1 · 2. třída". */
+  game(game: GameId, variant?: string, grade?: string): string;
   /** The item's main text: "jacket – bunda", "15 − 9", "Ručičkové hodiny". */
   item(key: ItemKey): string;
   /** What is asked: "česky → anglicky", "přečíst čas z hodin · čtvrt a tři čtvrtě". */
@@ -33,7 +36,7 @@ export interface ParentNames {
 
 const MINUS = '−';
 
-export function parentNames(categories: readonly Category[]): ParentNames {
+export function parentNames(categories: readonly Category[], shown: string): ParentNames {
   const words = new Map<string, Word>();
   for (const c of categories) for (const w of c.words) if (!words.has(w.id)) words.set(w.id, w);
   const units = new Map(categories.map((c) => [c.id, c.name]));
@@ -43,15 +46,17 @@ export function parentNames(categories: readonly Category[]): ParentNames {
   const fact = (a: number, op: '+' | '-', b: number) =>
     `${a} ${op === '-' ? MINUS : '+'} ${b} = ${op === '-' ? a - b : a + b}`;
 
-  function variantName(subject: string, variant: string): string {
+  function variantName(subject: string, variant: string, other: boolean): string {
     if (subject === 'english')
-      return variant === CUSTOM_WORD_SET ? 'vlastní výběr' : (units.get(variant) ?? variant);
+      return variant === CUSTOM_WORD_SET
+        ? 'vlastní výběr'
+        : (!other && units.get(variant)) || variant;
     if (variant === 'mixed') return 'Smíšené';
     return KIND_NAMES[variant as keyof typeof KIND_NAMES] || variant;
   }
 
   return {
-    game(game, variant) {
+    game(game, variant, grade) {
       const [subject, slug] = game.split(':');
       let name: string = game;
       try {
@@ -59,7 +64,9 @@ export function parentNames(categories: readonly Category[]): ParentNames {
       } catch {
         // A game the registry no longer has: its id.
       }
-      return variant ? `${name} · ${variantName(subject, variant)}` : name;
+      const other = grade !== undefined && grade !== shown;
+      const named = variant ? `${name} · ${variantName(subject, variant, other)}` : name;
+      return other && isGradeId(grade) ? `${named} · ${getGrade(grade).name}` : named;
     },
     item(key) {
       const item = parseItem(key);

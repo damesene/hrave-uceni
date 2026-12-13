@@ -70,6 +70,8 @@ export interface QueueDeps {
 export interface Run {
   id: string;
   game: GameId;
+  /** The grade of the page it is played on. */
+  grade: string;
   variant?: string;
   started: string;
   /** The device's offset from UTC (minutes east) when it started: the child's local day (F6). */

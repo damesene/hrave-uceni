@@ -3,8 +3,7 @@ import { gradeWords } from '#lib/games/practice.js';
 import { requireGarden } from '#lib/state/garden.js';
 
 /**
- * The garden of the grade (accounts plan, F6b), the account's grade only:
- * everything shown is the wallet loaded at the app start (no request); the
+ * The garden of the grade (accounts plan, F6b), logged in: everything shown is the wallet loaded at the app start (no request); the
  * grade's words (from the /me layout) say which English items can be asked.
  */
 export const load: PageLoad = async ({ parent }) => {

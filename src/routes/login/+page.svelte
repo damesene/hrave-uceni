@@ -4,9 +4,8 @@
   import Feedback from '#lib/components/Feedback.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
   import Switch from '#lib/components/Switch.svelte';
-  import { isGradeId } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
-  import { account, logIn, type LoginResult } from '#lib/state/account.svelte.js';
+  import { logIn, type LoginResult } from '#lib/state/account.svelte.js';
 
   let { data }: PageProps = $props();
 
@@ -37,8 +36,7 @@
       password = '';
       return;
     }
-    const grade = account.profile?.grade;
-    goto(grade && isGradeId(grade) ? routes.gradeHome(grade) : back);
+    goto(back);
   }
 </script>
 

@@ -6,10 +6,9 @@ import { flushSync } from 'svelte';
  * The request budget (A2) end to end in the browser modules: logged out,
  * nothing calls the API; logged in, a game is one request at its end.
  */
-const PROFILE = { login: 'anicka', name: 'Anička', avatar: '', grade: '2' };
+const PROFILE = { login: 'anicka', name: 'Anička', avatar: '' };
 const EMPTY_PROGRESS = {
   version: 1,
-  grade: '2',
   updated: '2026-12-13T10:00:00.000Z',
   items: {},
   best: {},
@@ -17,6 +16,10 @@ const EMPTY_PROGRESS = {
 };
 
 let fetchMock: ReturnType<typeof vi.fn>;
+
+/** The page a game is played on: the recorder takes the grade from its URL. */
+const page = vi.hoisted(() => ({ params: { grade: '2' } as Record<string, string | undefined> }));
+vi.mock('$app/state', () => ({ page }));
 
 async function load() {
   vi.resetModules();
@@ -28,9 +31,10 @@ async function load() {
 /** A recorder needs a component (onDestroy is not used): call it as a plain function. */
 beforeEach(() => {
   localStorage.clear();
+  page.params = { grade: '2' };
   fetchMock = vi.fn(async (url: string) => {
     if (url === '/api/login') return new Response(JSON.stringify({ profile: PROFILE }));
-    if (url.startsWith('/api/progress/'))
+    if (url === '/api/progress')
       return new Response(JSON.stringify({ profile: PROFILE, progress: EMPTY_PROGRESS }));
     if (url === '/api/results') return new Response(JSON.stringify({ applied: [] }));
     return new Response(null, { status: 204 });
@@ -47,9 +51,8 @@ function playQuiz(gameRecorder: (typeof import('./recorder.js'))['gameRecorder']
 
 describe('logged out (A2, A8)', () => {
   it('makes no request at the start, while playing or at a game end', async () => {
-    const { startAccount, claimPlayGrade, gameRecorder, account } = await load();
+    const { startAccount, gameRecorder, account } = await load();
     startAccount();
-    claimPlayGrade('2');
     playQuiz(gameRecorder);
     document.dispatchEvent(new Event('visibilitychange'));
     await Promise.resolve();
@@ -61,12 +64,11 @@ describe('logged out (A2, A8)', () => {
 
 describe('logged in', () => {
   it('logs in (then the progress) and plays a game with one more request', async () => {
-    const { logIn, claimPlayGrade, gameRecorder, account } = await load();
+    const { logIn, gameRecorder, account } = await load();
     expect(await logIn('anicka', 'tajne-heslo', true)).toBe('ok');
     expect(account.profile?.name).toBe('Anička');
     await vi.waitFor(() => expect(account.progress).not.toBeNull());
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/login', '/api/progress/2']);
-    claimPlayGrade('2');
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/login', '/api/progress']);
     const record = gameRecorder('english:quiz');
     record.recordAnswer('en:jacket:cs-en', true, 0);
     record.recordAnswer('en:jacket:cs-en', false, 0);
@@ -86,26 +88,31 @@ describe('logged in', () => {
     );
   });
 
-  it('a layout releases only its own grade claim', async () => {
-    const { logIn, claimPlayGrade, canRecord } = await load();
+  it('records a game in the grade of its page, in any grade', async () => {
+    const { logIn, gameRecorder, queue } = await load();
     await logIn('anicka', 'tajne-heslo', true);
-    // Subject to subject: the next layout claims before the old one is cleaned up.
-    const releaseOld = claimPlayGrade('2');
-    const releaseNew = claimPlayGrade('2');
-    releaseOld();
-    expect(canRecord()).toBe(true);
-    releaseNew();
-    expect(canRecord()).toBe(false);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    fetchMock.mockImplementation(async () => {
+      throw new TypeError('offline');
+    });
+    page.params = { grade: '1' };
+    gameRecorder('english:quiz', 'unit1').recordAnswer('en:pen:cs-en', true, 0);
+    page.params = { grade: '2' };
+    gameRecorder('math:learn', 'addition').recordAnswer('math:2+3', true, 0);
+    expect(queue.state.games.map((g) => [g.game, g.grade])).toEqual([
+      ['english:quiz', '1'],
+      ['math:learn', '2'],
+    ]);
   });
 
-  it("records nothing in another grade than the account's", async () => {
-    const { logIn, claimPlayGrade, gameRecorder, queue } = await load();
+  it('records nothing on a page without a grade the app has', async () => {
+    const { logIn, gameRecorder, queue } = await load();
     await logIn('anicka', 'tajne-heslo', true);
-    claimPlayGrade('1');
-    playQuiz(gameRecorder);
+    for (const grade of [undefined, '9']) {
+      page.params = { grade };
+      playQuiz(gameRecorder);
+    }
     expect(queue.pending).toBe(false);
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain('/api/results');
   });
 
   it('loads the progress once per app start', async () => {
@@ -114,7 +121,7 @@ describe('logged in', () => {
     startAccount();
     startAccount();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/progress/2');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/progress');
   });
 
   it('forgets the account when the session ended', async () => {
@@ -126,11 +133,10 @@ describe('logged in', () => {
   });
 
   it.each([503, 429])('keeps the batch and shows "Ukládá se později" after %i', async (code) => {
-    const { logIn, claimPlayGrade, gameRecorder, account, queue } = await load();
+    const { logIn, gameRecorder, account, queue } = await load();
     await logIn('anicka', 'tajne-heslo', true);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: code }));
-    claimPlayGrade('2');
     playQuiz(gameRecorder);
     await vi.waitFor(() => {
       flushSync();
@@ -141,11 +147,10 @@ describe('logged in', () => {
 
   it('drops a batch the API refuses (422) and warns', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { logIn, claimPlayGrade, gameRecorder, account, queue } = await load();
+    const { logIn, gameRecorder, account, queue } = await load();
     await logIn('anicka', 'tajne-heslo', true);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 422 }));
-    claimPlayGrade('2');
     playQuiz(gameRecorder);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     await vi.waitFor(() => expect(queue.pending).toBe(false));
@@ -184,34 +189,32 @@ describe('the progress shown (A11, A12)', () => {
     localStorage.setItem('hrave-uceni:account', JSON.stringify(PROFILE));
     // The progress loads; every send fails (offline).
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.startsWith('/api/progress/'))
+      if (url === '/api/progress')
         return new Response(JSON.stringify({ profile: PROFILE, progress: EMPTY_PROGRESS }));
       throw new TypeError('offline');
     });
-    const { startAccount, claimPlayGrade, gameRecorder, account } = await load();
+    const { startAccount, gameRecorder, account } = await load();
     startAccount();
     await vi.waitFor(() => expect(account.progress).not.toBeNull());
     expect(account.shown?.best).toEqual({});
-    claimPlayGrade('2');
     const record = gameRecorder('english:quiz', 'unit1');
     for (let i = 0; i < 10; i++) record.recordAnswer(`en:w${i}:cs-en`, true, i);
     flushSync();
     expect(account.shown?.items['en:w0:cs-en']).toMatchObject({ l: 2 });
     record.recordGame({ correct: 10, total: 10, mode: 'score' });
     flushSync();
-    expect(account.shown?.best['english:quiz:unit1']).toMatchObject({ stars: 3 });
+    expect(account.shown?.best['2']['english:quiz:unit1']).toMatchObject({ stars: 3 });
     expect(account.shown?.recent).toHaveLength(1);
     await vi.waitFor(() => expect(account.savingLater).toBe(true));
     // Not stored: the cache stays as loaded, the queue keeps the game.
     expect(account.progress?.best).toEqual({});
-    expect(account.shown?.best['english:quiz:unit1']).toMatchObject({ stars: 3 });
+    expect(account.shown?.best['2']['english:quiz:unit1']).toMatchObject({ stars: 3 });
   });
 
   it('records a word set too long for the API without it', async () => {
     localStorage.setItem('hrave-uceni:account', JSON.stringify(PROFILE));
-    const { startAccount, claimPlayGrade, gameRecorder, queue } = await load();
+    const { startAccount, gameRecorder, queue } = await load();
     startAccount();
-    claimPlayGrade('2');
     gameRecorder('english:quiz', 'a-very-long-unit-name-indeed').recordAnswer(
       'en:a:cs-en',
       true,

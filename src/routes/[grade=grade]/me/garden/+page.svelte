@@ -39,7 +39,7 @@
   const garden = $derived(gardenShown(data.grade));
   const balance = $derived(account.wallet?.acorns ?? 0);
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
-  const subjects = $derived(wateringIn(data.grade));
+  const subjects = $derived(wateringIn(data.grade, data.words));
   const weeds = $derived(weedsShown(data.grade, data.words));
 
   let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
@@ -119,7 +119,7 @@
     close();
     if (plot === null || !seed || busy) return;
     busy = true;
-    const result = await buy('seed', { seed: seed.id, plot });
+    const result = await buy(data.grade, 'seed', { seed: seed.id, plot });
     busy = false;
     message = result.ok
       ? { kind: 'right', text: 'Zasazeno! 🌱' }
@@ -136,7 +136,7 @@
     const plot = open;
     close();
     if (plot === null) return;
-    changeGarden('remove-plant', { plot });
+    changeGarden(data.grade, 'remove-plant', { plot });
     message = { kind: 'right', text: 'Záhon je volný.' };
   }
 
@@ -152,7 +152,7 @@
       message = null;
       return;
     }
-    changeGarden('move-plant', { from, to });
+    changeGarden(data.grade, 'move-plant', { from, to });
     message = { kind: 'right', text: 'Přesazeno 🌱' };
   }
 
@@ -162,12 +162,12 @@
     if (plot === null) return;
     const before = garden.plots[plot];
     const n = before ? harvestYield(before) : 0;
-    changeGarden('harvest', { plot });
+    changeGarden(data.grade, 'harvest', { plot });
     message = { kind: 'right', text: `Do košíku: ${n}\u00a0🧺` };
   }
 
   function feed(fruit: FruitId) {
-    changeGarden('give-fruit', { fruit });
+    changeGarden(data.grade, 'give-fruit', { fruit });
     message = { kind: 'right', text: `Sova: ${THANKS}` };
   }
 

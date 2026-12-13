@@ -6,7 +6,6 @@
   import type { SubjectId } from '#lib/curriculum/types.js';
   import { pageTransitions, slowNavigation } from '#lib/page-motion.svelte.js';
   import { keepScrollArea } from '#lib/scroll-area.js';
-  import { claimPlayGrade } from '#lib/state/account.svelte.js';
   import { subjectHeader } from '#lib/subject-header.js';
 
   /**
@@ -31,11 +30,6 @@
   keepScrollArea(() => scroller);
   pageTransitions(() => scroller);
   const slow = slowNavigation();
-
-  // Games record for a logged-in child only in the account's grade (accounts plan).
-  // The cleanup releases only this layout's claim: going from one subject to
-  // another, the next layout claims before this one is destroyed.
-  $effect.pre(() => claimPlayGrade(grade));
 </script>
 
 <!-- Games (load data `play`) show the plain sky: nothing moves behind the task. -->

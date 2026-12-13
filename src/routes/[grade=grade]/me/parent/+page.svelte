@@ -8,6 +8,7 @@
   import ParentGate from '#lib/components/parent/ParentGate.svelte';
   import ParentHistory from '#lib/components/parent/ParentHistory.svelte';
   import ParentItems from '#lib/components/parent/ParentItems.svelte';
+  import { SUBJECTS } from '#lib/curriculum/games.js';
   import { gradeSubjects } from '#lib/curriculum/index.js';
   import { parentNames } from '#lib/parent-names.js';
   import { withStoredItems } from '#lib/progress/apply.js';
@@ -45,13 +46,21 @@
    * this month with progress.json, and the month before only when the last 30
    * days reach into it; "Starší" loads one month more. Leaving forgets the
    * unlock (the token is in memory only). Days are the child's local days
-   * (the device's time zone); the files stay named by UTC day.
+   * (the device's time zone); the files stay named by UTC day. The history
+   * is the account's, every grade; "Co nejde" groups rows by this grade's
+   * units (a word it lacks under "Ostatní slovíčka") and lists the subjects
+   * this grade has first, then any other with something to practise.
    */
   let { data }: PageProps = $props();
 
   const profile = $derived(account.profile);
-  const names = $derived(parentNames(data.categories));
+  const names = $derived(parentNames(data.categories, data.grade));
   const subjects = $derived(gradeSubjects(data.grade));
+  /** "Co nejde": the grade's subjects, then the others (items played in another grade). */
+  const itemSubjects = $derived([
+    ...subjects,
+    ...SUBJECTS.filter((s) => !subjects.some((own) => own.id === s.id)),
+  ]);
 
   type Phase = 'gate' | 'loading' | 'ready';
   let phase = $state<Phase>('gate');
@@ -115,10 +124,10 @@
     now = Date.now();
     // This month of the files (UTC), with progress.json.
     const month = dayOf(new Date(now).toISOString()).slice(0, 7);
-    const first = await loadParentMonth(data.grade, month, true);
+    const first = await loadParentMonth(month, true);
     if (typeof first === 'string') return failed(first);
     days = first.days;
-    progress = first.progress ?? emptyProgress(data.grade, new Date(now).toISOString());
+    progress = first.progress ?? emptyProgress(new Date(now).toISOString());
     histories = [];
     broken = [];
     loadedMonths = [];
@@ -133,7 +142,7 @@
       .sort()
       .reverse();
     for (const other of more) {
-      const next = await loadParentMonth(data.grade, other, false);
+      const next = await loadParentMonth(other, false);
       if (typeof next === 'string') return failed(next);
       addMonth(other, next.histories, next.broken);
     }
@@ -165,7 +174,7 @@
     if (!month || olderBusy) return;
     olderBusy = true;
     olderFailed = false;
-    const result = await loadParentMonth(data.grade, month, false);
+    const result = await loadParentMonth(month, false);
     olderBusy = false;
     if (result === 'locked' || result === 'logged-out') return failed(result);
     if (result === 'offline') {
@@ -180,7 +189,7 @@
   async function change(keys: string[], action: ParentActionKind): Promise<boolean> {
     notStored = 0;
     for (let i = 0; i < keys.length; i += MAX_CHANGE_ITEMS) {
-      const result = await changeItems(data.grade, keys.slice(i, i + MAX_CHANGE_ITEMS), action);
+      const result = await changeItems(keys.slice(i, i + MAX_CHANGE_ITEMS), action);
       if (result === 'locked' || result === 'logged-out') {
         failed(result);
         return false;
@@ -276,7 +285,7 @@
         </section>
 
         {#if progress}
-          <ParentItems {progress} {names} {subjects} {now} onchange={change} />
+          <ParentItems {progress} {names} subjects={itemSubjects} {now} onchange={change} />
           {#if notStored > 0}
             <div class="no-print" data-testid="parent-not-stored">
               <Feedback

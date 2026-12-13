@@ -9,11 +9,15 @@
  * - `recordPractice(item)` in Learn and Pexeso (mastery unchanged);
  * - `recordGame(result)` at the end; the results queue may send then.
  *
- * Logged out (or in another grade than the account's) every call does
- * nothing. Nothing here waits for the network: a game never notices.
+ * A game is recorded in the grade of the page it is played on (the URL's
+ * `[grade]`: components never pick a grade), in any grade. Logged out every
+ * call does nothing. Nothing here waits for the network: a game never
+ * notices.
  */
+import { page } from '$app/state';
 import type { BatchResult, GameId } from '#lib/progress/batch.js';
 import { isVariant, randomId } from '#lib/progress/batch.js';
+import { isRecordedGrade } from '#lib/progress/grades.js';
 import type { ItemKey } from '#lib/progress/items.js';
 import { deviceOffset } from '#lib/economy/days.js';
 import { canRecord, noteAward, queue } from './account.svelte.js';
@@ -43,10 +47,18 @@ export function gameRecorder(game: GameId, played?: string): GameRecorder {
   let answered = new Set<number | string>();
   let practised = new Set<ItemKey>();
 
+  /** The grade of the page, when it is one a game is recorded in. */
+  const grade = (): string | null => {
+    const id = page.params.grade;
+    return isRecordedGrade(id) ? id : null;
+  };
+  const recording = (): boolean => canRecord() && (run !== null || grade() !== null);
+
   function current(): Run {
     run ??= {
       id: randomId(),
       game,
+      grade: grade()!,
       ...(variant === undefined ? {} : { variant }),
       started: new Date().toISOString(),
       tz: deviceOffset(),
@@ -56,17 +68,17 @@ export function gameRecorder(game: GameId, played?: string): GameRecorder {
 
   return {
     recordAnswer(item, right, round, given) {
-      if (!canRecord() || answered.has(round)) return;
+      if (!recording() || answered.has(round)) return;
       answered.add(round);
       queue.answer(current(), item, right, given);
     },
     recordPractice(item) {
-      if (!canRecord() || practised.has(item)) return;
+      if (!recording() || practised.has(item)) return;
       practised.add(item);
       queue.practise(current(), item);
     },
     recordGame(result) {
-      if (!canRecord()) return noteAward(null);
+      if (!recording()) return noteAward(null);
       const played = current();
       queue.finish(played, result, result?.time ?? timer.seconds);
       // The acorns it brought, for the done screen ("+2 🌰"), counted at once.

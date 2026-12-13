@@ -2,8 +2,9 @@
  * "Moje album" and "✨ Něco nového" in the app (accounts plan, A12, A14, F5):
  * the grade's pages from its config and words, their stickers from the
  * progress shown (`account.shown`, so no request), and where the suggestion
- * leads. The logic is the pure `#lib/progress/album.js`. Only logged in and
- * in the account's grade; otherwise null.
+ * leads. The logic is the pure `#lib/progress/album.js`. Only logged in (in
+ * any grade: a word known in another grade is a sticker here if this grade
+ * has it); otherwise null.
  */
 import type { ResolvedPathname } from '$app/types';
 import type { Category } from '#lib/content/types.js';
@@ -64,7 +65,7 @@ export function albumDefs(
   });
 }
 
-/** The grade's album with its stickers, or null (logged out, another grade). */
+/** The grade's album with its stickers, or null (logged out). */
 export function gradeAlbum(grade: Grade, categories: readonly Category[]): AlbumPage[] | null {
   const progress = gradeProgress(grade);
   if (!progress) return null;
@@ -89,7 +90,7 @@ export interface NewThing {
   suggestion: Suggestion;
 }
 
-/** The suggestion of the tile, or null (logged out, another grade, nothing sensible). */
+/** The suggestion of the tile, or null (logged out, nothing sensible). */
 export function newThing(grade: Grade, categories: readonly Category[]): NewThing | null {
   const progress = gradeProgress(grade);
   if (!progress) return null;

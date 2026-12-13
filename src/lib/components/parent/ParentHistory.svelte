@@ -93,7 +93,7 @@
                 <li data-testid="parent-game" data-game={game.game}>
                   <span class="game">
                     <span class="time">{clock(game.started)}</span>
-                    <span class="what">{names.game(game.game, game.variant)}</span>
+                    <span class="what">{names.game(game.game, game.variant, game.grade)}</span>
                     <span class="outcome">{outcome(game)}</span>
                     {#if game.seconds !== undefined}
                       <span class="time">{formatDuration(game.seconds)}</span>

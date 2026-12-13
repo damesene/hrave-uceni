@@ -100,8 +100,8 @@
     busy = true;
     const result =
       c.kind === 'food'
-        ? await buy('feeder', { food: c.food.id })
-        : await buy('gift', { wish: wishes.open!.id });
+        ? await buy(data.grade, 'feeder', { food: c.food.id })
+        : await buy(data.grade, 'gift', { wish: wishes.open!.id });
     busy = false;
     message = notNow(result) ?? {
       kind: 'right',

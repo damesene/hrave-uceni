@@ -4,10 +4,14 @@ import { isGradeId } from '#lib/curriculum/index.js';
 import { routes } from '#lib/routes.js';
 import { account } from '#lib/state/account.svelte.js';
 
-/** Logging in (accounts plan, A6); already logged in, the account's grade. */
+/**
+ * Logging in (accounts plan, A6); already logged in, back to the grade it
+ * came from (or the start, which goes to the stored grade): an account has
+ * no grade of its own.
+ */
 export const load: PageLoad = ({ url }) => {
-  const profile = account.profile;
-  if (profile && isGradeId(profile.grade)) redirect(307, routes.gradeHome(profile.grade));
   const grade = url.searchParams.get('grade');
-  return { from: grade && isGradeId(grade) ? grade : null };
+  const from = grade && isGradeId(grade) ? grade : null;
+  if (account.loggedIn) redirect(307, from ? routes.gradeHome(from) : routes.home());
+  return { from };
 };

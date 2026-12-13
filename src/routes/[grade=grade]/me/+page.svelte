@@ -11,7 +11,7 @@
   import { routes } from '#lib/routes.js';
   import { account, logOut } from '#lib/state/account.svelte.js';
   import { gradeProgress } from '#lib/state/shown-progress.js';
-  import { waitingIn } from '#lib/state/practice.js';
+  import { playableIn, waitingIn } from '#lib/state/practice.js';
   import { albumCounts, newThing, stickerCount } from '#lib/state/album.js';
   import { todayChallenges } from '#lib/state/challenges.js';
   import { dressedOwl } from '#lib/state/owl-outfit.js';
@@ -23,25 +23,30 @@
    * child knows per subject in words (no percentages), "Tento týden" (only
    * this week, never compared), "Ukládá se později" when sending fails, and
    * logging out. All from the progress loaded at the app start: no request.
+   * The account's items are one for every grade: the counts and what waits
+   * are of this grade's content (its words, its clocks, its math).
    */
   let { data }: PageProps = $props();
 
   const profile = $derived(account.profile);
   const initial = $derived(profile ? profile.avatar || profile.name.charAt(0).toUpperCase() : '');
   const progress = $derived(gradeProgress(data.grade));
-  const counts = $derived(progress && subjectCounts(progress, Date.now()));
+  const words = $derived(data.categories.flatMap((c) => c.words));
+  const counts = $derived(
+    progress && subjectCounts(progress, Date.now(), playableIn(data.grade, words)),
+  );
   const week = $derived(progress ? thisWeek(progress, new Date()) : { games: 0, items: 0 });
   const owlSubject = $derived(progress ? lastSubject(progress) : null);
   const subjects = $derived(gradeSubjects(data.grade));
   /** What waits to be practised per subject (A13), never a zero. */
-  const waiting = $derived(waitingIn(data.grade) ?? []);
+  const waiting = $derived(waitingIn(data.grade, words) ?? []);
   /** "✨ Něco nového" (A12) and the album's counts (A14): null without the grade's progress. */
   const fresh = $derived(newThing(data.grade, data.categories));
   const stickers = $derived(albumCounts(data.grade, data.categories));
   /** The nest tile's acorns (F6), and today's challenges (A17): null without the account's wallet. */
   const wallet = $derived(account.wallet);
   const challenges = $derived(todayChallenges(data.grade));
-  /** The garden tile (F6b): the account's grade with its wallet; what waits there, in words. */
+  /** The garden tile (F6b): the grade's garden in the wallet; what waits there, in words. */
   const garden = $derived(wallet && progress ? gardenShown(data.grade) : null);
   const gardenLine = $derived(
     !garden

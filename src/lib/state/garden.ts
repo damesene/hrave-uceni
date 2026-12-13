@@ -47,13 +47,13 @@ export function weedsShown(grade: Grade, words?: readonly Word[]): ItemKey[] {
 }
 
 /** The subjects of the grade a watering round can be played in. */
-export function wateringIn(grade: Grade): ProgressSubject[] {
+export function wateringIn(grade: Grade, words?: readonly Word[]): ProgressSubject[] {
   const progress = gradeProgress(grade);
   if (!progress) return [];
   return wateringSubjects(
     progress,
     gradeSubjects(grade).map((s) => s.id),
-    playableIn(grade),
+    playableIn(grade, words),
   );
 }
 
@@ -119,10 +119,9 @@ export function gardenEnd(run: GardenRun, result: { correct: number; total: numb
   };
 }
 
-/** The garden pages' guard: logged out, the grade; another grade than the account's, "Můj pokrok". */
+/** The garden pages' guard: logged out, the grade. */
 export function requireGarden(grade: Grade): void {
   if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
-  if (!gradeProgress(grade)) redirect(307, routes.me(grade));
 }
 
 /**
@@ -141,5 +140,5 @@ export function requireGardenRound(
     if (!up || weedSubject(weed as ItemKey) !== subject) redirect(307, routes.garden(grade));
     return;
   }
-  if (!wateringIn(grade).includes(subject)) redirect(307, routes.garden(grade));
+  if (!wateringIn(grade, words).includes(subject)) redirect(307, routes.garden(grade));
 }

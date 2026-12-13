@@ -23,9 +23,9 @@ import { parentChanged, sessionEnded } from './account.svelte.js';
 
 export const PARENT_API = {
   unlock: '/api/parent/unlock',
-  month: (grade: string, month: string, withProgress: boolean) =>
-    `/api/parent/${encodeURIComponent(grade)}?month=${month}${withProgress ? '&progress=1' : ''}`,
-  items: (grade: string) => `/api/parent/${encodeURIComponent(grade)}/items`,
+  month: (month: string, withProgress: boolean) =>
+    `/api/parent?month=${month}${withProgress ? '&progress=1' : ''}`,
+  items: '/api/parent/items',
 } as const;
 
 const TOKEN_HEADER = 'x-parent-token';
@@ -74,7 +74,7 @@ export async function unlockParent(pin?: string): Promise<UnlockResult> {
 
 export interface ParentMonth {
   month: string;
-  /** Every day played in the grade (UTC days, as the history files). */
+  /** Every day the child played, any grade (UTC days, as the history files). */
   days: string[];
   /** The month's history days that could be read. */
   histories: HistoryFile[];
@@ -118,13 +118,12 @@ function parseJson<T>(text: string | undefined, parse: (v: unknown) => T | null)
   }
 }
 
-/** One month of history (and progress.json with `withProgress`), one request. */
+/** One month of the account's history (and progress.json with `withProgress`), one request. */
 export async function loadParentMonth(
-  grade: string,
   month: string,
   withProgress: boolean,
 ): Promise<ParentMonth | ParentFailure> {
-  const res = await send(PARENT_API.month(grade, month, withProgress));
+  const res = await send(PARENT_API.month(month, withProgress));
   if (typeof res === 'string') return res;
   const bundle = decodeBundle(new Uint8Array(await res.arrayBuffer()));
   if (!bundle) return 'offline';
@@ -152,11 +151,10 @@ export type StoredItems = Record<ItemKey, ItemProgress | null>;
  * the same. A broken answer counts as offline: nothing is shown as changed.
  */
 export async function changeItems(
-  grade: string,
   items: readonly ItemKey[],
   action: ParentActionKind,
 ): Promise<{ actions: ParentAction[]; items: StoredItems } | ParentFailure> {
-  const res = await send(PARENT_API.items(grade), {
+  const res = await send(PARENT_API.items, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ items, action }),
