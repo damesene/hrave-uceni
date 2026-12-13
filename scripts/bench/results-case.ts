@@ -2,8 +2,10 @@
  * The worst realistic POST /api/results (accounts plan, F1 review): a child
  * with 2,000 items in progress.json who played 40 games today, sending the
  * 41st (or, after a day offline, 10 games at once); with F6 the acorns too,
- * against a full nest.json. `games` 0 is the worst purchase instead
- * (POST /api/shop of an item, which reads the progress for its unlock).
+ * against a full nest.json (with F6b two full gardens, the feeder and the
+ * wishes) and 50 garden changes riding along. `games` 0 is the worst
+ * purchase instead (POST /api/shop of an item, which reads the progress for
+ * its unlock).
  * Runs the real API core
  * (through its router) against the in-memory store, so only CPU is
  * measured, no storage.
@@ -11,7 +13,10 @@
 import { MemoryStore } from '../../server/core/memory-store.ts';
 import { handle } from '../../server/core/router.ts';
 import { signSession } from '../../server/core/session.ts';
+import { MAX_CHANGES } from '../../src/lib/economy/changes.ts';
+import { GARDEN } from '../../src/lib/economy/numbers.ts';
 import { emptyWallet, walletKey, type WalletFile } from '../../src/lib/economy/wallet.ts';
+import { emptyGarden } from '../../src/lib/garden/garden.ts';
 import type { ResultsBatch } from '../../src/lib/progress/batch.ts';
 import {
   formatFile,
@@ -98,6 +103,41 @@ export function files(): Map<string, string> {
         },
       ]),
     ),
+    parts: {
+      gardens: Object.fromEntries(
+        ['1', '2'].map((grade) => [
+          grade,
+          {
+            ...emptyGarden(grade),
+            plots: Array.from({ length: GARDEN.maxPlots }, (_, i) => ({
+              seed: i % 2 ? 'apple' : 'daisy',
+              growth: 8,
+              fruit: 2,
+              cared: true,
+            })),
+            water: 3,
+            games: 399,
+            weeds: 2,
+            basket: { apple: 20, raspberry: 5 },
+          },
+        ]),
+      ),
+      feeder: {
+        version: 1,
+        food: 'apple',
+        visitor: { id: 'squirrel', day: '2026-12-12' },
+        visited: ['squirrel', 'sparrow', 'jay', 'hare', 'deer', 'badger'],
+      },
+      wishes: {
+        version: 1,
+        open: null,
+        made: 30,
+        lastDay: '2026-12-10',
+        games: 4,
+        fulfilled: ['ladybird-flower', 'snail-lettuce'],
+        joy: null,
+      },
+    },
   };
   return new Map([
     [userKey(login), formatFile(user)],
@@ -113,6 +153,10 @@ export function batch(games: number, n: number): ResultsBatch {
     version: 1,
     id: `bench-${String(n).padStart(8, '0')}`,
     games: Array.from({ length: games }, (_, i) => game(40 + i)),
+    changes: Array.from({ length: MAX_CHANGES }, (_, i) => ({
+      kind: 'move-plant',
+      args: { from: i % GARDEN.maxPlots, to: (i + 1) % GARDEN.maxPlots },
+    })),
   };
 }
 
