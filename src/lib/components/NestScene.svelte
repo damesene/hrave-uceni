@@ -63,13 +63,16 @@
   const back = $derived(placed('back'));
   const front = $derived(placed('front'));
 
+  /** The trick being shown, if one is. */
+  const trick = $derived(showing && !eating && isTrick(play) ? play : null);
+  /** What the owl wears; during a show its shout takes the speech bubble's place. */
   const worn = $derived(
     eating && FOOD_ART[eating]
       ? [...wornProps(state), { slot: 'hand' as const, prop: FOOD_ART[eating] }]
-      : wornProps(state),
+      : trick
+        ? wornProps(state).filter((w) => w.slot !== 'bubble')
+        : wornProps(state),
   );
-  /** The trick being shown, if one is. */
-  const trick = $derived(showing && !eating && isTrick(play) ? play : null);
   const mood = $derived(
     eating
       ? {

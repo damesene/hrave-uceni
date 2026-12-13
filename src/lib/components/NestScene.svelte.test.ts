@@ -116,6 +116,14 @@ describe('ItemPicture', () => {
     },
   );
 
+  it("the shout takes the speech bubble's place during a show", () => {
+    const state = { ...emptyNest(), worn: { ...emptyNest().worn, bubble: 'bubble-ahoj' } };
+    const bubble = (el: Element) => el.querySelector('[data-slot="bubble"]');
+    expect(bubble(scene({ state, play: 'wave' }))).not.toBeNull();
+    unmount(app!);
+    expect(bubble(scene({ state, play: 'wave', showing: true }))).toBeNull();
+  });
+
   it('shows no trick when the show is off or the owl eats', () => {
     expect(
       scene({ state: emptyNest(), play: 'spin' }).querySelector('[data-testid="trick-show"]'),
