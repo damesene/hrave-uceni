@@ -8,16 +8,17 @@ import { routes } from '#lib/routes.js';
 import { account } from '#lib/state/account.svelte.js';
 
 /**
- * "Můj pokrok", "Moje album", the parent view and the nest (accounts plan,
- * A12, A14, A18, A19). Logged out: the grade. The grade's English words (the
+ * "Můj pokrok", "Moje album", the parent view, the nest, the garden and the
+ * feeder (accounts plan, A12, A14, A18, A19, F6). Logged out: the grade. The grade's English words (the
  * album's stickers, "Něco nového", the parent view's rows), one static file
- * loaded once for every page below, never an API request; the nest needs
- * none (its unlocks count stickers from the progress alone).
+ * loaded once for every page below, never an API request; the nest and the
+ * feeder need none (their unlocks count stickers from the progress alone).
  */
 export const load: LayoutLoad = async ({ parent, fetch, route }) => {
   const { grade } = await parent();
   if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
-  if (route.id === '/[grade=grade]/me/nest') return { categories: [] as Category[] };
+  if (route.id === '/[grade=grade]/me/nest' || route.id === '/[grade=grade]/me/feeder')
+    return { categories: [] as Category[] };
   const categories: Category[] = gradeHasSubject(grade, 'english')
     ? await loadContent(fetch, gradeContent(grade, 'english', 'words'), validateCategories)
     : [];

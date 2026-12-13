@@ -33,6 +33,7 @@ import {
   type ResultsBatch,
 } from '#lib/progress/batch.js';
 import type { ItemKey } from '#lib/progress/items.js';
+import { MAX_CHANGES, type Change } from '#lib/economy/changes.js';
 import type { KeyValueStorage } from './storage.js';
 
 export const QUEUE_KEY = 'hrave-uceni:results-queue';
@@ -93,6 +94,11 @@ export interface QueueState {
    * the next batch, or alone in one, never a request of its own.
    */
   arrange?: Arrangement;
+  /**
+   * Free changes of the garden (F6b), in the order made: they ride with the
+   * next batch like the arrangement, never a request of their own.
+   */
+  changes?: Change[];
 }
 
 const emptyState = (login: string | null): QueueState => ({
@@ -153,13 +159,20 @@ export class ResultsQueue {
   /** Something waits to be sent. */
   get pending(): boolean {
     const s = this.#current();
-    return s.games.length > 0 || s.outbox.length > 0 || !!s.arrange;
+    return s.games.length > 0 || s.outbox.length > 0 || !!s.arrange || !!s.changes?.length;
   }
 
   /** The nest was arranged: the latest arrangement goes with the next send (F6). */
   arrange(nest: Arrangement): void {
     const s = this.#current();
     s.arrange = nest;
+    this.#save(s);
+  }
+
+  /** A free change of the garden (F6b): it goes with the next send, after the games. */
+  change(change: Change): void {
+    const s = this.#current();
+    s.changes = [...(s.changes ?? []), change];
     this.#save(s);
   }
 
@@ -251,12 +264,25 @@ export class ResultsQueue {
     }
     flush();
     s.games = [];
-    // The arrangement with the last batch made now, or alone.
-    if (s.arrange) {
-      const last = s.outbox.length > made ? s.outbox.at(-1)! : null;
-      if (last) last.nest = s.arrange;
-      else s.outbox.push({ version: 1, id: randomId(), games: [], nest: s.arrange });
+    // The arrangement and the free changes with the last batch made now, or alone.
+    if (s.arrange || s.changes?.length) {
+      let last = s.outbox.length > made ? s.outbox.at(-1)! : null;
+      if (!last) {
+        last = { version: 1, id: randomId(), games: [] };
+        s.outbox.push(last);
+      }
+      if (s.arrange) last.nest = s.arrange;
+      const changes = s.changes ?? [];
+      if (changes.length) last.changes = changes.slice(0, MAX_CHANGES);
+      for (let i = MAX_CHANGES; i < changes.length; i += MAX_CHANGES)
+        s.outbox.push({
+          version: 1,
+          id: randomId(),
+          games: [],
+          changes: changes.slice(i, i + MAX_CHANGES),
+        });
       delete s.arrange;
+      delete s.changes;
     }
   }
 
@@ -274,7 +300,8 @@ export class ResultsQueue {
 
   async #send(): Promise<void> {
     const s = this.#current();
-    if (s.loggedOut || (!s.games.length && !s.outbox.length && !s.arrange)) return;
+    if (s.loggedOut || (!s.games.length && !s.outbox.length && !s.arrange && !s.changes?.length))
+      return;
     this.#seal(s);
     this.#save(s);
     // Beaconed batches last: the answer to a new one may show they arrived.
@@ -283,6 +310,7 @@ export class ResultsQueue {
       if (!this.#current().outbox.some((b) => b.id === entry.id)) continue;
       const batch: ResultsBatch = { version: 1, id: entry.id, games: entry.games };
       if (entry.nest) batch.nest = entry.nest;
+      if (entry.changes) batch.changes = entry.changes;
       const { status, applied } = await this.#deps
         .send(batch)
         .catch((): SendResult => ({ status: 'failed' }));
@@ -313,7 +341,7 @@ export class ResultsQueue {
     if (
       s.loggedOut ||
       this.#sending ||
-      (!s.games.length && !s.arrange && s.outbox.every((b) => b.beaconed))
+      (!s.games.length && !s.arrange && !s.changes?.length && s.outbox.every((b) => b.beaconed))
     )
       return;
     this.#seal(s);

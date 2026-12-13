@@ -1,11 +1,9 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
+  import { deviceOffset, localDayAt } from '#lib/economy/days.js';
   import { VISITOR_ART } from '#lib/garden/art.js';
   import Feeder from '#lib/garden/art/Feeder.svelte';
   import VisitorPicture from '#lib/garden/art/VisitorPicture.svelte';
-  import { feederPurchase, giftPurchase, purchase } from '#lib/garden/purchases.js';
   import { getItem, unlocked, unlockText } from '#lib/nest/catalogue.js';
   import { VISITS_PAGE } from '#lib/nest/album.js';
   import {
@@ -14,70 +12,55 @@
     visitorToday,
     VISITORS,
     type FeederFood,
-    type FeederState,
   } from '#lib/nest/feeder.js';
-  import { ownedOf, SETS, type SetsState } from '#lib/nest/sets.js';
-  import { getWish, joyToday, type WishState } from '#lib/nest/wishes.js';
+  import { isComplete, ownedOf, SETS } from '#lib/nest/sets.js';
+  import { getWish, joyToday } from '#lib/nest/wishes.js';
   import { routes } from '#lib/routes.js';
-  import {
-    learnStats,
-    openYard,
-    progressReady,
-    saveFeeder,
-    saveWishes,
-    yardAsStored,
-    type NestYard,
-  } from '#lib/state/garden.js';
-  import { gradeProgress } from '#lib/state/shown-progress.js';
+  import { account, buy, type ShopResult } from '#lib/state/account.svelte.js';
+  import { feederShown, wishesShown } from '#lib/state/garden.js';
+  import { nestNews, type NestNews } from '#lib/state/yard-news.js';
+  import type { PageProps } from './$types';
 
   /**
    * The feeder and the friends (accounts plan, F6b): food in the feeder
    * brings its own visitor with the next game (never by chance), who stays
    * that day; a friend's wish now and then, fulfilled with a small gift;
-   * sets of nest things. Everything here is wanted, never needed.
+   * sets of nest things. Everything here is wanted, never needed. All from
+   * the wallet (synced); food and gifts are one request each (`buy`).
    */
   let { data }: PageProps = $props();
 
-  // svelte-ignore state_referenced_locally
-  const wallet = data.wallet;
-  // Before the games are counted (until the progress is loaded): as stored.
-  const stored = yardAsStored();
-  let feeder = $state<FeederState>(stored.feeder);
-  let wishes = $state<WishState>(stored.wishes);
-  let sets = $state<SetsState>(stored.sets);
-  // svelte-ignore state_referenced_locally
-  let balance = $state(data.balance);
-  // svelte-ignore state_referenced_locally
-  const stats = learnStats(gradeProgress(data.grade), Date.now());
-  const now = Date.now();
+  const feeder = $derived(feederShown());
+  const wishes = $derived(wishesShown());
+  const owned = $derived(account.wallet?.nest.owned ?? []);
+  const balance = $derived(account.wallet?.acorns ?? 0);
+  const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
+  const today = localDayAt(Date.now(), deviceOffset());
 
   let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
-  let synced = false;
-  // The games since the last visit, counted once the progress is loaded.
+  let noted = false;
+  // What came since this device last showed the feeder, once the wallet is the API's.
   $effect(() => {
-    if (synced || !progressReady()) return;
-    synced = true;
-    const yard = untrack(() => openYard(data.owned, Date.now()));
-    feeder = yard.feeder;
-    wishes = yard.wishes;
-    sets = yard.sets;
-    message = arrivalText(yard);
+    if (noted || !account.walletLoaded) return;
+    noted = true;
+    message = arrivalText(nestNews(feeder, wishes, owned));
   });
   let confirming = $state<{ kind: 'food'; food: FeederFood } | { kind: 'gift' } | null>(null);
   let dialog = $state<HTMLDialogElement>();
   let busy = $state(false);
 
-  const guest = $derived(visitorToday(feeder, now));
+  const guest = $derived(visitorToday(feeder, today));
   const Guest = $derived(guest ? VISITOR_ART[guest] : null);
   const waiting = $derived(feeder.food ? getFeederFood(feeder.food) : undefined);
   const wish = $derived(wishes.open ? getWish(wishes.open.id) : undefined);
-  const joy = $derived(joyToday(wishes, now));
+  const joy = $derived(joyToday(wishes, today));
 
-  function arrivalText(yard: NestYard): { kind: 'right' | 'info'; text: string } | null {
+  function arrivalText(news: NestNews | null): { kind: 'right' | 'info'; text: string } | null {
+    if (!news) return null;
     const parts: string[] = [];
-    if (yard.arrived) parts.push(VISITORS[yard.arrived].arrived);
-    if (yard.firstVisit || yard.completed.length) parts.push('Nová nálepka v albu 📒');
-    if (yard.opened) parts.push(`${yard.opened.who} má přání 💌`);
+    if (news.arrived) parts.push(VISITORS[news.arrived].arrived);
+    if (news.firstVisit || news.completed.length) parts.push('Nová nálepka v albu 📒');
+    if (news.opened) parts.push(`${news.opened.who} má přání 💌`);
     return parts.length ? { kind: 'right', text: parts.join(' ') } : null;
   }
 
@@ -98,37 +81,35 @@
     confirming = null;
   }
 
+  const notNow = (result: ShopResult) =>
+    result.ok
+      ? null
+      : {
+          kind: 'info' as const,
+          text:
+            result.reason === 'short'
+              ? 'Na to ještě nemáš dost žaludů.'
+              : 'Teď to nejde, zkus to za chvilku.',
+        };
+
   async function confirm() {
     const c = confirming;
     close();
     if (!c || busy) return;
+    if (c.kind === 'gift' && !wishes.open) return;
     busy = true;
-    if (c.kind === 'food') {
-      const r = await purchase(
-        feederPurchase,
-        feeder,
-        { food: c.food.id, stats },
-        wallet,
-        Date.now(),
-      );
-      busy = false;
-      if (r.ok) {
-        feeder = r.state;
-        saveFeeder(r.state);
-        balance = r.balance;
-        message = { kind: 'right', text: 'V krmítku je dobrota. Kdo přijde po další hře? 👀' };
-      } else message = { kind: 'info', text: 'Tohle teď nejde.' };
-      return;
-    }
-    if (!wishes.open) return;
-    const r = await purchase(giftPurchase, wishes, { wish: wishes.open.id }, wallet, Date.now());
+    const result =
+      c.kind === 'food'
+        ? await buy('feeder', { food: c.food.id })
+        : await buy('gift', { wish: wishes.open!.id });
     busy = false;
-    if (r.ok) {
-      wishes = r.state;
-      saveWishes(r.state);
-      balance = r.balance;
-      message = { kind: 'right', text: 'Nová nálepka v albu 📒' };
-    } else message = { kind: 'info', text: 'Tohle teď nejde.' };
+    message = notNow(result) ?? {
+      kind: 'right',
+      text:
+        c.kind === 'food'
+          ? 'V krmítku je dobrota. Kdo přijde po další hře? 👀'
+          : 'Nová nálepka v albu 📒',
+    };
   }
 </script>
 
@@ -138,7 +119,7 @@
 
 <div class="page" data-subject="world" data-testid="feeder">
   <header class="top">
-    <a class="btn btn-secondary btn-sm" href={routes.garden(data.grade)} data-testid="feeder-back">
+    <a class="btn btn-secondary btn-sm" href={routes.nest(data.grade)} data-testid="feeder-back">
       ⬅ Zpět
     </a>
     <h1>Krmítko</h1>
@@ -151,9 +132,6 @@
       🌰 {balance}
     </span>
   </header>
-  {#if wallet.demo}
-    <p class="demo">Ukázka: žaludy jen na zkoušku</p>
-  {/if}
   <div class="message" aria-live="polite">
     {#if message}
       <Feedback kind={message.kind} text={message.text} testid="feeder-message" />
@@ -259,13 +237,13 @@
       <h2 id="feeder-sets-title">🧩 Sbírky z obchodu</h2>
       <ul>
         {#each SETS as set (set.id)}
-          {@const n = ownedOf(set, data.owned)}
-          <li data-testid="feeder-set-{set.id}" data-done={sets.completed.includes(set.id)}>
+          {@const n = ownedOf(set, owned)}
+          {@const done = isComplete(set, owned)}
+          <li data-testid="feeder-set-{set.id}" data-done={done}>
             <span class="set-name">{set.emoji} {set.name}</span>
-            {#if sets.completed.includes(set.id) || n > 0}
-              <span class="set-count">
-                {sets.completed.includes(set.id) ? 'Hotovo ✓' : `${n} z ${set.items.length}`}
-              </span>
+            <!-- Never a zero: a count only once something of the set is owned. -->
+            {#if n > 0}
+              <span class="set-count">{done ? 'Hotovo ✓' : `${n} z ${set.items.length}`}</span>
             {/if}
             <span class="set-items">{set.items.map((id) => getItem(id)?.name).join(', ')}</span>
           </li>
@@ -347,15 +325,10 @@
     font-weight: 700;
     white-space: nowrap;
   }
-  .demo,
   .note {
     font-size: var(--fs-sm);
     font-weight: 700;
     color: var(--text-light);
-  }
-  .demo {
-    margin-top: 4px;
-    text-align: center;
   }
   .message {
     display: flex;

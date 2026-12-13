@@ -90,12 +90,12 @@ let playClaim: { grade: string } | null = null;
 /** What the page shows of the queue: the last send failed, and how much waits. */
 let queueState = $state({ failed: false, waiting: 0 });
 /** What waits in the queue, for the progress shown (`account.shown`). */
-let waiting = $state.raw<Pick<QueueState, 'games' | 'outbox' | 'arrange'>>({
+let waiting = $state.raw<Pick<QueueState, 'games' | 'outbox' | 'arrange' | 'changes'>>({
   games: [],
   outbox: [],
 });
 const summary = (s: QueueState) => {
-  waiting = { games: s.games, outbox: s.outbox, arrange: s.arrange };
+  waiting = { games: s.games, outbox: s.outbox, arrange: s.arrange, changes: s.changes };
   return { failed: s.failed, waiting: s.games.length + s.outbox.length };
 };
 
@@ -135,19 +135,20 @@ const shownAll = $derived.by(
       for (const [game, award] of awardsOf(earned.entries)) awards[game] = award;
     };
     for (const batch of waiting.outbox) apply(batch);
-    if (waiting.games.length > 0 || waiting.arrange)
+    if (waiting.games.length > 0 || waiting.arrange || waiting.changes?.length)
       apply({
         version: 1,
         id: 'waiting',
         games: waiting.games,
         ...(waiting.arrange ? { nest: waiting.arrange } : {}),
+        ...(waiting.changes?.length ? { changes: waiting.changes } : {}),
       });
     for (const request of buying) {
       const done = purchase(
         PURCHASES,
         wallet,
         request,
-        purchaseContext(Date.now(), request.tz, progress, wallet),
+        purchaseContext(Date.now(), request.tz, p.grade, progress, wallet),
       );
       if (done.ok) wallet = done.wallet;
     }
@@ -263,6 +264,13 @@ export const account = {
   get wallet(): WalletFile | null {
     return shownAll?.wallet ?? null;
   },
+  /**
+   * The wallet came from the API on this device at least once (the app
+   * start's request): until then `wallet` is empty, not the child's.
+   */
+  get walletLoaded(): boolean {
+    return walletCache.value !== null;
+  },
   /** What unlocks things in the shop now (known words and facts, stickers, games). */
   get stats(): NestStats | null {
     const all = shownAll;
@@ -292,6 +300,15 @@ export function arrangeNest(nest: Arrangement): void {
   queue.arrange(nest);
 }
 
+/**
+ * A free change of the garden (F6b: moving, pulling out, picking, giving
+ * fruit): shown at once (`account.wallet`), sent with the next batch (A2).
+ */
+export function changeGarden(kind: string, args: Record<string, unknown>): void {
+  if (!profile.value) return;
+  queue.change({ kind, args });
+}
+
 export type ShopResult = { ok: true } | ({ ok: false } & Refusal) | { ok: false; reason: 'later' };
 
 /**
@@ -305,13 +322,14 @@ export async function buy(kind: string, args: Record<string, unknown>): Promise<
   if (!profile.value) return { ok: false, reason: 'later' };
   if (queue.pending) await queue.send();
   const all = shownAll;
-  if (!all) return { ok: false, reason: 'later' };
+  const grade = profile.value?.grade;
+  if (!all || !grade) return { ok: false, reason: 'later' };
   const request: PurchaseRequest = { id: randomId(), kind, tz: deviceOffset(), args };
   const local = purchase(
     PURCHASES,
     all.wallet,
     request,
-    purchaseContext(Date.now(), request.tz, all.progress, all.wallet),
+    purchaseContext(Date.now(), request.tz, grade, all.progress, all.wallet),
   );
   if (!local.ok) return local;
   buying = [...buying, request];

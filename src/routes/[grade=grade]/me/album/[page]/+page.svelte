@@ -9,7 +9,8 @@
   import { routes } from '#lib/routes.js';
   import { nestAlbumPages } from '#lib/nest/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
-  import { yardAsStored } from '#lib/state/garden.js';
+  import { feederShown, wishesShown } from '#lib/state/garden.js';
+  import { account } from '#lib/state/account.svelte.js';
 
   /**
    * One album page (accounts plan, A14, F5): its stickers, how many are
@@ -22,10 +23,9 @@
       nestAlbum().find((p) => p.id === data.pageId),
   );
 
-  /** The nest's pages (F6b): visitors, wishes and sets, as stored on this device. */
+  /** The nest's pages (F6b): visitors, wishes and sets, from the wallet. */
   function nestAlbum() {
-    const { feeder, wishes, sets } = yardAsStored();
-    return nestAlbumPages(feeder, wishes, sets);
+    return nestAlbumPages(feederShown(), wishesShown(), account.wallet?.nest.owned ?? []);
   }
   const words = $derived(
     new Map<string, Word>(data.categories.flatMap((c) => c.words.map((w) => [w.id, w]))),

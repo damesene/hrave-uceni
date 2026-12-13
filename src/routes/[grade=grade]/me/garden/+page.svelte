@@ -1,26 +1,10 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
   import PlotPicture from '#lib/garden/art/PlotPicture.svelte';
   import WateringCan from '#lib/garden/art/WateringCan.svelte';
   import Weed from '#lib/garden/art/Weed.svelte';
-  import {
-    giveFruit,
-    harvest,
-    harvestYield,
-    stage,
-    wateringsLeft,
-    type GardenState,
-    type Plant,
-  } from '#lib/garden/garden.js';
-  import {
-    movePlantPurchase,
-    purchase,
-    removePlantPurchase,
-    seedPurchase,
-    type PurchaseKind,
-  } from '#lib/garden/purchases.js';
+  import { harvestYield, stage, wateringsLeft, type Plant } from '#lib/garden/garden.js';
   import {
     AREAS,
     CAN_SIZE,
@@ -32,51 +16,39 @@
     type FruitId,
     type Seed,
   } from '#lib/garden/seeds.js';
+  import { GARDEN } from '#lib/economy/numbers.js';
   import { czechPlural } from '#lib/games/world/clock.js';
   import { unlocked, unlockText } from '#lib/nest/catalogue.js';
   import { THANKS } from '#lib/nest/food.js';
   import { SUBJECTS } from '#lib/curriculum/games.js';
   import { routes } from '#lib/routes.js';
-  import {
-    learnStats,
-    openGarden,
-    peekGarden,
-    progressReady,
-    saveGarden,
-    wateringIn,
-    weedSubject,
-    type GardenView,
-  } from '#lib/state/garden.js';
-  import { gradeProgress } from '#lib/state/shown-progress.js';
+  import { account, buy, changeGarden } from '#lib/state/account.svelte.js';
+  import { gardenShown, wateringIn, weedsShown, weedSubject } from '#lib/state/garden.js';
+  import { gardenNews, type GardenNews } from '#lib/state/yard-news.js';
 
   /**
    * The garden (accounts plan, F6b): practice as care. The watering can
    * starts a short practice round, games played elsewhere bring rain, weeds
    * ask about known things, fruit trees bear fruit for the owl. Seeds cost
-   * acorns; moving and pulling out are free. Nothing wilts or dies.
+   * acorns (one request each, `buy`); moving, pulling out, picking and
+   * giving fruit are free (with the next results batch, `changeGarden`).
+   * Nothing wilts or dies. Everything shown is the wallet's (synced).
    */
   let { data }: PageProps = $props();
 
-  // svelte-ignore state_referenced_locally
-  const wallet = data.wallet;
-  // svelte-ignore state_referenced_locally
-  let garden = $state<GardenState>(peekGarden(data.grade, data.categories));
-  // svelte-ignore state_referenced_locally
-  let balance = $state(data.balance);
-  // svelte-ignore state_referenced_locally
-  const stats = learnStats(gradeProgress(data.grade), Date.now());
+  const garden = $derived(gardenShown(data.grade));
+  const balance = $derived(account.wallet?.acorns ?? 0);
+  const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
   const subjects = $derived(wateringIn(data.grade));
+  const weeds = $derived(weedsShown(data.grade, data.words));
 
   let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
-  let synced = false;
-  // The games since the last visit, counted once the progress is loaded (at once, or after the
-  // app start's request).
+  let noted = false;
+  // What came since this device last showed the garden, once the wallet is the API's.
   $effect(() => {
-    if (synced || !progressReady()) return;
-    synced = true;
-    const view = untrack(() => openGarden(data.grade, data.categories, data.words, Date.now()));
-    garden = view.state;
-    message = newsText(view);
+    if (noted || !account.walletLoaded) return;
+    noted = true;
+    message = newsText(gardenNews(data.grade, garden));
   });
   /** The plot a dialog is open for, and what it asks. */
   let open = $state<number | null>(null);
@@ -93,11 +65,12 @@
     (Object.entries(garden.basket) as [FruitId, number][]).filter(([, n]) => n > 0),
   );
 
-  function newsText(news: GardenView): { kind: 'info'; text: string } | null {
+  function newsText(news: GardenNews | null): { kind: 'info'; text: string } | null {
+    if (!news) return null;
     const parts: string[] = [];
     if (news.rain > 0) parts.push(`Od minule ${news.rain}× zapršelo 🌧️`);
-    if (news.newFruit > 0) parts.push('dozrálo ovoce 🧺');
-    if (news.newWeeds > 0) parts.push('vyrostl plevel 🌿');
+    if (news.newFruit) parts.push('dozrálo ovoce 🧺');
+    if (news.newWeeds) parts.push('vyrostl plevel 🌿');
     return parts.length ? { kind: 'info', text: parts.join(', ') } : null;
   }
 
@@ -122,14 +95,9 @@
     return `Záhon ${i + 1}: ${seed?.name}, ${stageText(plant)}${fruit}`;
   }
 
-  function save(next: GardenState) {
-    garden = next;
-    saveGarden(data.grade, next);
-  }
-
   function openPlot(i: number) {
     if (moving !== null) {
-      void move(moving, i);
+      move(moving, i);
       return;
     }
     message = null;
@@ -145,39 +113,31 @@
     chosenSeed = null;
   }
 
-  async function run<A>(kind: PurchaseKind<GardenState, A>, args: A, done: string) {
-    if (busy) return false;
-    busy = true;
-    const result = await purchase(kind, garden, args, wallet, Date.now());
-    busy = false;
-    if (!result.ok) {
-      message = {
-        kind: 'info',
-        text:
-          result.reason === 'short'
-            ? `Ještě nasbírej ${result.missing}\u00a0🌰`
-            : 'Tohle teď nejde.',
-      };
-      return false;
-    }
-    save(result.state);
-    balance = result.balance;
-    message = { kind: 'right', text: done };
-    return true;
-  }
-
   async function sow() {
     const plot = open;
     const seed = chosenSeed;
     close();
-    if (plot === null || !seed) return;
-    await run(seedPurchase, { plot, seed: seed.id, stats }, `Zasazeno! 🌱`);
+    if (plot === null || !seed || busy) return;
+    busy = true;
+    const result = await buy('seed', { seed: seed.id, plot });
+    busy = false;
+    message = result.ok
+      ? { kind: 'right', text: 'Zasazeno! 🌱' }
+      : {
+          kind: 'info',
+          text:
+            result.reason === 'short'
+              ? 'Na to ještě nemáš dost žaludů.'
+              : 'Teď to nejde, zkus to za chvilku.',
+        };
   }
 
-  async function pullOut() {
+  function pullOut() {
     const plot = open;
     close();
-    if (plot !== null) await run(removePlantPurchase, { plot }, 'Záhon je volný.');
+    if (plot === null) return;
+    changeGarden('remove-plant', { plot });
+    message = { kind: 'right', text: 'Záhon je volný.' };
   }
 
   function startMove() {
@@ -186,13 +146,14 @@
     message = { kind: 'info', text: 'Ťukni na záhon, kam ji přesadit.' };
   }
 
-  async function move(from: number, to: number) {
+  function move(from: number, to: number) {
     moving = null;
     if (from === to) {
       message = null;
       return;
     }
-    await run(movePlantPurchase, { from, to }, 'Přesazeno 🌱');
+    changeGarden('move-plant', { from, to });
+    message = { kind: 'right', text: 'Přesazeno 🌱' };
   }
 
   function pick() {
@@ -201,12 +162,12 @@
     if (plot === null) return;
     const before = garden.plots[plot];
     const n = before ? harvestYield(before) : 0;
-    save(harvest(garden, plot));
+    changeGarden('harvest', { plot });
     message = { kind: 'right', text: `Do košíku: ${n}\u00a0🧺` };
   }
 
   function feed(fruit: FruitId) {
-    save(giveFruit(garden, fruit));
+    changeGarden('give-fruit', { fruit });
     message = { kind: 'right', text: `Sova: ${THANKS}` };
   }
 
@@ -233,9 +194,6 @@
       🌰 {balance}
     </span>
   </header>
-  {#if wallet.demo}
-    <p class="demo">Ukázka: žaludy jen na zkoušku</p>
-  {/if}
 
   <div class="message" aria-live="polite">
     {#if message}
@@ -278,19 +236,20 @@
 
     <section class="meadow" aria-labelledby="garden-plots-title">
       <h2 id="garden-plots-title" class="area">🌼 {AREAS[garden.area].name}</h2>
-      {#if garden.weeds.length}
+      {#if weeds.length}
         <div class="weeds" data-testid="garden-weeds">
           <p>Plevel: ťukni a správnou odpovědí ho vytrhneš.</p>
           <ul>
-            {#each garden.weeds as weed (weed.id)}
-              {@const subject = weedSubject(weed.item)}
+            {#each weeds as weed, i (weed)}
+              {@const subject = weedSubject(weed)}
               {#if subject}
                 <li>
                   <a
                     class="weed"
-                    href={routes.watering(data.grade, subject, weed.id)}
+                    href={routes.watering(data.grade, subject, weed)}
                     aria-label="Vytrhnout plevel"
-                    data-testid="garden-weed-{weed.id}"
+                    data-testid="garden-weed-{i}"
+                    data-item={weed}
                   >
                     <svg viewBox="-24 -52 48 56" aria-hidden="true"><Weed /></svg>
                   </a>
@@ -323,7 +282,11 @@
           </li>
         {/each}
       </ul>
-      <p class="note">Za každou hotovou stránku alba přibude 6 záhonů.</p>
+      {#if garden.plots.length < GARDEN.maxPlots}
+        <p class="note">
+          Za každých {GARDEN.stickersPerStep} nálepek v albu přibude {GARDEN.plotsPerStep} záhonů.
+        </p>
+      {/if}
       {#if basket.length}
         <div class="basket" data-testid="garden-basket">
           <span>🧺 Košík:</span>
@@ -519,15 +482,10 @@
     font-weight: 700;
     white-space: nowrap;
   }
-  .demo,
   .note {
     font-size: var(--fs-sm);
     font-weight: 700;
     color: var(--text-light);
-  }
-  .demo {
-    margin-top: 4px;
-    text-align: center;
   }
   .message {
     display: flex;

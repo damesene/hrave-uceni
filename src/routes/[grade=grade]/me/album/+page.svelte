@@ -10,7 +10,8 @@
   import { routes } from '#lib/routes.js';
   import { nestAlbumPages } from '#lib/nest/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
-  import { yardAsStored } from '#lib/state/garden.js';
+  import { feederShown, wishesShown } from '#lib/state/garden.js';
+  import { account } from '#lib/state/account.svelte.js';
 
   /**
    * "Moje album" (accounts plan, A14, F5): the pages, per subject, each with
@@ -20,11 +21,10 @@
 
   const album = $derived(gradeAlbum(data.grade, data.categories) ?? []);
   const summary = $derived(albumSummary(album));
-  /** The nest's pages (F6b): forest visitors, wishes and sets, as stored on this device. */
-  const nest = $derived.by(() => {
-    const { feeder, wishes, sets } = yardAsStored();
-    return nestAlbumPages(feeder, wishes, sets);
-  });
+  /** The nest's pages (F6b): forest visitors, wishes and sets, from the wallet. */
+  const nest = $derived(
+    nestAlbumPages(feederShown(), wishesShown(), account.wallet?.nest.owned ?? []),
+  );
   const subjects = $derived(
     gradeSubjects(data.grade)
       .map((s) => ({ ...s, pages: album.filter((p) => p.subject === s.id) }))

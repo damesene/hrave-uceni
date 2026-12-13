@@ -2,7 +2,6 @@
   import { goto } from '$app/navigation';
   import GardenDone from '#lib/components/GardenDone.svelte';
   import ProblemsGame from '#lib/components/ProblemsGame.svelte';
-  import { GARDEN_VARIANT } from '#lib/garden/practice.js';
   import { problemRoundsOf } from '#lib/games/practice.js';
   import { routes } from '#lib/routes.js';
   import { gardenSession } from '#lib/state/garden.svelte.js';
@@ -19,5 +18,5 @@
 {#if session.end}
   <GardenDone end={session.end} onback={back} />
 {:else}
-  <ProblemsGame {rounds} recordAs={GARDEN_VARIANT} onfinish={session.finish} onexit={back} />
+  <ProblemsGame {rounds} recordAs={session.variant} onfinish={session.finish} onexit={back} />
 {/if}

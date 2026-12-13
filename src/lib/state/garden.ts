@@ -1,106 +1,50 @@
 /**
- * The garden, the feeder, the wishes and the sets in the app (accounts plan,
- * F6b): each opened from its slice (`#lib/garden/store.js`), synced with the
- * games in the progress shown (`account.shown`, so no request) and saved
- * again. Only logged in: every game-driven part reads the games the account
- * recorded. The rules are the pure modules (`#lib/garden/`, `#lib/nest/`).
+ * The garden, the feeder and the wishes in the app (accounts plan, F6b): read
+ * from the wallet shown (`account.wallet`: as stored, with what waits in the
+ * queue applied by the API's own code), so they follow a game at once and
+ * sync across devices. Buying is `buy()` (one request), a free change
+ * `changeGarden()` (with the next batch). The rules are the pure modules
+ * (`#lib/garden/`, `#lib/nest/`, `#lib/economy/yard.js`).
  */
 import { redirect } from '@sveltejs/kit';
-import type { Category, Word } from '#lib/content/types.js';
+import type { Word } from '#lib/content/types.js';
 import { gradeSubjects } from '#lib/curriculum/index.js';
-import {
-  answerWeed,
-  markOwnGames,
-  plotCount,
-  syncGarden,
-  water,
-  withPlots,
-  type GardenState,
-} from '#lib/garden/garden.js';
-import type { GameTick } from '#lib/garden/games.js';
+import { feederOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
+import { emptyGarden, plotCount, water, withPlots, type GardenState } from '#lib/garden/garden.js';
 import { chooseWatering, wateringSubjects, weedCandidates } from '#lib/garden/practice.js';
-import { feederStore, gardenStore, setsStore, wishesStore } from '#lib/garden/store.js';
-import type { NestStats } from '#lib/nest/catalogue.js';
-import { syncFeeder, type FeederState, type VisitorId } from '#lib/nest/feeder.js';
-import { syncSets, type ItemSet, type SetsState } from '#lib/nest/sets.js';
-import { syncWishes, type Wish, type WishState } from '#lib/nest/wishes.js';
-import type { ProgressFile } from '#lib/progress/files.js';
+import type { FeederState } from '#lib/nest/feeder.js';
+import { emptyFeeder } from '#lib/nest/feeder.js';
+import { emptyWishes, type WishState } from '#lib/nest/wishes.js';
 import type { ItemKey } from '#lib/progress/items.js';
 import type { PracticeItem } from '#lib/progress/practice.js';
-import { subjectCounts, type ProgressSubject } from '#lib/progress/summary.js';
+import type { ProgressSubject } from '#lib/progress/summary.js';
 import { routes, type Grade } from '#lib/routes.js';
 import { account } from './account.svelte.js';
-import { gradeAlbum } from './album.js';
 import { playableIn } from './practice.js';
 import { gradeProgress } from './shown-progress.js';
 
-/** The games the account recorded (its grade's progress), in order. */
-function accountGames(): GameTick[] {
-  return (account.shown?.recent ?? []).map((g) => ({ id: g.id, at: g.at }));
+/** The grade's garden as shown, with the plots its album stickers open. */
+export function gardenShown(grade: Grade): GardenState {
+  const wallet = account.wallet;
+  const garden = wallet ? gardenOf(wallet, grade) : emptyGarden(grade);
+  return withPlots(garden, plotCount(account.stats?.stickers ?? 0));
 }
 
-const gradeGames = (grade: Grade): GameTick[] =>
-  (gradeProgress(grade)?.recent ?? []).map((g) => ({ id: g.id, at: g.at }));
-
-/** What unlocks the rarer seeds and foods: words and facts known, games in the last days. */
-export function learnStats(progress: ProgressFile | null, now: number): NestStats {
-  if (!progress) return { knownWords: 0, knownFacts: 0, games: 0 };
-  const counts = subjectCounts(progress, now);
-  return {
-    knownWords: counts.english.known,
-    knownFacts: counts.math.known,
-    games: progress.recent?.length ?? 0,
-  };
-}
-
-/** Album pages with every sticker reached (each opens 6 more plots). */
-export function completedPages(grade: Grade, categories: readonly Category[]): number {
-  return (gradeAlbum(grade, categories) ?? []).filter((p) => p.total > 0 && p.earned >= p.total)
-    .length;
-}
+export const feederShown = (): FeederState =>
+  account.wallet ? feederOf(account.wallet) : emptyFeeder();
+export const wishesShown = (): WishState =>
+  account.wallet ? wishesOf(account.wallet) : emptyWishes();
 
 /**
- * Whether the progress was loaded from the API on this device: until then
- * (an app start's first request) the games are not known, and counting them
- * would count them later twice or never. The pages sync once it is ready.
+ * The items the weeds up ask about, one each: the known items due again
+ * first (`weedCandidates`), as many as there are weeds and known items.
  */
-export const progressReady = (): boolean => account.progress !== null;
-
-/** The grade's garden as stored, with the plots the album opens; nothing counted or saved. */
-export function peekGarden(grade: Grade, categories: readonly Category[]): GardenState {
-  return withPlots(gardenStore(grade).load(), plotCount(completedPages(grade, categories)));
-}
-
-export interface GardenView {
-  state: GardenState;
-  /** Games counted now (rain), weeds and fruit that came with them. */
-  rain: number;
-  newWeeds: number;
-  newFruit: number;
-}
-
-/** Opens the grade's garden: plots for the album, the games since the last visit counted. */
-export function openGarden(
-  grade: Grade,
-  categories: readonly Category[],
-  words: readonly Word[],
-  now: number,
-): GardenView {
-  const store = gardenStore(grade);
+export function weedsShown(grade: Grade, words?: readonly Word[]): ItemKey[] {
   const progress = gradeProgress(grade);
-  const opened = peekGarden(grade, categories);
-  if (!progressReady()) return { state: opened, rain: 0, newWeeds: 0, newFruit: 0 };
-  const synced = syncGarden(
-    opened,
-    gradeGames(grade),
-    progress ? weedCandidates(progress, now, playableIn(grade, words)) : [],
-  );
-  store.save(synced.state);
-  return synced;
+  if (!progress) return [];
+  const weeds = gardenShown(grade).weeds;
+  return weedCandidates(progress, Date.now(), playableIn(grade, words)).slice(0, weeds);
 }
-
-export const saveGarden = (grade: Grade, state: GardenState): void =>
-  gardenStore(grade).save(state);
 
 /** The subjects of the grade a watering round can be played in. */
 export function wateringIn(grade: Grade): ProgressSubject[] {
@@ -113,12 +57,17 @@ export function wateringIn(grade: Grade): ProgressSubject[] {
   );
 }
 
-/** A watering round, or a weed's question, and the games listed before it (to tell its own). */
+/** The subject a weed's question is played in. */
+export function weedSubject(item: ItemKey): ProgressSubject | null {
+  const kind = item.slice(0, item.indexOf(':'));
+  return kind === 'en' ? 'english' : kind === 'math' ? 'math' : kind === 'clock' ? 'world' : null;
+}
+
+/** A watering round, or one weed's question, and the garden as it was before it. */
 export interface GardenRun {
   items: PracticeItem[];
-  /** The weed answered, for a weed's round. */
-  weed?: string;
-  before: string[];
+  weed: boolean;
+  before: GardenState;
 }
 
 export function startWatering(
@@ -127,59 +76,41 @@ export function startWatering(
   words?: readonly Word[],
 ): GardenRun {
   const progress = gradeProgress(grade);
-  const before = gradeGames(grade).map((g) => g.id);
-  if (!progress) return { items: [], before };
-  return {
-    items: chooseWatering(progress, subject, Date.now(), Math.random, playableIn(grade, words)),
-    before,
-  };
+  const before = gardenShown(grade);
+  if (!progress) return { items: [], weed: false, before };
+  const items = chooseWatering(
+    progress,
+    subject,
+    Date.now(),
+    Math.random,
+    playableIn(grade, words),
+  );
+  return { items, weed: false, before };
 }
 
 /** One weed's question: its item as the round's only item (tier as known). */
-export function startWeed(grade: Grade, weedId: string): GardenRun | null {
-  const weed = gardenStore(grade)
-    .load()
-    .weeds.find((w) => w.id === weedId);
-  if (!weed || !gradeProgress(grade)) return null;
-  const item: PracticeItem = { key: weed.item, play: weed.item, tier: 'known' };
-  return { items: [item], weed: weed.id, before: gradeGames(grade).map((g) => g.id) };
+export function startWeed(grade: Grade, item: ItemKey): GardenRun {
+  return {
+    items: [{ key: item, play: item, tier: 'known' }],
+    weed: true,
+    before: gardenShown(grade),
+  };
 }
 
-/** The subject a weed's question is played in. */
-export function weedSubject(item: ItemKey): ProgressSubject | null {
-  const kind = item.slice(0, item.indexOf(':'));
-  return kind === 'en' ? 'english' : kind === 'math' ? 'math' : kind === 'clock' ? 'world' : null;
-}
-
-/** The end of a garden round: what happened, for its done screen. */
+/** The end of a garden round, for its done screen. */
 export type GardenEnd =
   | { kind: 'water'; drops: number; waterings: number; water: number }
   | { kind: 'weed'; pulled: boolean };
 
 /**
- * A round ended (the game has recorded itself, so the progress shown lists
- * it): its games are the garden's own (never rain), and its answers water
- * the garden or pull the weed.
+ * What a round did, from the garden before it: the same rules the wallet
+ * runs on the round's ledger line (`tickYard`: a drop per question
+ * answered, a weed pulled when its question was answered right).
  */
-export function finishGardenRun(
-  grade: Grade,
-  run: GardenRun,
-  result: { correct: number; total: number },
-): GardenEnd {
-  const store = gardenStore(grade);
-  const before = new Set(run.before);
-  const own = gradeGames(grade)
-    .map((g) => g.id)
-    .filter((id) => !before.has(id));
-  let state = markOwnGames(store.load(), own);
-  if (run.weed) {
-    const pulled = result.total > 0 && result.correct === result.total;
-    state = answerWeed(state, run.weed, pulled);
-    store.save(state);
-    return { kind: 'weed', pulled };
-  }
-  const watered = water(state, result.total);
-  store.save(watered.state);
+export function gardenEnd(run: GardenRun, result: { correct: number; total: number }): GardenEnd {
+  if (run.weed)
+    return { kind: 'weed', pulled: result.total > 0 && result.correct === result.total };
+  const watered = water(run.before, result.total);
   return {
     kind: 'water',
     drops: result.total,
@@ -188,87 +119,27 @@ export function finishGardenRun(
   };
 }
 
-// ---------------------------------------------------------------- feeder, wishes, sets
-
-export interface NestYard {
-  feeder: FeederState;
-  wishes: WishState;
-  sets: SetsState;
-  /** What came since the last visit. */
-  arrived: VisitorId | null;
-  firstVisit: boolean;
-  opened: Wish | null;
-  completed: ItemSet[];
-}
-
-/** Opens the feeder, the wishes and the sets: the games since the last visit counted. */
-export function openYard(owned: readonly string[], now: number): NestYard {
-  const games = accountGames();
-  const fs = feederStore();
-  const ws = wishesStore();
-  const ss = setsStore();
-  if (!progressReady()) {
-    const sets = syncSets(ss.load(), owned);
-    ss.save(sets.state);
-    return {
-      feeder: fs.load(),
-      wishes: ws.load(),
-      sets: sets.state,
-      arrived: null,
-      firstVisit: false,
-      opened: null,
-      completed: sets.completed,
-    };
-  }
-  const feeder = syncFeeder(fs.load(), games, now);
-  const wishes = syncWishes(ws.load(), games, now);
-  const sets = syncSets(ss.load(), owned);
-  fs.save(feeder.state);
-  ws.save(wishes.state);
-  ss.save(sets.state);
-  return {
-    feeder: feeder.state,
-    wishes: wishes.state,
-    sets: sets.state,
-    arrived: feeder.arrived,
-    firstVisit: feeder.first,
-    opened: wishes.opened,
-    completed: sets.completed,
-  };
-}
-
-export const saveFeeder = (state: FeederState): void => feederStore().save(state);
-export const saveWishes = (state: WishState): void => wishesStore().save(state);
-
-/** The nest's album pages' sources, as stored (no sync: the album only shows). */
-export function yardAsStored() {
-  return { feeder: feederStore().load(), wishes: wishesStore().load(), sets: setsStore().load() };
+/** The garden pages' guard: logged out, the grade; another grade than the account's, "Můj pokrok". */
+export function requireGarden(grade: Grade): void {
+  if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
+  if (!gradeProgress(grade)) redirect(307, routes.me(grade));
 }
 
 /**
- * A garden round's guard (its load): logged out, the grade; another grade
- * than the account's, "Můj pokrok"; a weed that is gone or of another
- * subject, or a subject with nothing to water, the garden.
+ * A garden round's guard (its load): as the garden's; a weed that is not
+ * up or of another subject, or a subject with nothing to water, the garden.
  */
 export function requireGardenRound(
   grade: Grade,
   subject: ProgressSubject,
   weed: string | null,
+  words?: readonly Word[],
 ): void {
-  if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
-  if (!gradeProgress(grade)) redirect(307, routes.me(grade));
-  if (weed) {
-    const found = gardenStore(grade)
-      .load()
-      .weeds.find((w) => w.id === weed);
-    if (!found || weedSubject(found.item) !== subject) redirect(307, routes.garden(grade));
+  requireGarden(grade);
+  if (weed !== null) {
+    const up = weedsShown(grade, words).includes(weed as ItemKey);
+    if (!up || weedSubject(weed as ItemKey) !== subject) redirect(307, routes.garden(grade));
     return;
   }
   if (!wateringIn(grade).includes(subject)) redirect(307, routes.garden(grade));
-}
-
-/** The garden pages' guard: logged out, the grade; another grade, "Můj pokrok". */
-export function requireGarden(grade: Grade): void {
-  if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
-  if (!gradeProgress(grade)) redirect(307, routes.me(grade));
 }

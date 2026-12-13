@@ -2,7 +2,6 @@
   import { goto } from '$app/navigation';
   import ClockGame from '#lib/components/ClockGame.svelte';
   import GardenDone from '#lib/components/GardenDone.svelte';
-  import { GARDEN_VARIANT } from '#lib/garden/practice.js';
   import { clockRoundsOf } from '#lib/games/practice.js';
   import { routes } from '#lib/routes.js';
   import { gardenSession } from '#lib/state/garden.svelte.js';
@@ -27,7 +26,7 @@
 {:else}
   <ClockGame
     {rounds}
-    recordAs={GARDEN_VARIANT}
+    recordAs={session.variant}
     follows={settings.get('clock-hour-follows')}
     wording={settings.get('clock-wording')}
     onfinish={session.finish}
