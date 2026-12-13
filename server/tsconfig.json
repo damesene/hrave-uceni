@@ -1,0 +1,16 @@
+{
+  // The server core and its Node host. The core is also checked with the
+  // Workers types (functions/tsconfig.json): it must compile in both, so it
+  // can use neither Cloudflare's nor Node's own APIs.
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "target": "es2022",
+    "lib": ["es2023", "dom"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"]
+}
