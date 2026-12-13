@@ -236,7 +236,7 @@
           {/if}
           {#if garden}
             <a class="tile glass" href={routes.garden(data.grade)} data-testid="me-garden">
-              <h3 class="tile-title">🌻 Zahrádka</h3>
+              <h3 class="tile-title">🌳 U sovy</h3>
               <span class="tile-what" data-testid="me-garden-what">{gardenLine}</span>
             </a>
           {/if}
@@ -249,27 +249,20 @@
           <h3 class="challenges-title">🌟 Výzvy na dnešek</h3>
           <ul>
             {#each challenges as c (c.id)}
-              <li
-                class="challenge"
-                class:done={c.done}
-                data-testid="me-challenge"
-                data-challenge={c.id}
-                data-done={c.done}
-              >
-                <span class="challenge-mark" class:is-right={c.done} aria-hidden="true">
-                  {c.done ? '✓' : '○'}
-                </span>
-                <span class="challenge-text">{c.text}</span>
-                <span class="challenge-count">
-                  <!-- Never a zero: what it pays until the first step. -->
-                  {#if c.done || c.count === 0}
+              <li data-testid="me-challenge" data-challenge={c.id} data-done={c.done}>
+                <a class="challenge" class:done={c.done} href={c.href}>
+                  <span class="challenge-mark" class:is-right={c.done} aria-hidden="true">
+                    {c.done ? '✓' : '○'}
+                  </span>
+                  <span class="challenge-text">{c.text}</span>
+                  <span class="challenge-count">
+                    {#if !c.done && c.count > 0 && c.target > 1}
+                      <span class="challenge-step">{c.count}&nbsp;z&nbsp;{c.target}</span>
+                    {/if}
+                    <!-- Every row shows what it pays. -->
                     <AcornAmount n={c.pays} sign="+" />
-                  {:else if c.target > 1}
-                    {c.count}&nbsp;z&nbsp;{c.target}
-                  {:else}
-                    <AcornAmount n={c.pays} sign="+" />
-                  {/if}
-                </span>
+                  </span>
+                </a>
               </li>
             {/each}
           </ul>
@@ -628,13 +621,23 @@
     flex-direction: column;
     gap: 4px;
   }
+  /* A row is a link to where it is played (44px at least). */
   .challenge {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 32px;
+    min-height: 44px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    text-decoration: none;
     font-size: var(--fs-sm);
     font-weight: 700;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .challenge:hover {
+      background: var(--sunken);
+    }
   }
   .challenge-mark {
     flex: none;
@@ -657,6 +660,9 @@
   }
   .challenge-count {
     flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     color: var(--text-light);
     white-space: nowrap;
   }

@@ -40,7 +40,7 @@
     onclick={onhide}
     data-testid="owl-thought-hide"
   >
-    ✕
+    <span class="disc" aria-hidden="true">✕</span>
   </button>
 </div>
 
@@ -160,16 +160,26 @@
     top: 25px;
   }
 
-  /* The ✕: a small disc on the cloud's corner, a 44px target. */
+  /* The ✕: a small disc on the cloud's corner; the button around it is the whole 44px target. */
   .hide {
     position: absolute;
-    top: -6px;
-    right: -6px;
-    width: 28px;
-    height: 28px;
+    top: -14px;
+    right: -14px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
     padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+  .disc {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     border: 2px solid var(--border-strong);
     background: var(--card-solid);
@@ -177,11 +187,5 @@
     font-size: 13px;
     font-weight: 800;
     line-height: 1;
-    cursor: pointer;
-  }
-  .hide::after {
-    content: '';
-    position: absolute;
-    inset: -8px;
   }
 </style>

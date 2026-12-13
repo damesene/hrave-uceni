@@ -18,6 +18,9 @@ import {
 } from '#lib/economy/challenges.js';
 import { deviceOffset, localDayAt } from '#lib/economy/days.js';
 import { EARN } from '#lib/economy/numbers.js';
+import type { MathSection } from '#lib/curriculum/games.js';
+import type { ResolvedPathname } from '$app/types';
+import { routes, type Grade } from '#lib/routes.js';
 import { account } from './account.svelte.js';
 
 export interface ShownChallenge {
@@ -29,6 +32,18 @@ export interface ShownChallenge {
   done: boolean;
   /** Acorns it brings (`EARN.challenge`). */
   pays: number;
+  /** Where to play it: its game (an English game: the English menu, to pick a unit), or the grade's subjects. */
+  href: ResolvedPathname;
+}
+
+/** A challenge's link: its game's menu, or the grade's subjects for the others. */
+export function challengeHref(grade: Grade, challenge: Challenge): ResolvedPathname {
+  if (challenge.kind !== 'play' || !challenge.game) return routes.gradeHome(grade);
+  const [subject, slug] = challenge.game.split(':') as [SubjectId, string];
+  if (subject === 'math') return routes.math.section(grade, slug as MathSection);
+  if (subject === 'world')
+    return routes.world.section(grade, slug as Parameters<typeof routes.world.section>[1]);
+  return routes.english.home(grade);
 }
 
 const SUBJECT_WORDS: Record<SubjectId, string> = {
@@ -60,7 +75,7 @@ export function challengeText(challenge: Challenge): string {
 }
 
 /** Today's challenges in `grade`, or null logged out. */
-export function todayChallenges(grade: string, now = Date.now()): ShownChallenge[] | null {
+export function todayChallenges(grade: Grade, now = Date.now()): ShownChallenge[] | null {
   const profile = account.profile;
   const progress = account.shown;
   const wallet = account.wallet;
@@ -77,6 +92,7 @@ export function todayChallenges(grade: string, now = Date.now()): ShownChallenge
       target: challenge.target,
       done: paid.includes(challengeKey(grade, challenge.id)) || count >= challenge.target,
       pays: EARN.challenge,
+      href: challengeHref(grade, challenge),
     };
   });
 }
