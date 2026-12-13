@@ -1,14 +1,21 @@
 /**
  * The R2 bucket from the owner's machine, through `wrangler r2 object`
- * (the same login as `wrangler login`; nothing is stored here). `--local`
- * works on the local copy that `wrangler pages dev` uses (.wrangler/state),
- * `--preview` on the previews' bucket.
+ * (the same login as `wrangler login`; nothing is stored here), as a
+ * `Store` (server/core/store.ts) like every other. `--local` works on the
+ * local copy that `wrangler pages dev` uses (.wrangler/state), `--preview`
+ * on the previews' bucket.
+ *
+ * wrangler has no conditional put and no listing: a conditional write here
+ * reads, compares and writes (not atomic: the scripts run while no child
+ * plays), and this store has no `list`.
  */
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import type { Store } from '../server/core/store.ts';
 
 const run = promisify(execFile);
 
@@ -38,7 +45,7 @@ async function wrangler(args: string[]): Promise<{ stdout: string; stderr: strin
 const isMissing = (text: string) => /does not exist|not found|NoSuchKey/i.test(text);
 
 /** The object's text, or null when there is none. */
-export async function getText(target: Target, key: string): Promise<string | null> {
+async function getText(target: Target, key: string): Promise<string | null> {
   try {
     const { stdout } = await wrangler([
       'r2',
@@ -56,17 +63,10 @@ export async function getText(target: Target, key: string): Promise<string | nul
   }
 }
 
-export async function getJson(target: Target, key: string): Promise<unknown> {
-  const text = await getText(target, key);
-  return text === null ? null : JSON.parse(text);
-}
+const contentType = (key: string) =>
+  key.endsWith('.md') ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8';
 
-export async function putText(
-  target: Target,
-  key: string,
-  text: string,
-  contentType = 'application/json; charset=utf-8',
-): Promise<void> {
+async function putText(target: Target, key: string, text: string): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'hrave-uceni-r2-'));
   try {
     const file = join(dir, 'object');
@@ -79,7 +79,7 @@ export async function putText(
       '--file',
       file,
       '--content-type',
-      contentType,
+      contentType(key),
       ...flags(target),
     ]);
   } finally {
@@ -87,6 +87,30 @@ export async function putText(
   }
 }
 
-export async function deleteObject(target: Target, key: string): Promise<void> {
+async function deleteObject(target: Target, key: string): Promise<void> {
   await wrangler(['r2', 'object', 'delete', `${target.bucket}/${key}`, ...flags(target)]);
+}
+
+const versionOf = (text: string) =>
+  createHash('sha256').update(text).digest('base64url').slice(0, 22);
+
+/** The bucket as a store, through wrangler. */
+export function wranglerStore(target: Target): Store {
+  async function read(key: string) {
+    const text = await getText(target, key);
+    return text === null ? null : { text, version: versionOf(text) };
+  }
+  return {
+    read,
+    async write(key, text, condition) {
+      if (condition) {
+        const current = await read(key);
+        if ('ifAbsent' in condition && current) return null;
+        if ('ifVersion' in condition && current?.version !== condition.ifVersion) return null;
+      }
+      await putText(target, key, text);
+      return versionOf(text);
+    },
+    delete: (key) => deleteObject(target, key),
+  };
 }

@@ -11,21 +11,27 @@
  *   pnpm data:push <file> [--root r2-data]  one file back, validated first
  *   pnpm data:backup                  a dated copy in backups/
  *
- * Every command takes `--local` (the local copy of `wrangler pages dev`) and
- * `--preview` (the previews' bucket). Passwords are asked for and hashed
- * here; only the hash goes to R2. Writes are not conditional: run the
- * commands while no child is playing.
+ * Every command takes `--local` (the local copy of `wrangler pages dev`),
+ * `--preview` (the previews' bucket) or `--dir <path>` (a data folder with
+ * the bucket's layout, as `server/node.ts` serves it: our own server). All
+ * go through the same `Store` as the API (server/core/store.ts): wrangler
+ * for R2 (scripts/r2.ts), the folder store for `--dir`. Passwords are asked
+ * for and hashed here; only the hash is stored. Writes are not conditional:
+ * run the commands while no child is playing.
  *
  * R2 cannot be listed through wrangler (wrangler 4 has `r2 object get`, `put`
  * and `delete`, no `list`), so the history days come from each grade's
  * `history/index.json`, which the API writes; without one, the scripts probe
- * every day since the account was created (slow: a wrangler call a day).
+ * every day since the account was created (slow: a wrangler call a day). A
+ * store that lists (`--dir`) lists a user's files instead.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { hashPassword } from '../functions/_lib/password.ts';
+import { fsStore } from '../server/fs-store.ts';
+import { hashPassword } from '../server/core/password.ts';
+import type { Store } from '../server/core/store.ts';
 import { rebuildProgress } from '../src/lib/progress/apply.ts';
 import {
   formatFile,
@@ -45,7 +51,7 @@ import {
   type UsersFile,
 } from '../src/lib/progress/files.ts';
 import { GRADE_SLUGS } from '../src/params.ts';
-import { BUCKETS, deleteObject, getJson, getText, putText, type Target } from './r2.ts';
+import { BUCKETS, wranglerStore, type Target } from './r2.ts';
 
 /** Long enough for the 10,000 PBKDF2 iterations to matter (plan, F0); two words are easy for a child. */
 const MIN_PASSWORD = 8;
@@ -68,6 +74,7 @@ const { positionals, values } = parseArgs({
     local: { type: 'boolean', default: false },
     preview: { type: 'boolean', default: false },
     'persist-to': { type: 'string' },
+    dir: { type: 'string' },
     yes: { type: 'boolean', default: false },
   },
 });
@@ -77,6 +84,18 @@ const target: Target = {
   bucket: values.preview ? BUCKETS.preview : BUCKETS.production,
   local: values.local,
   persistTo: values['persist-to'],
+};
+const store: Store = values.dir ? fsStore(resolve(values.dir)) : wranglerStore(target);
+/** Where the commands act, for their messages. */
+const where = values.dir ? resolve(values.dir) : target.bucket;
+
+const getText = async (key: string) => (await store.read(key))?.text ?? null;
+async function getJson(key: string): Promise<unknown> {
+  const text = await getText(key);
+  return text === null ? null : JSON.parse(text);
+}
+const putText = async (key: string, text: string) => {
+  await store.write(key, text);
 };
 
 /** One line from the terminal; hidden while typed when `hidden` (passwords). */
@@ -130,13 +149,13 @@ function gradeArg(fallback?: string): string {
 }
 
 async function readUsers(): Promise<UsersFile> {
-  const raw = await getJson(target, usersKey);
+  const raw = await getJson(usersKey);
   if (raw === null) return { version: 1, users: {} };
   return parseUsers(raw) ?? fail(`${usersKey} is not valid; fix it first.`);
 }
 
 async function readUser(folder: string): Promise<UserFile> {
-  const raw = await getJson(target, userKey(folder));
+  const raw = await getJson(userKey(folder));
   if (raw === null) fail(`There is no ${userKey(folder)}.`);
   return parseUser(raw) ?? fail(`${userKey(folder)} is not valid; fix it first.`);
 }
@@ -146,7 +165,7 @@ async function folderOf(login: string): Promise<string> {
   return entry?.folder ?? fail(`There is no user ${login}.`);
 }
 
-const put = (key: string, value: unknown) => putText(target, key, formatFile(value));
+const put = (key: string, value: unknown) => putText(key, formatFile(value));
 
 const README = `# Hravé učení: data
 
@@ -200,9 +219,8 @@ async function userAdd() {
     ...users,
     users: { ...users.users, [login]: { folder: login, active: true } },
   });
-  if ((await getText(target, README_KEY)) === null)
-    await putText(target, README_KEY, README, 'text/markdown; charset=utf-8');
-  console.log(`Added ${login} (${name}, grade ${grade}) to ${target.bucket}.`);
+  if ((await getText(README_KEY)) === null) await putText(README_KEY, README);
+  console.log(`Added ${login} (${name}, grade ${grade}) to ${where}.`);
 }
 
 async function userPasswd() {
@@ -252,19 +270,20 @@ function daysSince(created: string): string[] {
 
 /** The history days of a grade: its index, or every day since `created` to probe. */
 async function historyDays(folder: string, grade: string, created: string): Promise<string[]> {
-  const index = parseIndex(await getJson(target, historyIndexKey(folder, grade)));
+  const index = parseIndex(await getJson(historyIndexKey(folder, grade)));
   if (index) return index.days;
   console.warn(`No ${historyIndexKey(folder, grade)}: probing every day since ${created}.`);
   return daysSince(created);
 }
 
-/** Every key of a user's data that the layout names (R2 cannot be listed here). */
+/** Every key of a user's data: listed when the store can, else what the layout names. */
 async function userKeys(folder: string): Promise<string[]> {
+  if (store.list) return store.list(`users/${folder}/`);
   const keys = [userKey(folder), `users/${folder}/nest.json`];
-  const user = parseUser(await getJson(target, userKey(folder)));
+  const user = parseUser(await getJson(userKey(folder)));
   for (const grade of GRADE_SLUGS) {
-    const hasIndex = (await getText(target, historyIndexKey(folder, grade))) !== null;
-    const hasProgress = (await getText(target, progressKey(folder, grade))) !== null;
+    const hasIndex = (await getText(historyIndexKey(folder, grade))) !== null;
+    const hasProgress = (await getText(progressKey(folder, grade))) !== null;
     if (!hasIndex && !hasProgress) continue;
     keys.push(progressKey(folder, grade), historyIndexKey(folder, grade));
     const days = await historyDays(folder, grade, user?.created ?? new Date().toISOString());
@@ -283,10 +302,10 @@ async function userRemove() {
   }
   const rest = Object.fromEntries(Object.entries(users.users).filter(([name]) => name !== login));
   // Logged out first, so a cookie ends even if a delete below fails.
-  if ((await getText(target, userKey(entry.folder))) !== null) await endSessions(entry.folder);
+  if ((await getText(userKey(entry.folder))) !== null) await endSessions(entry.folder);
   await put(usersKey, { ...users, users: rest });
   for (const key of await userKeys(entry.folder)) {
-    if ((await getText(target, key)) !== null) await deleteObject(target, key);
+    if ((await getText(key)) !== null) await store.delete(key);
   }
   console.log(`Removed ${login}.`);
 }
@@ -297,7 +316,7 @@ async function userRebuild() {
   const grade = gradeArg(user.grade);
   const histories: HistoryFile[] = [];
   for (const day of await historyDays(folder, grade, user.created)) {
-    const raw = await getJson(target, historyKey(folder, grade, day));
+    const raw = await getJson(historyKey(folder, grade, day));
     if (raw === null) continue;
     histories.push(parseHistory(raw) ?? fail(`${historyKey(folder, grade, day)} is not valid.`));
   }
@@ -308,17 +327,17 @@ async function userRebuild() {
   );
 }
 
+/** Everything into a folder with the same layout (the folder store, so `--dir` reads it). */
 async function pullTo(dir: string): Promise<number> {
   const keys = [README_KEY, usersKey];
   const users = await readUsers();
   for (const { folder } of Object.values(users.users)) keys.push(...(await userKeys(folder)));
+  const copy = fsStore(dir);
   let count = 0;
   for (const key of keys) {
-    const text = await getText(target, key);
+    const text = await getText(key);
     if (text === null) continue;
-    const file = join(dir, ...key.split('/'));
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, text);
+    await copy.write(key, text);
     count++;
   }
   return count;
@@ -326,13 +345,13 @@ async function pullTo(dir: string): Promise<number> {
 
 async function dataPull() {
   const dir = resolve(values.out ?? 'r2-data');
-  console.log(`Pulled ${await pullTo(dir)} files from ${target.bucket} to ${dir}.`);
+  console.log(`Pulled ${await pullTo(dir)} files from ${where} to ${dir}.`);
 }
 
 async function dataBackup() {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const dir = resolve('backups', `${target.bucket}-${stamp}`);
-  console.log(`Backed up ${await pullTo(dir)} files from ${target.bucket} to ${dir}.`);
+  const dir = resolve('backups', `${where}-${stamp}`);
+  console.log(`Backed up ${await pullTo(dir)} files from ${where} to ${dir}.`);
 }
 
 /** The parser a key's file must pass. */
@@ -354,7 +373,7 @@ async function dataPush() {
   const key = rel.split(sep).join('/');
   const text = await readFile(file, 'utf8');
   if (key.endsWith('.md')) {
-    await putText(target, key, text, 'text/markdown; charset=utf-8');
+    await putText(key, text);
   } else {
     let value: unknown;
     try {
@@ -366,12 +385,12 @@ async function dataPush() {
     if (parse && parse(value) === null) fail(`${key} does not have the format the app writes.`);
     if (key === usersKey) {
       for (const [login, entry] of Object.entries((value as UsersFile).users))
-        if (!parseUser(await getJson(target, userKey(entry.folder))))
+        if (!parseUser(await getJson(userKey(entry.folder))))
           fail(`users.json names ${login}, whose user.json is missing or invalid.`);
     }
     await put(key, value);
   }
-  console.log(`Pushed ${key} to ${target.bucket}.`);
+  console.log(`Pushed ${key} to ${where}.`);
 }
 
 const COMMANDS: Record<string, () => Promise<void>> = {
