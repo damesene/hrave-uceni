@@ -6,25 +6,25 @@ What lives where:
 
 - `functions/api/[[path]].ts`: the API as one Pages Function (`/api/login`, `/api/logout`, `/api/progress/:grade`, `/api/results`); it only wires R2 and the secret into the framework-free core in `server/core/` (logic also in `src/lib/progress/`).
 - `static/_routes.json` (copied to `build/`): only `/api/*` runs Functions; every other request is a free static file.
-- `wrangler.toml`: the compatibility date and the R2 binding `DATA` (`hrave-uceni-data` in production, `hrave-uceni-preview` in previews).
+- `wrangler.toml`: the compatibility date and the R2 binding `DATA` (`hrave-uceni-data` in production, `hrave-uceni-data-preview` in previews).
 - `scripts/accounts.ts`: the `user:*` and `data:*` commands below.
 
 ## One-time setup in Cloudflare
 
-**Do before merging and before pushing this branch.** `wrangler.toml` names both buckets. Pushing a branch makes Cloudflare Pages build a preview deployment (when preview deployments are on, the default), and that deployment binds `hrave-uceni-preview`; a deployment whose binding points at a bucket that does not exist will most likely fail (not verified here). Merging needs `hrave-uceni-data` the same way.
+**Do before merging and before pushing this branch.** `wrangler.toml` names both buckets. Pushing a branch makes Cloudflare Pages build a preview deployment (when preview deployments are on, the default), and that deployment binds `hrave-uceni-data-preview`; a deployment whose binding points at a bucket that does not exist will most likely fail (not verified here). Merging needs `hrave-uceni-data` the same way.
 
 Not done or checked from this repository (no Cloudflare account here). The dashboard's wording may differ from what is written here; stop and report if a step asks for anything that could cost money.
 
 1. **R2** (Dashboard, R2 Object Storage):
    - If R2 asks to be activated or for a payment card: the owner decides (A1). The free plan includes 10 GB-month, 1M Class A and 10M Class B operations a month; this app uses a tiny part. Note whether a card was asked for (F0 open question).
    - Create bucket `hrave-uceni-data` (location: automatic).
-   - Create bucket `hrave-uceni-preview`.
+   - Create bucket `hrave-uceni-data-preview`.
    - Leave public access off on both (no public bucket URL, no custom domain).
 2. **Pages project** (Dashboard, Workers & Pages, the project):
    - Settings, Build: root directory is the repository root (where `functions/` is), build command `pnpm build`, output `build`. Unchanged from today.
    - `wrangler.toml`: its `name` must be the Pages project's name; change `name = "hrave-uceni"` if the project is called otherwise. With this file in the repository, Pages takes the bindings and the compatibility date from it, and the dashboard shows them read-only.
    - Settings, Variables and Secrets: add a **secret** `SESSION_KEY` for Production with a long random value (`openssl rand -base64 32`), and another one with a different value for Preview. Never put it in `wrangler.toml`.
-   - Settings, Bindings: check that `DATA` shows `hrave-uceni-data` for Production and `hrave-uceni-preview` for Preview.
+   - Settings, Bindings: check that `DATA` shows `hrave-uceni-data` for Production and `hrave-uceni-data-preview` for Preview.
 3. **Usage alerts** (Dashboard, Notifications): add an alert for R2 and Workers usage if the free plan offers one (not verified). Without a payment card nothing can be charged: Workers stop answering past 100,000 requests a day, which logged-out play never reaches (it makes no API request).
 4. **Deploy**: the deploy hook (main) works as before; the build also compiles `functions/`. After the first deploy, open `https://<site>/api/progress/1`: it should answer `{"error":"logged-out"}` with status 401, and `/1` should be the app as before.
 
@@ -35,7 +35,7 @@ Run once after the first deploy to a preview or production, then note the result
 - [ ] R2: did creating the buckets ask for a payment card? (yes or no)
 - [ ] Create a test user in the preview bucket: `pnpm user:add test --name "Test" --grade 1 --preview`.
 - [ ] Log in on the preview site 5 times, then open Workers & Pages, the project, Functions metrics (or Logs): the CPU time of `/api/login` must stay well under 10 ms (expected about 3 to 4 ms at 10,000 iterations; locally 3.4 ms). If it is near 10 ms, stop and report.
-- [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-preview`, shows `users/test/grade-1/progress.json`, `history/index.json`, `history/<YYYY-MM-DD>.json` and `users/test/nest.json` (the acorns).
+- [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-data-preview`, shows `users/test/grade-1/progress.json`, `history/index.json`, `history/<YYYY-MM-DD>.json` and `users/test/nest.json` (the acorns).
 - [ ] Buy something in the nest ("Můj pokrok", 🪺 Hnízdo): one `/api/shop` request; `users/test/nest.json` shows it owned.
 - [ ] Sow a seed in the garden ("Můj pokrok", 🌻 Zahrádka): one `/api/shop` request; `users/test/nest.json` shows the plant under `parts.gardens`.
 - [ ] Workers & Pages, the project, Functions metrics: the CPU time of `/api/results` stays well under 10 ms (locally 3.1 ms in the worst realistic case, `pnpm bench:results`).

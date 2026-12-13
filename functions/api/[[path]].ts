@@ -7,7 +7,7 @@ import { handle } from '../../server/core/router.js';
 import { r2Store } from '../_lib/r2-store.js';
 
 export interface Env {
-  /** R2: `hrave-uceni-data` in production, `hrave-uceni-preview` in previews. */
+  /** R2: `hrave-uceni-data` in production, `hrave-uceni-data-preview` in previews. */
   DATA: R2Bucket;
   /** HMAC key of the session cookie (a secret in the Cloudflare settings). */
   SESSION_KEY: string;

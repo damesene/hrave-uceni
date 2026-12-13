@@ -16,4 +16,4 @@ bucket_name = "hrave-uceni-data"
 [env.preview]
 [[env.preview.r2_buckets]]
 binding = "DATA"
-bucket_name = "hrave-uceni-preview"
+bucket_name = "hrave-uceni-data-preview"
