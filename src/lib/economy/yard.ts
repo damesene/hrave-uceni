@@ -82,8 +82,8 @@ export type GardenRound = 'water' | 'weed';
  *   5th produce);
  * - the feeder: food in it brings its visitor on the game's local day (`d`);
  * - the wishes: counted, a new wish when due.
- * Garden rounds count for the feeder and the wishes like any game. Other
- * lines are left out.
+ * Garden rounds count for the feeder and the wishes like any game (a mixed
+ * watering round once: its parts, `pt`, only water). Other lines are left out.
  */
 export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): WalletFile {
   const games = lines.filter((e) => e.why === 'game');
@@ -104,6 +104,8 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
               : garden
             : sunshine(garden);
     }
+    // A part of a mixed watering round counts once, with its last game.
+    if (e.pt) continue;
     feeder = visit(feeder, day);
     wishes = countGame(wishes, day);
   }

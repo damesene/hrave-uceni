@@ -101,6 +101,7 @@ function noteRecent(recent: RecentGame[], game: BatchGame): void {
   if (right > 0 || old.r !== undefined) next.r = (old.r ?? 0) + right;
   if (game.tz !== undefined) next.z = game.tz;
   if (game.variant !== undefined) next.v = game.variant;
+  if (game.round !== undefined) next.rd = game.round;
   if (game.finished) {
     next.f = 1;
     if (game.result) next.s = resultStars(game.result);

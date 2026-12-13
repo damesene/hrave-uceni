@@ -85,6 +85,18 @@ export function earnBatch(input: {
    */
   const lastOfDay = new Map<string, { d: string; grade: string; game: string }>();
 
+  /**
+   * A mixed watering round (one game per subject, `BatchGame.round`): its
+   * games by round id, so the last of them earns for the whole round (good
+   * when any of them made something better, every Odvážlivec counted) and
+   * the others are its parts (`pt`: they water, earn nothing, count once).
+   */
+  const roundGames = new Map<string, number[]>();
+  batch.games.forEach((game, i) => {
+    if (game.finished && game.round !== undefined && GARDEN_ROUNDS[game.variant ?? ''])
+      roundGames.set(game.round, [...(roundGames.get(game.round) ?? []), i]);
+  });
+
   batch.games.forEach((game, i) => {
     if (!game.finished) return;
     const tz = game.tz ?? 0;
@@ -93,11 +105,13 @@ export function earnBatch(input: {
     // The garden's rounds earn like a practice round (F6b).
     const round = game.variant !== undefined ? GARDEN_ROUNDS[game.variant] : undefined;
     const practice = game.variant === PRACTICE_VARIANT || round !== undefined;
+    const together = game.round !== undefined ? roundGames.get(game.round) : undefined;
+    const part = together !== undefined && together.at(-1) !== i;
+    const games = together ?? [i];
     const stars = game.result ? resultStars(game.result) : 0;
-    const good = practice ? improved.has(i) : stars >= GOOD_STARS;
-    const full = late
-      ? 0
-      : EARN.finished + (good ? EARN.good : 0) + (brave.get(i) ?? 0) * EARN.brave;
+    const good = practice ? games.some((g) => improved.has(g)) : stars >= GOOD_STARS;
+    const braves = games.reduce((n, g) => n + (brave.get(g) ?? 0), 0);
+    const full = late || part ? 0 : EARN.finished + (good ? EARN.good : 0) + braves * EARN.brave;
     const n = Math.min(full, Math.max(0, DAILY_GAME_CAP - usedOn(d)));
     used.set(d, usedOn(d) + n);
     const entry: LedgerEntry = {
@@ -110,13 +124,15 @@ export function earnBatch(input: {
       gr: game.grade,
     };
     if (n < full) entry.capped = 1;
+    if (part) entry.pt = 1;
     if (round) {
       entry.gd = round;
       entry.a = game.result?.total ?? 0;
       entry.r = game.result?.correct ?? 0;
     }
     entries.push(entry);
-    if (!late) lastOfDay.set(`${d}|${game.grade}`, { d, grade: game.grade, game: game.id });
+    if (!late && !part)
+      lastOfDay.set(`${d}|${game.grade}`, { d, grade: game.grade, game: game.id });
   });
 
   for (const { d, grade, game: gameId } of lastOfDay.values()) {
@@ -177,7 +193,8 @@ export function applyEarnings(
   for (const e of entries) {
     if (e.why === 'shop' || e.why === 'change') continue;
     acorns += e.n;
-    if (e.why === 'game') games++;
+    // A mixed watering round counts as one game: its parts (`pt`) do not.
+    if (e.why === 'game' && !e.pt) games++;
     if (!e.d) continue;
     const day = days[e.d] ?? { g: 0, c: [] };
     days[e.d] =

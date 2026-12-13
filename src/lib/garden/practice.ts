@@ -11,6 +11,7 @@ import {
   choosePractice,
   itemSubject,
   playedItem,
+  practiceCounts,
   type Playable,
   type PracticeItem,
 } from '../progress/practice.js';
@@ -43,6 +44,60 @@ export function chooseWatering(
       .map(([k, i]) => [k, { ...i, l: 1, t: undefined }]),
   );
   return choosePractice({ items }, subject, now, random, playable, WATERING_SIZE);
+}
+
+/** A question of the mixed watering round: an item and the subject it is played in. */
+export interface WateringItem extends PracticeItem {
+  subject: ProgressSubject;
+}
+
+/**
+ * The questions of the watering round (one can for the whole grade, "Garden
+ * v2"): `WATERING_SIZE` items across `subjects`, each subject's chosen as F4
+ * chooses (`chooseWatering`: weak and due items first, the played ones when
+ * none waits). The subjects share the questions by how much waits in each
+ * (`practiceCounts`; one with nothing waiting takes part only when no subject
+ * has anything waiting, then all alike), one subject after another, and an
+ * easier item first, so the round starts with a success. Empty only when
+ * nothing of these subjects was played.
+ */
+export function chooseMixedWatering(
+  progress: Pick<ProgressFile, 'items'>,
+  subjects: readonly ProgressSubject[],
+  now: number,
+  random: () => number,
+  playable?: Playable,
+): WateringItem[] {
+  const lists = new Map(
+    subjects.map((s) => [
+      s,
+      chooseWatering(progress, s, now, random, playable).map((i) => ({ ...i, subject: s })),
+    ]),
+  );
+  const counts = practiceCounts(progress, now, playable);
+  const waiting = subjects.filter((s) => counts[s] > 0 && lists.get(s)!.length > 0);
+  const taking = waiting.length ? waiting : subjects.filter((s) => lists.get(s)!.length > 0);
+  const weight = (s: ProgressSubject) => (waiting.length ? counts[s] : 1);
+  // Seats by the largest share (D'Hondt): the subject with the most waiting per seat next.
+  const seats = new Map(taking.map((s) => [s, 0]));
+  for (let n = 0; n < WATERING_SIZE; n++) {
+    let best: ProgressSubject | null = null;
+    for (const s of taking) {
+      if (seats.get(s)! >= lists.get(s)!.length) continue;
+      if (best === null || weight(s) / (seats.get(s)! + 1) > weight(best) / (seats.get(best)! + 1))
+        best = s;
+    }
+    if (best === null) break;
+    seats.set(best, seats.get(best)! + 1);
+  }
+  // One subject after another, the one with the most seats first.
+  const order = [...taking].sort((a, b) => seats.get(b)! - seats.get(a)!);
+  const queues = order.map((s) => lists.get(s)!.slice(0, seats.get(s)!));
+  const round: WateringItem[] = [];
+  while (queues.some((q) => q.length)) for (const q of queues) if (q.length) round.push(q.shift()!);
+  const easy = round.findIndex((i) => i.tier !== 'weak');
+  if (easy > 0) round.unshift(...round.splice(easy, 1));
+  return round;
 }
 
 /** The subjects a watering round can be played in (something of it was played). */

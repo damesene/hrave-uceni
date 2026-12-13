@@ -40,8 +40,15 @@ export interface GameRecorder {
  * `variant`: the variant played, or an English game's word set; one the API
  * would refuse (a word set id longer than 20 characters) is left out, so the
  * batch is never refused for it (the game is then recorded without it).
+ * `round`: the mixed watering round the game is a part of (one game per
+ * subject); its host ends every part, then sends once (`roundEnded`), so the
+ * round is one batch: a part's `recordGame` does not send.
  */
-export function gameRecorder(game: GameId, played?: string): GameRecorder {
+export function gameRecorder(
+  game: GameId,
+  played?: string,
+  { round }: { round?: string } = {},
+): GameRecorder {
   const variant = isVariant(played) ? played : undefined;
   let run: Run | null = null;
   let answered = new Set<number | string>();
@@ -62,6 +69,7 @@ export function gameRecorder(game: GameId, played?: string): GameRecorder {
       ...(variant === undefined ? {} : { variant }),
       started: new Date().toISOString(),
       tz: deviceOffset(),
+      ...(round === undefined ? {} : { round }),
     };
     return run;
   }
@@ -87,7 +95,26 @@ export function gameRecorder(game: GameId, played?: string): GameRecorder {
       run = null;
       answered = new Set();
       practised = new Set();
-      void queue.gameEnded();
+      if (round === undefined) void queue.gameEnded();
     },
+  };
+}
+
+/** A mixed round's host ended all its parts (`gameRecorder(..., { round })`): they go in one batch. */
+export function roundEnded(): void {
+  if (canRecord()) void queue.gameEnded();
+}
+
+/**
+ * One question of a mixed round as a game sees it (`RoundPart.record`): its
+ * subject's recorder, its answers keyed by the question (so the same subject
+ * asked twice keeps both first tries), the end left to the host.
+ */
+export function questionRecorder(subject: GameRecorder, question: number): GameRecorder {
+  return {
+    recordAnswer: (item, right, round, given) =>
+      subject.recordAnswer(item, right, `${question}:${round}`, given),
+    recordPractice: (item) => subject.recordPractice(item),
+    recordGame: () => {},
   };
 }

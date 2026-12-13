@@ -8,7 +8,13 @@ import {
   type GardenState,
 } from '../garden/garden.js';
 import { parseBatch, type BatchGame, type ResultsBatch } from '../progress/batch.js';
-import { emptyHistory, type HistoryFile, type ProgressFile } from '../progress/files.js';
+import {
+  emptyHistory,
+  type HistoryFile,
+  type ItemProgress,
+  type ProgressFile,
+} from '../progress/files.js';
+import { dayGames } from './challenges.js';
 import { applyEarnings, earnBatch } from './earn.js';
 import { addLedger, linesOf, rebuildWallet } from './ledger.js';
 import {
@@ -236,6 +242,54 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     expect(line).toMatchObject({ n: EARN.finished, gd: 'water', a: 5, r: 5, gr: '2' });
     expect(r.wallet.games).toBe(1);
     expect(r.wallet.days['2026-12-13'].g).toBe(EARN.finished);
+  });
+
+  it('a mixed watering round: one game per subject, earning and counting once, all watering', () => {
+    const items: Record<string, ItemProgress> = {
+      'math:7+8': { l: 1, r: 0, w: 2, t: '2026-12-12T10:00:00.000Z' },
+    };
+    const part = (game: BatchGame['game'], answers: BatchGame['answers']) =>
+      quiz({
+        game,
+        variant: 'garden',
+        round: 'round-0001',
+        answers,
+        result: {
+          correct: answers.filter((a) => a.right).length,
+          total: answers.length,
+          mode: 'score',
+        },
+      });
+    const at = '2026-12-13T09:50:00.000Z';
+    const games = [
+      // The fact got better in the first part: the round is a good one.
+      part('math:problems', [
+        { item: 'math:7+8', right: true, at },
+        { item: 'math:2+3', right: true, at },
+      ]),
+      part('english:quiz', [
+        { item: 'en:cat:cs-en', right: true, at },
+        { item: 'en:dog:cs-en', right: false, at },
+      ]),
+      part('world:clock', [{ item: 'clock:analog:to-clock:half', right: true, at }]),
+    ];
+    const w0 = withGarden(wallet(), { ...emptyGarden(), water: 1 });
+    const r = play(w0, progress({ items }), batch(games));
+    const lines = r.entries.filter((e) => e.why === 'game');
+    // The last part earns for the round (good: something got better); the others are parts.
+    expect(lines.map((e) => [e.n, e.pt, e.a])).toEqual([
+      [0, 1, 2],
+      [0, 1, 2],
+      [EARN.finished + EARN.good, undefined, 1],
+    ]);
+    // Every question a drop (1 + 5: a full can and 1 over); the wallet and the wishes count one game.
+    expect(gardenOf(r.wallet).water).toBe(1 + 5 - GARDEN.canSize);
+    expect(r.wallet.games).toBe(1);
+    expect(wishesOf(r.wallet).games).toBe(1);
+    // The challenges count it once too (its right answers together).
+    expect(dayGames(r.progress.recent, '2026-12-13', '2')).toEqual([
+      { g: 'math:problems', r: 4, s: expect.any(Number) },
+    ]);
   });
 
   it('food in the feeder brings its visitor with the next game, on the game’s local day', () => {

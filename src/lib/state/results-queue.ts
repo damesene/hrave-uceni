@@ -76,6 +76,8 @@ export interface Run {
   started: string;
   /** The device's offset from UTC (minutes east) when it started: the child's local day (F6). */
   tz?: number;
+  /** The mixed watering round it is a part of (`BatchGame.round`). */
+  round?: string;
 }
 
 export interface QueueState {

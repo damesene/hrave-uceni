@@ -52,6 +52,14 @@ describe('parseBatch', () => {
       expect(parseBatch({ ...batch(), nest }, NOW)).toBeNull();
   });
 
+  it('takes the round a game is part of (the mixed watering round), an id only', () => {
+    const b = batch();
+    b.games[0].round = 'round-0001';
+    expect(parseBatch(b, NOW)).toEqual(b);
+    for (const round of ['', 'x'.repeat(200), 7, 'a b'])
+      expect(parseBatch({ ...batch(), games: [{ ...batch().games[0], round }] }, NOW)).toBeNull();
+  });
+
   it('accepts what the app sends', () => {
     expect(parseBatch(batch(), NOW)).toEqual(batch());
     const learn = batch();

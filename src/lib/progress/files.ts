@@ -130,13 +130,15 @@ export interface RecentGame {
    * Added in F6 (the day's challenges, computed alike in the browser and the
    * API; left out by older files): `f` 1 once finished, `r` right answers,
    * `s` the stars of its result, `z` the device's offset from UTC in minutes
-   * (its local day), `v` its variant.
+   * (its local day), `v` its variant; `rd` the mixed watering round it is a
+   * part of (F6b: the round counts as one game for the challenges).
    */
   f?: 1;
   r?: number;
   s?: number;
   z?: number;
   v?: string;
+  rd?: string;
 }
 
 /** Best results of one grade, by game and variant (`english:quiz:unit1`, `math:learn:addition`). */
@@ -230,7 +232,9 @@ export interface ParentAction {
  *   in the batch, `kind` and `args`, `gr`.
  * A game line also carries `gr`, the grade it was played in (its garden
  * gets the sunshine), and for the garden's own rounds `gd` (`water` or `weed`),
- * `a` the questions answered and `r` those right (F6b, `tickYard`).
+ * `a` the questions answered and `r` those right (F6b, `tickYard`); `pt` 1 on a
+ * game that is a part of a mixed watering round but not its last: it waters
+ * (its `a`), earns nothing and is not counted again for the feeder and wishes.
  * `at` is when the API stored it; `capped` 1 when the cap took some or all.
  */
 export interface LedgerEntry {
@@ -250,6 +254,7 @@ export interface LedgerEntry {
   a?: number;
   r?: number;
   i?: number;
+  pt?: 1;
 }
 
 export const LEDGER_WHYS = ['game', 'challenge', 'shop', 'change'] as const;
@@ -271,6 +276,7 @@ export function isLedgerEntry(value: unknown): value is LedgerEntry {
   if (value.d !== undefined && !(isString(value.d) && DAY.test(value.d))) return false;
   if (value.args !== undefined && !isRecord(value.args)) return false;
   if (value.capped !== undefined && value.capped !== 1) return false;
+  if (value.pt !== undefined && value.pt !== 1) return false;
   return true;
 }
 
@@ -369,6 +375,7 @@ export function parseProgress(value: unknown): ProgressFile | null {
       if (game.s !== undefined && !isCount(game.s)) return null;
       if (game.z !== undefined && !Number.isSafeInteger(game.z)) return null;
       if (game.v !== undefined && !isString(game.v)) return null;
+      if (game.rd !== undefined && !isString(game.rd)) return null;
     }
   }
   for (const item of Object.values(value.items)) {

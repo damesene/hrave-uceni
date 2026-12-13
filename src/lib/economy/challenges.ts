@@ -135,9 +135,21 @@ export function dayGames(
   day: string,
   grade: string,
 ): DayGame[] {
-  return (recent ?? [])
-    .filter((g) => g.f === 1 && g.gr === grade && localDayAt(g.at, g.z ?? 0) === day)
-    .map((g) => ({ g: g.g, r: g.r ?? 0, ...(g.s === undefined ? {} : { s: g.s }) }));
+  const out: DayGame[] = [];
+  /** A mixed watering round (`rd`) is one game: its parts add their right answers to it. */
+  const rounds = new Map<string, DayGame>();
+  for (const g of recent ?? []) {
+    if (g.f !== 1 || g.gr !== grade || localDayAt(g.at, g.z ?? 0) !== day) continue;
+    const same = g.rd !== undefined ? rounds.get(g.rd) : undefined;
+    if (same) {
+      same.r += g.r ?? 0;
+      continue;
+    }
+    const game: DayGame = { g: g.g, r: g.r ?? 0, ...(g.s === undefined ? {} : { s: g.s }) };
+    if (g.rd !== undefined) rounds.set(g.rd, game);
+    out.push(game);
+  }
+  return out;
 }
 
 /** How far a challenge is (0 to its target). */

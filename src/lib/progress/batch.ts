@@ -94,6 +94,12 @@ export interface BatchGame {
    * daily acorn cap and challenges, F6). Left out: UTC.
    */
   tz?: number;
+  /**
+   * The garden's mixed watering round this game is a part of (one game per
+   * subject of the round, all in the same batch): the round's games earn
+   * once, on the last of them (`earnBatch`).
+   */
+  round?: string;
 }
 
 /**
@@ -221,11 +227,25 @@ function parseGame(value: unknown, now: number): BatchGame | null {
     'answers',
     'practised',
     'tz',
+    'round',
   ];
   if (!isRecord(value) || !hasOnly(value, keys)) return null;
-  const { id, game, grade, variant, started, finished, result, seconds, answers, practised, tz } =
-    value;
+  const {
+    id,
+    game,
+    grade,
+    variant,
+    started,
+    finished,
+    result,
+    seconds,
+    answers,
+    practised,
+    tz,
+    round,
+  } = value;
   if (tz !== undefined && !isOffset(tz)) return null;
+  if (round !== undefined && !isBatchId(round)) return null;
   if (!isBatchId(id) || !GAME_IDS.includes(game as GameId)) return null;
   if (!isRecordedGrade(grade)) return null;
   if (variant !== undefined && !isVariant(variant)) return null;
@@ -258,6 +278,7 @@ function parseGame(value: unknown, now: number): BatchGame | null {
   if (parsedResult) parsed.result = parsedResult;
   if (seconds !== undefined) parsed.seconds = seconds;
   if (tz !== undefined) parsed.tz = tz as number;
+  if (round !== undefined) parsed.round = round as string;
   return parsed;
 }
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { chooseWatering, wateringSubjects, WATERING_SIZE, weedCandidates } from './practice.js';
+import { itemSubject } from '../progress/practice.js';
+import {
+  chooseMixedWatering,
+  chooseWatering,
+  wateringSubjects,
+  WATERING_SIZE,
+  weedCandidates,
+} from './practice.js';
 
 const NOW = Date.parse('2026-12-13T12:00:00Z');
 const recent = '2026-12-12T10:00:00Z';
@@ -65,5 +72,59 @@ describe('weed questions', () => {
       'math:1+1',
     ]);
     expect(weedCandidates({ items }, NOW, (k) => k.startsWith('en:'))).toEqual(['en:cat:cs-en']);
+  });
+});
+
+describe('the mixed watering round (one can for the grade)', () => {
+  const MIXED = {
+    // Math: 3 waiting; English: 2 waiting; the clock: nothing waiting, played.
+    'math:1+1': item(1),
+    'math:2+2': item(1),
+    'math:3+3': item(1),
+    'math:4+4': item(3),
+    'en:cat:cs-en': item(1),
+    'en:dog:cs-en': item(1),
+    'en:bird:cs-en': item(3),
+    'clock:analog:to-clock:half': item(3),
+  };
+
+  it('5 questions shared by how much waits, one subject after another, an easier one first', () => {
+    const round = chooseMixedWatering(
+      { items: MIXED },
+      ['english', 'math', 'world'],
+      NOW,
+      seeded(),
+    );
+    expect(round).toHaveLength(WATERING_SIZE);
+    const subjects = round.map((r) => r.subject);
+    // Math waits most: 3 questions, English 2; the clock has nothing waiting.
+    expect(subjects.filter((s) => s === 'math')).toHaveLength(3);
+    expect(subjects.filter((s) => s === 'english')).toHaveLength(2);
+    expect(subjects).not.toContain('world');
+    expect(round[0].tier).not.toBe('weak');
+    // Never the same subject three times in a row (interleaved).
+    for (let i = 2; i < round.length; i++)
+      expect(new Set(subjects.slice(i - 2, i + 1)).size).toBeGreaterThan(1);
+    // Each question's item is of its subject, each once.
+    for (const r of round) expect(itemSubject(r.key)).toBe(r.subject);
+    expect(new Set(round.map((r) => r.key)).size).toBe(round.length);
+  });
+
+  it('with nothing waiting anywhere, the played items of every subject alike', () => {
+    const items = {
+      'math:4+4': item(3),
+      'math:5+5': item(4),
+      'en:dog:cs-en': item(3),
+      'clock:analog:to-clock:half': item(3),
+    };
+    const round = chooseMixedWatering({ items }, ['english', 'math', 'world'], NOW, seeded());
+    expect(round).toHaveLength(4);
+    expect(new Set(round.map((r) => r.subject))).toEqual(new Set(['english', 'math', 'world']));
+    expect(chooseMixedWatering({ items: {} }, ['english', 'math'], NOW, seeded())).toEqual([]);
+  });
+
+  it("only the subjects asked for (the grade's)", () => {
+    const round = chooseMixedWatering({ items: MIXED }, ['math'], NOW, seeded());
+    expect(round.every((r) => r.subject === 'math')).toBe(true);
   });
 });
