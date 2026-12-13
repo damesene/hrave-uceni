@@ -266,7 +266,7 @@ test.describe('on a phone', () => {
       expect(button!.y + button!.height <= title!.y || button!.x + button!.width <= title!.x).toBe(
         true,
       );
-      await page.getByRole('link', { name: 'Přihlásit' }).tap();
+      await page.getByRole('link', { name: 'Přihlásit' }).click();
       await expect(page).toHaveURL('/login?grade=1');
       for (const id of ['login-name', 'login-password', 'login-submit', 'login-skip']) {
         const box = await page.getByTestId(id).boundingBox();
