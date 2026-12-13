@@ -212,7 +212,7 @@ Built ahead of F6 as a self-contained mini-game *(owner)*: `/[grade]/me/nest`, n
 - Previews on cards are still; only the scene moves, and reduced motion stops it on the same picture.
 - The demo store keeps its pretend nest in `hrave-uceni:nest-demo` (100 acorns, 12 known words, 25 known facts, 8 games, so some items are locked) and makes no request.
 
-**F6 wires** (TODO)
+**F6 wires** (done in F6a, see "F6a notes": the demo store is gone, the purchase is `POST /api/shop` through a registry of kinds, prices and unlocks moved to `src/lib/economy/numbers.ts`; the table above is the standalone draft)
 - An account `NestStore` in `nestStore()` when logged in: `load` from the progress loaded at the app start (acorns, `nest.json`, stats from `summary.ts`: known words, known facts, games), `buy` as `POST /api/shop/buy` (one request; the server runs the same `buy` from `src/lib/nest/`, so the modules stay relative-import-safe), `save` riding with the next results batch (A2). Logged out: the demo or no nest, owner's call.
 - Earning acorns (A16), daily challenges and the weekly trip; the nest tile on "Můj pokrok".
 - The dressed owl across the app (menus, `GameDone`, progress): pass `wornProps(state)` to `OwlGuide`'s `worn`; the greeting bubble replaces the subject bubble on menus.
@@ -247,6 +247,24 @@ These replace the acorn numbers in A16 and the price curve of the standalone nes
 ### Split
 - **F6a:** economy (earning, cap, wallet, ledger), daily challenges, the shop on real acorns (account store, login required, API purchase), the dressed owl across the app, recolouring, spells for the day, the prices above.
 - **F6b:** garden (watering practice, rain, weeds, fruit), feeder and visitors, friends' wishes, sets.
+
+## F6a notes
+
+Built as decided above; the details decided while building:
+
+- **One pure module set** in `src/lib/economy/` (relative imports only): numbers, local days, earning, the wallet, challenges, the ledger and the purchase pipeline. The API, the browser (what waits in the queue, the optimistic purchase) and the e2e fake run the same functions, so the shown balance cannot differ from the stored one except by what the API has not seen.
+- **The wallet** is `users/<login>/nest.json` (acorns, games finished, the nest, per local day the acorns from games and the challenges paid, ids applied, the last 20 purchases, `parts` for F6b's own state). Each acorn is a `ledger` line in the history day of the grade it came from (purchases in the account's grade, UTC file), so `user:rebuild` rebuilds nest.json from every grade's history. A rebuild restores what was earned and bought; what was worn is what each purchase put on (a free change is not in the ledger).
+- **Local day**: every game carries the device's offset (`tz`, minutes east), every purchase too. The cap and the challenges count per local day; spells end at the child's midnight. A game sent more than 7 days late (`EARN_WINDOW_DAYS`) earns nothing (a device offline for weeks cannot fill old days).
+- **The cap** counts the acorns from games of a local day over every grade (the counters live in the account's wallet); challenges are on top, at most 3 a day. Past the cap the game is recorded as usual, its ledger line has `n` 0 and `capped`.
+- **Free changes ride with the results batch** (`nest` in the batch, the latest arrangement only), never a request: chosen over a free `arrange` purchase kind because a child dressing the owl would make one request per tap; the batch is sent anyway at the next game end, at the next app start, or by the page-hide beacon (a batch without games is allowed when it carries `nest`).
+- **Challenges** are picked from the date, login and grade only (seeded), not from the progress, so they stay the same all day and the API picks the same; whether one is done is counted from `recent` (finished games of that local day: which game, right answers, stars). The batch that finishes one pays it, attached to its last game, so `GameDone` shows it in the game's "+N 🌰".
+- **Unlocks** count album stickers reached instead of completed album pages: the API has no content files to know a page's size, and stickers can be counted from progress.json alone (`stickersReached`). About half the things (22 of 41 not food) unlock by learning or playing (words, facts, games, stickers), never by days.
+- **Prices** (`ITEM_TERMS`): food 1 to 2, common 5 to 15, better 20 to 30, long goals 40 to 60, homes 30 / 60 / 100; the shop without food is about 900 acorns. A normal week (2 to 3 games a day) brings 30 to 40, an active one 80 to 100 (`numbers.test.ts` models both): the first thing after 2 or 3 games, each home after about 1, 2 and 3 normal weeks of saving, the whole shop over months.
+- **Colours** are six hue turns of each drawing (an SVG `feColorMatrix`, so shading and dark lines stay; never a CSS filter, which would break glass) for wearables, friends, decorations and homes; skies, tricks, bubbles and food keep theirs. 1 acorn per change, back to the own colour too.
+- **Spells** (2 acorns) are drawn over the nest until local midnight; reduced motion shows the same picture still. One of each per day; casting another adds it.
+- **Request budget** unchanged: earning rides on the results batch (the answer carries the wallet), the progress load at the app start also answers the wallet, a purchase is one request (the waiting batch is sent first, so its acorns can be spent), logged out none. The shop has no list request: the catalogue is in the bundle.
+- **CPU** (`pnpm bench:results`, workerd, 2,000 items, 40 games today, a full nest.json): one game 3.2 ms (was 3.0), ten games 4.0 ms (was 3.7), the worst purchase (an item whose unlock reads progress.json) 5.3 ms. `pnpm bench:parent`: month 2.5 ms, unchanged.
+- **Not done** in F6a: the parent's "add acorns" (A19; the owner can raise `acorns` in nest.json by hand, a rebuild forgets it), the owl's thought bubble on "Můj pokrok", the weekly trip.
 
 ## Sources checked (2026-12-13)
 

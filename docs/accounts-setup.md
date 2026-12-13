@@ -35,7 +35,8 @@ Run once after the first deploy to a preview or production, then note the result
 - [ ] R2: did creating the buckets ask for a payment card? (yes or no)
 - [ ] Create a test user in the preview bucket: `pnpm user:add test --name "Test" --grade 1 --preview`.
 - [ ] Log in on the preview site 5 times, then open Workers & Pages, the project, Functions metrics (or Logs): the CPU time of `/api/login` must stay well under 10 ms (expected about 3 to 4 ms at 10,000 iterations; locally 3.4 ms). If it is near 10 ms, stop and report.
-- [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-preview`, shows `users/test/grade-1/progress.json`, `history/index.json` and `history/<YYYY-MM-DD>.json`.
+- [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-preview`, shows `users/test/grade-1/progress.json`, `history/index.json`, `history/<YYYY-MM-DD>.json` and `users/test/nest.json` (the acorns).
+- [ ] Buy something in the nest ("Můj pokrok", 🪺 Hnízdo): one `/api/shop` request; `users/test/nest.json` shows it owned.
 - [ ] Workers & Pages, the project, Functions metrics: the CPU time of `/api/results` stays well under 10 ms (locally 3.1 ms in the worst realistic case, `pnpm bench:results`).
 - [ ] Play logged out: the Functions request count does not change.
 - [ ] Parent view (F3): open "Pro rodiče" as the test user. Functions requests shows `/api/parent/unlock` and one or two `/api/parent/1` requests, and their CPU stays well under 10 ms (locally 2.5 to 3.1 ms for a heavy month, `pnpm bench:parent`; with a PIN the unlock about 3.6 ms). Set a PIN with `pnpm user:pin test --preview` and open it again.
@@ -53,7 +54,7 @@ Install once: `pnpm install`, then `pnpm exec wrangler login` (opens the browser
 | `pnpm user:activate anicka` | Can log in again |
 | `pnpm user:remove anicka` | Asks you to type the name, then deletes the entry and every file of the user (`--yes` skips the question) |
 | `pnpm user:pin anicka` | The parent view's 4-digit PIN: asked twice, hashed here, wrong tries reset. `--clear` removes it (the parent view then opens behind a "Pro rodiče" step) |
-| `pnpm user:rebuild anicka [--grade 2]` | Makes `progress.json` again from the history days (after a hand edit went wrong) |
+| `pnpm user:rebuild anicka [--grade 2]` | Makes `progress.json` again from the history days, and `nest.json` (acorns, the nest) from the acorn lines of every grade's history (after a hand edit went wrong) |
 | `pnpm data:pull [--out r2-data]` | Copies all data to a local folder with the same layout (`r2-data/` is ignored by git) |
 | `pnpm data:push r2-data/users/anicka/user.json [--root r2-data]` | Sends one edited file back; checks it is JSON in the format the app writes first |
 | `pnpm data:backup` | A dated copy in `backups/` (R2 keeps no versions; ignored by git) |
