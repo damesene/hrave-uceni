@@ -35,6 +35,7 @@
         count: number;
         rounds?: undefined;
         onfinish?: undefined;
+        recordAs?: undefined;
       }
     | {
         /**
@@ -43,12 +44,14 @@
          */
         rounds: Problem[];
         onfinish: (result: GameResult) => void;
+        /** The variant the rounds are recorded with (default practice; the garden's `garden`). */
+        recordAs?: string;
         range?: undefined;
         count?: undefined;
       }
   );
 
-  let { range, count: setCount, rounds: fixed, onexit, onfinish }: Props = $props();
+  let { range, count: setCount, rounds: fixed, onexit, onfinish, recordAs }: Props = $props();
 
   /**
    * A round is `playing` until answered right, then shows "Správně" for a moment.
@@ -92,7 +95,7 @@
   const destroyed = destroySignal();
   /** Facts and the result, for a logged-in child (no-op otherwise). */
   // svelte-ignore state_referenced_locally
-  const record = gameRecorder('math:problems', fixed ? PRACTICE_VARIANT : undefined);
+  const record = gameRecorder('math:problems', fixed ? (recordAs ?? PRACTICE_VARIANT) : undefined);
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
 

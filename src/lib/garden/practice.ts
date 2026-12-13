@@ -83,3 +83,10 @@ export function weedCandidates(
   );
   return [...new Set(ranked.map((r) => r.play))];
 }
+
+/**
+ * The variant the garden's rounds are recorded with (`english:quiz:garden`):
+ * the history says it was the garden, and the stars on the normal cards and
+ * "Něco nového" never count it.
+ */
+export const GARDEN_VARIANT = 'garden';
