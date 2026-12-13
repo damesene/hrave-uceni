@@ -148,3 +148,30 @@ for (const width of [360, 1280]) {
     }
   });
 }
+
+test(
+  'at 360px the menu button stays clear of the back link, the timer and the title',
+  { tag: '@touch' },
+  async ({ page }) => {
+    if (page.viewportSize()!.width > 360) await page.setViewportSize({ width: 360, height: 740 });
+    type Box = { x: number; y: number; width: number; height: number };
+    const apart = (a: Box, b: Box) =>
+      a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y;
+    for (const [name, url] of pages) {
+      await page.goto(url);
+      await expect(page.getByTestId('header-subtitle')).toBeVisible();
+      const menu = (await page.getByTestId('menu-button').boundingBox())!;
+      expect(menu.height, name).toBeGreaterThanOrEqual(48);
+      expect(menu.x + menu.width, name).toBeLessThanOrEqual(360);
+      const others = ['header-back', 'header-timer', 'header-title', 'header-subtitle'];
+      for (const id of others) {
+        const el = page.getByTestId(id);
+        if (!(await el.isVisible())) continue;
+        expect(apart(menu, (await el.boundingBox())!), `${name}: ${id}`).toBe(true);
+      }
+    }
+  },
+);
