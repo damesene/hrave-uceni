@@ -54,6 +54,12 @@ describe('vocabulary files', () => {
         }
       });
 
+      it('gives no unit an emoji that vanishes on the pale subject disc', () => {
+        // White or pale blue drawings (a cloud, a pale shirt) on the light themes' disc.
+        const PALE = ['⛅', '☁️', '🌥️', '👕', '🥛', '🧊', '❄️', '🌨️'];
+        expect(categories.filter((c) => PALE.includes(c.icon)).map((c) => c.id)).toEqual([]);
+      });
+
       it('has both audio files for every word', () => {
         const missing = categories
           .flatMap((c) => c.words)

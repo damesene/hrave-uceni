@@ -173,10 +173,8 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--emoji-disc, var(--subject-icon-bg, var(--accent-tint)));
-    box-shadow:
-      inset 0 0 0 1px var(--icon-rim),
-      inset 0 0 0 2px var(--subject-icon-bg, var(--accent-tint));
+    background: var(--subject-icon-bg, var(--accent-tint));
+    box-shadow: inset 0 0 0 1px var(--icon-rim);
     flex-shrink: 0;
     font-size: 11px;
     line-height: 1;

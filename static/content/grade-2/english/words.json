@@ -80,7 +80,7 @@
   {
     "id": "unit2",
     "name": "Unit 2 – Počasí",
-    "icon": "⛅",
+    "icon": "🌈",
     "words": [
       {
         "id": "cloudy",
@@ -157,7 +157,7 @@
   {
     "id": "unit3",
     "name": "Unit 3 – Oblečení",
-    "icon": "👕",
+    "icon": "🧥",
     "words": [
       {
         "id": "boots",
