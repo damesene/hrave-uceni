@@ -25,9 +25,15 @@
      * without it a tap makes the owl wave, and nothing else.
      */
     owlHref?: ResolvedPathname;
+    /**
+     * Inside a page with the header (PageShell: the picker, the login, "Můj
+     * pokrok" and its pages): the header names the page, so no big title, and
+     * the shell's content area scrolls, not the scene.
+     */
+    framed?: boolean;
   }
 
-  let { prompt = '', top, children, wide = false, owl, owlHref }: Props = $props();
+  let { prompt = '', top, children, wide = false, owl, owlHref, framed = false }: Props = $props();
 
   /** What a logged-in child's owl wears; logged out undefined: the plain owl. */
   const worn = $derived(dressedOwl());
@@ -36,7 +42,7 @@
   let waves = $state(0);
 </script>
 
-<div class="landing" class:wide>
+<div class="landing" class:wide class:framed>
   <SkyScene>
     {#if owl}
       {@render owl()}
@@ -58,7 +64,7 @@
       </button>
     {/if}
   </SkyScene>
-  <h1>Hravé <span>učení</span></h1>
+  {#if !framed}<h1>Hravé <span>učení</span></h1>{/if}
   {@render top?.()}
   {#if prompt}
     <p class="subtitle">{prompt}</p>
@@ -116,6 +122,14 @@
     margin-top: 6px;
     margin-bottom: 24px;
     text-align: center;
+  }
+
+  /* In the shell: its content area has the width, the padding and the scrolling. */
+  .landing.framed {
+    max-width: none;
+    padding: 0;
+    height: auto;
+    overflow: visible;
   }
 
   .landing.wide {

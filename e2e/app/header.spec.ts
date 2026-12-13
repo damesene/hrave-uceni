@@ -53,6 +53,10 @@ const pages = [
   ['math section (icon section)', '/1/math/pyramids'],
   ['math game', '/1/math/pyramids/mixed'],
   ['clock game', '/2/world/clock/analog'],
+  // Pages outside the subjects (PageShell): an emoji title in its disc.
+  ['login (emoji title)', '/login'],
+  ['grade picker', '/grades'],
+  ['not found', '/no-such-page'],
 ] as const;
 
 test(

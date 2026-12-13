@@ -5,23 +5,40 @@
   import Icon from './Icon.svelte';
 
   interface Props {
-    /** Subject name, e.g. "Angličtina"; "hravě" is appended in the subject accent. */
+    /** Subject name, e.g. "Angličtina" ("hravě" is appended), or a page's title ("Můj pokrok"). */
     title: string;
     /** The subject's icon, before the title. */
-    icon: IconId;
+    icon?: IconId;
+    /** A page's emoji before the title, in a disc like an icon's (pages outside subjects). */
+    emoji?: string;
+    /** "hravě" after the title in the subject accent (subjects); off on other pages. */
+    hrave?: boolean;
     /** "1. třída". */
     gradeName: string;
     /** Category or section ("🎒 Unit 1 – Škola", "Pyramidy"); empty on the subject's start page. */
     section: string;
     /** The section's icon before its name (games and sections; word sets carry an emoji in the text). */
     sectionIcon?: IconId;
-    /** Where the back button leads (from `load` data). */
-    back: ResolvedPathname;
+    /** Where the back button leads (from `load` data); null: no back link (the picker before a grade). */
+    back: ResolvedPathname | null;
     /** True on the subject's start page, where back means home. */
     home: boolean;
+    /** The account's acorns, as a chip on the right (nest, garden, feeder, watering); null hides it. */
+    balance?: number | null;
   }
 
-  let { title, icon, gradeName, section, sectionIcon, back, home }: Props = $props();
+  let {
+    title,
+    icon,
+    emoji,
+    hrave = true,
+    gradeName,
+    section,
+    sectionIcon,
+    back,
+    home,
+    balance = null,
+  }: Props = $props();
 
   /**
    * A section that starts with an emoji ("🎒 Unit 1 – Škola"): the emoji goes in a
@@ -36,19 +53,27 @@
 
 <header class="sticky-header">
   <!-- Narrow screens show the icon only; the name stays for screen readers. -->
-  <a
-    class="btn btn-secondary btn-sm btn-back"
-    data-testid="header-back"
-    href={back}
-    aria-label={backLabel}
-  >
-    <span aria-hidden="true">{home ? '🏠' : '⬅'}</span>
-    <span class="back-text" aria-hidden="true">{backLabel}</span>
-  </a>
+  {#if back}
+    <a
+      class="btn btn-secondary btn-sm btn-back"
+      data-testid="header-back"
+      href={back}
+      aria-label={backLabel}
+    >
+      <span aria-hidden="true">{home ? '🏠' : '⬅'}</span>
+      <span class="back-text" aria-hidden="true">{backLabel}</span>
+    </a>
+  {/if}
   <div class="header-center">
     <h1 data-testid="header-title">
-      <span class="title-icon"><Icon id={icon} size={26} /></span>
-      <span class="line">{title} <span class="hrave">hravě</span></span>
+      {#if icon}
+        <span class="title-icon"><Icon id={icon} size={26} /></span>
+      {:else if emoji}
+        <span class="title-icon title-emoji" aria-hidden="true">{emoji}</span>
+      {/if}
+      <span class="line">
+        {#if hrave}{title} <span class="hrave">hravě</span>{:else}{title}{/if}
+      </span>
     </h1>
     <!-- Phones drop the grade when there is a section, so the line fits without a cut. -->
     <div class="header-sub" data-testid="header-subtitle" class:has-section={!!section}>
@@ -71,14 +96,29 @@
         </span>{/if}
     </div>
   </div>
-  {#if timer.visible}
-    <div class="timer" data-testid="header-timer">
-      {#if timer.icon}<span class="timer-icon">{timer.icon}</span>{/if}
-      <span class="timer-display">
-        {#if !timer.icon}<span class="clock-icon" aria-hidden="true">
-            ⏱&nbsp;
-          </span>{/if}{formatTimer(timer.seconds)}
-      </span>
+  {#if timer.visible || balance !== null}
+    <!-- Right of the title, left of the menu button (AppMenu). -->
+    <div class="header-end">
+      {#if balance !== null}
+        <span
+          class="chip balance"
+          data-testid="header-balance"
+          data-balance={balance}
+          aria-label="Máš {balance} žaludů"
+        >
+          🌰 {balance}
+        </span>
+      {/if}
+      {#if timer.visible}
+        <div class="chip timer" data-testid="header-timer">
+          {#if timer.icon}<span class="timer-icon">{timer.icon}</span>{/if}
+          <span class="timer-display">
+            {#if !timer.icon}<span class="clock-icon" aria-hidden="true">
+                ⏱&nbsp;
+              </span>{/if}{formatTimer(timer.seconds)}
+          </span>
+        </div>
+      {/if}
     </div>
   {/if}
 </header>
@@ -162,6 +202,18 @@
       top: -0.08em;
     }
   }
+  /* A page's emoji in a disc the size of a title icon (the subject accent's disc, or violet outside subjects). */
+  .title-emoji {
+    align-items: center;
+    justify-content: center;
+    width: var(--icon-size, 26px);
+    height: var(--icon-size, 26px);
+    border-radius: 50%;
+    background: var(--subject-icon-bg, var(--accent-tint));
+    box-shadow: inset 0 0 0 1px var(--icon-rim);
+    font-size: calc(var(--icon-size, 26px) * 0.62);
+    line-height: 1;
+  }
   .section-icon {
     display: inline-flex;
     flex-shrink: 0;
@@ -200,10 +252,15 @@
     white-space: nowrap;
   }
 
-  /* Medal and time as one chip, left of the menu button (AppMenu). */
-  .timer {
+  /* The acorns and the game time (medal and time as one chip), left of the menu button (AppMenu). */
+  .header-end {
     position: absolute;
     right: 60px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chip {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -217,6 +274,10 @@
     font-weight: 700;
     color: var(--text);
     white-space: nowrap;
+  }
+
+  .balance {
+    font-variant-numeric: tabular-nums;
   }
 
   .timer-icon {
@@ -265,8 +326,28 @@
       line-height: 1.15;
       color: var(--text);
     }
-    .timer {
-      right: 60px;
+    /* A game with the acorns as well (the garden's watering): room for both chips. */
+    .sticky-header:has(.timer):has(.balance) .header-center {
+      margin-right: 210px;
+    }
+    /*
+     * A page with the acorns (nest, garden, feeder): the title starts after the
+     * back link, so it never runs under the chip.
+     */
+    .sticky-header:has(.balance):not(:has(.timer)) .header-center {
+      margin-left: 60px;
+      margin-right: 140px;
+      max-width: none;
+      flex: 1;
+      text-align: left;
+    }
+    .sticky-header:has(.balance):not(:has(.timer)) .header-sub {
+      justify-content: flex-start;
+    }
+    .header-end {
+      gap: 4px;
+    }
+    .chip {
       padding: 2px 8px;
       font-size: 0.8rem;
     }
@@ -281,6 +362,12 @@
     }
     .title-icon {
       --icon-size: 22px;
+    }
+  }
+
+  @media print {
+    .sticky-header {
+      display: none;
     }
   }
 </style>
