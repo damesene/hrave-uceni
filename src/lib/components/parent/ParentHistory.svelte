@@ -1,7 +1,8 @@
 <script lang="ts">
   import { plural } from '#lib/czech.js';
   import { formatDuration, resultSummary } from '#lib/data/scoring.js';
-  import type { ParentNames } from '#lib/parent-names.js';
+  import Icon from '#lib/components/Icon.svelte';
+  import { gameSubject, type ParentNames } from '#lib/parent-names.js';
   import type { HistoryFile, HistoryGame } from '#lib/progress/files.js';
   import { durationWords, localHistory } from '#lib/progress/parent.js';
 
@@ -90,10 +91,17 @@
             <ul class="games">
               {#each d.games as game (game.id)}
                 {@const wrongAnswers = wrongOf(game)}
+                {@const subject = gameSubject(game.game)}
                 <li data-testid="parent-game" data-game={game.game}>
                   <span class="game">
                     <span class="time">{clock(game.started)}</span>
-                    <span class="what">{names.game(game.game, game.variant, game.grade)}</span>
+                    <span class="what" title={names.game(game.game, game.variant, game.grade)}>
+                      {#if subject}<span class="subject" data-testid="parent-game-subject">
+                          <span class="subject-icon" aria-hidden="true">
+                            <Icon id={subject.icon} size={16} />
+                          </span><span class="subject-name">{`${subject.name} · `}</span>
+                        </span>{/if}{names.game(game.game, game.variant, game.grade, !subject)}
+                    </span>
                     <span class="outcome">{outcome(game)}</span>
                     {#if game.seconds !== undefined}
                       <span class="time">{formatDuration(game.seconds)}</span>
@@ -187,6 +195,29 @@
     flex-wrap: wrap;
     gap: 0 8px;
     font-weight: 700;
+  }
+  /* The game's name on one line: on a phone the subject is its icon (its name for screen readers). */
+  .what {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .subject-icon {
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: -3px;
+  }
+  @media (max-width: 600px) {
+    .subject-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   .time {
     color: var(--text-light);

@@ -7,7 +7,7 @@
  */
 import type { Category, Word } from '#lib/content/types.js';
 import { CUSTOM_WORD_SET } from '#lib/content/types.js';
-import { gameDef, KIND_NAMES } from '#lib/curriculum/games.js';
+import { gameDef, KIND_NAMES, SUBJECTS, type SubjectDef } from '#lib/curriculum/games.js';
 import { getGrade, isGradeId } from '#lib/curriculum/index.js';
 import type { SubjectId } from '#lib/curriculum/types.js';
 import type { GameId } from '#lib/progress/batch.js';
@@ -21,8 +21,12 @@ import {
 } from '#lib/progress/parent.js';
 
 export interface ParentNames {
-  /** "Kvíz · Unit 1 – Škola", "Pyramidy · Sčítání"; played in another grade: "Kvíz · unit1 · 2. třída". */
-  game(game: GameId, variant?: string, grade?: string): string;
+  /**
+   * The subject, the game and its variant: "Angličtina · Kvíz · Unit 1 – Škola",
+   * "Matematika · Pyramidy · Sčítání"; played in another grade: "Matematika · Příklady · 2. třída".
+   * `withSubject: false` leaves the subject out (a line that shows it on its own).
+   */
+  game(game: GameId, variant?: string, grade?: string, withSubject?: boolean): string;
   /** The item's main text: "jacket – bunda", "15 − 9", "Ručičkové hodiny". */
   item(key: ItemKey): string;
   /** What is asked: "česky → anglicky", "přečíst čas z hodin · čtvrt a tři čtvrtě". */
@@ -35,6 +39,10 @@ export interface ParentNames {
 }
 
 const MINUS = '−';
+
+/** The registry's subject of a game id (`english:quiz` → Angličtina), or undefined. */
+export const gameSubject = (game: string): SubjectDef | undefined =>
+  SUBJECTS.find((s) => s.id === game.split(':')[0]);
 
 export function parentNames(categories: readonly Category[], shown: string): ParentNames {
   const words = new Map<string, Word>();
@@ -56,7 +64,7 @@ export function parentNames(categories: readonly Category[], shown: string): Par
   }
 
   return {
-    game(game, variant, grade) {
+    game(game, variant, grade, withSubject = true) {
       const [subject, slug] = game.split(':');
       let name: string = game;
       try {
@@ -65,7 +73,9 @@ export function parentNames(categories: readonly Category[], shown: string): Par
         // A game the registry no longer has: its id.
       }
       const other = grade !== undefined && grade !== shown;
-      const named = variant ? `${name} · ${variantName(subject, variant, other)}` : name;
+      const subjectName = withSubject ? gameSubject(game)?.name : undefined;
+      const parts = [subjectName, name, variant && variantName(subject, variant, other)];
+      const named = parts.filter(Boolean).join(' · ');
       return other && isGradeId(grade) ? `${named} · ${getGrade(grade).name}` : named;
     },
     item(key) {

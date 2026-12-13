@@ -100,7 +100,11 @@ test.describe('without a PIN', () => {
       const quiz = days.first().locator('[data-game="english:quiz"]');
       await expect(quiz).toBeHidden();
       await days.first().getByTestId('parent-day-summary').click();
-      await expect(quiz).toContainText('Kvíz · Unit 1');
+      await expect(quiz).toContainText('Angličtina · Kvíz · Unit 1');
+      await expect(quiz.locator('.subject-icon')).toHaveCount(1);
+      // Compact: each game on one line, on a phone too (the subject as its icon there).
+      for (const line of await days.first().locator('.game').all())
+        expect((await line.boundingBox())!.height).toBeLessThan(30);
       await expect(quiz).toContainText('2 z 3');
       await expect(quiz).toContainText('1:05');
       await expect(quiz.getByTestId('parent-answer')).toHaveText('pen → „pencil“');
@@ -415,14 +419,18 @@ test.describe('one history for every grade', () => {
     await page.getByTestId('parent-open').click();
     const day = page.locator('[data-testid="parent-day"][data-day="2026-12-03"]');
     await day.getByTestId('parent-day-summary').click();
-    await expect(day.locator('[data-game="math:problems"]')).toContainText('Příklady · 2. třída');
+    await expect(day.locator('[data-game="math:problems"]')).toContainText(
+      'Matematika · Příklady · 2. třída',
+    );
     // The same history in grade 2, the game there without the label.
     await page.goto('/2/me/parent');
     await page.getByTestId('parent-open').click();
     const there = page.locator('[data-testid="parent-day"][data-day="2026-12-03"]');
     await there.getByTestId('parent-day-summary').click();
     await expect(there.locator('[data-game="math:problems"]')).not.toContainText('2. třída');
-    await expect(there.locator('[data-game="math:problems"]')).toContainText('Příklady');
+    await expect(there.locator('[data-game="math:problems"]')).toContainText(
+      'Matematika · Příklady',
+    );
   });
 });
 
