@@ -46,11 +46,11 @@ export type SceneSlot =
   | 'top'
   | 'hang-left'
   | 'hang-right'
-  | 'wall-left'
-  | 'wall-right'
-  | 'floor'
+  | 'wall'
   | 'floor-left'
-  | 'floor-right';
+  | 'floor-right'
+  | 'floor-corner'
+  | 'rug';
 
 export const WEAR_SLOTS: readonly WearSlot[] = ['head', 'eyes', 'neck', 'back', 'bubble'];
 export const SCENE_SLOTS: readonly SceneSlot[] = [
@@ -60,11 +60,11 @@ export const SCENE_SLOTS: readonly SceneSlot[] = [
   'top',
   'hang-left',
   'hang-right',
-  'wall-left',
-  'wall-right',
-  'floor',
+  'wall',
   'floor-left',
   'floor-right',
+  'floor-corner',
+  'rug',
 ];
 
 /** Progress the shop may ask for (from the store: known items and games of the account). */
@@ -294,7 +294,7 @@ export const ITEMS: readonly NestItem[] = [
   {
     id: 'rug',
     category: 'decor',
-    slot: 'floor',
+    slot: 'rug',
     name: 'Kobereček',
     accusative: 'kobereček',
     price: 30,
@@ -312,7 +312,7 @@ export const ITEMS: readonly NestItem[] = [
   {
     id: 'picture',
     category: 'decor',
-    slot: 'wall-right',
+    slot: 'wall',
     name: 'Obrázek',
     accusative: 'obrázek',
     price: 40,
@@ -330,7 +330,7 @@ export const ITEMS: readonly NestItem[] = [
   {
     id: 'mushroom-lamp',
     category: 'decor',
-    slot: 'floor-left',
+    slot: 'floor-corner',
     name: 'Houbová lampička',
     accusative: 'houbovou lampičku',
     price: 50,
@@ -348,7 +348,7 @@ export const ITEMS: readonly NestItem[] = [
   {
     id: 'bookshelf',
     category: 'decor',
-    slot: 'wall-left',
+    slot: 'floor-left',
     name: 'Knihovnička',
     accusative: 'knihovničku',
     price: 60,
