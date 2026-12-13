@@ -91,10 +91,21 @@ describe('garden drawings', () => {
     expect(el.querySelector('svg')!.getAttribute('data-stage')).toBe('empty');
   });
 
-  it('the can shows its water drop by drop', () => {
-    const el = show(WateringCan, { level: 3 });
-    expect(el.querySelectorAll('[data-drop="full"]')).toHaveLength(3);
-    expect(el.querySelectorAll('[data-drop]')).toHaveLength(CAN_SIZE);
+  it('the can fills from the bottom, a level step per drop, empty without water', () => {
+    const surface = (level: number) => {
+      if (app) unmount(app);
+      app = undefined;
+      const el = show(WateringCan, { level });
+      expect(el.querySelector('[data-water-level]')!.getAttribute('data-water-level')).toBe(
+        String(level),
+      );
+      const water = el.querySelector('[data-testid="can-water"]');
+      return water ? Number(water.getAttribute('d')!.match(/^M[\d.]+ ([\d.]+)/)![1]) : null;
+    };
+    expect(surface(0)).toBeNull();
+    const tops = Array.from({ length: CAN_SIZE }, (_, i) => surface(i + 1)!);
+    // Each drop raises the surface (a smaller y is higher).
+    for (let i = 1; i < tops.length; i++) expect(tops[i]).toBeLessThan(tops[i - 1]);
   });
 });
 
