@@ -2,6 +2,9 @@
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
   import NestScene from '#lib/components/NestScene.svelte';
+  import OwlThought from '#lib/components/OwlThought.svelte';
+  import { page } from '$app/state';
+  import { tick } from 'svelte';
   import { playEffect } from '#lib/audio/effects.js';
   import { deviceOffset, localDayAt } from '#lib/economy/days.js';
   import { RECOLOR_PRICE, SPELL_PRICE } from '#lib/economy/numbers.js';
@@ -35,6 +38,7 @@
   import { routes } from '#lib/routes.js';
   import { account, arrangeNest, buy, type ShopResult } from '#lib/state/account.svelte.js';
   import { after, delay } from '#lib/utils.js';
+  import { hideThought, owlThought, thoughtHref } from '#lib/state/thought.js';
 
   /**
    * The owl's nest and shop (accounts plan, A18, F6) on the account's acorns:
@@ -52,6 +56,24 @@
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
 
   let tab = $state<CategoryId>('wear');
+  /**
+   * The tab to open: `?tab=food`, or `?item=<id>` (the owl's thought about a
+   * thing: its tab, the card shown); also when the thought is tapped here.
+   */
+  $effect(() => {
+    const params = page.url.searchParams;
+    const asked = getItem(params.get('item') ?? '');
+    const askedTab = CATEGORIES.find((c) => c.id === params.get('tab'))?.id;
+    const next = asked?.category ?? askedTab;
+    if (!next) return;
+    tab = next;
+    if (asked)
+      void tick().then(() =>
+        document
+          .querySelector(`[data-testid="nest-item-${asked.id}"]`)
+          ?.scrollIntoView({ block: 'center' }),
+      );
+  });
   let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
   /** What the confirm dialog asks about: an item or a spell. */
   let confirming = $state<
@@ -87,6 +109,8 @@
     return () => clearInterval(tick);
   });
 
+  /** The owl's one thought (a wish, the garden, hunger, a saving goal). */
+  const thought = $derived(owlThought(now));
   const today = $derived(localDayAt(now, deviceOffset(new Date(now))));
   const spellsOn = $derived(activeSpells(nest, today));
   const mood: Record<Fullness, string> = { full: '😊', content: '🙂', peckish: '🫐' };
@@ -299,7 +323,27 @@
 <div class="page" data-testid="nest">
   <div class="layout">
     <section class="home" aria-label="Hnízdo">
-      <NestScene state={nest} {play} {run} {showing} {eating} spells={spellsOn} onowl={owlTapped} />
+      <div class="scene-wrap">
+        <NestScene
+          state={nest}
+          {play}
+          {run}
+          {showing}
+          {eating}
+          spells={spellsOn}
+          onowl={owlTapped}
+        />
+        {#if thought && !showing}
+          <div class="nest-thought">
+            <OwlThought
+              {thought}
+              href={thoughtHref(data.grade, thought.target)}
+              place="scene"
+              onhide={() => hideThought()}
+            />
+          </div>
+        {/if}
+      </div>
       <p class="feeling" data-testid="nest-fullness" data-fullness={feeling}>
         {FULLNESS_TEXT[feeling]}&nbsp;{mood[feeling]}
       </p>
@@ -598,6 +642,22 @@
     display: grid;
     gap: 16px;
     margin-top: 12px;
+  }
+  /* The owl's thought over the scene's top left corner, clear of her head and speech bubble. */
+  .scene-wrap {
+    position: relative;
+  }
+  .nest-thought {
+    position: absolute;
+    left: 4%;
+    top: 5%;
+    width: min(50%, 250px);
+    z-index: 1;
+  }
+  @media (min-width: 760px) {
+    .nest-thought {
+      top: 12%;
+    }
   }
   /* Wide or on its side: the nest beside the shop, staying in view while the shop scrolls. */
   @media (min-width: 760px) {

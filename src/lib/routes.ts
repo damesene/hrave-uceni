@@ -74,7 +74,13 @@ export const routes = {
     return resolve(`/[grade=grade]/world/garden?weed=${w}`, { grade });
   },
   /** The owl's nest and shop (accounts plan, A18, F6; the 🪺 tile on "Můj pokrok"). */
-  nest: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/nest', { grade }),
+  nest: (grade: Grade, focus?: { tab: string } | { item: string }): ResolvedPathname => {
+    if (!focus) return resolve('/[grade=grade]/me/nest', { grade });
+    // A tab opened, or a thing shown on its tab (the owl's thought bubble).
+    if ('tab' in focus)
+      return resolve(`/[grade=grade]/me/nest?tab=${encodeURIComponent(focus.tab)}`, { grade });
+    return resolve(`/[grade=grade]/me/nest?item=${encodeURIComponent(focus.item)}`, { grade });
+  },
   /** The subjects of a grade. */
   gradeHome: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]', { grade }),
   subjectHome: (grade: Grade, subject: SubjectId): ResolvedPathname =>

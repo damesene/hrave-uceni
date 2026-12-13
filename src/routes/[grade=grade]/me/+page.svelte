@@ -5,6 +5,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import OwlThought from '#lib/components/OwlThought.svelte';
   import { gradeSubjects } from '#lib/curriculum/index.js';
   import { lastSubject, subjectCounts, thisWeek, type Mastery } from '#lib/progress/summary.js';
   import { routes } from '#lib/routes.js';
@@ -17,6 +18,7 @@
   import { gardenShown } from '#lib/state/garden.js';
   import { fruitWaiting } from '#lib/garden/garden.js';
   import { giftNews } from '#lib/state/parent-gifts.js';
+  import { hideThought, owlThought, thoughtHref } from '#lib/state/thought.js';
 
   /**
    * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
@@ -57,6 +59,9 @@
           ? 'Dozrálo ovoce 🧺'
           : 'Sázej a zalévej 🌱',
   );
+  /** The owl's one thought (a wish, the garden, hunger, a saving goal), from the wallet. */
+  const thought = $derived(owlThought());
+
   /** Acorns the parent sent since this device last said so (A19): told once. */
   let gift = $state(0);
   let giftNoted = false;
@@ -114,7 +119,19 @@
 
 <LandingScene prompt="" framed>
   {#snippet owl()}
-    <div class="owl"><OwlGuide subject={owlSubject ?? undefined} worn={dressedOwl()} /></div>
+    <div class="owl-row">
+      <div class="owl"><OwlGuide subject={owlSubject ?? undefined} worn={dressedOwl()} /></div>
+      {#if thought}
+        <div class="owl-thought">
+          <OwlThought
+            {thought}
+            href={thoughtHref(data.grade, thought.target)}
+            place="side"
+            onhide={() => hideThought()}
+          />
+        </div>
+      {/if}
+    </div>
   {/snippet}
   {#if profile}
     <div class="me" data-testid="me">
@@ -304,6 +321,29 @@
 <style>
   .owl {
     width: 120px;
+    flex: none;
+  }
+  /* The owl, and her thought beside her (the puffs lead to her head). */
+  .owl-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    max-width: 100%;
+  }
+  .owl-thought {
+    flex: 0 1 200px;
+    min-width: 0;
+    margin-top: 6px;
+  }
+  /* A phone has no room for the sun or the moon beside the owl and her thought. */
+  @media (max-width: 500px) {
+    .owl-row {
+      gap: 22px;
+    }
+    :global(.sky-scene:has(.owl-thought) .sky-body) {
+      display: none;
+    }
   }
 
   /* One column of cards, as wide as a phone's even on a wide screen. */
