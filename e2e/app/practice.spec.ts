@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import { fakeApi, LOGGED_IN, PROFILE, PROGRESS } from '../accounts-fake';
 import { expect, test } from '../fixtures';
 import { answerQuiz, clockTask, expectRound, skipPause, writeClockWords } from '../play';
