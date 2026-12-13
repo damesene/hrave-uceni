@@ -195,9 +195,12 @@ describe('words known (A11, A12)', () => {
     expect(unitKnown(p, ['cat', 'dog', 'hat', 'cap', 'cat'], now)).toEqual({ known: 1, total: 4 });
   });
 
-  it('a known word not seen for 14 days is "učím se" again', () => {
-    const p = withItems({ 'en:cat:cs-en': item(4, '2026-11-01T10:00:00.000Z') });
+  it('a known word past its review interval is "učím se" again, never lower from time', () => {
+    const p = withItems({ 'en:cat:cs-en': item(4, '2026-12-05T10:00:00.000Z') });
     expect(wordLevel(p, 'cat', now)).toBe(3);
+    expect(unitKnown(p, ['cat'], now).known).toBe(0);
+    const long = withItems({ 'en:cat:cs-en': item(4, '2025-11-01T10:00:00.000Z') });
+    expect(wordLevel(long, 'cat', now)).toBe(2);
     expect(unitKnown(p, ['cat'], now).known).toBe(0);
   });
 });

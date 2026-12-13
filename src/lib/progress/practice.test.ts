@@ -16,7 +16,7 @@ import {
 const NOW = '2026-12-13T10:00:00.000Z';
 const now = Date.parse(NOW);
 const recent = '2026-12-12T10:00:00.000Z';
-/** Longer ago than the 14 days after which a known item is due again. */
+/** Longer ago than twice the first review interval (7 days): a known item is due again. */
 const old = '2026-11-01T10:00:00.000Z';
 
 const item = (l: number, t = recent): ItemProgress => ({ l, r: 1, w: 1, t });
@@ -43,6 +43,10 @@ describe('tiers', () => {
     expect(practiceTier(item(3, old), now)).toBe('learning');
     expect(practiceTier(item(4), now)).toBe('known');
     expect(practiceTier(item(4, old), now)).toBe('weak');
+    // Due from its review interval on: 7 days, or `i`.
+    const week = '2026-12-05T10:00:00.000Z';
+    expect(practiceTier(item(4, week), now)).toBe('weak');
+    expect(practiceTier({ ...item(4, week), i: 14 }, now)).toBe('known');
   });
 
   it('names the subject of a key; say is played as cs-en', () => {

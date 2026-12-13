@@ -7,7 +7,7 @@ import {
   batchDays,
   MAX_ITEMS,
   RECENT_DAYS,
-  currentLevel,
+  effectiveLevel,
   nextLevel,
   nextMark,
   rebuildProgress,
@@ -48,11 +48,12 @@ describe('mastery (A10)', () => {
     expect([1, 2, 3, 4].map((l) => nextLevel(l, false))).toEqual([1, 1, 1, 2]);
   });
 
-  it('a known item not seen for 14 days counts as 3', () => {
+  it('a known item past its review interval counts as 3, past twice as 2 (spaced review)', () => {
     const last = '2026-12-01T00:00:00.000Z';
-    expect(currentLevel({ l: 4, t: last }, Date.parse('2026-12-14T23:00:00.000Z'))).toBe(4);
-    expect(currentLevel({ l: 4, t: last }, Date.parse('2026-12-15T00:00:00.000Z'))).toBe(3);
-    expect(currentLevel({ l: 2, t: last }, Date.parse('2027-06-01T00:00:00.000Z'))).toBe(2);
+    expect(effectiveLevel({ l: 4, t: last }, Date.parse('2026-12-07T23:00:00.000Z'))).toBe(4);
+    expect(effectiveLevel({ l: 4, t: last }, Date.parse('2026-12-08T00:00:00.000Z'))).toBe(3);
+    expect(effectiveLevel({ l: 4, t: last }, Date.parse('2026-12-15T00:00:00.000Z'))).toBe(2);
+    expect(effectiveLevel({ l: 2, t: last }, Date.parse('2027-06-01T00:00:00.000Z'))).toBe(2);
   });
 });
 

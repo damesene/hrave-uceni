@@ -15,7 +15,7 @@
  * Once reached, a sticker never goes back (the item's mark `s`, A15), and
  * `brave` (Odvážlivec 🦁) when an item of it reached "umím" after "nejde mi".
  */
-import { currentLevel, MAX_LEVEL } from './apply.js';
+import { effectiveLevel, MAX_LEVEL } from './apply.js';
 import type { ItemProgress, ProgressFile } from './files.js';
 import { CLOCK_TASKS, CLOCK_TIME_KINDS, type ItemKey } from './items.js';
 import { unitKnown, type GradeProgress, type ProgressSubject } from './summary.js';
@@ -289,7 +289,7 @@ export function stickerState(
   if (!items || items.length === 0) return { state: 'new', brave: false };
   const earned = items.some((i) => i.s === 2 || i.s === 3 || i.l === MAX_LEVEL);
   if (!earned) return { state: 'learning', brave: false };
-  const allKnown = items.every((i) => currentLevel(i, now) >= MAX_LEVEL);
+  const allKnown = items.every((i) => effectiveLevel(i, now) >= MAX_LEVEL);
   return { state: allKnown ? 'known' : 'due', brave: items.some((i) => i.s === 3) };
 }
 

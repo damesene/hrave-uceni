@@ -179,12 +179,14 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
 - \`users/<login>/progress.json\`: item levels and best results, one file for every grade
   the child plays in (an account has no grade); rebuild it
   from history with \`pnpm user:rebuild <login>\` after a hand edit goes wrong. Each item
-  is one line with short names: \`l\` level (0 never played, 1 "nejde mi", 2 "učím se",
-  3 "připomenout", 4 "umím"), \`r\` right and \`w\` wrong answers, \`p\` times practised
+  is one line with short names: \`l\` level as last answered (0 never played, 1 "nejde
+  mi", 2 and 3 "učím se", 4 "umím"; a 4 past its interval shows as 3 "zopakovat", past
+  twice the interval as 2), \`r\` right and \`w\` wrong answers, \`p\` times practised
   in Learn or Pexeso (left out when 0), \`t\` last answered (left out when never), \`k\`
   since when it is at level 4 (the parent's "Vývoj"; left out below 4), \`s\` the album
   sticker (1 was "nejde mi", 2 reached "umím", 3 reached it after "nejde mi":
-  Odvážlivec; left out before any of these).
+  Odvážlivec; left out before any of these), \`i\` the review interval in days once
+  known (14, 30 or 60; left out when it is 7 and below level 4).
   Items are the same in every grade (a word known is known everywhere). \`best\` holds the
   best result per grade, game and variant (\`best["1"]["english:quiz:unit1"]\`: an English
   game's variant is the unit), \`stars\` as the done screen showed them. \`recent\` lists

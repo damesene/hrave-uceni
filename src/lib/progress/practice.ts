@@ -4,12 +4,13 @@
  * Pure, relative imports only, randomness injected.
  *
  * A round is up to 10 items of one subject (each subject plays as its own
- * game): about 6 "nejde mi" or "připomenout" (a known item due again), 3
- * "učím se" and 1 "umím", so it is never all hard things. A tier with too
+ * game): about 6 "nejde mi" or "zopakovat" (a known item past its review
+ * interval), 3 "učím se" and 1 "umím", so it is never all hard things. A tier with too
  * few fills from the others (hard first, then learning, then known); never
  * the same item twice, and in English never the same word twice.
  */
-import { currentLevel, MAX_LEVEL } from './apply.js';
+import { effectiveLevel, MAX_LEVEL } from './apply.js';
+import { isDue } from './review.js';
 import type { ItemProgress, ProgressFile } from './files.js';
 import type { ItemKey } from './items.js';
 import { PROGRESS_SUBJECTS, type ProgressSubject } from './summary.js';
@@ -24,7 +25,7 @@ export const PRACTICE_MIX = { weak: 6, learning: 3, known: 1 } as const;
  */
 export const PRACTICE_VARIANT = 'practice';
 
-/** `weak`: "nejde mi" (level 1) or "připomenout" (known, not seen for 14 days). */
+/** `weak`: "nejde mi" (level 1) or "zopakovat" (known, past its review interval, `isDue`). */
 export type PracticeTier = keyof typeof PRACTICE_MIX;
 const TIERS: readonly PracticeTier[] = ['weak', 'learning', 'known'];
 
@@ -41,12 +42,12 @@ export interface PracticeItem {
 
 /** The tier of a played item now, or null when never played. */
 export function practiceTier(
-  item: Pick<ItemProgress, 'l' | 't'>,
+  item: Pick<ItemProgress, 'l' | 't' | 'i'>,
   now: number,
 ): PracticeTier | null {
   if (item.l === 0) return null;
-  const level = currentLevel(item, now);
-  if (level === 1 || (item.l >= MAX_LEVEL && level < MAX_LEVEL)) return 'weak';
+  const level = effectiveLevel(item, now);
+  if (level === 1 || isDue(item, now)) return 'weak';
   return level >= MAX_LEVEL ? 'known' : 'learning';
 }
 
@@ -82,7 +83,7 @@ function candidates(
     const tier = practiceTier(progressItem, now);
     const play = playedItem(key);
     if (!tier || !playable(play)) continue;
-    const rank = TIERS.indexOf(tier) * 10 + currentLevel(progressItem, now);
+    const rank = TIERS.indexOf(tier) * 10 + effectiveLevel(progressItem, now);
     const group = groupOf(key);
     const old = best.get(group);
     if (!old || rank < old.rank || (rank === old.rank && key < old.item.key))
@@ -164,7 +165,7 @@ export function levelsOf(
   return Object.fromEntries(
     keys.map((k) => {
       const item = progress.items[k];
-      return [k, item ? currentLevel(item, now) : 0];
+      return [k, item ? effectiveLevel(item, now) : 0];
     }),
   );
 }

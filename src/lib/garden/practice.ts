@@ -4,7 +4,7 @@
  * mi nejde" (F4) and with its choice. Pure, randomness injected, relative
  * imports only.
  */
-import { currentLevel, MAX_LEVEL } from '../progress/apply.js';
+import { effectiveLevel, MAX_LEVEL } from '../progress/apply.js';
 import type { ProgressFile } from '../progress/files.js';
 import type { ItemKey } from '../progress/items.js';
 import {
@@ -114,9 +114,9 @@ export function wateringSubjects(
 }
 
 /**
- * The items a weed may ask about, best first: known items due again (a known
- * item not seen for 14 days, or one reached "umím" and dropped since), then
- * known items, the least recently seen first. Each as played (`say` asked as
+ * The items a weed may ask about, best first: known items due again (past
+ * the review interval, or reached "umím" and dropped since), then known
+ * items, the least recently seen first. Each as played (`say` asked as
  * `cs-en`), each once. Deterministic: the same progress gives the same list.
  */
 export function weedCandidates(
@@ -130,7 +130,7 @@ export function weedCandidates(
     if (!reached || item.l === 0) continue;
     const play = playedItem(key);
     if (!playable(play)) continue;
-    ranked.push({ play, due: currentLevel(item, now) < MAX_LEVEL, t: item.t ?? '' });
+    ranked.push({ play, due: effectiveLevel(item, now) < MAX_LEVEL, t: item.t ?? '' });
   }
   ranked.sort(
     (a, b) =>
