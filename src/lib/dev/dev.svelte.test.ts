@@ -36,17 +36,20 @@ async function words(grade: GradeId) {
 let app: DevApp;
 let reloads = 0;
 let homes = 0;
+let shownGrade: string | null = null;
 
 beforeEach(() => {
   localStorage.clear();
   reloads = 0;
   homes = 0;
+  shownGrade = null;
   app = createDevApp({
     storage: createStorage(() => globalThis.localStorage),
     origin: ORIGIN,
     words,
     reload: () => reloads++,
     home: () => homes++,
+    pageGrade: () => shownGrade,
   });
   setApiTransport(app.server.transport);
 });
@@ -86,30 +89,46 @@ describe('the dev login', () => {
 describe('stages', () => {
   it('week: known and hard items, acorns, a garden, a visitor and an open wish', async () => {
     await applyStage(app, 'week');
-    const progress = await json(progressKey(DEV_LOGIN, '1'), parseProgress);
+    const progress = await json(progressKey(DEV_LOGIN), parseProgress);
     expect(progress).not.toBeNull();
     const levels = Object.values(progress!.items).map((i) => i.l);
     expect(levels.filter((l) => l === 4).length).toBeGreaterThan(5);
     expect(levels.filter((l) => l === 1).length).toBeGreaterThan(0);
     // History on the days played, read by the real parsers.
-    const index = await json(historyIndexKey(DEV_LOGIN, '1'), parseIndex);
+    const index = await json(historyIndexKey(DEV_LOGIN), parseIndex);
     expect(index!.days.length).toBeGreaterThanOrEqual(6);
     for (const day of index!.days)
-      expect(await json(historyKey(DEV_LOGIN, '1', day), parseHistory)).not.toBeNull();
+      expect(await json(historyKey(DEV_LOGIN, day), parseHistory)).not.toBeNull();
     const wallet = await json(walletKey(DEV_LOGIN), parseWallet);
     expect(wallet!.acorns).toBeGreaterThan(0);
     expect(gardenOf(wallet!, '1').plots.filter((p) => p !== null).length).toBeGreaterThan(0);
     expect(feederOf(wallet!).visited.length).toBeGreaterThan(0);
     expect(wishesOf(wallet!).open).not.toBeNull();
+    // An account plays every grade: the current one most, the other too.
+    expect(Object.keys(progress!.best).toSorted()).toEqual(['1', '2']);
+    const grades = progress!.recent!.map((g) => g.gr);
+    expect(grades.filter((g) => g === '1').length).toBeGreaterThan(
+      grades.filter((g) => g === '2').length,
+    );
+  });
+
+  it('plays mostly in the grade shown', async () => {
+    shownGrade = '2';
+    await applyStage(app, 'week');
+    const progress = await json(progressKey(DEV_LOGIN), parseProgress);
+    const grades = progress!.recent!.map((g) => g.gr);
+    expect(grades.filter((g) => g === '2').length).toBeGreaterThan(
+      grades.filter((g) => g === '1').length,
+    );
   });
 
   it('month has more than a week; start is one day', async () => {
     await applyStage(app, 'month');
-    const month = await json(progressKey(DEV_LOGIN, '1'), parseProgress);
+    const month = await json(progressKey(DEV_LOGIN), parseProgress);
     await applyStage(app, 'start');
-    const start = await json(progressKey(DEV_LOGIN, '1'), parseProgress);
+    const start = await json(progressKey(DEV_LOGIN), parseProgress);
     expect(Object.keys(month!.items).length).toBeGreaterThan(Object.keys(start!.items).length);
-    expect((await json(historyIndexKey(DEV_LOGIN, '1'), parseIndex))!.days).toHaveLength(1);
+    expect((await json(historyIndexKey(DEV_LOGIN), parseIndex))!.days).toHaveLength(1);
   });
 
   it('every stage uses registered steps', () => {
@@ -130,7 +149,12 @@ describe('actions', () => {
     await run('acorns-10');
     expect(await devAcorns(app.server)).toBe(10);
     await run('play-one');
-    expect((await json(progressKey(DEV_LOGIN, '1'), parseProgress))!.recent).toHaveLength(1);
+    expect((await json(progressKey(DEV_LOGIN), parseProgress))!.recent).toHaveLength(1);
+    // "+1 hra" plays in the page's grade, not one from user.json (it has none).
+    shownGrade = '2';
+    await run('play-one');
+    const recent = (await json(progressKey(DEV_LOGIN), parseProgress))!.recent!;
+    expect(recent.map((g) => g.gr)).toEqual(['1', '2']);
     const before = app.clock.now();
     await run('next-day');
     expect(app.clock.days).toBe(1);

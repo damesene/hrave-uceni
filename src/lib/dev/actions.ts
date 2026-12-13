@@ -7,9 +7,8 @@
  */
 import { randomId } from '#lib/progress/batch.js';
 import { account } from '#lib/state/account.svelte.js';
-import { isGradeId } from '#lib/curriculum/index.js';
 import { mathReach } from '#lib/state/album.js';
-import { applyStage, clearAllDev, devLogIn, type DevApp } from './app.js';
+import { applyStage, clearAllDev, currentGrade, devLogIn, type DevApp } from './app.js';
 import { gameSpecs, playGame, seeded } from './play.js';
 import { STAGES, STAGE_IDS, addAcorns, sendBatch } from './stages.js';
 import { devUser } from './user.js';
@@ -77,15 +76,16 @@ const playOne: DevAction = {
   group: 'Data',
   label: '+1 hra',
   async run(app) {
-    const user = await devUser(app.store);
-    if (!user || !isGradeId(user.grade)) return 'Nejdřív se přihlas jako Test.';
+    if (!(await devUser(app.store))) return 'Nejdřív se přihlas jako Test.';
+    // Played in the app's current grade (the page's, else the stored one).
+    const grade = currentGrade(app);
     const now = app.clock.now();
     const rng = seeded(now);
     const world = {
-      grade: user.grade,
-      categories: await app.words(user.grade),
+      grade,
+      categories: await app.words(grade),
       units: 2,
-      mathReach: mathReach(user.grade),
+      mathReach: mathReach(grade),
       days: 7,
     };
     const specs = gameSpecs(world);

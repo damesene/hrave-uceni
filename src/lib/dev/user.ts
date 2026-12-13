@@ -6,7 +6,6 @@
  */
 import { hashPassword } from '../../../server/core/password.js';
 import { readFile, type Store } from '../../../server/core/store.js';
-import type { GradeId } from '#lib/curriculum/grades.js';
 import {
   formatFile,
   parseUser,
@@ -26,8 +25,8 @@ export async function devUser(store: Store): Promise<UserFile | null> {
   return (await readFile(store, userKey(DEV_LOGIN), parseUser))?.value ?? null;
 }
 
-/** Makes the dev user in `grade` unless it exists; its file. */
-export async function ensureDevUser(store: Store, grade: GradeId, now: number): Promise<UserFile> {
+/** Makes the dev user unless it exists (no grade: an account plays every grade); its file. */
+export async function ensureDevUser(store: Store, now: number): Promise<UserFile> {
   const existing = await devUser(store);
   if (existing) return existing;
   const user: UserFile = {
@@ -35,7 +34,6 @@ export async function ensureDevUser(store: Store, grade: GradeId, now: number): 
     login: DEV_LOGIN,
     name: DEV_NAME,
     avatar: '🛠️',
-    grade,
     created: new Date(now).toISOString(),
     password: await hashPassword(DEV_PASSWORD),
     pin: null,

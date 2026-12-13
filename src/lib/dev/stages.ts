@@ -21,15 +21,25 @@ import { gameSpecs, playGame, seeded, type PlayWorld, type Rng } from './play.js
 import type { DevServer } from './api.js';
 import { DEV_LOGIN } from './user.js';
 
+/** A grade a stage plays in: its words and how far its math reaches. */
+export interface GradeWorld {
+  grade: GradeId;
+  categories: readonly Category[];
+  /** The largest number in the grade's math. */
+  mathReach: number;
+}
+
 /** What a step works with. */
 export interface StageContext {
   server: DevServer;
   /** The dev time ("today" of the stage, ms). */
   now: number;
-  grade: GradeId;
-  categories: readonly Category[];
-  /** The largest number in the grade's math. */
-  mathReach: number;
+  /**
+   * The grades played, the app's current one first (most games, the
+   * garden), then the others (every third game: an account plays every
+   * grade, each game names its own).
+   */
+  grades: readonly GradeWorld[];
   rng: Rng;
   /** The stage's first day, in days before today (what the child has played grows from it). */
   firstDay: number;
@@ -65,14 +75,15 @@ export async function sendBatch(server: DevServer, batch: ResultsBatch, at: numb
   if (!res.ok) throw new Error(`results: ${res.status} ${await res.text()}`);
 }
 
-/** One purchase at time `at`; false (logged) when the shop refuses it. */
+/** One purchase at time `at` in the current grade's page; false (logged) when the shop refuses it. */
 export async function shop(
   ctx: StageContext,
   kind: string,
   args: Record<string, unknown>,
   at: number,
 ): Promise<boolean> {
-  const body = { id: randomId(), kind, tz: deviceOffset(new Date(at)), ...args };
+  const grade = ctx.grades[0].grade;
+  const body = { id: randomId(), kind, tz: deviceOffset(new Date(at)), grade, ...args };
   const res = await ctx.server.request(API.shop, json(body), at);
   if (res.ok) return true;
   const reason = ((await res.json().catch(() => ({}))) as { reason?: string }).reason ?? res.status;
@@ -80,15 +91,15 @@ export async function shop(
   return false;
 }
 
-/** The world a stage's games are played in, after `days` days of it (units reached grow). */
-function world(ctx: StageContext, daysPlayed: number): PlayWorld {
-  return {
-    grade: ctx.grade,
-    categories: ctx.categories,
-    units: 1 + Math.floor(daysPlayed / 6),
-    mathReach: ctx.mathReach,
-    days: daysPlayed,
-  };
+/** The world a grade's games are played in, after `days` days of it (units reached grow). */
+function world(grade: GradeWorld, daysPlayed: number): PlayWorld {
+  return { ...grade, units: 1 + Math.floor(daysPlayed / 6), days: daysPlayed };
+}
+
+/** The grade of the day's `i`th game: the current one, every third game another. */
+export function gradeOfGame(grades: readonly GradeWorld[], i: number, day: number): GradeWorld {
+  if (grades.length < 2 || i % 3 !== 2) return grades[0];
+  return grades[1 + ((day + i) % (grades.length - 1))];
 }
 
 /** The time of a step's action on `day` days ago: after that day's games, or before today's. */
@@ -112,10 +123,11 @@ const games: StageStep<GamesParams> = {
   async run(ctx, { from, to, perDay }) {
     let count = 0;
     for (let day = from; day >= to; day--) {
-      const played = world(ctx, ctx.firstDay - day);
-      const specs = gameSpecs(played);
       const times = gameTimes(ctx.now, day, perDay);
-      const list = times.map((t) => playGame(played, pickSpec(specs, ctx.rng), t, ctx.rng));
+      const list = times.map((t, i) => {
+        const played = world(gradeOfGame(ctx.grades, i, day), ctx.firstDay - day);
+        return playGame(played, pickSpec(gameSpecs(played), ctx.rng), t, ctx.rng);
+      });
       // One batch a day, sent when the day's last game ended.
       await sendBatch(
         ctx.server,

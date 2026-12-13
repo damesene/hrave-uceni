@@ -31,6 +31,7 @@ export function installDev(): void {
     reload: () => location.reload(),
     home: () => location.assign(routes.home()),
     installClock: true,
+    pageGrade: () => location.pathname.split('/')[1] ?? null,
   });
   setApiTransport(app.server.transport);
   mount(DevPanel, { target: document.body, props: { app } });

@@ -210,6 +210,7 @@ export function playGame(world: PlayWorld, spec: GameSpec, started: number, rng:
   const game: BatchGame = {
     id: randomId(),
     game: spec.game,
+    grade: world.grade,
     started: startedIso,
     finished: true,
     seconds: Math.max(30, answers.length * 8 + 10),
