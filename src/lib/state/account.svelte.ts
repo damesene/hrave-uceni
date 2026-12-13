@@ -227,15 +227,19 @@ export function sessionEnded(): void {
 }
 
 /**
- * The parent view changed an item or loaded a fresher progress.json: the
- * cached progress follows, so "Můj pokrok" and the cards show it at once.
+ * The parent view changed an item, loaded a fresher progress.json or added
+ * or took acorns: the cached progress and wallet follow, so "Můj pokrok",
+ * the cards and the balance show it at once.
  */
 export function parentChanged(change: {
   items?: Readonly<Record<string, ItemProgress | null>>;
   progress?: ProgressFile;
+  /** The wallet as the API stored it after the parent's acorns (A19). */
+  wallet?: WalletFile;
 }): void {
   if (!profile.value) return;
   if (change.progress) progressCache.value = change.progress;
+  if (change.wallet) walletCache.value = change.wallet;
   const cached = progressCache.value;
   if (change.items && cached) progressCache.value = withStoredItems(cached, change.items);
 }

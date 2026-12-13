@@ -16,6 +16,7 @@
   import { dressedOwl } from '#lib/state/owl-outfit.js';
   import { gardenShown } from '#lib/state/garden.js';
   import { fruitWaiting } from '#lib/garden/garden.js';
+  import { giftNews } from '#lib/state/parent-gifts.js';
 
   /**
    * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
@@ -56,6 +57,14 @@
           ? 'Dozrálo ovoce 🧺'
           : 'Sázej a zalévej 🌱',
   );
+  /** Acorns the parent sent since this device last said so (A19): told once. */
+  let gift = $state(0);
+  let giftNoted = false;
+  $effect(() => {
+    if (giftNoted || !account.walletLoaded) return;
+    giftNoted = true;
+    gift = giftNews();
+  });
   const playedAny = $derived(
     !!counts && Object.values(counts).some((c) => c.known + c.learning + c.struggling > 0),
   );
@@ -121,6 +130,11 @@
             {/if}
           </p>
         </div>
+        {#if gift > 0}
+          <div class="saving">
+            <Feedback kind="info" text="Rodiče ti poslali {gift} 🌰 💛" testid="me-parent-gift" />
+          </div>
+        {/if}
         {#if account.savingLater}
           <div class="saving">
             <Feedback kind="info" text="Ukládá se později" testid="me-saving-later" />

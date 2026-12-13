@@ -18,6 +18,8 @@ import type {
   ProgressFile,
 } from '#lib/progress/files.js';
 import { decodeBundle } from '#lib/progress/bundle.js';
+import { randomId } from '#lib/progress/batch.js';
+import { parseWallet, type WalletFile } from '#lib/economy/wallet.js';
 import type { ItemKey } from '#lib/progress/items.js';
 import { parentChanged, sessionEnded } from './account.svelte.js';
 import { apiFetch } from './api-transport.js';
@@ -27,6 +29,7 @@ export const PARENT_API = {
   month: (month: string, withProgress: boolean) =>
     `/api/parent?month=${month}${withProgress ? '&progress=1' : ''}`,
   items: '/api/parent/items',
+  acorns: '/api/parent/acorns',
 } as const;
 
 const TOKEN_HEADER = 'x-parent-token';
@@ -170,4 +173,31 @@ export async function changeItems(
   if (typeof body?.items !== 'object' || body.items === null) return 'offline';
   parentChanged({ items: body.items });
   return body;
+}
+
+/**
+ * Adds acorns (`delta` > 0) or takes some (< 0; the API never goes below
+ * zero), with the parent's note: one request (A19). The account's wallet
+ * becomes what the API stored, so the balance shows it at once.
+ */
+export async function changeAcorns(
+  delta: number,
+  note: string,
+): Promise<{ wallet: WalletFile; n: number } | ParentFailure> {
+  const res = await send(PARENT_API.acorns, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: randomId(), delta, ...(note.trim() ? { note } : {}) }),
+  });
+  if (typeof res === 'string') return res;
+  let body: { wallet?: unknown; n?: unknown };
+  try {
+    body = (await res.json()) as { wallet?: unknown; n?: unknown };
+  } catch {
+    return 'offline';
+  }
+  const wallet = parseWallet(body.wallet);
+  if (!wallet || typeof body.n !== 'number') return 'offline';
+  parentChanged({ wallet });
+  return { wallet, n: body.n };
 }

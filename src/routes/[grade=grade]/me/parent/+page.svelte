@@ -5,17 +5,20 @@
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
+  import ParentAcorns from '#lib/components/parent/ParentAcorns.svelte';
   import ParentGate from '#lib/components/parent/ParentGate.svelte';
   import ParentHistory from '#lib/components/parent/ParentHistory.svelte';
   import ParentItems from '#lib/components/parent/ParentItems.svelte';
   import { SUBJECTS } from '#lib/curriculum/games.js';
   import { gradeSubjects } from '#lib/curriculum/index.js';
+  import { parentLines } from '#lib/economy/parent-acorns.js';
   import { parentNames } from '#lib/parent-names.js';
   import { withStoredItems } from '#lib/progress/apply.js';
   import { dayOf } from '#lib/progress/batch.js';
   import {
     emptyProgress,
     type HistoryFile,
+    type LedgerEntry,
     type ParentActionKind,
     type ProgressFile,
   } from '#lib/progress/files.js';
@@ -32,6 +35,7 @@
   import { routes } from '#lib/routes.js';
   import { account } from '#lib/state/account.svelte.js';
   import {
+    changeAcorns,
     changeItems,
     loadParentMonth,
     MAX_CHANGE_ITEMS,
@@ -203,6 +207,28 @@
     return true;
   }
 
+  /** The parent's acorn changes: the loaded days', and this visit's on top. */
+  let acornLines = $state.raw<LedgerEntry[]>([]);
+  const allAcornLines = $derived([...acornLines, ...parentLines(histories)]);
+
+  /** One request; the account's wallet (the balance) follows the answer. */
+  async function acorns(delta: number, note: string): Promise<boolean> {
+    const result = await changeAcorns(delta, note);
+    if (result === 'locked' || result === 'logged-out') {
+      failed(result);
+      return false;
+    }
+    if (result === 'offline') return false;
+    const line: LedgerEntry = {
+      at: new Date().toISOString(),
+      n: result.n,
+      why: 'parent',
+      ...(note.trim() ? { note: note.trim() } : {}),
+    };
+    acornLines = [line, ...acornLines];
+    return true;
+  }
+
   /** "7. 12.", the Monday a week starts. */
   const weekLabel = (day: string) => `${Number(day.slice(8))}. ${Number(day.slice(5, 7))}.`;
   const dayNumber = (day: string) => Number(day.slice(8, 10));
@@ -304,6 +330,13 @@
             <p class="note">Slovíčka, která umí teď, podle týdne (od pondělí), kdy je zvládla.</p>
           </section>
         {/if}
+
+        <ParentAcorns
+          name={profile.name}
+          balance={account.walletLoaded ? (account.wallet?.acorns ?? null) : null}
+          lines={allAcornLines}
+          onchange={acorns}
+        />
 
         <ParentHistory {histories} {broken} {names} />
         {#if olderMonth}

@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
+import { parentAcorns, parseParentAcorns } from '../src/lib/economy/parent-acorns';
+import { emptyWallet, type WalletFile } from '../src/lib/economy/wallet';
 import { encodeBundle } from '../src/lib/progress/bundle';
 import { MINIMAL_SETTINGS } from './fixtures';
 
@@ -110,7 +112,16 @@ export interface FakeOptions {
   days?: Record<string, object>;
   /** Items the API leaves out of a change (answered null, as with a full file). */
   notStored?: string[];
+  /** The account's acorns: the app start answers a wallet (none: no wallet in the answer). */
+  acorns?: number;
 }
+
+/** A wallet with `acorns` (nest.json as the API answers it). */
+export const walletWith = (acorns: number, over: Partial<WalletFile> = {}): WalletFile => ({
+  ...emptyWallet(new Date(NOON).toISOString()),
+  acorns,
+  ...over,
+});
 
 export interface FakeApi {
   requests: Request[];
@@ -127,6 +138,7 @@ export async function fakeParentApi(
   const progress = { ...PROGRESS, items: { ...PROGRESS.items, ...options.items } };
   const days: Record<string, object | string> = { ...DAYS, ...options.days };
   const TOKEN = 'parent-token';
+  let wallet = options.acorns === undefined ? null : walletWith(options.acorns);
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     requests.push(request);
@@ -136,7 +148,11 @@ export async function fakeParentApi(
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
     if (path === '/api/progress')
       return route.fulfill({
-        json: { profile: { ...PROFILE, pin: pin !== null }, progress },
+        json: {
+          profile: { ...PROFILE, pin: pin !== null },
+          progress,
+          ...(wallet ? { wallet } : {}),
+        },
       });
     if (path === '/api/parent/unlock') {
       const body = request.postDataJSON() as { pin?: string };
@@ -177,6 +193,13 @@ export async function fakeParentApi(
           ),
         },
       });
+    }
+    if (path === '/api/parent/acorns') {
+      const req = parseParentAcorns(request.postDataJSON());
+      if (!req) return fail(400, 'bad-request');
+      const done = parentAcorns(wallet ?? walletWith(0), req, NOON.getTime());
+      wallet = done.wallet;
+      return route.fulfill({ json: { wallet, n: done.entry?.n ?? 0 } });
     }
     return route.fulfill({ status: 404, body: '' });
   });

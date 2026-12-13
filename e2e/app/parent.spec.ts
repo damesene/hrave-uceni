@@ -271,6 +271,83 @@ test.describe('without a PIN', () => {
   });
 });
 
+test.describe('acorns', () => {
+  test.use({ storage: loggedIn() });
+
+  test(
+    'the parent adds and takes acorns: a confirm with the new balance, one request each, never below zero',
+    { tag: '@touch' },
+    async ({ page }) => {
+      const api = await fakeApi(page, null, { acorns: 43 });
+      await page.goto('/1/me/parent');
+      await page.getByTestId('parent-open').click();
+      const box = page.getByTestId('parent-acorns');
+      await expect(box.getByTestId('parent-acorns-balance')).toHaveText('Teď má 43 🌰');
+      const amount = box.getByTestId('parent-acorns-amount');
+      // Digits only: a sign or a letter never stays.
+      await amount.fill('-1a0');
+      await expect(amount).toHaveValue('10');
+      await box.getByTestId('parent-acorns-note').fill('za úklid');
+      await box.getByTestId('parent-acorns-add').click();
+      await expect(box.getByTestId('parent-acorns-confirm')).toContainText(
+        'Přidat 10 🌰? Anička bude mít 53 🌰.',
+      );
+      expect(api.calls()).toEqual(['GET /api/progress', ...OPENED]);
+      await box.getByTestId('parent-acorns-yes').click();
+      await expect(box.getByTestId('parent-acorns-balance')).toHaveText('Teď má 53 🌰');
+      await expect(box.getByTestId('parent-acorns-done')).toBeVisible();
+      await expect(box.getByTestId('parent-acorns-line').first()).toContainText('+10 🌰');
+      await expect(box.getByTestId('parent-acorns-line').first()).toContainText('za úklid');
+      const sent = api.requests.at(-1)!;
+      expect(api.calls().at(-1)).toBe('POST /api/parent/acorns');
+      expect(sent.postDataJSON()).toMatchObject({ delta: 10, note: 'za úklid' });
+
+      // "Zpět" sends nothing; taking more than there is takes all there is.
+      await amount.fill('5');
+      await box.getByTestId('parent-acorns-take').click();
+      await expect(box.getByTestId('parent-acorns-confirm')).toContainText(
+        'Ubrat 5 🌰? Anička bude mít 48 🌰.',
+      );
+      await box.getByTestId('parent-acorns-no').click();
+      await amount.fill('80');
+      await box.getByTestId('parent-acorns-take').click();
+      await expect(box.getByTestId('parent-acorns-confirm')).toContainText(
+        'Ubrat 53 🌰? Anička bude mít 0 🌰.',
+      );
+      await box.getByTestId('parent-acorns-yes').click();
+      await expect(box.getByTestId('parent-acorns-balance')).toHaveText('Teď má 0 🌰');
+      expect(api.requests.at(-1)!.postDataJSON()).toMatchObject({ delta: -53 });
+      expect(api.calls().filter((c) => c === 'POST /api/parent/acorns')).toHaveLength(2);
+      await amount.fill('3');
+      await expect(box.getByTestId('parent-acorns-take')).toBeDisabled();
+    },
+  );
+
+  test('the child is told about an addition once, never about a removal', async ({ page }) => {
+    const api = await fakeApi(page, null, { acorns: 43 });
+    await page.goto('/1/me/parent');
+    await page.getByTestId('parent-open').click();
+    const box = page.getByTestId('parent-acorns');
+    await box.getByTestId('parent-acorns-amount').fill('10');
+    await box.getByTestId('parent-acorns-add').click();
+    await box.getByTestId('parent-acorns-yes').click();
+    await expect(box.getByTestId('parent-acorns-balance')).toHaveText('Teď má 53 🌰');
+    await box.getByTestId('parent-acorns-amount').fill('4');
+    await box.getByTestId('parent-acorns-take').click();
+    await box.getByTestId('parent-acorns-yes').click();
+    await expect(box.getByTestId('parent-acorns-balance')).toHaveText('Teď má 49 🌰');
+
+    await page.goto('/1/me');
+    await expect(page.getByTestId('me-parent-gift')).toHaveText('Rodiče ti poslali 10 🌰 💛');
+    await expect(page.getByTestId('me-nest-acorns')).toHaveAttribute('data-acorns', '49');
+    // Once: the next visit says nothing (and asks nothing new of the API but the start).
+    await page.reload();
+    await expect(page.getByTestId('me-nest-acorns')).toBeVisible();
+    await expect(page.getByTestId('me-parent-gift')).toHaveCount(0);
+    expect(api.calls().filter((c) => c.startsWith('POST /api/parent/acorns'))).toHaveLength(2);
+  });
+});
+
 test.describe('with a PIN', () => {
   test.use({ storage: loggedIn({ ...PROFILE, pin: true }) });
 
