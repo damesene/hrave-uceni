@@ -17,7 +17,7 @@ import {
   type RecentGame,
   type StickerMark,
 } from './files.js';
-import { effectiveLevel, MAX_LEVEL, nextInterval, quickReturn } from './review.js';
+import { effectiveLevel, MAX_LEVEL, nextReview, quickReturn } from './review.js';
 
 export { effectiveLevel, MAX_LEVEL } from './review.js';
 
@@ -161,9 +161,11 @@ function applyGame(
     // (also when due again and answered right), gone below 4.
     if (next.l < MAX_LEVEL) delete next.k;
     else if (it.l < MAX_LEVEL || next.k === undefined) next.k = answer.at;
-    const interval = nextInterval(it, level, at);
-    if (interval === undefined) delete next.i;
-    else next.i = interval;
+    const review = nextReview(it, level, answer.at, next.t!);
+    if (review.i === undefined) delete next.i;
+    else next.i = review.i;
+    if (review.b === undefined) delete next.b;
+    else next.b = review.b;
     const mark = nextMark(it, level);
     if (mark !== undefined) next.s = mark;
     observe?.({ key: answer.item, before: progress.items[answer.item], after: next, level: was });
@@ -249,8 +251,12 @@ export function applyParentActions(
         // the child did not climb from "nejde mi" in a game.
         s: base.s === 2 || base.s === 3 ? base.s : 2,
       };
-      // Seen now: a known item keeps its review interval, another starts at the first.
+      // Seen now: a known item keeps its review interval and when it began,
+      // another starts at the first now.
+      const began = base.l === MAX_LEVEL ? (base.b ?? base.t) : undefined;
       if (base.l !== MAX_LEVEL) delete known.i;
+      if (began === undefined || began === known.t) delete known.b;
+      else known.b = began;
       items[action.item] = known;
     }
     updated = action.at;

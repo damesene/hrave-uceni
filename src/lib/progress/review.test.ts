@@ -10,7 +10,7 @@ import {
   intervalOf,
   isDue,
   MAX_LEVEL,
-  nextInterval,
+  nextReview,
   nextRung,
   REVIEW_LADDER,
 } from './review.js';
@@ -88,8 +88,48 @@ describe('the ladder', () => {
     expect(p.items['math:3+4'].i).toBe(14);
     p = play(p, [{ item: 'math:3+4', right: true, day: 10 }]);
     expect(p.items['math:3+4'].i).toBe(14);
-    expect(nextInterval({ l: 4, t: at(0), i: 30 }, 4, Date.parse(at(29)))).toBe(30);
-    expect(nextInterval({ l: 4, t: at(0), i: 30 }, 4, Date.parse(at(30)))).toBe(60);
+    // Kept, and when it began too (day 7, no longer the last answer).
+    expect(p.items['math:3+4'].b).toBe(at(7, 30));
+    expect(nextReview({ l: 4, t: at(0), i: 30 }, 4, at(29), at(29))).toEqual({
+      i: 30,
+      b: at(0),
+    });
+    expect(nextReview({ l: 4, t: at(0), i: 30 }, 4, at(30), at(30))).toEqual({
+      i: 60,
+      b: undefined,
+    });
+  });
+
+  it('the interval counts from when it began, not from the last answer', () => {
+    // Seen on day 20, the 14 day interval began on day 10: due to grow from day 24.
+    const item = { l: 4, t: at(20), i: 14, b: at(10) };
+    expect(nextReview(item, 4, at(23), at(23))).toEqual({ i: 14, b: at(10) });
+    expect(nextReview(item, 4, at(24), at(24))).toEqual({ i: 30, b: undefined });
+    // Decay still counts from the last answer: known until day 34.
+    expect(effectiveLevel(item, Date.parse(at(33)))).toBe(MAX_LEVEL);
+    expect(effectiveLevel(item, Date.parse(at(34)))).toBe(DUE_LEVEL);
+    // Below "umím" nothing is written; reaching it starts the first interval now.
+    expect(nextReview(item, 2, at(24), at(24))).toEqual({});
+    expect(nextReview({ l: 3, t: at(0) }, 4, at(5), at(5))).toEqual({});
+  });
+
+  it('a word answered every 2 days for 2 months climbs to 60 days, and two weeks off leave it known', () => {
+    let p = play(emptyProgress(at(0)), learn('en:cat:cs-en', 0));
+    const intervals: (number | undefined)[] = [];
+    for (let day = 2; day <= 60; day += 2) {
+      p = play(p, [{ item: 'en:cat:cs-en', right: true, day }]);
+      intervals.push(p.items['en:cat:cs-en'].i);
+      expect(p.items['en:cat:cs-en'].l).toBe(MAX_LEVEL);
+    }
+    // 7 days from day 0, then 14 from day 8, 30 from day 22, 60 from day 52.
+    expect(intervals.slice(0, 3)).toEqual([undefined, undefined, undefined]);
+    expect(intervals[3]).toBe(14);
+    expect(intervals.includes(30)).toBe(true);
+    expect(intervals.at(-1)).toBe(60);
+    expect(p.items['en:cat:cs-en'].b).toBe(at(52, 30));
+    const off = Date.parse(at(60 + 14));
+    expect(effectiveLevel(p.items['en:cat:cs-en'], off)).toBe(MAX_LEVEL);
+    expect(isDue(p.items['en:cat:cs-en'], off)).toBe(false);
   });
 });
 
@@ -192,8 +232,9 @@ describe('answers on known items', () => {
     p = play(p, [{ item: 'math:5+1', right: true, day: 7 }]);
     p = applyParentAction(p, { item: 'math:3+4', action: 'known', at: at(40) });
     p = applyParentAction(p, { item: 'math:5+1', action: 'known', at: at(40) });
-    expect(p.items['math:3+4']).toMatchObject({ l: 4, i: 14, t: at(40) });
+    expect(p.items['math:3+4']).toMatchObject({ l: 4, i: 14, t: at(40), b: at(7, 30) });
     expect(p.items['math:5+1'].i).toBeUndefined();
+    expect(p.items['math:5+1'].b).toBeUndefined();
     expect(effectiveLevel(p.items['math:5+1'], Date.parse(at(40)))).toBe(4);
   });
 });
@@ -214,6 +255,11 @@ describe('progress.json', () => {
     for (const i of [0, -7, 1.5, 366, '14', null]) expect(parseProgress(file({ i }))).toBeNull();
   });
 
+  it('`b` is an ISO time, or left out', () => {
+    expect(parseProgress(file({ i: 14, b: at(-3) }))).not.toBeNull();
+    for (const b of [3, '', 'soon', null]) expect(parseProgress(file({ b }))).toBeNull();
+  });
+
   it('a rebuild from history writes the same intervals', () => {
     const answers = [
       ...learn('math:3+4', 0),
@@ -223,6 +269,13 @@ describe('progress.json', () => {
       { item: 'math:3+4', right: true, day: 21 },
       { item: 'en:cat:cs-en', right: false, day: 25 },
       { item: 'math:3+4', right: true, day: 100 },
+      // Every 2 days: 14 from day 8, 30 from day 22, began kept on day 24.
+      ...learn('math:2+5', 0),
+      ...[2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24].map((day) => ({
+        item: 'math:2+5',
+        right: true,
+        day,
+      })),
     ];
     const now = at(101);
     let progress = emptyProgress(at(0));
@@ -249,6 +302,9 @@ describe('progress.json', () => {
       days.set(day, applyToHistory(days.get(day) ?? emptyHistory(day), batch, when));
     });
     expect(progress.items['math:3+4'].i).toBe(60);
+    expect(progress.items['math:2+5'].i).toBe(30);
+    expect(progress.items['math:2+5'].b?.slice(0, 10)).toBe(at(22).slice(0, 10));
+    expect(progress.items['math:3+4'].b).toBeUndefined();
     const rebuilt = rebuildProgress([...days.values()], now);
     expect(rebuilt.items).toStrictEqual(progress.items);
   });

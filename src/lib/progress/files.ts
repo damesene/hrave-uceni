@@ -90,7 +90,8 @@ export interface UserFile {
  * since when it is at level 4 (F3, the parent's "Vývoj"; left out below 4),
  * `s` its album sticker (A14, F5; left out until it means something), `i`
  * its review interval in days once known (spaced review, `review.ts`; left
- * out when it is the first, 7, and below 4).
+ * out when it is the first, 7, and below 4), `b` when that interval began
+ * (ISO time; left out when it is `t` and below 4).
  */
 export interface ItemProgress {
   l: number;
@@ -101,6 +102,7 @@ export interface ItemProgress {
   k?: string;
   s?: StickerMark;
   i?: number;
+  b?: string;
 }
 
 /**
@@ -397,6 +399,8 @@ export function parseProgress(value: unknown): ProgressFile | null {
     if (item.k !== undefined && !isString(item.k)) return null;
     if (item.s !== undefined && item.s !== 1 && item.s !== 2 && item.s !== 3) return null;
     if (item.i !== undefined && !isInterval(item.i)) return null;
+    if (item.b !== undefined && !(isString(item.b) && Number.isFinite(Date.parse(item.b))))
+      return null;
   }
   return value as unknown as ProgressFile;
 }
