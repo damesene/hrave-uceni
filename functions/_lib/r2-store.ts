@@ -11,7 +11,12 @@ import type { Store, WriteCondition } from '../../server/core/store.js';
  * tests run it on Miniflare's R2).
  */
 export interface R2Like {
-  get(key: string): Promise<{ etag: string; text(): Promise<string> } | null>;
+  get(key: string): Promise<{
+    etag: string;
+    size: number;
+    body: ReadableStream<Uint8Array>;
+    text(): Promise<string>;
+  } | null>;
   put(
     key: string,
     value: string,
@@ -50,6 +55,11 @@ export function r2Store(bucket: R2Like): Store {
     },
     async delete(key) {
       await bucket.delete(key);
+    },
+    // The body as R2 gives it: piped on by the runtime, never read here.
+    async readStream(key) {
+      const object = await bucket.get(key);
+      return object ? { size: object.size, body: object.body } : null;
     },
     async list(prefix) {
       const keys: string[] = [];

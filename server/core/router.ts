@@ -6,6 +6,7 @@
  */
 import { login, logout, progress, results } from './accounts.js';
 import { error, type Context, type Handler } from './http.js';
+import { parentItem, parentMonth, parentUnlock } from './parent.js';
 
 export interface Route {
   method: 'GET' | 'POST';
@@ -18,6 +19,9 @@ export const ROUTES: readonly Route[] = [
   { method: 'POST', path: '/api/logout', handler: logout },
   { method: 'GET', path: '/api/progress/:grade', handler: progress },
   { method: 'POST', path: '/api/results', handler: results },
+  { method: 'POST', path: '/api/parent/unlock', handler: parentUnlock },
+  { method: 'GET', path: '/api/parent/:grade', handler: parentMonth },
+  { method: 'POST', path: '/api/parent/:grade/item', handler: parentItem },
 ];
 
 /** The route's params when `pathname` matches `path`, else null. */

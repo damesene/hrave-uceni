@@ -27,7 +27,7 @@ import {
   type UserFile,
 } from '../../src/lib/progress/files.js';
 import { error, foreign, guarded, json, readJson, type Context, type Handler } from './http.js';
-import { readFile, updateFile, writeFile } from './store.js';
+import { readFile, updateFile, writeFile, type Version } from './store.js';
 import { DUMMY_HASH, verifyPassword } from './password.js';
 import {
   SESSION_COOKIE,
@@ -56,6 +56,8 @@ export interface Profile {
   name: string;
   avatar: string;
   grade: string;
+  /** The parent view asks for a PIN (F3): the app shows the PIN pad at once. */
+  pin: boolean;
 }
 
 const profileOf = (user: UserFile): Profile => ({
@@ -63,20 +65,21 @@ const profileOf = (user: UserFile): Profile => ({
   name: user.name,
   avatar: user.avatar,
   grade: user.grade,
+  pin: user.pin !== null,
 });
 
 /** The user of the request's cookie, or null (no cookie, bad signature, ended, older sessionVersion). */
 export async function sessionUser(
   request: Request,
   ctx: Context,
-): Promise<{ folder: string; user: UserFile } | null> {
+): Promise<{ folder: string; user: UserFile; version: Version } | null> {
   const value = cookieValue(request.headers.get('cookie'), SESSION_COOKIE);
   if (!value || !ctx.secrets.sessionKey) return null;
   const session = await readSession(value, ctx.secrets.sessionKey, ctx.now);
   if (!session || !isLogin(session.user)) return null;
   const loaded = await readFile(ctx.store, userKey(session.user), parseUser);
   if (!loaded || loaded.value.sessionVersion !== session.version) return null;
-  return { folder: session.user, user: loaded.value };
+  return { folder: session.user, user: loaded.value, version: loaded.version };
 }
 
 /** Failed logins that still count: forgotten 15 minutes after the last attempt. */

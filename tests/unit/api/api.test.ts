@@ -112,7 +112,7 @@ describe('POST /api/login', () => {
     expect(res.status).toBe(200);
     // Only the profile: nothing heavier than needed.
     expect(await res.json()).toEqual({
-      profile: { login: 'anicka', name: 'Anička', avatar: '', grade: '2' },
+      profile: { login: 'anicka', name: 'Anička', avatar: '', grade: '2', pin: false },
     });
     const cookie = res.headers.get('set-cookie')!;
     expect(cookie).toMatch(

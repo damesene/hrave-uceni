@@ -9,7 +9,7 @@ import type { Context } from '../../../server/core/http.js';
 import { MemoryStore } from '../../../server/core/memory-store.js';
 import { hashPassword } from '../../../server/core/password.js';
 import { handle } from '../../../server/core/router.js';
-import { readFile, updateFile, type Store } from '../../../server/core/store.js';
+import { readBytes, readFile, updateFile, type Store } from '../../../server/core/store.js';
 import { progressKey, userKey, usersKey } from '../../../src/lib/progress/files.js';
 
 /**
@@ -60,6 +60,7 @@ const STORES: [string, () => Promise<Store>][] = [
         read: (k) => inner.read(prefix + k),
         write: (k, t, c) => inner.write(prefix + k, t, c),
         delete: (k) => inner.delete(prefix + k),
+        readStream: (k) => inner.readStream!(prefix + k),
         list: async (p) => (await inner.list!(prefix + p)).map((k) => k.slice(prefix.length)),
       };
     },
@@ -103,6 +104,15 @@ describe.each(STORES)('%s store', (_, make) => {
     await store.delete('x.json');
     expect(await store.read('x.json')).toBeNull();
     await store.delete('x.json');
+  });
+
+  it('gives the bytes with their count (its stream or the text encoded)', async () => {
+    const text = '{"name":"Anička"}\n';
+    await store.write('u.json', text);
+    const bytes = (await readBytes(store, 'u.json'))!;
+    expect(bytes.size).toBe(new TextEncoder().encode(text).byteLength);
+    expect(await new Response(bytes.body).text()).toBe(text);
+    expect(await readBytes(store, 'absent.json')).toBeNull();
   });
 
   it('lists keys under a prefix, when it can', async () => {

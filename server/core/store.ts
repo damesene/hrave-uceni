@@ -43,6 +43,27 @@ export interface Store {
    * `history/index.json` instead.
    */
   list?(prefix: string): Promise<string[]>;
+  /**
+   * The bytes at `key` as a stream, with their count; null when there is
+   * none. Optional: a store that has the bytes at hand (R2's body) passes
+   * them on without a string or a copy (the parent view's month); without
+   * it, `readBytes` encodes `read`'s text.
+   */
+  readStream?(key: string): Promise<StoredBytes | null>;
+}
+
+export interface StoredBytes {
+  size: number;
+  body: ReadableStream<Uint8Array>;
+}
+
+/** The bytes at `key` (the store's stream when it has one), null when there are none. */
+export async function readBytes(store: Store, key: string): Promise<StoredBytes | null> {
+  if (store.readStream) return store.readStream(key);
+  const stored = await store.read(key);
+  if (!stored) return null;
+  const bytes = new TextEncoder().encode(stored.text);
+  return { size: bytes.byteLength, body: new Blob([bytes]).stream() };
 }
 
 /** A file that is there but not what the API writes: affects only its user, and is logged. */
