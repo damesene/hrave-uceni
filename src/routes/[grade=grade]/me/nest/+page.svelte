@@ -138,6 +138,8 @@
 
   function show(trick: OwlAnimation) {
     if (eating) return;
+    // The next tap goes on from this trick.
+    trickIndex = tricks.findIndex((t) => t.category === 'tricks' && t.trick === trick);
     play = trick;
     run++;
     if (trick === 'hoot') void playEffect('hoot', destroyed);
