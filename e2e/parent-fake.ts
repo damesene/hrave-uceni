@@ -107,6 +107,8 @@ export interface FakeOptions {
   items?: Record<string, object>;
   /** More history days (by UTC day), over the usual ones. */
   days?: Record<string, object>;
+  /** Items the API leaves out of a change (answered null, as with a full file). */
+  notStored?: string[];
 }
 
 export interface FakeApi {
@@ -167,7 +169,9 @@ export async function fakeParentApi(
           items: Object.fromEntries(
             items.map((item) => [
               item,
-              action === 'reset' ? null : { l: 4, r: 1, w: 3, t: stamp, k: stamp },
+              action === 'reset' || options.notStored?.includes(item)
+                ? null
+                : { l: 4, r: 1, w: 3, t: stamp, k: stamp },
             ]),
           ),
         },

@@ -186,6 +186,21 @@ test.describe('without a PIN', () => {
     expect(api.calls()).toHaveLength(6);
   });
 
+  test('an item the API did not store: a calm notice, the view as stored', async ({ page }) => {
+    await fakeApi(page, null, { notStored: ['en:pen:cs-en'] });
+    await page.goto('/1/me/parent');
+    await page.getByTestId('parent-open').click();
+    await page.locator('[data-item="en:pen:cs-en"] .row').click();
+    await page.getByTestId('parent-known').click();
+    await page.getByTestId('parent-confirm-yes').click();
+    await expect(page.getByTestId('parent-not-stored')).toContainText(
+      'Něco se teď nepodařilo uložit (1).',
+    );
+    // The view shows what the API answered (not there), never its own guess.
+    await expect(page.locator('[data-item="en:pen:cs-en"]')).toHaveCount(0);
+    await expect(page.getByTestId('parent-bar')).toHaveCount(0);
+  });
+
   test('many words: compact rows, the first 15 open, every row printed', async ({ page }) => {
     const api = await fakeApi(page, null, { items: manyStruggles(60) });
     await page.goto('/1/me/parent');

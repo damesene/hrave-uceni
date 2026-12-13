@@ -66,6 +66,8 @@
   let progress = $state.raw<ProgressFile | null>(null);
   let olderBusy = $state(false);
   let olderFailed = $state(false);
+  /** Items "Umí to" did not store (the API answered null for them). */
+  let notStored = $state(0);
 
   onDestroy(lockParent);
 
@@ -178,6 +180,7 @@
 
   /** Up to 100 items a request (the API's limit); more, in turn. */
   async function change(keys: string[], action: ParentActionKind): Promise<boolean> {
+    notStored = 0;
     for (let i = 0; i < keys.length; i += MAX_CHANGE_ITEMS) {
       const result = await changeItems(data.grade, keys.slice(i, i + MAX_CHANGE_ITEMS), action);
       if (result === 'locked' || result === 'logged-out') {
@@ -185,8 +188,10 @@
         return false;
       }
       if (result === 'offline') return false;
-      // What the API stored, not a guess.
+      // What the API stored, not a guess; "Umí to" that left an item out (a full file).
       if (progress) progress = withStoredItems(progress, result.items);
+      if (action === 'known')
+        notStored += Object.values(result.items).filter((item) => item === null).length;
     }
     return true;
   }
@@ -274,6 +279,14 @@
 
         {#if progress}
           <ParentItems {progress} {names} {subjects} {now} onchange={change} />
+          {#if notStored > 0}
+            <div class="no-print" data-testid="parent-not-stored">
+              <Feedback
+                kind="info"
+                text="Něco se teď nepodařilo uložit ({notStored}). Zkuste to prosím později."
+              />
+            </div>
+          {/if}
         {/if}
 
         {#if hasEnglish && weeks.length}
