@@ -70,6 +70,12 @@ export interface UserFile {
    */
   failedPins?: number;
   lastPinAttempt?: string | null;
+  /**
+   * Raised by `pnpm user:pin` on every change of the PIN (set or removed):
+   * a parent token made before it stops working, the child stays logged in.
+   * Left out: 0.
+   */
+  pinVersion?: number;
 }
 
 /**
@@ -249,6 +255,7 @@ export function parseUser(value: unknown): UserFile | null {
   if (!isCount(v.sessionVersion) || !isCount(v.failedLogins)) return null;
   if (v.lastAttempt !== null && !isString(v.lastAttempt)) return null;
   if (v.failedPins !== undefined && !isCount(v.failedPins)) return null;
+  if (v.pinVersion !== undefined && !isCount(v.pinVersion)) return null;
   if (v.lastPinAttempt !== undefined && v.lastPinAttempt !== null && !isString(v.lastPinAttempt))
     return null;
   return v as unknown as UserFile;

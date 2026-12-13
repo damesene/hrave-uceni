@@ -180,6 +180,27 @@ describe('GET /api/parent/:grade', () => {
     expect((await month(t)).status).toBe(200);
   });
 
+  it('a new or removed PIN ends an open parent view, the child stays logged in', async () => {
+    const t = await token();
+    expect((await month(t)).status).toBe(200);
+    // What `pnpm user:pin` writes: a new PIN and pinVersion + 1.
+    const user = bucket.json(userKey('anicka')) as UserFile;
+    bucket.set(userKey('anicka'), { ...user, pin: await hashPassword('2468'), pinVersion: 1 });
+    expect(await (await month(t)).json()).toEqual({ error: 'locked' });
+    const progress = await handle(
+      new Request(`${ORIGIN}/api/progress/2`, { headers: { cookie } }),
+      at(NOW),
+    );
+    expect(progress.status).toBe(200);
+    // A token without a PIN version (made before) is not one either.
+    const before = await signParentToken(
+      { user: 'anicka', version: 1, expires: NOW + 60_000 },
+      KEY,
+    );
+    expect((await month(before)).status).toBe(403);
+    expect((await month(await token('2468'))).status).toBe(200);
+  });
+
   it("gives the month's days and progress.json as stored, unparsed", async () => {
     await play('batch-0001', '2026-11-30T08:00:00.000Z');
     await play('batch-0002', '2026-12-01T08:00:00.000Z');

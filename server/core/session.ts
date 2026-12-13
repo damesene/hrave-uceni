@@ -18,6 +18,8 @@ export interface Session {
   version: number;
   /** Ends (ms since 1970). */
   expires: number;
+  /** A parent token's `pinVersion` (user.json): a new or removed PIN ends it. */
+  pin?: number;
 }
 
 const toUrl = (b64: string) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -42,7 +44,12 @@ async function sign(session: Session, secret: string, prefix: string): Promise<s
   const payload = toUrl(
     toBase64(
       new TextEncoder().encode(
-        JSON.stringify({ u: session.user, v: session.version, e: session.expires }),
+        JSON.stringify({
+          u: session.user,
+          v: session.version,
+          e: session.expires,
+          ...(session.pin === undefined ? {} : { p: session.pin }),
+        }),
       ),
     ),
   );
@@ -62,10 +69,11 @@ async function read(
       return null;
     const data: unknown = JSON.parse(new TextDecoder().decode(fromBase64(fromUrl(payload))));
     if (typeof data !== 'object' || data === null) return null;
-    const { u, v, e } = data as Record<string, unknown>;
+    const { u, v, e, p } = data as Record<string, unknown>;
     if (typeof u !== 'string' || typeof v !== 'number' || typeof e !== 'number') return null;
+    if (p !== undefined && typeof p !== 'number') return null;
     if (e <= now) return null;
-    return { user: u, version: v, expires: e };
+    return { user: u, version: v, expires: e, ...(p === undefined ? {} : { pin: p }) };
   } catch {
     return null;
   }

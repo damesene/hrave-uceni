@@ -155,7 +155,7 @@ export async function run(kind: Case, count: number): Promise<number[]> {
   const texts = cached;
   const session = { user: 'anicka', version: 1, expires: NOW + 86_400_000 };
   const cookie = `hu_session=${await signSession(session, KEY)}`;
-  const token = await signParentToken({ ...session, expires: NOW + 600_000 }, KEY);
+  const token = await signParentToken({ ...session, expires: NOW + 600_000, pin: 0 }, KEY);
   const statuses: number[] = [];
   reading ??= new BytesStore(texts);
   for (let n = 0; n < count; n++) {

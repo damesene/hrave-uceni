@@ -115,7 +115,7 @@ export const parentUnlock: Handler = (request, ctx) =>
     }
     const expires = now + PARENT_TOKEN_MINUTES * 60_000;
     const token = await signParentToken(
-      { user: folder, version: user.sessionVersion, expires },
+      { user: folder, version: user.sessionVersion, expires, pin: user.pinVersion ?? 0 },
       ctx.secrets.sessionKey,
     );
     return json({ token, expires: new Date(expires).toISOString() });
@@ -135,7 +135,14 @@ async function parentUser(
   if (!session) return error(401, 'logged-out', { 'set-cookie': clearedCookie() });
   const value = request.headers.get(PARENT_TOKEN_HEADER);
   const token = value ? await readParentToken(value, ctx.secrets.sessionKey, ctx.now) : null;
-  if (!token || token.user !== session.folder || token.version !== session.user.sessionVersion)
+  // Bound to the session's user and version and to the PIN it was made under:
+  // a new or removed PIN (`pnpm user:pin` raises pinVersion) ends it at once.
+  if (
+    !token ||
+    token.user !== session.folder ||
+    token.version !== session.user.sessionVersion ||
+    token.pin !== (session.user.pinVersion ?? 0)
+  )
     return error(403, 'locked');
   if (!GRADE_PATTERN.test(grade)) return error(400, 'bad-request');
   // Games are stored in the account's grade only (F1): no other grade to show or change.

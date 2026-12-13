@@ -179,7 +179,8 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
 - \`users/<login>/user.json\`: name, avatar, grade, password hash, sessionVersion
   (raise it to log out every device), failedLogins and lastAttempt (the login wait),
   \`pin\` the parent view's PIN hash (null: no PIN, the parent view opens behind a
-  "Pro rodiče" step) with failedPins and lastPinAttempt (the PIN wait). Edit name,
+  "Pro rodiče" step) with failedPins and lastPinAttempt (the PIN wait) and pinVersion
+  (raised with every PIN change: an open parent view locks, the child stays logged in). Edit name,
   avatar and grade by hand; the password only with \`pnpm user:passwd\`, the PIN only
   with \`pnpm user:pin\` (\`--clear\` removes it).
 - \`users/<login>/grade-<id>/progress.json\`: item levels and best results; rebuild it
@@ -272,7 +273,13 @@ async function userPin() {
   const folder = await folderOf(loginArg());
   const user = await readUser(folder);
   if (values.clear) {
-    await put(userKey(folder), { ...user, pin: null, failedPins: 0, lastPinAttempt: null });
+    await put(userKey(folder), {
+      ...user,
+      pin: null,
+      failedPins: 0,
+      lastPinAttempt: null,
+      pinVersion: (user.pinVersion ?? 0) + 1,
+    });
     console.log(`${user.login} has no PIN: the parent view opens behind the "Pro rodiče" step.`);
     return;
   }
@@ -287,6 +294,7 @@ async function userPin() {
     pin: await hashPassword(pin),
     failedPins: 0,
     lastPinAttempt: null,
+    pinVersion: (user.pinVersion ?? 0) + 1,
   });
   console.log(`${user.login}'s parent view now asks for the PIN.`);
 }
