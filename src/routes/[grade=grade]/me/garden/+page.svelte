@@ -655,8 +655,9 @@
                 Vybrat
               </button>
             {:else if state === 'short'}
+              <!-- One inline run: the note is a flex box, which would drop the space. -->
               <span class="note">
-                Ještě nasbírej <AcornAmount n={SEED_PRICE[seed.kind] - balance} />
+                <span>Ještě nasbírej <AcornAmount n={SEED_PRICE[seed.kind] - balance} /></span>
               </span>
             {:else if state === 'nofit'}
               <span class="note">🚫 Sem se nevejde. {FIT_TEXT[seed.kind]}</span>

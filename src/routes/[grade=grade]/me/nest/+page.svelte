@@ -332,7 +332,10 @@
 </svelte:head>
 
 {#snippet short(missing: number, id: string)}
-  <span class="note" data-testid="nest-short-{id}">Ještě nasbírej <AcornAmount n={missing} /></span>
+  <!-- One inline run: the note is a flex box, which would drop the space before the amount. -->
+  <span class="note" data-testid="nest-short-{id}">
+    <span>Ještě nasbírej <AcornAmount n={missing} /></span>
+  </span>
 {/snippet}
 
 <div class="page" data-testid="nest">
