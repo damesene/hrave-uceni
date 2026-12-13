@@ -5,8 +5,12 @@
  */
 import { delay } from '#lib/utils.js';
 
-/** `hoot`: the owl's "hú hú" trick in the nest. */
-export type Effect = 'correct' | 'wrong' | 'finish' | 'hoot';
+/**
+ * `hoot`: the owl's "hú hú" trick in the nest; `cheer`, `twinkle`, `boogie`
+ * and `whirl`: the other tricks (src/lib/nest/tricks.ts), each its own.
+ */
+export type Effect =
+  'correct' | 'wrong' | 'finish' | 'hoot' | 'cheer' | 'twinkle' | 'boogie' | 'whirl';
 
 /** One tone of an effect. Times are in seconds from the start of the effect. */
 export interface Note {
@@ -44,6 +48,35 @@ export const EFFECTS: Record<Effect, readonly Note[]> = {
     { at: 0, midi: 67, type: 'sine', dur: 0.32, gain: 0.3 },
     { at: 0.42, midi: 64, type: 'sine', dur: 0.5, gain: 0.3 },
   ],
+  // "Hurá": a quick rising arpeggio and a high bell (the wave).
+  cheer: [72, 76, 79, 84].map((midi, i) => ({
+    at: i * 0.08,
+    midi,
+    type: 'triangle',
+    dur: i === 3 ? 0.5 : 0.16,
+    gain: 0.2,
+  })),
+  // "Cink": two bright bells, high and higher (the wink).
+  twinkle: [
+    { at: 0, midi: 88, type: 'sine', dur: 0.3, gain: 0.18, over: 2 },
+    { at: 0.14, midi: 93, type: 'sine', dur: 0.45, gain: 0.18, over: 2 },
+  ],
+  // "Hopsa": a bouncy bass and tune, up and down (the dance).
+  boogie: [60, 67, 64, 72, 67, 76].map((midi, i) => ({
+    at: i * 0.15,
+    midi,
+    type: 'triangle',
+    dur: 0.14,
+    gain: i % 2 ? 0.16 : 0.22,
+  })),
+  // "Fíí": a quick slide of tones up and back down (the spin).
+  whirl: [67, 71, 74, 79, 83, 79, 74].map((midi, i) => ({
+    at: i * 0.06,
+    midi,
+    type: 'sine',
+    dur: 0.12,
+    gain: 0.18,
+  })),
   // "Fanfára": three short tones and a higher one, then a long chord.
   finish: [
     ...[72, 72, 72, 79].map((midi, i) => ({
