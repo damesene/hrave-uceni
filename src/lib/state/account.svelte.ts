@@ -15,11 +15,11 @@
  * to know it is logged in, and forgets it when the API says the session
  * ended.
  */
-import { applyParentAction, applyToProgress } from '#lib/progress/apply.js';
+import { applyToProgress, withStoredItems } from '#lib/progress/apply.js';
 import {
   emptyProgress,
   parseProgress,
-  type ParentAction,
+  type ItemProgress,
   type ProgressFile,
 } from '#lib/progress/files.js';
 import type { ResultsBatch } from '#lib/progress/batch.js';
@@ -156,13 +156,16 @@ export function sessionEnded(): void {
  * The parent view changed an item or loaded a fresher progress.json: the
  * cached progress follows, so "Můj pokrok" and the cards show it at once.
  */
-export function parentChanged(change: { action?: ParentAction; progress?: ProgressFile }): void {
+export function parentChanged(change: {
+  items?: Readonly<Record<string, ItemProgress | null>>;
+  progress?: ProgressFile;
+}): void {
   const p = profile.value;
   if (!p) return;
   if (change.progress && change.progress.grade === p.grade) progressCache.value = change.progress;
   const cached = progressCache.value;
-  if (change.action && cached && cached.grade === p.grade)
-    progressCache.value = applyParentAction(cached, change.action);
+  if (change.items && cached && cached.grade === p.grade)
+    progressCache.value = withStoredItems(cached, change.items);
 }
 
 export const account = {

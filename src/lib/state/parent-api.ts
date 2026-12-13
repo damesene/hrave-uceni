@@ -2,8 +2,8 @@
  * The parent view's requests (accounts plan, A5, A19, F3): only on the
  * parent page, on demand. Opening it costs the unlock (the PIN, or the "Pro
  * rodiče" step) and the current month with progress.json, plus the month
- * before when the last 30 days reach into it; "Starší" one month each; an
- * item change one request. The child's pages never call any of these.
+ * before when the last 30 days reach into it; "Starší" one month each; a
+ * change of the selected items one request. The child's pages never call any of these.
  *
  * The parent token lives in memory only: leaving the parent view (or a
  * reload) forgets it, so the next visit asks again. It is sent in a custom
@@ -25,7 +25,7 @@ export const PARENT_API = {
   unlock: '/api/parent/unlock',
   month: (grade: string, month: string, withProgress: boolean) =>
     `/api/parent/${encodeURIComponent(grade)}?month=${month}${withProgress ? '&progress=1' : ''}`,
-  item: (grade: string) => `/api/parent/${encodeURIComponent(grade)}/item`,
+  items: (grade: string) => `/api/parent/${encodeURIComponent(grade)}/items`,
 } as const;
 
 const TOKEN_HEADER = 'x-parent-token';
@@ -141,19 +141,34 @@ export async function loadParentMonth(
   return { month: bundle.header.month, days: bundle.header.days, histories, broken, progress };
 }
 
-/** Marks an item known or resets it (one request); the item as it is now, null when forgotten. */
-export async function changeItem(
+/** Items one change may name (the API's `MAX_CHANGE_ITEMS`). */
+export const MAX_CHANGE_ITEMS = 100;
+
+export type StoredItems = Record<ItemKey, ItemProgress | null>;
+
+/**
+ * Marks items known or resets them (one request for up to 100); answers
+ * each item as the API stored it (null: not there), and "Můj pokrok" takes
+ * the same. A broken answer counts as offline: nothing is shown as changed.
+ */
+export async function changeItems(
   grade: string,
-  item: ItemKey,
+  items: readonly ItemKey[],
   action: ParentActionKind,
-): Promise<{ action: ParentAction; item: ItemProgress | null } | ParentFailure> {
-  const res = await send(PARENT_API.item(grade), {
+): Promise<{ actions: ParentAction[]; items: StoredItems } | ParentFailure> {
+  const res = await send(PARENT_API.items(grade), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ item, action }),
+    body: JSON.stringify({ items, action }),
   });
   if (typeof res === 'string') return res;
-  const body = (await res.json()) as { action: ParentAction; item: ItemProgress | null };
-  parentChanged({ action: body.action });
+  let body: { actions: ParentAction[]; items: StoredItems };
+  try {
+    body = (await res.json()) as { actions: ParentAction[]; items: StoredItems };
+  } catch {
+    return 'offline';
+  }
+  if (typeof body?.items !== 'object' || body.items === null) return 'offline';
+  parentChanged({ items: body.items });
   return body;
 }

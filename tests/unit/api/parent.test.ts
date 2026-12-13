@@ -77,7 +77,7 @@ const month = (t: string, query = 'month=2026-12&progress=1', grade = '2', now =
   );
 
 const item = (t: string, body: unknown, now = NOW, headers: Record<string, string> = {}) =>
-  handle(post('/api/parent/2/item', body, { 'x-parent-token': t, ...headers }), at(now));
+  handle(post('/api/parent/2/items', body, { 'x-parent-token': t, ...headers }), at(now));
 
 const batch = (id: string, started: string): ResultsBatch => ({
   version: 1,
@@ -233,15 +233,16 @@ describe('GET /api/parent/:grade', () => {
   });
 });
 
-describe('POST /api/parent/:grade/item', () => {
+describe('POST /api/parent/:grade/items', () => {
   it('"known" and "reset" change progress.json and are kept in the day', async () => {
     await play('batch-0001', '2026-12-13T08:00:00.000Z');
     const t = await token();
-    const known = await item(t, { item: 'math:15-9', action: 'known' });
+    const known = await item(t, { items: ['math:15-9'], action: 'known' });
     expect(known.status).toBe(200);
-    expect(((await known.json()) as { item: object }).item).toMatchObject({ l: 4, w: 1 });
-    const reset = await item(t, { item: 'math:7+8', action: 'reset' }, NOW + 1000);
-    expect(((await reset.json()) as { item: unknown }).item).toBeNull();
+    type Answer = { actions: { item: string }[]; items: Record<string, unknown> };
+    expect(((await known.json()) as Answer).items['math:15-9']).toMatchObject({ l: 4, w: 1 });
+    const reset = await item(t, { items: ['math:7+8'], action: 'reset' }, NOW + 1000);
+    expect(((await reset.json()) as Answer).items).toEqual({ 'math:7+8': null });
     const progress = bucket.json(progressKey('anicka', '2')) as ProgressFile;
     expect(progress.items['math:15-9'].l).toBe(4);
     expect(progress.items).not.toHaveProperty('math:7+8');
@@ -253,9 +254,25 @@ describe('POST /api/parent/:grade/item', () => {
     expect(rebuilt.items).toEqual(progress.items);
   });
 
+  it('changes many items in one request, written once', async () => {
+    await play('batch-0001', '2026-12-13T08:00:00.000Z');
+    const t = await token();
+    const writes = bucket.writes;
+    const items = ['math:15-9', 'math:7+8', 'en:hat:cs-en'];
+    const res = await item(t, { items, action: 'known' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { actions: unknown[]; items: Record<string, { l: number }> };
+    expect(body.actions).toHaveLength(3);
+    expect(Object.values(body.items).map((i) => i.l)).toEqual([4, 4, 4]);
+    // The day and progress.json once each (the index already lists the day).
+    expect(bucket.writes - writes).toBe(2);
+    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    expect(day.actions?.map((a) => a.item)).toEqual(expect.arrayContaining(items));
+  });
+
   it('a change on a day without games lists the day', async () => {
     const t = await token();
-    await item(t, { item: 'en:hat:cs-en', action: 'known' });
+    await item(t, { items: ['en:hat:cs-en'], action: 'known' });
     expect(bucket.json(historyIndexKey('anicka', '2'))).toEqual({
       version: 1,
       days: ['2026-12-13'],
@@ -264,13 +281,25 @@ describe('POST /api/parent/:grade/item', () => {
 
   it('needs the token, the site itself and an item and action it knows', async () => {
     const t = await token();
-    expect((await item('', { item: 'math:7+8', action: 'known' })).status).toBe(403);
+    expect((await item('', { items: ['math:7+8'], action: 'known' })).status).toBe(403);
     expect(
-      (await item(t, { item: 'math:7+8', action: 'known' }, NOW, { origin: 'https://evil.test' }))
-        .status,
+      (
+        await item(t, { items: ['math:7+8'], action: 'known' }, NOW, {
+          origin: 'https://evil.test',
+        })
+      ).status,
     ).toBe(403);
-    expect((await item(t, { item: 'math:7+8', action: 'delete' })).status).toBe(400);
-    expect((await item(t, { item: 'nope', action: 'known' })).status).toBe(400);
+    const many = Array.from({ length: 101 }, (_, i) => `math:${i}+1`);
+    for (const body of [
+      { items: ['math:7+8'], action: 'delete' },
+      { items: ['nope'], action: 'known' },
+      { items: ['math:7+8', 'nope'], action: 'known' },
+      { items: [], action: 'known' },
+      { items: ['math:7+8', 'math:7+8'], action: 'known' },
+      { items: many, action: 'known' },
+      { item: 'math:7+8', action: 'known' },
+    ])
+      expect((await item(t, body)).status, JSON.stringify(body).slice(0, 60)).toBe(400);
     expect(bucket.json(progressKey('anicka', '2'))).toBeUndefined();
   });
 });

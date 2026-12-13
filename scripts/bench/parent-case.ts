@@ -194,10 +194,10 @@ export async function run(kind: Case, count: number): Promise<number[]> {
       statuses.push(res.status);
     } else {
       const res = await handle(
-        new Request(`${ORIGIN}/api/parent/2/item`, {
+        new Request(`${ORIGIN}/api/parent/2/items`, {
           method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },
-          body: JSON.stringify({ item: 'math:7+8', action: 'known' }),
+          body: JSON.stringify({ items: ['math:7+8'], action: 'known' }),
         }),
         ctx,
       );

@@ -10,11 +10,11 @@
  *   `src/lib/progress/bundle.ts`): the API parses none of it, so its CPU stays
  *   flat however heavy the month. R2 reads: user.json, history/index.json,
  *   progress.json and one per day played that month (at most 34).
- * - `POST /api/parent/:grade/item` `{ item, action }`: `known` or `reset` for
- *   one item, written to progress.json and kept in the day's history (so
+ * - `POST /api/parent/:grade/items` `{ items, action }`: `known` or `reset` for
+ *   1 to 100 items at once, written to progress.json and kept in the day's history (so
  *   `user:rebuild` makes it again), each with a conditional write.
  */
-import { addParentAction, applyParentAction } from '../../src/lib/progress/apply.js';
+import { addParentAction, applyParentActions } from '../../src/lib/progress/apply.js';
 import { dayOf } from '../../src/lib/progress/batch.js';
 import { MONTH_PATTERN, bundleHead } from '../../src/lib/progress/bundle.js';
 import {
@@ -54,6 +54,10 @@ export const PIN_WAIT_SECONDS = 60;
 export const PIN_FAILURES_FORGOTTEN_MS = 15 * 60_000;
 export const PIN_PATTERN = /^[0-9]{4}$/;
 const MAX_BODY_BYTES = 256;
+/** Items one change may name ("Umí to" for a whole unit is one request). */
+export const MAX_CHANGE_ITEMS = 100;
+/** 100 keys of at most 64 characters, quoted, plus the rest. */
+const MAX_CHANGE_BYTES = 8 * 1024;
 
 /** Wrong PINs that still count: forgotten 15 minutes after the last try. */
 export function recentPinFailures(user: UserFile, now: number): number {
@@ -210,25 +214,37 @@ export const parentMonth: Handler = (request, ctx, { grade = '' }) =>
   });
 
 /**
- * `POST /api/parent/:grade/item` `{ item, action }`: the parent marks one
- * item known or resets it. Kept in the day's history first (index, then the
- * day), then progress.json, each with a conditional write and retried, as a
- * results batch is. Answers the item as it is now (null: forgotten).
+ * `POST /api/parent/:grade/items` `{ items, action }`: the parent marks 1 to
+ * `MAX_CHANGE_ITEMS` items known or resets them (all valid and different, or
+ * nothing happens). Kept in the day's history first (index, then the day),
+ * then progress.json, each one conditional write for all items, retried as a
+ * results batch is. Answers the actions stored and each item as it is now.
  */
-export const parentItem: Handler = (request, ctx, { grade = '' }) =>
+export const parentItems: Handler = (request, ctx, { grade = '' }) =>
   guarded(ctx, async () => {
     const { now } = ctx;
     if (foreign(request)) return error(403, 'origin');
     const auth = await parentUser(request, ctx, grade);
     if (auth instanceof Response) return auth;
-    const body = await readJson(request, MAX_BODY_BYTES);
+    const body = await readJson(request, MAX_CHANGE_BYTES);
     if (typeof body !== 'object' || body === null) return error(400, 'bad-request');
-    const { item, action: kind } = body as Record<string, unknown>;
-    if (!isItemKey(item) || !PARENT_ACTIONS.includes(kind as ParentActionKind))
+    const { items, action: kind } = body as Record<string, unknown>;
+    if (
+      !Array.isArray(items) ||
+      items.length === 0 ||
+      items.length > MAX_CHANGE_ITEMS ||
+      !items.every(isItemKey) ||
+      new Set(items).size !== items.length ||
+      !PARENT_ACTIONS.includes(kind as ParentActionKind)
+    )
       return error(400, 'bad-request');
-    const stamp = new Date(now).toISOString();
-    const action: ParentAction = { item, action: kind as ParentActionKind, at: stamp };
-    const day = dayOf(stamp);
+    const at = new Date(now).toISOString();
+    const actions: ParentAction[] = items.map((item) => ({
+      item,
+      action: kind as ParentActionKind,
+      at,
+    }));
+    const day = dayOf(at);
     const { folder } = auth;
     await updateFile(ctx.store, historyIndexKey(folder, grade), parseIndex, emptyIndex, (index) =>
       index.days.includes(day) ? index : { ...index, days: [...index.days, day].sort() },
@@ -238,14 +254,17 @@ export const parentItem: Handler = (request, ctx, { grade = '' }) =>
       historyKey(folder, grade, day),
       parseHistory,
       () => emptyHistory(day),
-      (history) => addParentAction(history, action),
+      (history) => actions.reduce(addParentAction, history),
     );
     const { value } = await updateFile(
       ctx.store,
       progressKey(folder, grade),
       parseProgress,
-      () => emptyProgress(grade, stamp),
-      (p) => applyParentAction(p, action),
+      () => emptyProgress(grade, at),
+      (p) => applyParentActions(p, actions),
     );
-    return json({ action, item: value.items[item] ?? null });
+    // Each item as it is now (null: not there, after a reset or when the
+    // file was full), so the app shows what was stored, not its own guess.
+    const stored = Object.fromEntries(items.map((item) => [item, value.items[item] ?? null]));
+    return json({ actions, items: stored });
   });

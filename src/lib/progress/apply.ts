@@ -160,29 +160,60 @@ export function applyToProgress(
 }
 
 /**
- * The progress after a parent's change to one item (F3, A19): `known` sets
+ * The progress after a parent's changes (F3, A19), in order: `known` sets
  * level 4 as if answered right just now (so it is not due at once), keeping
  * its counts; `reset` forgets the item (level 0, counts cleared). The API and
- * `rebuildProgress` (from the history) run the same code.
+ * `rebuildProgress` (from the history) run the same code. One copy of the
+ * items for all changes ("Umí to" for 100 words at once stays cheap).
  */
-export function applyParentAction(progress: ProgressFile, action: ParentAction): ProgressFile {
+export function applyParentActions(
+  progress: ProgressFile,
+  actions: readonly ParentAction[],
+): ProgressFile {
   const items = { ...progress.items };
-  const old = items[action.item];
-  if (action.action === 'reset') {
-    if (!old) return progress;
-    delete items[action.item];
-  } else {
-    if (!old && Object.keys(items).length >= MAX_ITEMS) return progress;
-    const base = old ?? blankItem();
-    items[action.item] = {
-      ...base,
-      l: MAX_LEVEL,
-      t: base.t && base.t > action.at ? base.t : action.at,
-      k: base.l === MAX_LEVEL && base.k ? base.k : action.at,
-    };
+  let count = Object.keys(items).length;
+  let updated: string | null = null;
+  for (const action of actions) {
+    const old = items[action.item];
+    if (action.action === 'reset') {
+      if (!old) continue;
+      delete items[action.item];
+      count--;
+    } else {
+      if (!old && count >= MAX_ITEMS) continue;
+      if (!old) count++;
+      const base = old ?? blankItem();
+      items[action.item] = {
+        ...base,
+        l: MAX_LEVEL,
+        t: base.t && base.t > action.at ? base.t : action.at,
+        k: base.l === MAX_LEVEL && base.k ? base.k : action.at,
+      };
+    }
+    updated = action.at;
   }
-  return { ...progress, items, updated: action.at };
+  return updated === null ? progress : { ...progress, items, updated };
 }
+
+/**
+ * The progress with items as the API stored them (null: not there): the app
+ * shows what the server answered after a parent's change, never its guess.
+ */
+export function withStoredItems(
+  progress: ProgressFile,
+  stored: Readonly<Record<string, ItemProgress | null>>,
+): ProgressFile {
+  const items = { ...progress.items };
+  for (const [key, item] of Object.entries(stored)) {
+    if (item) items[key] = item;
+    else delete items[key];
+  }
+  return { ...progress, items };
+}
+
+/** One parent change (`applyParentActions` with one). */
+export const applyParentAction = (progress: ProgressFile, action: ParentAction): ProgressFile =>
+  applyParentActions(progress, [action]);
 
 /** The history day with a parent's change added (in time order); the same change twice is kept once. */
 export function addParentAction(history: HistoryFile, action: ParentAction): HistoryFile {
