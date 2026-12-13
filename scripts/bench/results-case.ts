@@ -180,7 +180,13 @@ export async function run(games: number, count: number): Promise<number[]> {
     for (const [key, text] of texts) store.set(key, text);
     const body = games
       ? batch(games, n)
-      : { id: `buy-${String(n).padStart(8, '0')}`, kind: 'item', tz: 60, item: 'beanie' };
+      : {
+          id: `buy-${String(n).padStart(8, '0')}`,
+          kind: 'item',
+          tz: 60,
+          grade: '2',
+          item: 'beanie',
+        };
     const request = new Request(`${ORIGIN}/api/${games ? 'results' : 'shop'}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
