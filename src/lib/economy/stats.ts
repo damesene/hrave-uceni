@@ -5,7 +5,7 @@
  */
 import type { GradeAlbum } from '../garden/unlocks.js';
 import type { NestStats } from '../nest/catalogue.js';
-import { currentLevel, MAX_LEVEL } from '../progress/apply.js';
+import { MAX_LEVEL } from '../progress/apply.js';
 import { stickerOf } from '../progress/album.js';
 import type { ProgressFile } from '../progress/files.js';
 import { subjectCounts } from '../progress/summary.js';
@@ -18,11 +18,10 @@ import type { WalletFile } from './wallet.js';
  * (its mark `s` 2 or 3, or level 4 from before the mark). Counted without
  * the content, so the API can count them too.
  */
-export function stickersReached(progress: Pick<ProgressFile, 'items'>, now: number): number {
+export function stickersReached(progress: Pick<ProgressFile, 'items'>): number {
   const reached = new Set<string>();
   for (const [key, item] of Object.entries(progress.items)) {
-    const yes =
-      item.s === 2 || item.s === 3 || (item.l > 0 && currentLevel(item, now) >= MAX_LEVEL);
+    const yes = item.s === 2 || item.s === 3 || item.l === MAX_LEVEL;
     const sticker = yes ? stickerOf(key) : null;
     if (sticker) reached.add(sticker);
   }
@@ -40,7 +39,7 @@ export function nestStats(
     knownWords: counts.english.known,
     knownFacts: counts.math.known,
     games: wallet.games,
-    stickers: stickersReached(progress, now),
+    stickers: stickersReached(progress),
   };
 }
 

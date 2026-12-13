@@ -9,7 +9,7 @@
  * Mastery is shown in words, never numbers (A10): level 4 "umím", 2 and 3
  * "učím se" (3 is also a known item due again), 1 "nejde mi", 0 not played.
  */
-import { currentLevel, MAX_LEVEL } from './apply.js';
+import { effectiveLevel, MAX_LEVEL } from './apply.js';
 import type { GameId } from './batch.js';
 import type { GradeBest, ProgressFile, RecentGame } from './files.js';
 import { ENGLISH_DIRECTIONS, type ItemKey } from './items.js';
@@ -81,7 +81,7 @@ export function wordLevel(
   for (const direction of ENGLISH_DIRECTIONS) {
     const item = progress.items[`en:${wordId}:${direction}`];
     if (!item || item.l === 0) continue;
-    const l = currentLevel(item, now);
+    const l = effectiveLevel(item, now);
     level = level === 0 ? l : Math.min(level, l);
   }
   return level;
@@ -132,7 +132,7 @@ export function subjectCounts(
     }
     const subject: ProgressSubject | null =
       kind === 'math' ? 'math' : kind === 'clock' ? 'world' : null;
-    const m = subject && mastery(item.l === 0 ? 0 : currentLevel(item, now));
+    const m = subject && mastery(item.l === 0 ? 0 : effectiveLevel(item, now));
     if (subject && m) counts[subject][m]++;
   }
   for (const id of words) {

@@ -62,7 +62,7 @@ describe('weed questions', () => {
       'math:2+2': item(4, old),
       'math:3+3': item(3, recent, 3),
       'math:4+4': item(2),
-      'en:cat:say': item(4, '2026-12-01T10:00:00Z'),
+      'en:cat:say': item(4, '2026-12-08T10:00:00Z'),
       'math:5+5': item(1),
     };
     expect(weedCandidates({ items }, NOW)).toEqual([

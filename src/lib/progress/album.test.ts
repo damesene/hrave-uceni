@@ -157,8 +157,11 @@ describe('states (A14)', () => {
     expect(stickerState([item(1, 1)], NOW).state).toBe('learning');
     expect(stickerState([item(3)], NOW).state).toBe('learning');
     expect(stickerState([item(4, 2)], NOW).state).toBe('known');
-    // Known, not seen for 14 days: keeps its colour with 🔁.
+    // Known, past its review interval (and past twice it): keeps its colour with 🔁.
     expect(stickerState([item(4, 2, LONG_AGO)], NOW).state).toBe('due');
+    const week = new Date(NOW - 8 * 86_400_000).toISOString();
+    expect(stickerState([item(4, 2, week)], NOW).state).toBe('due');
+    expect(stickerState([{ ...item(4, 2, week), i: 14 }], NOW).state).toBe('known');
   });
 
   it('never goes back: reached once, a drop is "due"', () => {

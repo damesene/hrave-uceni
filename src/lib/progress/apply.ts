@@ -17,10 +17,10 @@ import {
   type RecentGame,
   type StickerMark,
 } from './files.js';
+import { effectiveLevel, MAX_LEVEL, nextReview, quickReturn } from './review.js';
 
-export const MAX_LEVEL = 4;
-/** An item known (4) and not seen for this long is due again: it counts as 3 ("připomenout"). */
-export const REVIEW_AFTER_DAYS = 14;
+export { effectiveLevel, MAX_LEVEL } from './review.js';
+
 /** Batch ids kept in progress.json to store a batch sent twice only once. */
 export const APPLIED_KEPT = 200;
 /**
@@ -47,12 +47,6 @@ const DAY_MS = 86_400_000;
 export function nextLevel(level: number, right: boolean): number {
   if (level === 0) return right ? 2 : 1;
   return right ? Math.min(MAX_LEVEL, level + 1) : Math.max(1, level - 2);
-}
-
-/** The level now: a known item not seen for 14 days drops to 3. */
-export function currentLevel(item: Pick<ItemProgress, 'l' | 't'>, now: number): number {
-  if (item.l < MAX_LEVEL || item.t === undefined) return item.l;
-  return now - Date.parse(item.t) >= REVIEW_AFTER_DAYS * DAY_MS ? MAX_LEVEL - 1 : item.l;
 }
 
 /**
@@ -121,7 +115,7 @@ export interface AppliedAnswer {
   key: string;
   before: ItemProgress | undefined;
   after: ItemProgress;
-  /** The level before the answer, as it counted then (a known item due again is 3). */
+  /** The level before the answer, as it counted then (a known item due again 3 or 2, `effectiveLevel`). */
   level: number;
 }
 
@@ -153,8 +147,9 @@ function applyGame(
     const it = item(answer.item);
     if (!it) continue;
     const at = Date.parse(answer.at);
-    const was = currentLevel(it, at);
-    const level = nextLevel(was, answer.right);
+    const was = effectiveLevel(it, at);
+    // A right answer on a known item due again: straight back to "umím".
+    const level = quickReturn(it, answer.right, at) ? MAX_LEVEL : nextLevel(was, answer.right);
     const next: ItemProgress = {
       ...it,
       l: level,
@@ -166,6 +161,11 @@ function applyGame(
     // (also when due again and answered right), gone below 4.
     if (next.l < MAX_LEVEL) delete next.k;
     else if (it.l < MAX_LEVEL || next.k === undefined) next.k = answer.at;
+    const review = nextReview(it, level, answer.at, next.t!);
+    if (review.i === undefined) delete next.i;
+    else next.i = review.i;
+    if (review.b === undefined) delete next.b;
+    else next.b = review.b;
     const mark = nextMark(it, level);
     if (mark !== undefined) next.s = mark;
     observe?.({ key: answer.item, before: progress.items[answer.item], after: next, level: was });
@@ -242,7 +242,7 @@ export function applyParentActions(
       if (!old && count >= MAX_ITEMS) continue;
       if (!old) count++;
       const base = old ?? blankItem();
-      items[action.item] = {
+      const known: ItemProgress = {
         ...base,
         l: MAX_LEVEL,
         t: base.t && base.t > action.at ? base.t : action.at,
@@ -251,6 +251,13 @@ export function applyParentActions(
         // the child did not climb from "nejde mi" in a game.
         s: base.s === 2 || base.s === 3 ? base.s : 2,
       };
+      // Seen now: a known item keeps its review interval and when it began,
+      // another starts at the first now.
+      const began = base.l === MAX_LEVEL ? (base.b ?? base.t) : undefined;
+      if (base.l !== MAX_LEVEL) delete known.i;
+      if (began === undefined || began === known.t) delete known.b;
+      else known.b = began;
+      items[action.item] = known;
     }
     updated = action.at;
   }

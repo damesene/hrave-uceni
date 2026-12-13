@@ -3,7 +3,8 @@
  * browser from the files the month request brings: what goes wrong, math
  * facts grouped by pattern, the last 30 days, known words per week. Pure.
  */
-import { currentLevel, MAX_LEVEL } from './apply.js';
+import { effectiveLevel, MAX_LEVEL } from './apply.js';
+import { isDue } from './review.js';
 import type {
   HistoryFile,
   HistoryGame,
@@ -109,7 +110,7 @@ export const MATH_PATTERN_NAMES: Record<MathPattern, string> = {
   sub: 'Odčítání bez přechodu přes desítku',
 };
 
-/** `nejde mi` (level 1) or due again (`připomenout`: known, not seen for 14 days). */
+/** `nejde mi` (level 1) or due again ("zopakovat": known, past its review interval, `isDue`). */
 export type StruggleKind = 'struggling' | 'due';
 
 export interface Struggle extends ItemProgress {
@@ -127,9 +128,8 @@ export function struggles(progress: Pick<ProgressFile, 'items'>, now: number): S
   for (const [key, value] of Object.entries(progress.items)) {
     const item = parseItem(key);
     if (!item || value.l === 0) continue;
-    const level = currentLevel(value, now);
-    const kind: StruggleKind | null =
-      level === 1 ? 'struggling' : value.l === MAX_LEVEL && level < MAX_LEVEL ? 'due' : null;
+    const level = effectiveLevel(value, now);
+    const kind: StruggleKind | null = level === 1 ? 'struggling' : isDue(value, now) ? 'due' : null;
     if (kind) list.push({ ...value, key, item, kind });
   }
   return list.sort(

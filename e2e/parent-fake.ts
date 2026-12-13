@@ -28,7 +28,7 @@ const PROGRESS = {
   items: {
     'en:pen:cs-en': { l: 1, r: 1, w: 3, t: at(12, 8, 10) },
     'en:book:cs-en': { l: 4, r: 4, w: 0, t: at(12, 8, 10), k: at(12, 2, 10) },
-    // Known, not seen for more than 14 days: due again.
+    // Known, not seen for more than its review interval (7 days): due again.
     'en:bag:cs-en': { l: 4, r: 4, w: 0, t: at(11, 1, 10), k: at(10, 30, 10) },
     'math:15-9': { l: 1, r: 3, w: 6, t: at(12, 8, 10) },
     'math:14-8': { l: 3, r: 2, w: 1, t: at(12, 8, 10) },
