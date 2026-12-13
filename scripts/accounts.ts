@@ -194,8 +194,10 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
   which game, \`at\` when it started, \`n\` answers and practised items in it.
 - \`users/<login>/grade-<id>/history/<YYYY-MM-DD>.json\`: every game of that day (UTC),
   each answer one line (\`item\`, \`right\`, \`at\`, and \`g\` what the child answered, on
-  some wrong answers), and \`actions\`: the parent's changes that day (\`known\` sets an
-  item to level 4, \`reset\` forgets it), which \`pnpm user:rebuild\` makes again.
+  some wrong answers); \`parts\` says when each batch of the game reached the API (\`rcv\`,
+  with its \`a\` answers and \`p\` practised items); and \`actions\`: the parent's changes
+  that day (\`known\` sets an item to level 4, \`reset\` forgets it). \`pnpm user:rebuild\`
+  replays games and changes in the order they arrived.
 - \`users/<login>/grade-<id>/history/index.json\`: the days that have a file.
 
 Every file has "version": 1. Edit a local copy (\`pnpm data:pull\`) and send it back with

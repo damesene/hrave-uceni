@@ -215,7 +215,7 @@ export const results: Handler = (request, ctx) =>
         historyKey(folder, user.grade, day),
         parseHistory,
         () => emptyHistory(day),
-        (history) => applyToHistory(history, batch),
+        (history) => applyToHistory(history, batch, stamp),
       );
     }
     const { value: stored } = await updateFile(

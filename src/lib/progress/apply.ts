@@ -8,6 +8,7 @@ import { dayOf, type BatchGame, type BatchResult, type ResultsBatch } from './ba
 import {
   emptyProgress,
   type BestResult,
+  type GamePart,
   type HistoryFile,
   type HistoryGame,
   type ItemProgress,
@@ -226,6 +227,12 @@ export function addParentAction(history: HistoryFile, action: ParentAction): His
   return { ...history, actions: next };
 }
 
+const partOf = (game: BatchGame, rcv: string): GamePart => ({
+  rcv,
+  a: game.answers.length,
+  p: game.practised.length,
+});
+
 /** The days a batch writes to. */
 export const batchDays = (batch: ResultsBatch): string[] =>
   [...new Set(batch.games.map((g) => dayOf(g.started)))].sort();
@@ -235,13 +242,18 @@ export const batchDays = (batch: ResultsBatch): string[] =>
  * the game with the same id (more answers, the result at the end). A batch
  * already in a game changes nothing.
  */
-export function applyToHistory(history: HistoryFile, batch: ResultsBatch): HistoryFile {
+export function applyToHistory(
+  history: HistoryFile,
+  batch: ResultsBatch,
+  rcv?: string,
+): HistoryFile {
   const games = [...history.games];
   for (const game of batch.games) {
     if (dayOf(game.started) !== history.day) continue;
     const i = games.findIndex((g) => g.id === game.id);
     if (i === -1) {
       const entry: HistoryGame = { ...structuredClone(game), batches: [batch.id] };
+      if (rcv) entry.parts = [partOf(game, rcv)];
       games.push(entry);
       continue;
     }
@@ -254,6 +266,7 @@ export function applyToHistory(history: HistoryFile, batch: ResultsBatch): Histo
       practised: [...old.practised, ...game.practised],
       batches: [...old.batches, batch.id],
     };
+    if (rcv) merged.parts = [...(old.parts ?? []), partOf(game, rcv)];
     if (game.result) merged.result = game.result;
     if (game.seconds !== undefined) merged.seconds = game.seconds;
     games[i] = merged;
@@ -274,27 +287,65 @@ export function rebuildProgress(
   now: string,
 ): ProgressFile {
   let progress = emptyProgress(grade, now);
-  type Event = { at: string; game?: HistoryGame; action?: ParentAction };
-  const events: Event[] = [
-    ...histories.flatMap((h) => h.games.map((game): Event => ({ at: game.started, game }))),
-    ...histories.flatMap((h) =>
-      (h.actions ?? []).map((action): Event => ({ at: action.at, action })),
-    ),
-  ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  // Everything in the order the API applied it: each part of a game when it
+  // arrived (`rcv`; files without parts: the game at its start), each parent
+  // change at its time (the server's). The sort is stable: a tie keeps the
+  // order of the files.
+  type Event = { at: string; game?: HistoryGame; part?: number; action?: ParentAction };
+  const events: Event[] = [];
+  for (const h of histories) {
+    for (const game of h.games) {
+      const parts = gameParts(game);
+      if (!parts) events.push({ at: game.started, game });
+      else parts.forEach((part, i) => events.push({ at: part.rcv, game, part: i }));
+    }
+    for (const action of h.actions ?? []) events.push({ at: action.at, action });
+  }
+  events.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const applied: string[] = [];
-  for (const { game, action } of events) {
+  for (const { game, part, action } of events) {
     if (action) {
       progress = applyParentAction(progress, action);
       continue;
     }
     if (!game) continue;
     const { batches, ...rest } = game;
+    delete rest.parts;
+    const piece = part === undefined ? rest : slicePart(rest, gameParts(game)!, part);
     progress = applyToProgress(
       progress,
-      { version: 1, id: `rebuild-${game.id}`, games: [rest] },
+      { version: 1, id: `rebuild-${game.id}-${part ?? 0}`, games: [piece] },
       now,
     );
-    applied.push(...batches.filter((b) => !applied.includes(b)));
+    const ids = part === undefined ? batches : batches.slice(part, part + 1);
+    applied.push(...ids.filter((b) => !applied.includes(b)));
   }
   return { ...progress, applied: applied.slice(-APPLIED_KEPT), updated: now };
+}
+
+/** A game's parts when they account for all its answers and practised items, else null. */
+function gameParts(game: HistoryGame): GamePart[] | null {
+  const parts = game.parts;
+  if (!parts?.length || parts.length !== game.batches.length) return null;
+  const a = parts.reduce((n, p) => n + p.a, 0);
+  const p = parts.reduce((n, x) => n + x.p, 0);
+  return a === game.answers.length && p === game.practised.length ? parts : null;
+}
+
+/** Part `i` of a game as its batch brought it (the result and the end with the last part). */
+function slicePart(game: BatchGame, parts: GamePart[], i: number): BatchGame {
+  const a0 = parts.slice(0, i).reduce((n, p) => n + p.a, 0);
+  const p0 = parts.slice(0, i).reduce((n, p) => n + p.p, 0);
+  const last = i === parts.length - 1;
+  const piece: BatchGame = {
+    ...game,
+    answers: game.answers.slice(a0, a0 + parts[i].a),
+    practised: game.practised.slice(p0, p0 + parts[i].p),
+    finished: last ? game.finished : false,
+  };
+  if (!last) {
+    delete piece.result;
+    delete piece.seconds;
+  }
+  return piece;
 }

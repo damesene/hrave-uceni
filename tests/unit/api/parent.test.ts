@@ -99,8 +99,8 @@ const batch = (id: string, started: string): ResultsBatch => ({
   ],
 });
 
-async function play(id: string, started: string) {
-  const res = await handle(post('/api/results', batch(id, started)), at(Date.parse(started)));
+async function play(id: string, started: string, received = started) {
+  const res = await handle(post('/api/results', batch(id, started)), at(Date.parse(received)));
   expect(res.status).toBe(200);
 }
 
@@ -301,5 +301,66 @@ describe('POST /api/parent/:grade/items', () => {
     ])
       expect((await item(t, body)).status, JSON.stringify(body).slice(0, 60)).toBe(400);
     expect(bucket.json(progressKey('anicka', '2'))).toBeUndefined();
+  });
+});
+
+describe('user:rebuild makes what the API made, in arrival order', () => {
+  const T = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
+  const rebuilt = () =>
+    rebuildProgress(
+      '2',
+      [bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile],
+      new Date(NOW).toISOString(),
+    ).items;
+  const stored = () => (bucket.json(progressKey('anicka', '2')) as ProgressFile).items;
+
+  it('a batch sent offline arrives after "Vynulovat" of a game played before it', async () => {
+    await play('batch-0001', T(-120));
+    const t = await token();
+    expect((await item(t, { items: ['math:15-9'], action: 'reset' }, NOW)).status).toBe(200);
+    // Played at 9:30, offline; it reaches the API after the reset.
+    await play('batch-0002', T(-30), T(1));
+    expect(stored()['math:15-9']).toMatchObject({ l: 1, r: 0, w: 1 });
+    expect(rebuilt()).toEqual(stored());
+  });
+
+  it('"Umí to" while a game is being played and sent in two parts', async () => {
+    const t = await token();
+    const part = (id: string, answers: object[], finished: boolean) => ({
+      version: 1,
+      id,
+      games: [
+        {
+          id: 'game-long',
+          game: 'math:problems',
+          started: T(-5),
+          finished,
+          ...(finished ? { result: { correct: 0, total: 2, mode: 'score' }, seconds: 600 } : {}),
+          answers,
+          practised: [],
+        },
+      ],
+    });
+    const wrong = (minutes: number) => ({ item: 'math:15-9', right: false, at: T(minutes) });
+    // The first part reaches the API before the parent's change, the second after it.
+    let res = await handle(
+      post('/api/results', part('batch-0011', [wrong(-4)], false)),
+      at(NOW - 3 * 60_000),
+    );
+    expect(res.status).toBe(200);
+    expect((await item(t, { items: ['math:15-9'], action: 'known' }, NOW)).status).toBe(200);
+    res = await handle(
+      post('/api/results', part('batch-0012', [wrong(-1)], true)),
+      at(NOW + 60_000),
+    );
+    expect(res.status).toBe(200);
+    // Known, then a wrong answer: down from 4 (live), and the same rebuilt.
+    expect(stored()['math:15-9'].l).toBeLessThan(4);
+    expect(rebuilt()).toEqual(stored());
+    const day = bucket.json(historyKey('anicka', '2', '2026-12-13')) as HistoryFile;
+    expect(day.games[0].parts).toEqual([
+      { rcv: T(-3), a: 1, p: 0 },
+      { rcv: T(1), a: 1, p: 0 },
+    ]);
   });
 });

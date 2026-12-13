@@ -64,6 +64,29 @@ describe('F3 additions', () => {
     expect(parseHistory({ ...day, actions: {} })).toBeNull();
   });
 
+  it('history games take their arrival parts, or none', () => {
+    const game = {
+      id: 'game-1',
+      game: 'math:problems',
+      started: '2026-12-13T09:00:00.000Z',
+      finished: true,
+      answers: [],
+      practised: [],
+      batches: ['batch-1'],
+    };
+    const day = { ...emptyHistory('2026-12-13'), games: [game] };
+    const part = { rcv: '2026-12-13T09:10:00.000Z', a: 0, p: 0 };
+    expect(parseHistory(day)).not.toBeNull();
+    expect(parseHistory({ ...day, games: [{ ...game, parts: [part] }] })).not.toBeNull();
+    for (const bad of [
+      { ...part, a: -1 },
+      { ...part, rcv: 'x' },
+      { ...part, p: 1.5 },
+    ])
+      expect(parseHistory({ ...day, games: [{ ...game, parts: [bad] }] })).toBeNull();
+    expect(parseHistory({ ...day, games: [{ ...game, parts: {} }] })).toBeNull();
+  });
+
   it('items take a known-since time', () => {
     const p = emptyProgress('1', '2026-12-13T10:00:00.000Z');
     const item = { l: 4, r: 3, w: 0, t: '2026-12-13T10:00:00.000Z' };

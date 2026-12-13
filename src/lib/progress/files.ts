@@ -137,7 +137,28 @@ export interface HistoryGame {
   practised: ItemKey[];
   /** The batches it came in. */
   batches: string[];
+  /**
+   * When each batch reached the API (server time, `rcv`) and how many
+   * answers (`a`) and practised items (`p`) it brought, in arrival order:
+   * `user:rebuild` replays the game part by part at those times, between
+   * the parent's changes, as the API applied it. Left out by files written
+   * before (replayed at `started`).
+   */
+  parts?: GamePart[];
 }
+
+export interface GamePart {
+  rcv: string;
+  a: number;
+  p: number;
+}
+
+const isGamePart = (v: unknown): v is GamePart =>
+  isRecord(v) &&
+  isString(v.rcv) &&
+  Number.isFinite(Date.parse(v.rcv)) &&
+  isCount(v.a) &&
+  isCount(v.p);
 
 /** What a parent may do to one item in the parent view (F3, A19). */
 export const PARENT_ACTIONS = ['known', 'reset'] as const;
@@ -261,6 +282,8 @@ export function parseHistory(value: unknown): HistoryFile | null {
     if (!isRecord(game) || !isString(game.id) || !isString(game.game)) return null;
     if (!Array.isArray(game.answers) || !Array.isArray(game.practised)) return null;
     if (!Array.isArray(game.batches)) return null;
+    if (game.parts !== undefined && (!Array.isArray(game.parts) || !game.parts.every(isGamePart)))
+      return null;
   }
   if (value.actions !== undefined) {
     if (!Array.isArray(value.actions)) return null;
