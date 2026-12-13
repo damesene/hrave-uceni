@@ -110,7 +110,8 @@ describe('GameProgress', () => {
 
   /*
    * A strip is for games played in judged rounds only: a game without rounds
-   * (Learn, Pexeso, the Pyramid) has none, as its pills only confused (owner).
+   * (Learn, Pexeso) has none, as pills per card or pair only confused (owner).
+   * The Pyramid has one pill per pyramid, never one per cell (PyramidBoard).
    * Every component that renders it judges its rounds with judged().
    */
   it('only games that judge rounds render it', () => {
@@ -121,7 +122,12 @@ describe('GameProgress', () => {
     expect(users.length).toBeGreaterThan(0);
     for (const f of users)
       expect(readFileSync(join(dir, f), 'utf8'), f).toMatch(/\bjudged\(results\b/);
-    for (const f of ['Learn.svelte', 'Pexeso.svelte', 'Pyramid.svelte', 'PyramidBoard.svelte'])
+    for (const f of ['Learn.svelte', 'Pexeso.svelte', 'PyramidBoard.svelte'])
       expect(users, f).not.toContain(f);
+    // One pill per pyramid: the game renders it, with a pyramid as its round.
+    expect(users).toContain('Pyramid.svelte');
+    expect(readFileSync(join(dir, 'Pyramid.svelte'), 'utf8')).toMatch(
+      /<GameProgress \{results\} \{count\} current=\{round\}/,
+    );
   });
 });

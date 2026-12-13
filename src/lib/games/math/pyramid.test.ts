@@ -17,7 +17,10 @@ import {
   firstOpenCell,
   firstWrongCell,
   isSolved,
+  newMistakes,
   nextCell,
+  openCellCount,
+  pyramidResult,
   PYRAMID_ROWS,
   pyramidCells,
   type Op,
@@ -287,5 +290,46 @@ describe('cellFact', () => {
     const { values, ops } = buildPyramid([1, 2, 3, 4], ['+', '+', '+']);
     expect(cellFact(values, ops, 3)).toEqual({ a: 1, op: '+', b: 2 });
     expect(cellFact(values, ops, 0)).toEqual({ a: values[1], op: '+', b: values[2] });
+  });
+});
+
+describe('mistakes and the result', () => {
+  const { values } = buildPyramid([1, 2, 3, 4], ['+', '+', '+']);
+  /** The base given, the six cells above it to fill. */
+  const fresh = () => pyramidCells(values, new Set([6, 7, 8, 9]));
+  const fill = (cells: PyramidCell[], inputs: Record<number, number>) =>
+    cells.map((c, i) =>
+      i in inputs ? { ...c, input: String(inputs[i]), status: 'idle' as const } : c,
+    );
+
+  it('counts the cells to fill', () => {
+    expect(openCellCount(fresh())).toBe(6);
+  });
+
+  it('a check counts each cell it finds wrong', () => {
+    const before = fill(fresh(), { 3: 3, 4: 99, 5: 98, 1: 8, 2: 12, 0: 20 });
+    const after = checkCells(before);
+    expect(newMistakes(before, after)).toBe(2);
+  });
+
+  it('a wrong cell left as it is is not counted again', () => {
+    const once = checkCells(fill(fresh(), { 3: 3, 4: 99 }));
+    expect(newMistakes(once, checkCells(once))).toBe(0);
+  });
+
+  it('a corrected cell counts again only when it is wrong again', () => {
+    const first = checkCells(fill(fresh(), { 3: 3, 4: 99 }));
+    // Fixed: right at the next check, nothing new.
+    const fixed = fill(first, { 4: 5 });
+    expect(newMistakes(fixed, checkCells(fixed))).toBe(0);
+    // Changed but still wrong: one more.
+    const again = fill(first, { 4: 7 });
+    expect(newMistakes(again, checkCells(again))).toBe(1);
+  });
+
+  it('the result: cells minus mistakes of all cells, never below 0, scored as a score game', () => {
+    expect(pyramidResult(18, 0)).toEqual({ correct: 18, total: 18, mode: 'score' });
+    expect(pyramidResult(18, 3)).toEqual({ correct: 15, total: 18, mode: 'score' });
+    expect(pyramidResult(6, 9)).toEqual({ correct: 0, total: 6, mode: 'score' });
   });
 });

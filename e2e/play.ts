@@ -202,6 +202,35 @@ export async function typeNumber(page: Page, value: string): Promise<void> {
   await page.getByTestId('numpad-confirm').click();
 }
 
+/** A wrong number for an answer: one less, or 1 for 0. */
+export const wrongNumber = (answer: string): string =>
+  String(answer === '0' ? 1 : Number(answer) - 1);
+
+/**
+ * Solves the pyramid on screen, tapping: writes every cell to fill (the ones
+ * at the indexes in `wrong`, in screen order, wrong), checks, and when some
+ * were wrong rewrites them right and checks again. The pause after a solved
+ * pyramid is left to the caller.
+ */
+export async function solvePyramid(page: Page, wrong: number[] = []): Promise<void> {
+  const cells = page.getByTestId('pyramid-cell');
+  await expect(cells.first()).toBeVisible();
+  const count = await cells.count();
+  for (let i = 0; i < count; i++) {
+    const answer = (await cells.nth(i).getAttribute('data-answer')) ?? '';
+    await cells.nth(i).click();
+    await typeNumber(page, wrong.includes(i) ? wrongNumber(answer) : answer);
+  }
+  await page.getByTestId('pyramid-check').click();
+  if (wrong.length === 0) return;
+  await expect(page.locator('[data-testid="pyramid-cell"].is-wrong')).toHaveCount(wrong.length);
+  for (const i of wrong) {
+    await cells.nth(i).click();
+    await typeNumber(page, (await cells.nth(i).getAttribute('data-answer')) ?? '');
+  }
+  await page.getByTestId('pyramid-check').click();
+}
+
 /** Sets a range input the way a drag of its thumb would. */
 export async function setRange(page: Page, testid: string, value: string): Promise<void> {
   await page.getByTestId(testid).evaluate((input: HTMLInputElement, v) => {

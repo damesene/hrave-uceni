@@ -44,11 +44,11 @@ export function mastery(level: number): Mastery | null {
 }
 
 /**
- * Games whose done screen shows no stars (English Learn has no result, the
- * Pyramid ends with its trophy): their cards show none either, so a card
- * never shows stars the child has not seen.
+ * Games whose done screen shows no stars (English Learn has no result):
+ * their cards show none either, so a card never shows stars the child has
+ * not seen.
  */
-export const STARLESS_GAMES: readonly GameId[] = ['english:learn', 'math:pyramids'];
+export const STARLESS_GAMES: readonly GameId[] = ['english:learn'];
 
 /**
  * The stars of a game's best result in the grade (0 to 3, as `GameDone`

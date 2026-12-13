@@ -19,6 +19,8 @@ const mathSettings = {
   'pyramid-max': { kind: 'number', min: 10, max: 100, default: 20 },
   'pyramid-difficulty': { kind: 'number', min: 0, max: 5, default: 0 },
   'pyramid-no-duplicates': { kind: 'boolean', default: true },
+  /** Pyramids in a game: each one a round. */
+  'pyramid-count': { kind: 'number', min: 1, max: 10, default: 3 },
   'learn-max': { kind: 'number', min: 5, max: 20, default: 10 },
   'learn-count': { kind: 'number', min: 3, max: 20, default: 10 },
   'cauldron-max': { kind: 'number', min: 5, max: 100, default: 20 },

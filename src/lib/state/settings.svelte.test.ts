@@ -51,6 +51,15 @@ describe('reading', () => {
     expect(settings.get('cauldron-ings')).toBe(0);
   });
 
+  it('pyramids in a game: 3 by default, 1 to 10', () => {
+    expect(math().settings.get('pyramid-count')).toBe(3);
+    expect(math().settings.def('pyramid-count')).toMatchObject({ min: 1, max: 10 });
+    const low = math({ 'hrave-uceni:math:pyramid-count': '0' }).settings;
+    expect(low.get('pyramid-count')).toBe(1);
+    const high = math({ 'hrave-uceni:math:pyramid-count': '25' }).settings;
+    expect(high.get('pyramid-count')).toBe(10);
+  });
+
   it('reads stored train min above max as consistent values', () => {
     const { settings } = math({
       'hrave-uceni:math:train-min': '15',
