@@ -25,6 +25,7 @@ import Ladybird from './props/Ladybird.svelte';
 import Leaf from './props/Leaf.svelte';
 import Magnifier from './props/Magnifier.svelte';
 import MathBubble from './props/MathBubble.svelte';
+import RulerTriangle from './props/RulerTriangle.svelte';
 import SilverSparks from './props/SilverSparks.svelte';
 
 /** `smile`: closed happy arcs; `half`: lids half down, a gentle smile. */
@@ -141,6 +142,7 @@ export const OWL_SUBJECTS: Record<SubjectId, Outfit> = {
     pose: { wings: ['hold', 'hold'], look: [0, 3] },
     props: [
       { slot: 'hand', prop: Abacus },
+      { slot: 'ground', prop: RulerTriangle },
       { slot: 'bubble', prop: MathBubble },
     ],
   },

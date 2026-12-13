@@ -26,15 +26,12 @@ describe('owl guide', () => {
   });
 
   it('marks every subject in a slot no shop item takes', () => {
-    // Math waits for the owner's choice among the drafted markers (2026-12-13);
-    // the test fails once it has one, so this list is emptied then.
-    const pending: string[] = ['math'];
     for (const subject of SUBJECTS) {
       const slots = OWL_SUBJECTS[subject.id].props.map((p) => p.slot);
       expect(
         slots.some((slot) => MARKER_SLOTS.includes(slot)),
         subject.id,
-      ).toBe(!pending.includes(subject.id));
+      ).toBe(true);
     }
     for (const slot of MARKER_SLOTS) expect(WEAR_SLOTS as readonly string[]).not.toContain(slot);
     for (const item of ITEMS)
