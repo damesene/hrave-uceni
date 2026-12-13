@@ -50,7 +50,7 @@ export interface Refusal {
     | 'no-wish'
     | 'empty'
     | (string & {});
-  /** `short`: acorns still to collect. */
+  /** `short`: acorns still to collect; `games`: games still to finish today. */
   missing?: number;
   /** `needs`: the item to buy first. */
   item?: string;

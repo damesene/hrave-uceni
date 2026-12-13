@@ -20,7 +20,7 @@ import {
 } from './catalogue.js';
 import { isHue, recolorable } from './colors.js';
 import { feed, type Meals } from './food.js';
-import { isSpellId } from './spells.js';
+import { isSpellId, oneSpell } from './spells.js';
 
 export interface NestState {
   version: 1;
@@ -265,9 +265,11 @@ export function normalizeNest(raw: unknown): NestState {
     for (const [id, hue] of Object.entries(raw.colors))
       if (state.owned.includes(id) && recolorable(getItem(id)) && isHue(hue))
         state.colors[id] = hue;
-  if (isRecord(raw.spells))
+  if (isRecord(raw.spells)) {
     for (const [id, day] of Object.entries(raw.spells))
       if (isSpellId(id) && typeof day === 'string' && DAY_PATTERN.test(day)) state.spells[id] = day;
+    state.spells = oneSpell(state.spells);
+  }
   state.tricks = normalizeTricks(raw.tricks, state.owned);
   return state;
 }

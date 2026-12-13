@@ -70,6 +70,12 @@ export const RECOLOR_PRICE = 1;
 /** A spell for the day, until the child's local midnight. */
 export const SPELL_PRICE = 2;
 
+/**
+ * A spell opens after this many games finished on the child's local day
+ * (owner: a reward for playing, not a shortcut; rounds count once, like the cap).
+ */
+export const SPELL_GAMES_TODAY = 2;
+
 /** What unlocks a thing (catalogue.ts `UnlockRule`). */
 export type Unlock =
   | { kind: 'none' }

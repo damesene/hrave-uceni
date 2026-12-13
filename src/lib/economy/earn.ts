@@ -199,7 +199,7 @@ export function applyEarnings(
     const day = days[e.d] ?? { g: 0, c: [] };
     days[e.d] =
       e.why === 'game'
-        ? { ...day, g: day.g + e.n }
+        ? { ...day, g: day.g + e.n, ...(e.pt ? {} : { f: (day.f ?? 0) + 1 }) }
         : { ...day, c: e.ch && !day.c.includes(e.ch) ? [...day.c, e.ch] : day.c };
   }
   let next: WalletFile = {

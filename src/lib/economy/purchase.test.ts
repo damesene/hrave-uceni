@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyNest } from '../nest/state.js';
-import { RECOLOR_PRICE, SPELL_PRICE } from './numbers.js';
+import { RECOLOR_PRICE, SPELL_GAMES_TODAY, SPELL_PRICE } from './numbers.js';
 import {
   parsePurchase,
   purchase,
@@ -9,6 +9,7 @@ import {
   type PurchaseRequest,
 } from './purchase.js';
 import { FREE_CHANGES } from './changes.js';
+import { spellGamesLeft } from './kinds/spell.js';
 import { PURCHASES } from './purchases.js';
 import { NOW, wallet } from './test-helpers.js';
 
@@ -178,14 +179,38 @@ describe('the purchase pipeline (F6)', () => {
   });
 
   it(`casts a spell for ${SPELL_PRICE} until the child's midnight; yesterday's are dropped`, () => {
-    const w = wallet({ acorns: 10, nest: { ...emptyNest(), spells: { confetti: '2026-12-12' } } });
+    const played = { '2026-12-13': { g: 4, c: [], f: SPELL_GAMES_TODAY } };
+    const w = wallet({
+      acorns: 10,
+      days: played,
+      nest: { ...emptyNest(), spells: { confetti: '2026-12-12' } },
+    });
+    // Only after SPELL_GAMES_TODAY games finished today.
+    const early = wallet({ acorns: 10, days: { '2026-12-13': { g: 2, c: [], f: 1 } } });
+    expect(buy(early, 'spell', { spell: 'bubbles' })).toEqual({
+      ok: false,
+      reason: 'games',
+      missing: SPELL_GAMES_TODAY - 1,
+    });
+    expect(spellGamesLeft(wallet({}), '2026-12-13')).toBe(SPELL_GAMES_TODAY);
+    expect(spellGamesLeft(w, '2026-12-13')).toBe(0);
     const r = buy(w, 'spell', { spell: 'bubbles' });
     if (!r.ok) throw new Error('spell');
     expect(r.wallet.acorns).toBe(10 - SPELL_PRICE);
     expect(r.wallet.nest.spells).toEqual({ bubbles: '2026-12-13' });
     expect(buy(r.wallet, 'spell', { spell: 'bubbles' })).toEqual({ ok: false, reason: 'active' });
-    // Tomorrow it can be cast again.
-    expect(buy(r.wallet, 'spell', { spell: 'bubbles' }, ctx({ day: '2026-12-14' })).ok).toBe(true);
+    // One spell at a time: another replaces it (no refund for the first).
+    const swapped = buy(r.wallet, 'spell', { spell: 'fireworks' });
+    if (!swapped.ok) throw new Error('swap');
+    expect(swapped.wallet.nest.spells).toEqual({ fireworks: '2026-12-13' });
+    expect(swapped.wallet.acorns).toBe(10 - 2 * SPELL_PRICE);
+    // Tomorrow it can be cast again, after that day's games.
+    const tomorrow = ctx({ day: '2026-12-14' });
+    expect(buy(r.wallet, 'spell', { spell: 'bubbles' }, tomorrow)).toMatchObject({
+      reason: 'games',
+    });
+    const next = { ...r.wallet, days: { ...r.wallet.days, '2026-12-14': { g: 2, c: [], f: 2 } } };
+    expect(buy(next, 'spell', { spell: 'bubbles' }, tomorrow).ok).toBe(true);
     expect(buy(w, 'spell', { spell: 'thunder' })).toEqual({ ok: false, reason: 'unknown' });
   });
 

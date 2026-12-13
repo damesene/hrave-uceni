@@ -286,6 +286,8 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     expect(gardenOf(r.wallet).water).toBe(1 + 5 - GARDEN.canSize);
     expect(r.wallet.games).toBe(1);
     expect(wishesOf(r.wallet).games).toBe(1);
+    // And the spells' games of the day (`f`) once.
+    expect(Object.values(r.wallet.days).map((d) => d.f)).toEqual([1]);
     // The challenges count it once too (its right answers together).
     expect(dayGames(r.progress.recent, '2026-12-13', '2')).toEqual([
       { g: 'math:problems', r: 4, s: expect.any(Number) },

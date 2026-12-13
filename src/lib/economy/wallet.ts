@@ -9,9 +9,14 @@ import { emptyNest, normalizeNest, type NestState } from '../nest/state.js';
 import { isLedgerEntry, type LedgerEntry } from '../progress/files.js';
 import { DAYS_KEPT } from './numbers.js';
 
-/** A local day's counters: `g` acorns from games (the cap), `c` challenges paid. */
+/**
+ * A local day's counters: `g` acorns from games (the cap), `c` challenges
+ * paid, `f` games finished (a watering round once, like the cap; spells
+ * open after `SPELL_GAMES_TODAY`; absent: none).
+ */
 export interface DayEarned {
   g: number;
+  f?: number;
   c: string[];
 }
 
@@ -87,7 +92,9 @@ export function parseWallet(value: unknown): WalletFile | null {
   for (const [day, earned] of Object.entries(value.days)) {
     if (!DAY.test(day) || !isRecord(earned) || !isCount(earned.g)) return null;
     if (!Array.isArray(earned.c) || !earned.c.every((c) => typeof c === 'string')) return null;
+    if (earned.f !== undefined && !isCount(earned.f)) return null;
     days[day] = { g: earned.g, c: [...earned.c] };
+    if (earned.f) days[day].f = earned.f;
   }
   const wallet: WalletFile = {
     version: 1,

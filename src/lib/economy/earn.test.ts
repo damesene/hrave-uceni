@@ -119,7 +119,7 @@ describe('earning acorns (F6)', () => {
       worn: { head: 'crown', bubble: null },
       placed: {},
     });
-    expect(w).toMatchObject({ acorns: 2, games: 1, days: { '2026-12-13': { g: 2, c: [] } } });
+    expect(w).toMatchObject({ acorns: 2, games: 1, days: { '2026-12-13': { g: 2, c: [], f: 1 } } });
     expect(w.applied).toEqual(['batch-0001']);
     // Not owned: not worn. Taken off: taken off.
     expect(w.nest.worn.head).toBeNull();

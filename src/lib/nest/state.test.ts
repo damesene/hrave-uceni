@@ -234,4 +234,16 @@ describe('nest state', () => {
     expect(old.owned).not.toContain('sky-rainbow');
     expect(old.placed.sky).toBeNull();
   });
+
+  it('keeps one spell at most: the latest day, the last written of it', () => {
+    const spells = (raw: Record<string, string>) =>
+      normalizeNest({ ...emptyNest(), spells: raw }).spells;
+    expect(spells({ fireworks: '2026-12-13', bubbles: '2026-12-13' })).toEqual({
+      bubbles: '2026-12-13',
+    });
+    expect(spells({ rainbow: '2026-12-14', confetti: '2026-12-13' })).toEqual({
+      rainbow: '2026-12-14',
+    });
+    expect(spells({ thunder: '2026-12-14' })).toEqual({});
+  });
 });

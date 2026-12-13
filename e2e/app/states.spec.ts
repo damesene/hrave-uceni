@@ -21,6 +21,7 @@ import {
 } from '../accounts-fake';
 import { emptyGarden } from '../../src/lib/garden/garden';
 import { emptyNest } from '../../src/lib/nest/state';
+import { SPELL_GAMES_TODAY } from '../../src/lib/economy/numbers';
 import { fakeParentApi, loggedIn, NOON } from '../parent-fake';
 
 /*
@@ -409,6 +410,8 @@ test.describe('Nest', () => {
     await fakeApi(page, {}, PROGRESS, PROFILE, {
       wallet: wallet({
         acorns: 10,
+        // Today's two games open the spells (the browser's local day, as the page counts it).
+        days: { [new Date().toLocaleDateString('sv')]: { g: 4, c: [], f: SPELL_GAMES_TODAY } },
         nest: { ...emptyNest(), owned: [...emptyNest().owned, 'bow'] },
       }),
     });

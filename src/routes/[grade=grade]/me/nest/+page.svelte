@@ -7,7 +7,8 @@
   import { tick } from 'svelte';
   import { playEffect } from '#lib/audio/effects.js';
   import { deviceOffset, localDayAt } from '#lib/economy/days.js';
-  import { RECOLOR_PRICE, SPELL_PRICE } from '#lib/economy/numbers.js';
+  import { RECOLOR_PRICE, SPELL_GAMES_TODAY, SPELL_PRICE } from '#lib/economy/numbers.js';
+  import { spellGamesLeft } from '#lib/economy/kinds/spell.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import ItemPicture from '#lib/nest/art/ItemPicture.svelte';
   import {
@@ -21,7 +22,15 @@
   } from '#lib/nest/catalogue.js';
   import { HUES, hueName, hueOf, recolorable } from '#lib/nest/colors.js';
   import { fullness, FULLNESS_TEXT, THANKS, type Fullness } from '#lib/nest/food.js';
-  import { activeSpells, SPELLS, type SpellDef } from '#lib/nest/spells.js';
+  import {
+    activeSpell,
+    activeSpells,
+    castQuestion,
+    getSpell,
+    spellLockText,
+    SPELLS,
+    type SpellDef,
+  } from '#lib/nest/spells.js';
   import {
     activateTrick,
     canBuy,
@@ -113,6 +122,10 @@
   const thought = $derived(owlThought(now));
   const today = $derived(localDayAt(now, deviceOffset(new Date(now))));
   const spellsOn = $derived(activeSpells(nest, today));
+  /** The one spell on today (one at a time): casting another asks to swap it. */
+  const spellOn = $derived(getSpell(activeSpell(nest, today) ?? '') ?? null);
+  /** Games still to finish today before a spell (the queue's games counted, as `buy` sends them first). */
+  const spellLeft = $derived(wallet ? spellGamesLeft(wallet, today) : SPELL_GAMES_TODAY);
   const mood: Record<Fullness, string> = { full: '😊', content: '🙂', peckish: '🫐' };
   const feeling = $derived(fullness(nest, now));
   const items = $derived(itemsIn(tab));
@@ -486,7 +499,13 @@
                 class="item glass"
                 class:is-chosen={on}
                 data-testid="nest-spell-{spell.id}"
-                data-state={on ? 'used' : balance >= SPELL_PRICE ? 'buy' : 'short'}
+                data-state={on
+                  ? 'used'
+                  : spellLeft > 0
+                    ? 'locked'
+                    : balance >= SPELL_PRICE
+                      ? 'buy'
+                      : 'short'}
               >
                 <span class="picture spell-picture" aria-hidden="true">{spell.emoji}</span>
                 <span class="name">{spell.name}</span>
@@ -494,7 +513,11 @@
                   <span class="note">Kouzlí do půlnoci ✨</span>
                 {:else}
                   <span class="price">{SPELL_PRICE}&nbsp;🌰</span>
-                  {#if balance >= SPELL_PRICE}
+                  {#if spellLeft > 0}
+                    <span class="note" data-testid="nest-spell-locked-{spell.id}">
+                      🔒 {spellLockText(SPELL_GAMES_TODAY, spellLeft)}
+                    </span>
+                  {:else if balance >= SPELL_PRICE}
                     <button
                       class="btn btn-primary btn-block"
                       type="button"
@@ -532,17 +555,25 @@
         </h2>
       {:else}
         <span class="picture big spell-picture" aria-hidden="true">{confirming.spell.emoji}</span>
-        <h2 id="nest-confirm-title">
-          Kouzlit {confirming.spell.accusative} za {SPELL_PRICE}&nbsp;🌰?
+        <h2 id="nest-confirm-title" data-testid="nest-confirm-spell">
+          {castQuestion(confirming.spell, spellOn, SPELL_PRICE)}
         </h2>
-        <p class="hint">Kouzlo vydrží do půlnoci.</p>
+        <p class="hint">
+          {spellOn && spellOn.id !== confirming.spell.id
+            ? `${spellOn.name} skončí. Nové kouzlo vydrží do půlnoci.`
+            : 'Kouzlo vydrží do půlnoci.'}
+        </p>
       {/if}
       <div class="actions">
         <button class="btn btn-secondary" type="button" onclick={close} data-testid="nest-no">
           Ne
         </button>
         <button class="btn btn-primary" type="button" onclick={confirmBuy} data-testid="nest-yes">
-          {confirming.kind === 'spell' ? 'Kouzlit' : 'Koupit'}
+          {confirming.kind === 'spell'
+            ? spellOn && spellOn.id !== confirming.spell.id
+              ? 'Vyměnit'
+              : 'Kouzlit'
+            : 'Koupit'}
         </button>
       </div>
     {/if}

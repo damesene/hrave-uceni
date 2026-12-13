@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { deviceOffset, localDayAt } from '../../src/lib/economy/days';
-import { DAILY_GAME_CAP, EARN, RECOLOR_PRICE, SPELL_PRICE } from '../../src/lib/economy/numbers';
+import {
+  DAILY_GAME_CAP,
+  EARN,
+  RECOLOR_PRICE,
+  SPELL_GAMES_TODAY,
+  SPELL_PRICE,
+} from '../../src/lib/economy/numbers';
 import type { WalletFile } from '../../src/lib/economy/wallet';
 import { emptyNest, type NestState } from '../../src/lib/nest/state';
 import {
@@ -220,7 +226,9 @@ test.describe('nest', () => {
 
   test('a spell for the day: until local midnight, still with reduced motion', async ({ page }) => {
     const evening = new Date(2026, 11, 9, 23, 50).getTime();
-    const api = await open(page, {}, evening);
+    // Two games finished today open the spells (SPELL_GAMES_TODAY).
+    const played = { '2026-12-09': { g: 4, c: [], f: SPELL_GAMES_TODAY } };
+    const api = await open(page, { days: played }, evening);
     await page.goto('/1/me/nest');
     await page.getByTestId('nest-tab-sky').click();
     await page.getByTestId('nest-cast-fireworks').click();
@@ -234,6 +242,16 @@ test.describe('nest', () => {
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
     await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'used');
     expect(shopCalls(api)).toHaveLength(1);
+    // One spell at a time: the active one is not offered, another asks to swap.
+    await expect(page.getByTestId('nest-spell-fireworks')).toContainText('Kouzlí do půlnoci');
+    await expect(page.getByTestId('nest-cast-fireworks')).toHaveCount(0);
+    await page.getByTestId('nest-cast-bubbles').click();
+    await expect(page.getByTestId('nest-confirm-spell')).toHaveText(
+      `Teď kouzlí ohňostroj. Vyměnit ho za bubliny za ${SPELL_PRICE}\u00a0🌰?`,
+    );
+    await page.getByTestId('nest-no').click();
+    await expect(spells).toHaveAttribute('data-spells', 'fireworks');
+    expect(shopCalls(api)).toHaveLength(1);
     // Reduced motion: every part of it ends at once on the same picture.
     const [count, duration] = await spells
       .locator('.move')
@@ -245,10 +263,32 @@ test.describe('nest', () => {
     expect(count).toBe('1');
     expect(duration).toBeLessThan(0.001);
 
+    await page.getByTestId('nest-cast-bubbles').click();
+    await page.getByTestId('nest-yes').click();
+    await expect(spells).toHaveAttribute('data-spells', 'bubbles');
+    await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'buy');
+    await expect(page.getByTestId('header-balance')).toHaveText(`🌰 ${100 - 2 * SPELL_PRICE}`);
+    expect(shopCalls(api)).toHaveLength(2);
+
     // Past midnight it is gone, and can be cast again.
     await page.clock.runFor(15 * 60 * 1000);
     await expect(spells).toHaveCount(0);
-    await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'buy');
+    // A new day: locked again until its games.
+    await expect(page.getByTestId('nest-spell-bubbles')).toHaveAttribute('data-state', 'locked');
+  });
+
+  test('spells open after two games today: locked before, in child words', async ({ page }) => {
+    const noon = new Date(2026, 11, 9, 12, 0).getTime();
+    const api = await open(page, { days: { '2026-12-09': { g: 2, c: [], f: 1 } } }, noon);
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-tab-sky').click();
+    const card = page.getByTestId('nest-spell-fireworks');
+    await expect(card).toHaveAttribute('data-state', 'locked');
+    await expect(page.getByTestId('nest-spell-locked-fireworks')).toHaveText(
+      `🔒 Kouzlit jde po ${SPELL_GAMES_TODAY} hrách dnes (zbývá 1)`,
+    );
+    await expect(page.getByTestId('nest-cast-fireworks')).toHaveCount(0);
+    expect(shopCalls(api)).toHaveLength(0);
   });
 
   test('tricks: tapping the owl, each a show with its sound; a new one plays twice', async ({

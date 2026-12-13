@@ -12,6 +12,7 @@ import {
   COLUMN_TERMS,
   GIFT_PRICES,
   SEED_PRICE,
+  SPELL_GAMES_TODAY,
   SPELL_PRICE,
 } from '../../../src/lib/economy/numbers.js';
 import { feederOf, gardenOf, wishesOf } from '../../../src/lib/economy/yard.js';
@@ -244,11 +245,35 @@ describe('POST /api/shop (F6)', () => {
     expect(red.wallet.nest.colors).toEqual({ ladybird: 2 });
     // 23:30 UTC is already the 14th in Prague (tz +60).
     const late = Date.parse('2026-12-13T23:30:00.000Z');
+    // Only after SPELL_GAMES_TODAY games finished that local day (the ones of the 13th do not count).
+    await results(batch('batch-s-0', game()), late - 60_000);
+    expect(await answer(await shop({ kind: 'spell', spell: 'rainbow' }, late))).toMatchObject({
+      reason: 'games',
+      missing: SPELL_GAMES_TODAY,
+    });
+    const tonight = (): BatchGame => game({ started: '2026-12-13T23:10:00.000Z' });
+    await results(batch('batch-s-1', tonight()), late - 50_000);
+    expect(await answer(await shop({ kind: 'spell', spell: 'rainbow' }, late))).toMatchObject({
+      reason: 'games',
+      missing: SPELL_GAMES_TODAY - 1,
+    });
+    await results(batch('batch-s-2', tonight()), late - 40_000);
+    const before = stored().acorns;
     const spell = await answer(await shop({ kind: 'spell', spell: 'rainbow' }, late));
     expect(spell.wallet.nest.spells).toEqual({ rainbow: '2026-12-14' });
-    expect(spell.wallet.acorns).toBe(red.wallet.acorns - SPELL_PRICE);
+    expect(spell.wallet.acorns).toBe(before - SPELL_PRICE);
+    // One spell at a time: the same again is refused, another replaces it (no refund).
+    expect(
+      await answer(await shop({ kind: 'spell', spell: 'rainbow' }, late + 1000)),
+    ).toMatchObject({ reason: 'active' });
+    const swap = await answer(await shop({ kind: 'spell', spell: 'bubbles' }, late + 2000));
+    expect(swap.wallet.nest.spells).toEqual({ bubbles: '2026-12-14' });
+    expect(swap.wallet.acorns).toBe(spell.wallet.acorns - SPELL_PRICE);
     const fed = await answer(await shop({ kind: 'food', item: 'food-apple' }));
     expect(fed.wallet.nest.meals.lastMeal).toBe('snack');
+    const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
+    // Rebuilt: the latest spell only (kept for the UTC day it was cast, as every rebuilt spell).
+    expect(Object.keys(rebuildWallet([day], stored().updated).nest.spells)).toEqual(['bubbles']);
   });
 
   it('answers 409 unknown to a kind it cannot read, 400 to what is not a purchase, 403 from another site, 401 logged out', async () => {

@@ -13,15 +13,23 @@ export interface SpellDef {
   name: string;
   /** After "Kouzlit" ("Kouzlit ohňostroj za 2 🌰?"). */
   accusative: string;
+  /** The pronoun after "Vyměnit" ("Vyměnit ho za bubliny"). */
+  pronoun: 'ho' | 'je' | 'ji';
   emoji: string;
 }
 
 export const SPELLS: readonly SpellDef[] = [
-  { id: 'fireworks', name: 'Ohňostroj', accusative: 'ohňostroj', emoji: '🎆' },
-  { id: 'bubbles', name: 'Bubliny', accusative: 'bubliny', emoji: '🫧' },
-  { id: 'balloons', name: 'Balónky', accusative: 'balónky', emoji: '🎈' },
-  { id: 'confetti', name: 'Konfety', accusative: 'konfety', emoji: '🎊' },
-  { id: 'rainbow', name: 'Duha nad hnízdem', accusative: 'duhu nad hnízdem', emoji: '🌈' },
+  { id: 'fireworks', name: 'Ohňostroj', accusative: 'ohňostroj', pronoun: 'ho', emoji: '🎆' },
+  { id: 'bubbles', name: 'Bubliny', accusative: 'bubliny', pronoun: 'je', emoji: '🫧' },
+  { id: 'balloons', name: 'Balónky', accusative: 'balónky', pronoun: 'je', emoji: '🎈' },
+  { id: 'confetti', name: 'Konfety', accusative: 'konfety', pronoun: 'je', emoji: '🎊' },
+  {
+    id: 'rainbow',
+    name: 'Duha nad hnízdem',
+    accusative: 'duhu nad hnízdem',
+    pronoun: 'ji',
+    emoji: '🌈',
+  },
 ];
 
 export const isSpellId = (value: unknown): value is SpellId =>
@@ -29,7 +37,40 @@ export const isSpellId = (value: unknown): value is SpellId =>
 
 export const getSpell = (id: string): SpellDef | undefined => SPELLS.find((s) => s.id === id);
 
-/** The spells active on the child's local `day`, in the list's order. */
+/** The spells active on the child's local `day` (one at most: one spell at a time). */
 export function activeSpells(state: { spells: Record<string, string> }, day: string): SpellId[] {
   return SPELL_IDS.filter((id) => state.spells[id] === day);
+}
+
+/** The spell active on `day`, which casting another replaces, or null. */
+export const activeSpell = (
+  state: { spells: Record<string, string> },
+  day: string,
+): SpellId | null => activeSpells(state, day)[0] ?? null;
+
+/**
+ * At most one spell (owner: one at a time): the one of the latest day, the
+ * last written of that day (a cast writes the spells anew, so a file with
+ * more comes from before the rule or a hand edit).
+ */
+export function oneSpell(spells: Record<string, string>): Record<string, string> {
+  let kept: [string, string] | null = null;
+  for (const entry of Object.entries(spells)) if (!kept || entry[1] >= kept[1]) kept = entry;
+  return kept ? { [kept[0]]: kept[1] } : {};
+}
+
+/**
+ * The confirm for a spell: "Kouzlit bubliny za 2 🌰?", or with another
+ * active "Teď kouzlí ohňostroj. Vyměnit ho za bubliny za 2 🌰?" (the old one
+ * ends, nothing back).
+ */
+export function castQuestion(next: SpellDef, active: SpellDef | null, price: number): string {
+  if (!active || active.id === next.id) return `Kouzlit ${next.accusative} za ${price}\u00a0🌰?`;
+  return `Teď kouzlí ${active.name.toLocaleLowerCase('cs')}. Vyměnit ${active.pronoun} za ${next.accusative} za ${price}\u00a0🌰?`;
+}
+
+/** A spell card before today's games (child words): "Kouzlit jde po 2 hrách dnes (zbývá 1)". */
+export function spellLockText(games: number, left: number): string {
+  const rest = left === 1 ? 'zbývá 1' : left < 5 ? `zbývají ${left}` : `zbývá ${left}`;
+  return `Kouzlit jde po ${games} hrách dnes (${rest})`;
 }
