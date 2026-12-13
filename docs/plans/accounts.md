@@ -37,7 +37,7 @@ Status: **F0 (local part) to F5, F6a and F6b implemented and integrated** on `fe
 
 ## Data (R2)
 
-Buckets `hrave-uceni-data` (production) and `hrave-uceni-preview` (previews):
+Buckets `hrave-uceni-data` (production) and `hrave-uceni-data-preview` (previews):
 
 ```
 README.md              format notes: what lives where and what may be edited
