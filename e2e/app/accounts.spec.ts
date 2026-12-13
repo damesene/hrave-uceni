@@ -29,8 +29,15 @@ interface FakeApi {
   calls(): string[];
 }
 
-/** Answers /api/ as the Functions do; `status` overrides a path's status. */
-async function fakeApi(page: Page, status: Record<string, number> = {}): Promise<FakeApi> {
+/**
+ * Answers /api/ as the Functions do; `status` overrides a path's status,
+ * `progress` is what the app start loads.
+ */
+async function fakeApi(
+  page: Page,
+  status: Record<string, number> = {},
+  progress: object = PROGRESS,
+): Promise<FakeApi> {
   const requests: Request[] = [];
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -47,7 +54,7 @@ async function fakeApi(page: Page, status: Record<string, number> = {}): Promise
     }
     if (path === '/api/logout') return route.fulfill({ status: 204, body: '' });
     if (path.startsWith('/api/progress/'))
-      return route.fulfill({ json: { profile: PROFILE, progress: PROGRESS } });
+      return route.fulfill({ json: { profile: PROFILE, progress } });
     if (path === '/api/results') {
       const { id } = JSON.parse(request.postData() ?? '{}') as { id?: string };
       return route.fulfill({ json: { applied: [id] } });
@@ -317,4 +324,224 @@ test.describe('on a phone', () => {
       }
     },
   );
+});
+
+/** Every star row and words-known bar of the cards on the page (A11). */
+const progressOnCards = (page: Page) =>
+  page.locator('[data-testid$="-stars"], [data-testid$="-known"]');
+
+test.describe('stars and "Můj pokrok" (F2)', () => {
+  test('logged out: no stars or words known on any card', async ({ page }) => {
+    const api = await fakeApi(page);
+    for (const url of [
+      '/1/english',
+      '/1/english/unit1',
+      '/1/math',
+      '/1/math/learn',
+      '/2/world/clock',
+    ]) {
+      await page.goto(url);
+      await expect(page.locator('.menu-grid').first()).toBeVisible();
+      await expect(progressOnCards(page), url).toHaveCount(0);
+    }
+    expect(api.calls()).toEqual([]);
+  });
+
+  test.describe('logged in', () => {
+    test.use({ storage: LOGGED_IN });
+
+    test('a game shows its stars on its card at once, with no request but its own', async ({
+      page,
+    }) => {
+      const api = await fakeApi(page);
+      await page.goto('/1/english/unit1');
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+      // Not played yet: three empty stars; Learn has no stars (its end shows none).
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '0');
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute(
+        'aria-label',
+        'Nejlepší výsledek: 0 ze 3 hvězd',
+      );
+      await expect(page.getByTestId('menu-learn-stars')).toHaveCount(0);
+
+      await page.getByTestId('menu-quiz').click();
+      await answerQuiz(page, 3);
+      await expect(page).toHaveURL(/results/);
+      await expect(page.getByTestId('done-stars')).toHaveAttribute('data-stars', '3');
+      await page.getByTestId('done-home').click();
+      await expect(page).toHaveURL('/1/english/unit1');
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '3');
+      await expect(page.getByTestId('menu-quiz-stars').locator('svg.earned')).toHaveCount(3);
+      await expect(page.getByTestId('menu-truefalse-stars')).toHaveAttribute('data-stars', '0');
+      // Another unit has its own stars.
+      await page.getByTestId('header-back').click();
+      await page.locator('[data-category="unit2"]').click();
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '0');
+      expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+      const batch = api.requests[1].postDataJSON() as { games: { variant: string }[] };
+      expect(batch.games[0]).toMatchObject({ game: 'english:quiz', variant: 'unit1' });
+    });
+
+    test('a game whose send fails still shows its stars', async ({ page }) => {
+      const api = await fakeApi(page, { '/api/results': 503 });
+      await page.goto('/1/math/learn/addition');
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+      for (let i = 0; i < 3; i++) {
+        await expect(page.getByTestId('numpad-confirm')).toBeVisible();
+        const answer = await page.getByTestId('mathlearn-problem').getAttribute('data-answer');
+        await typeNumber(page, answer ?? '');
+        await skipPause(page);
+      }
+      await expect(page.getByTestId('done-stars')).toHaveAttribute('data-stars', '3');
+      await page.getByTestId('done-home').click();
+      await expect(page.getByTestId('menu-addition-stars')).toHaveAttribute('data-stars', '3');
+      await expect(page.getByTestId('menu-subtraction-stars')).toHaveAttribute('data-stars', '0');
+      await page.getByTestId('header-back').click();
+      await expect(page).toHaveURL('/1/math');
+      // The section shows the best of its variants; the Pyramid's end has no stars, nor its card.
+      await expect(page.getByTestId('menu-learn-stars')).toHaveAttribute('data-stars', '3');
+      await expect(page.getByTestId('menu-cauldron-stars')).toHaveAttribute('data-stars', '0');
+      await expect(page.getByTestId('menu-pyramids-stars')).toHaveCount(0);
+      expect(api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
+      await expect(page.getByTestId('menu-learn-stars')).toHaveAttribute('data-stars', '3');
+    });
+
+    test("another grade than the account's shows nothing", async ({ page }) => {
+      const api = await fakeApi(page);
+      await page.goto('/2/english/unit1');
+      await expect(page.locator('.menu-grid').first()).toBeVisible();
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+      await expect(progressOnCards(page)).toHaveCount(0);
+    });
+  });
+
+  test.describe('with progress', () => {
+    test.use({ storage: LOGGED_IN });
+
+    /** Wednesday 9 December 2026, noon (local time): the week began on Monday the 7th. */
+    const NOON = new Date(2026, 11, 9, 12);
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
+    const item = (l: number) => ({ l, r: 3, w: 1, t: at(9, 10) });
+    const STORED = {
+      ...PROGRESS,
+      items: {
+        'en:pencil:cs-en': item(4),
+        'en:pencil:en-cs': item(4),
+        'en:book:cs-en': item(4),
+        // Known one way, learning the other: učím se.
+        'en:bag:cs-en': item(4),
+        'en:bag:en-cs': item(2),
+        'en:pen:cs-en': item(1),
+        'math:3+4': item(4),
+        'math:7-2': item(3),
+      },
+      best: {
+        'english:quiz:unit1': {
+          correct: 7,
+          total: 10,
+          mode: 'score',
+          stars: 2,
+          at: at(8, 10),
+        },
+        'math:cauldron': { correct: 10, total: 10, mode: 'score', stars: 3, at: at(9, 10) },
+      },
+      recent: [
+        // Sunday, last week: not counted.
+        { id: 'game-0001', g: 'english:quiz', at: at(6, 18), n: 10 },
+        { id: 'game-0002', g: 'english:pexeso', at: at(8, 9), n: 8 },
+        { id: 'game-0003', g: 'math:cauldron', at: at(9, 10), n: 5 },
+      ],
+    };
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.install({ time: NOON });
+    });
+
+    test('the cards show the stored progress', async ({ page }) => {
+      const api = await fakeApi(page, {}, STORED);
+      await page.goto('/1/english');
+      const unit1 = page.locator('[data-category="unit1"]');
+      await expect(unit1.getByTestId('menu-category-known')).toHaveText('umím 2 z 10');
+      // A unit with no word known yet shows no bar.
+      await expect(page.locator('[data-category="unit2"] [data-testid$="-known"]')).toHaveCount(0);
+      await unit1.click();
+      await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '2');
+      await page.goto('/1/math');
+      await expect(page.getByTestId('menu-cauldron-stars')).toHaveAttribute('data-stars', '3');
+      expect(api.calls()).toEqual(['GET /api/progress/1', 'GET /api/progress/1']);
+    });
+
+    test('"Můj pokrok": greeting, the owl, words per subject, this week', async ({ page }) => {
+      const api = await fakeApi(page, {}, STORED);
+      await page.goto('/1');
+      await page.getByTestId('account-chip').click();
+      await expect(page).toHaveURL('/1/me');
+      const me = page.getByTestId('me');
+      await expect(me.getByRole('heading', { level: 2 })).toHaveText('Ahoj, Anička!');
+      await expect(page.getByTestId('me-week')).toHaveText('Tento týden: 2 hry a 13 úkolů 💪');
+      // The owl is dressed for the last subject played.
+      await expect(page.getByTestId('owl-guide')).toHaveAttribute('data-owl', 'math');
+      const counts = async (subject: string) =>
+        Promise.all(
+          ['known', 'learning', 'struggling'].map((k) =>
+            page.getByTestId(`me-${subject}-${k}`).getAttribute('data-count'),
+          ),
+        );
+      expect(await counts('english')).toEqual(['2', '1', '1']);
+      await expect(page.getByTestId('me-english-known')).toHaveText('umím 2 slovíčka');
+      await expect(page.getByTestId('me-english-learning')).toHaveText('učím se 1');
+      await expect(page.getByTestId('me-english-struggling')).toHaveText('nejde mi 1');
+      expect(await counts('math')).toEqual(['1', '1', '0']);
+      await expect(page.getByTestId('me-math-known')).toHaveText('umím 1 příklad');
+      // No percentages anywhere.
+      await expect(me).not.toContainText('%');
+      await expect(page.getByTestId('me-subject-math')).toHaveAttribute('href', '/1/math');
+      await expect(page.getByTestId('me-saving-later')).toHaveCount(0);
+      expect(api.calls()).toEqual(['GET /api/progress/1']);
+    });
+
+    test('"Můj pokrok" before any game', async ({ page }) => {
+      await fakeApi(page);
+      await page.goto('/1/me');
+      await expect(page.getByTestId('me-week')).toHaveText('Nový týden právě začal 🌱');
+      await expect(page.getByTestId('me-english-fresh')).toBeVisible();
+      await expect(page.getByTestId('me-math-fresh')).toBeVisible();
+      await expect(page.getByTestId('owl-guide')).toHaveAttribute('data-owl', 'plain');
+    });
+
+    test.describe('in grade 2 (three subjects)', () => {
+      test.use({
+        storage: {
+          ...LOGGED_IN,
+          'hrave-uceni:account': JSON.stringify({ ...PROFILE, grade: '2' }),
+        },
+      });
+
+      for (const [width, height] of [
+        [360, 740],
+        [1280, 800],
+      ])
+        test(
+          `"Můj pokrok" of grade 2 fits ${width}x${height}`,
+          { tag: '@touch' },
+          async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await fakeApi(page, {}, { ...STORED, grade: '2' });
+            await page.goto('/2/me');
+            await expect(page.getByTestId('me-subject-world')).toBeVisible();
+            const logout = page.getByTestId('me-logout');
+            await expect(logout).toBeInViewport({ ratio: 1 });
+            expect((await logout.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+            const overflow = await page.evaluate(() => {
+              const scene = document.querySelector<HTMLElement>('.landing')!;
+              return {
+                down: scene.scrollHeight - scene.clientHeight,
+                across: document.scrollingElement!.scrollWidth - innerWidth,
+              };
+            });
+            expect(overflow).toEqual({ down: 0, across: 0 });
+          },
+        );
+    });
+  });
 });

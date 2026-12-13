@@ -34,7 +34,7 @@
      * to 3. Left out, none show (logged out, a game without stars).
      */
     stars?: number;
-    /** Logged in: a unit's words known, shown as "umím 6 z 10" with a bar. */
+    /** Logged in: a unit's words known, shown as "umím 6 z 10" with a bar once one is known. */
     known?: { known: number; total: number };
   }
 
@@ -78,7 +78,7 @@
         />
       </span>
     {/if}
-    {#if known && known.total > 0}
+    {#if known && known.known > 0}
       <span class="known" data-testid="{testid}-known" data-known={known.known}>
         <span class="known-text">umím {known.known} z {known.total}</span>
         <span class="known-bar" aria-hidden="true">
@@ -190,6 +190,7 @@
   }
 
   .text {
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -226,17 +227,18 @@
   }
 
   /* Logged in only (A11): the best result's stars, a unit's words known. */
-  .best {
-    margin-top: 4px;
+  /* At the foot of the card, so the stars of a row of cards line up. */
+  .best,
+  .known {
+    margin-top: auto;
+    padding-top: 6px;
   }
   .known {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    margin-top: 6px;
-    width: 100%;
-    max-width: 140px;
+    width: 100px;
   }
   .known-text {
     font-size: var(--fs-xs);

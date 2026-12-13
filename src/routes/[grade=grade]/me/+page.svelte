@@ -2,14 +2,48 @@
   import { goto } from '$app/navigation';
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
+  import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import { gradeSubjects } from '#lib/curriculum/index.js';
+  import { lastSubject, subjectCounts, thisWeek, type Mastery } from '#lib/progress/summary.js';
   import { routes } from '#lib/routes.js';
   import { account, logOut } from '#lib/state/account.svelte.js';
+  import { gradeProgress } from '#lib/state/shown-progress.js';
 
+  /**
+   * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
+   * child knows per subject in words (no percentages), "Tento týden" (only
+   * this week, never compared), "Ukládá se později" when sending fails, and
+   * logging out. All from the progress loaded at the app start: no request.
+   */
   let { data }: PageProps = $props();
 
   const profile = $derived(account.profile);
   const initial = $derived(profile ? profile.avatar || profile.name.charAt(0).toUpperCase() : '');
+  const progress = $derived(gradeProgress(data.grade));
+  const counts = $derived(progress && subjectCounts(progress, Date.now()));
+  const week = $derived(progress ? thisWeek(progress, new Date()) : { games: 0, items: 0 });
+  const owlSubject = $derived(progress ? lastSubject(progress) : null);
+  const subjects = $derived(gradeSubjects(data.grade));
+
+  /** Czech plural: 1, 2 to 4, 5 and more (and 0). */
+  const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
+    `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
+
+  /** What a subject's items are called ("umím 42 slovíček"). */
+  const NOUNS = {
+    english: ['slovíčko', 'slovíčka', 'slovíček'],
+    math: ['příklad', 'příklady', 'příkladů'],
+    world: ['úlohu', 'úlohy', 'úloh'],
+  } as const;
+
+  const ROWS: { key: Mastery; label: string }[] = [
+    { key: 'known', label: 'umím' },
+    { key: 'learning', label: 'učím se' },
+    { key: 'struggling', label: 'nejde mi' },
+  ];
+
   let leaving = $state(false);
 
   async function leave() {
@@ -24,6 +58,9 @@
 </svelte:head>
 
 <LandingScene prompt="">
+  {#snippet owl()}
+    <div class="owl"><OwlGuide subject={owlSubject ?? undefined} /></div>
+  {/snippet}
   {#snippet top()}
     <a
       class="btn btn-secondary btn-sm back"
@@ -34,22 +71,74 @@
     </a>
   {/snippet}
   {#if profile}
-    <section class="me glass" data-testid="me">
-      <span class="avatar" aria-hidden="true">{initial}</span>
-      <h2>Ahoj, {profile.name}!</h2>
-      <p>Tvůj pokrok se tu brzy ukáže.</p>
-      {#if account.savingLater}
-        <Feedback kind="info" text="Ukládá se později" testid="me-saving-later" />
-      {/if}
+    <div class="me" data-testid="me">
+      <section class="hello glass">
+        <span class="avatar" aria-hidden="true">{initial}</span>
+        <div class="hello-text">
+          <h2>Ahoj, {profile.name}!</h2>
+          <p class="week" data-testid="me-week">
+            {#if week.games > 0}
+              Tento týden: {plural(week.games, ['hra', 'hry', 'her'])} a
+              {plural(week.items, ['úkol', 'úkoly', 'úkolů'])}&nbsp;💪
+            {:else}
+              Nový týden právě začal&nbsp;🌱
+            {/if}
+          </p>
+        </div>
+        {#if account.savingLater}
+          <div class="saving">
+            <Feedback kind="info" text="Ukládá se později" testid="me-saving-later" />
+          </div>
+        {/if}
+      </section>
+
+      {#each subjects as subject (subject.id)}
+        {@const c = counts?.[subject.id] ?? { known: 0, learning: 0, struggling: 0 }}
+        {@const played = c.known + c.learning + c.struggling}
+        <a
+          class="subject glass"
+          href={routes.subjectHome(data.grade, subject.id)}
+          data-subject={subject.id}
+          data-testid="me-subject-{subject.id}"
+        >
+          <span class="subject-icon"><Icon id={subject.icon} size={40} /></span>
+          <span class="subject-body">
+            <span class="subject-name">{subject.name}</span>
+            {#if played > 0}
+              <span class="bar" aria-hidden="true">
+                {#each ROWS as row (row.key)}
+                  {#if c[row.key] > 0}
+                    <span class="seg {row.key}" style:flex-grow={c[row.key]}></span>
+                  {/if}
+                {/each}
+              </span>
+              <span class="rows">
+                {#each ROWS as row, i (row.key)}
+                  <span class="row" data-testid="me-{subject.id}-{row.key}" data-count={c[row.key]}>
+                    <span class="dot {row.key}" aria-hidden="true"></span>
+                    {row.label}
+                    {i === 0 ? plural(c[row.key], NOUNS[subject.id]) : c[row.key]}
+                  </span>
+                {/each}
+              </span>
+            {:else}
+              <span class="fresh" data-testid="me-{subject.id}-fresh">
+                Tady teprve začneme&nbsp;🌱
+              </span>
+            {/if}
+          </span>
+        </a>
+      {/each}
+
       <button
-        class="btn btn-secondary btn-block"
+        class="btn btn-secondary logout"
         onclick={leave}
         disabled={leaving}
         data-testid="me-logout"
       >
         Odhlásit
       </button>
-    </section>
+    </div>
   {/if}
 </LandingScene>
 
@@ -58,25 +147,40 @@
     margin-top: 8px;
   }
 
+  .owl {
+    width: 120px;
+  }
+
+  /* One column of cards, as wide as a phone's even on a wide screen. */
   .me {
     grid-column: 1 / -1;
     justify-self: center;
     width: 100%;
-    max-width: 380px;
-    margin-top: 20px;
-    padding: 24px 20px 20px;
-    border-radius: var(--radius-lg);
+    max-width: 440px;
+    margin-top: 12px;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    text-align: center;
+    gap: 10px;
     color: var(--text);
   }
 
+  .hello,
+  .subject {
+    border-radius: var(--radius-lg);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .hello {
+    flex-wrap: wrap;
+  }
+
   .avatar {
-    width: 64px;
-    height: 64px;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -84,16 +188,127 @@
     color: var(--on-accent);
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 2rem;
+    font-size: 1.6rem;
     line-height: 1;
+  }
+
+  .hello-text {
+    flex: 1;
+    min-width: 0;
   }
 
   h2 {
     font-family: var(--font-display);
     font-size: var(--fs-xl);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
-  p {
+  .week {
+    font-size: var(--fs-sm);
+    font-weight: 700;
     color: var(--text-light);
+  }
+
+  .saving {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .subject {
+    min-height: 48px;
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      transform 0.15s,
+      box-shadow 0.15s,
+      border-color 0.15s;
+  }
+  @media (hover: hover) {
+    .subject:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--subject-accent);
+    }
+  }
+  .subject:active {
+    transform: scale(0.98);
+  }
+
+  .subject-icon {
+    flex-shrink: 0;
+  }
+
+  .subject-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .subject-name {
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  /* The three counts side by side: known, learning, hard (no track: every part is played). */
+  .bar {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+  }
+  .seg {
+    flex-basis: 0;
+    min-width: 6px;
+  }
+
+  .rows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+  }
+  .row {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .known {
+    background: var(--subject-accent);
+  }
+  /* A lighter accent; in the dark themes the light ink, so it never sinks into the glass. */
+  .learning {
+    background: color-mix(in srgb, var(--subject-accent) 45%, white);
+  }
+  :global(body:is(.evening, .night)) .learning {
+    background: var(--subject-ink);
+  }
+  .struggling {
+    background: var(--star);
+  }
+
+  .fresh {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-light);
+  }
+
+  .logout {
+    align-self: center;
+    margin-top: 2px;
+    min-width: 160px;
   }
 </style>

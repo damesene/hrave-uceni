@@ -87,6 +87,11 @@ describe('MenuCard', () => {
       expect(known.querySelector<HTMLElement>('.known-bar > span')!.style.width).toBe('60%');
     });
 
+    it('shows no bar before a word is known', () => {
+      const el = card({ emoji: '🎒', name: 'Škola', known: { known: 0, total: 10 } });
+      expect(el.querySelector('[data-testid="t-known"]')).toBeNull();
+    });
+
     it('shows neither without them (logged out)', () => {
       const el = card({ icon: 'english-quiz', name: 'Kvíz' });
       expect(el.querySelector('[data-testid="t-stars"]')).toBeNull();

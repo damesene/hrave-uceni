@@ -12,9 +12,11 @@
     children: Snippet;
     /** Up to three cards in a row on wide screens (the grade hub). */
     wide?: boolean;
+    /** The owl in the sky; the landing owl by default ("Můj pokrok" dresses it). */
+    owl?: Snippet;
   }
 
-  let { prompt = '', top, children, wide = false }: Props = $props();
+  let { prompt = '', top, children, wide = false, owl }: Props = $props();
 
   let mouseX = $state(0);
   let mouseY = $state(0);
@@ -29,7 +31,11 @@
 
 <div class="landing" class:wide>
   <SkyScene>
-    <Owl {mouseX} {mouseY} />
+    {#if owl}
+      {@render owl()}
+    {:else}
+      <Owl {mouseX} {mouseY} />
+    {/if}
   </SkyScene>
   <h1>Hravé <span>učení</span></h1>
   {@render top?.()}
