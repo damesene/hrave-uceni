@@ -229,7 +229,7 @@ export interface ParentAction {
  *   out a plant, picking fruit, giving fruit to the owl), `n` 0, `i` its place
  *   in the batch, `kind` and `args`, `gr`.
  * A game line also carries `gr`, the grade it was played in (its garden
- * gets the rain), and for the garden's own rounds `gd` (`water` or `weed`),
+ * gets the sunshine), and for the garden's own rounds `gd` (`water` or `weed`),
  * `a` the questions answered and `r` those right (F6b, `tickYard`).
  * `at` is when the API stored it; `capped` 1 when the cap took some or all.
  */

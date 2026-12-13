@@ -8,7 +8,7 @@
  *   one per grade) are read once into it and kept as they were;
  * - `feeder` and `wishes`: one per child (user level).
  *
- * Everything that happens "with a game" (rain, weeds, fruit, the visitor, a
+ * Everything that happens "with a game" (sunshine, weeds, fruit, the visitor, a
  * new wish, the water of a watering round, a weed pulled) follows the game
  * lines of the ledger (`tickYard`), never the clock: the API, the browser
  * and the rebuild read the same lines and get the same state. Pure,
@@ -20,7 +20,7 @@ import {
   normalizeGarden,
   openFirstArea,
   pullWeed,
-  rain,
+  sunshine,
   water,
   type GardenState,
 } from '../garden/garden.js';
@@ -78,7 +78,7 @@ export type GardenRound = 'water' | 'weed';
  * - the garden: the first game of a grade with an area opens that area free
  *   when none is open yet (`gr`); a watering round adds a drop per question
  *   answered (`a`), a weed's round all right (`r` = `a`) pulls a weed, any
- *   other game is rain on every area (half a step, every 4th a weed, every
+ *   other game is sunshine on every area (half a step, every 4th a weed, every
  *   5th produce);
  * - the feeder: food in it brings its visitor on the game's local day (`d`);
  * - the wishes: counted, a new wish when due.
@@ -102,7 +102,7 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
             ? (e.a ?? 0) > 0 && e.r === e.a
               ? pullWeed(garden)
               : garden
-            : rain(garden);
+            : sunshine(garden);
     }
     feeder = visit(feeder, day);
     wishes = countGame(wishes, day);

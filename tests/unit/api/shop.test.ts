@@ -379,7 +379,7 @@ describe('the garden, the feeder and the wishes on the API (F6b, Garden v2)', ()
     expect(wishesOf(stored()).fulfilled).toEqual(['ladybird-flower']);
   });
 
-  it('a watering round waters, games rain; free changes ride with a batch; the rebuild makes areas, columns and the basket again', async () => {
+  it('a watering round waters, games bring sunshine; free changes ride with a batch; the rebuild makes areas, columns and the basket again', async () => {
     setWallet({ acorns: 40 });
     await results(batch('batch-g-0', game()));
     await shop({ kind: 'column', area: 'meadow' });

@@ -1,11 +1,11 @@
 /**
- * "Od minule 3× zapršelo", "Přiběhla veverka!" (accounts plan, F6b): what
+ * "Od minule 3× zasvítilo sluníčko", "Přiběhla veverka!" (accounts plan, F6b): what
  * changed in the garden, the feeder and the wishes since this device last
  * showed them. The state itself lives in the wallet (synced); this keeps
  * only a few counts of what was last shown (`hrave-uceni:yard-seen`), for
  * these lines and nothing else. Nothing is news before the wallet came from
  * the API on this device, and the first time a page is shown here nothing
- * is: it only notes what it showed (no burst of old rain on a new device).
+ * is: it only notes what it showed (no burst of old sunshine on a new device).
  */
 import { fruitWaiting, type GardenState } from '#lib/garden/garden.js';
 import type { FeederState, VisitorId } from '#lib/nest/feeder.js';
@@ -48,7 +48,7 @@ function read(): YardSeen {
 const write = (seen: YardSeen) => appStorage.set(YARD_SEEN_KEY, JSON.stringify(seen));
 
 export interface GardenNews {
-  rain: number;
+  sunshine: number;
   newWeeds: boolean;
   newFruit: boolean;
 }
@@ -65,7 +65,7 @@ export function gardenNews(garden: GardenState): GardenNews | null {
   write({ ...seen, gardens: { ...seen.gardens, [GARDEN_SEEN]: now } });
   if (!before) return null;
   return {
-    rain: Math.max(0, now.games - before.games),
+    sunshine: Math.max(0, now.games - before.games),
     newWeeds: now.weeds > before.weeds,
     newFruit: now.fruit > before.fruit,
   };

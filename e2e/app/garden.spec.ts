@@ -13,7 +13,7 @@ import { answerQuiz, expectRound, skipPause } from '../play';
  * wallet. Sowing, a column, an area, food and gifts are one request each
  * (POST /api/shop); moving, pulling out, picking and giving from the basket
  * ride with the next results batch; just looking asks nothing beyond the app
- * start. Games bring rain, weeds, the visitor and wishes through the same
+ * start. Games bring sunshine, weeds, the visitor and wishes through the same
  * ledger lines as on the API.
  */
 
@@ -230,7 +230,7 @@ test.describe('logged in', () => {
     // The API made the same garden from the same lines.
     expect(stored(api)).toMatchObject({ water: 0, games: 0 });
     expect(stored(api).areas[BED]!.plants[0]).toMatchObject({ seed: 'daisy', growth: 2 });
-    // The round was the garden's own: no rain for it.
+    // The round was the garden's own: no sunshine for it.
     await expect(page.getByTestId('garden-message')).toHaveCount(0);
     expect(beyondStart(api)).toEqual(['POST /api/shop', 'POST /api/results']);
   });
@@ -322,11 +322,11 @@ test.describe('logged in', () => {
   test.describe('since last time', () => {
     test.use({ storage: { ...LOGGED_IN, ...seenGarden(0) } });
 
-    test('rain and weeds came with games, never by time', async ({ page }) => {
+    test('sunshine and weeds came with games, never by time', async ({ page }) => {
       await open(page, purse(bed([{ ...daisy, growth: 2 }], 1, { games: 4, weeds: 1 })));
       await page.goto('/1/me/garden');
       await expect(page.getByTestId('garden-message')).toHaveText(
-        'Od minule 4× zapršelo 🌧️, vyrostl plevel 🌿',
+        'Od minule 4× zasvítilo sluníčko ☀️, vyrostl plevel 🌿',
       );
       await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-stage', 'grown');
       await expect(page.getByTestId('garden-weeds').getByRole('link')).toHaveCount(1);
@@ -347,7 +347,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('me-garden-what')).toHaveText('Vyrostl plevel 🌿');
   });
 
-  test('a game played rains on the garden', async ({ page }) => {
+  test('a game played brings sunshine to the garden', async ({ page }) => {
     const api = await open(page, purse(bed([daisy])));
     await page.goto('/1/english/unit1/quiz');
     await answerQuiz(page, 3);

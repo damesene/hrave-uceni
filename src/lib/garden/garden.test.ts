@@ -20,7 +20,7 @@ import {
   plant,
   plantAt,
   pullWeed,
-  rain,
+  sunshine,
   removePlant,
   stage,
   takeFromBasket,
@@ -136,14 +136,14 @@ describe('the bed: 2 rows, columns, shapes', () => {
 });
 
 describe('growing, weeds and produce (by games, never by time)', () => {
-  it('rain grows every area half a step; a full can a step; a flower after 1, a tree after 4', () => {
+  it('sunshine grows every area half a step; a full can a step; a flower after 1, a tree after 4', () => {
     let g = sown(sown(bed('flowerbed', 3), 'tulip', 0, 0), 'cherry', 1, 0);
     g = openArea(g, 'meadow');
     g = plant(g, 'meadow', 'poppy', 0, 0);
-    g = rain(g);
+    g = sunshine(g);
     expect(stage(only(g)[0])).toBe('sprout');
     expect(stage(only(g, 'meadow')[0])).toBe('sprout');
-    g = rain(g);
+    g = sunshine(g);
     expect(stage(only(g)[0])).toBe('grown');
     expect(wateringsLeft(only(g)[1])).toBe(3);
     const watered = water(g, 7);
@@ -153,7 +153,7 @@ describe('growing, weeds and produce (by games, never by time)', () => {
 
   it('a weed every 4th game (at most 3), produce every 5th on a grown plant', () => {
     let g = sown(sown(bed('flowerbed', 3), 'carrot', 0, 0), 'cherry', 1, 0);
-    for (let i = 0; i < 40; i++) g = rain(g);
+    for (let i = 0; i < 40; i++) g = sunshine(g);
     expect(g.weeds).toBe(GARDEN.maxWeeds);
     expect(pullWeed(g).weeds).toBe(GARDEN.maxWeeds - 1);
     expect(only(g).map((p) => p.produce)).toEqual([GARDEN.maxFruit, GARDEN.maxFruit]);
@@ -291,7 +291,7 @@ describe('never take away (normalizeGarden adapts any stored garden)', () => {
       produce: 0,
       cared: false,
     });
-    g = rain(rain(g));
+    g = sunshine(sunshine(g));
     expect(only(g)[0].growth).toBe(2);
   });
 });

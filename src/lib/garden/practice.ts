@@ -89,7 +89,7 @@ export function weedCandidates(
  * `english:quiz:garden`, a weed's question `math:problems:garden-weed`. The
  * history says it was the garden; the stars on the normal cards and "Něco
  * nového" never count them; they earn like a practice round (earn.ts) and
- * water the garden or pull a weed instead of raining (`tickYard`).
+ * water the garden or pull a weed instead of the sunshine (`tickYard`).
  */
 export const GARDEN_VARIANT = 'garden';
 export const WEED_VARIANT = 'garden-weed';

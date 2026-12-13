@@ -13,7 +13,7 @@
  *   (`openFirstArea`); further areas and columns are bought (`kinds/area.ts`,
  *   `kinds/column.ts`).
  * - Plants grow in half steps: a full can (a watering) is one step, every
- *   game the child plays elsewhere half a step ("rain"), in every area. A
+ *   game the child plays elsewhere half a step ("sunshine"), in every area. A
  *   flower is grown after 1 step, a bush 2, a tree 4. Nothing wilts, dies or
  *   shrinks.
  * - Every 4th game a weed comes up (at most 3); which known item it asks
@@ -63,7 +63,7 @@ export interface GardenState {
   areas: Record<string, AreaState>;
   /** Drops in the can (0 to `canSize` − 1: a full can waters at once). */
   water: number;
-  /** Games counted as rain (weeds and produce follow this count). */
+  /** Games counted as sunshine (weeds and produce follow this count). */
   games: number;
   /** Weeds up (0 to `maxWeeds`). */
   weeds: number;
@@ -115,7 +115,7 @@ export function stage(plant: Pick<Plant, 'seed' | 'growth'>): Stage {
   return plant.growth * 2 <= full ? 'sprout' : 'young';
 }
 
-/** Waterings still needed (rain counts half), 0 when grown. */
+/** Waterings still needed (sunshine counts half), 0 when grown. */
 export const wateringsLeft = (plant: Pick<Plant, 'seed' | 'growth'>): number =>
   Math.max(0, fullGrowth({ kind: plantKind(plant) }) - plant.growth) / 2;
 
@@ -167,11 +167,11 @@ export function addColumn(state: GardenState, area: string): GardenState {
 }
 
 /**
- * One game played elsewhere: rain grows every plant half a step; every 4th
+ * One game played elsewhere: the sun shines and every plant grows half a step; every 4th
  * game a weed comes up (at most 3), every 5th produce on every grown plant
  * that bears it (at most 3 waiting).
  */
-export function rain(state: GardenState): GardenState {
+export function sunshine(state: GardenState): GardenState {
   const next = clone(state);
   next.games++;
   grow(next, 1);

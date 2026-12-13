@@ -55,7 +55,7 @@
   /**
    * The garden (accounts plan, F6b, "Garden v2"): one per account, an area
    * per grade, each a bed of 2 rows and 1 to 6 columns. The watering can
-   * starts a short practice round, games played elsewhere bring rain, weeds
+   * starts a short practice round, games played elsewhere bring sunshine, weeds
    * ask about known things, plants bear produce for the basket (the owl, a
    * friend's wish, the feeder). Seeds, columns and areas cost acorns (one
    * request each, `buy`); moving, pulling out, picking and giving from the
@@ -111,7 +111,7 @@
   function newsText(news: GardenNews | null): { kind: 'info'; text: string } | null {
     if (!news) return null;
     const parts: string[] = [];
-    if (news.rain > 0) parts.push(`Od minule ${news.rain}× zapršelo 🌧️`);
+    if (news.sunshine > 0) parts.push(`Od minule ${news.sunshine}× zasvítilo sluníčko ☀️`);
     if (news.newFruit) parts.push('dozrálo ovoce 🧺');
     if (news.newWeeds) parts.push('vyrostl plevel 🌿');
     return parts.length ? { kind: 'info', text: parts.join(', ') } : null;
@@ -377,7 +377,7 @@
       {:else}
         <p class="note">Až si zahraješ, bude čím zalévat 🌱</p>
       {/if}
-      <p class="note rain">🌧️ Po každé hře zaprší a celá zahrádka trochu povyroste.</p>
+      <p class="note sun">☀️ Po každé hře zasvítí sluníčko a celá zahrádka trochu povyroste.</p>
       {#if basket.length}
         <div class="basket" data-testid="garden-basket">
           <h2>🧺 Košík</h2>
@@ -919,7 +919,7 @@
   .water-buttons .btn {
     flex: 1 1 140px;
   }
-  .rain {
+  .sun {
     margin-top: 2px;
   }
   .basket {

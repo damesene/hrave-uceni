@@ -201,7 +201,7 @@ describe('garden purchases (Garden v2)', () => {
 });
 
 describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
-  it('the first game opens its grade’s area free; games rain on every area; every 4th a weed', () => {
+  it('the first game opens its grade’s area free; the sun shines on every area after each game; every 4th a weed', () => {
     let w = wallet({ acorns: 5 });
     let p = progress();
     ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
@@ -213,12 +213,12 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     ({ wallet: w, progress: p } = play(w, p, batch([quiz(), quiz()])));
     expect(stage(meadow(w).plants[0])).toBe('grown');
     expect(gardenOf(w)).toMatchObject({ games: 4, weeds: 1 });
-    // The same batch again changes nothing; a game not finished is no rain.
+    // The same batch again changes nothing; a game not finished brings no sunshine.
     const last = batch([quiz({ finished: false, result: undefined })]);
     expect(play(w, p, last).wallet.parts).toEqual(w.parts);
   });
 
-  it('a watering round waters (a drop per question), a weed’s round pulls one; neither rains', () => {
+  it('a watering round waters (a drop per question), a weed’s round pulls one; neither is sunshine', () => {
     let w = withGarden(wallet(), { ...emptyGarden(), weeds: 2 });
     let p = progress();
     ({ wallet: w, progress: p } = play(w, p, batch([round('garden', 2, 3)])));
