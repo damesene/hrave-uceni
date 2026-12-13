@@ -11,6 +11,7 @@
   import { account, logOut } from '#lib/state/account.svelte.js';
   import { gradeProgress } from '#lib/state/shown-progress.js';
   import { waitingIn } from '#lib/state/practice.js';
+  import { albumCounts, newThing, stickerCount } from '#lib/state/album.js';
 
   /**
    * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
@@ -29,6 +30,9 @@
   const subjects = $derived(gradeSubjects(data.grade));
   /** What waits to be practised per subject (A13), never a zero. */
   const waiting = $derived(waitingIn(data.grade) ?? []);
+  /** "✨ Něco nového" (A12) and the album's counts (A14): null without the grade's progress. */
+  const fresh = $derived(newThing(data.grade, data.categories));
+  const stickers = $derived(albumCounts(data.grade, data.categories));
   const playedAny = $derived(
     !!counts && Object.values(counts).some((c) => c.known + c.learning + c.struggling > 0),
   );
@@ -149,6 +153,42 @@
           </p>
         {/if}
       </section>
+
+      {#if fresh || stickers}
+        <div class="tiles">
+          {#if fresh}
+            <a
+              class="tile glass"
+              href={fresh.href}
+              data-subject={fresh.suggestion.kind === 'game' ? fresh.suggestion.subject : 'english'}
+              data-testid="me-new"
+            >
+              <h3 class="tile-title">✨ Něco nového</h3>
+              <span class="tile-what" data-testid="me-new-what">
+                {#if fresh.icon}
+                  <Icon id={fresh.icon} size={26} />
+                {:else}
+                  <span class="tile-emoji" aria-hidden="true">{fresh.emoji}</span>
+                {/if}
+                {fresh.name}
+              </span>
+              <span class="tile-line">{fresh.line}</span>
+            </a>
+          {/if}
+          {#if stickers}
+            <a class="tile glass" href={routes.album(data.grade)} data-testid="me-album">
+              <h3 class="tile-title">📒 Moje album</h3>
+              <span class="tile-what" data-testid="me-album-what">
+                {#if stickers.earned > 0}
+                  {stickerCount(stickers.earned)}{#if stickers.brave > 0}, {stickers.brave}&nbsp;🦁{/if}
+                {:else}
+                  Tady budou tvoje nálepky&nbsp;🌱
+                {/if}
+              </span>
+            </a>
+          {/if}
+        </div>
+      {/if}
 
       {#each subjects as subject (subject.id)}
         {@const c = counts?.[subject.id] ?? { known: 0, learning: 0, struggling: 0 }}
@@ -392,6 +432,75 @@
     gap: 6px;
     padding: 8px 14px;
     font-size: var(--fs-md);
+  }
+
+  /* "Něco nového" and the album: the practice tile's family, two big links side by side. */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
+
+  .tile {
+    border-radius: var(--radius-lg);
+    padding: 10px 12px 12px;
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      transform 0.15s,
+      box-shadow 0.15s,
+      border-color 0.15s;
+  }
+  @media (hover: hover) {
+    .tile:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--subject-accent);
+    }
+  }
+  .tile:active {
+    transform: scale(0.98);
+  }
+
+  .tile-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    line-height: 1.2;
+  }
+  /* Two tiles side by side on a phone: each title on one line. */
+  @media (max-width: 420px) {
+    .tile-title {
+      font-size: var(--fs-md);
+      white-space: nowrap;
+    }
+  }
+
+  .tile-what {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+  }
+
+  .tile-emoji {
+    font-size: 1.3rem;
+    line-height: 1;
+  }
+
+  .tile-line {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--text-light);
   }
 
   .fresh {
