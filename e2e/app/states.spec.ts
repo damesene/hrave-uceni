@@ -19,6 +19,7 @@ import {
   PROGRESS,
   wallet,
 } from '../accounts-fake';
+import { emptyGarden } from '../../src/lib/garden/garden';
 import { emptyNest } from '../../src/lib/nest/state';
 import { fakeParentApi, loggedIn, NOON } from '../parent-fake';
 
@@ -422,6 +423,26 @@ test.describe('Nest', () => {
     await page.getByTestId('nest-cast-bubbles').click();
     await page.getByTestId('nest-yes').click();
     await expectState(page.getByTestId('nest-spell-bubbles'), 'chosen');
+  });
+
+  test('Garden: a plant being moved, chosen', async ({ page }) => {
+    const garden = {
+      ...emptyGarden(),
+      areas: {
+        flowerbed: {
+          columns: 1,
+          plants: [{ seed: 'daisy', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
+        },
+      },
+    };
+    const w = wallet({ acorns: 10 });
+    await fakeApi(page, {}, PROGRESS, PROFILE, { wallet: { ...w, parts: { ...w.parts, garden } } });
+    await page.goto('/1/me/garden');
+    const daisy = page.getByTestId('garden-plant-flowerbed-0-0');
+    await daisy.click();
+    await page.getByTestId('garden-move').click();
+    await expectState(daisy, 'chosen');
+    await expectState(page.getByTestId('garden-cell-flowerbed-0-1'), 'empty');
   });
 
   test('"Můj pokrok": a challenge done, right', async ({ page }) => {

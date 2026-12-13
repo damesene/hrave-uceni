@@ -1,19 +1,20 @@
 import type { Page } from '@playwright/test';
-import { emptyGarden, type GardenState } from '../../src/lib/garden/garden';
+import { emptyGarden, type GardenState, type Plant } from '../../src/lib/garden/garden';
 import { emptyWishes } from '../../src/lib/nest/wishes';
-import { GARDENS, WISHES } from '../../src/lib/economy/yard';
+import { gardenOf, WISHES } from '../../src/lib/economy/yard';
 import type { WalletFile } from '../../src/lib/economy/wallet';
 import { fakeApi, LOGGED_IN, PROFILE, PROGRESS, wallet, type FakeApi } from '../accounts-fake';
 import { expect, test } from '../fixtures';
 import { answerQuiz, expectRound, skipPause } from '../play';
 
 /**
- * The garden, the feeder and the friends' wishes (docs/plans/accounts.md, F6b)
- * against the fake API: all of it lives in the account's wallet. Sowing, food
- * and gifts are one request each (POST /api/shop); moving, pulling out and
- * picking ride with the next results batch; just looking asks nothing beyond
- * the app start. Games bring rain, weeds, the visitor and wishes through the
- * same ledger lines as on the API.
+ * The garden, the feeder and the friends' wishes (docs/plans/accounts.md, F6b
+ * and "Garden v2") against the fake API: all of it lives in the account's
+ * wallet. Sowing, a column, an area, food and gifts are one request each
+ * (POST /api/shop); moving, pulling out, picking and giving from the basket
+ * ride with the next results batch; just looking asks nothing beyond the app
+ * start. Games bring rain, weeds, the visitor and wishes through the same
+ * ledger lines as on the API.
  */
 
 test.use({ allowedErrors: ['/api/'] });
@@ -53,28 +54,40 @@ const MATH_KNOWN = {
   },
 };
 
-const daisy = { seed: 'daisy', growth: 0, fruit: 0, cared: false };
-/** The grade the specs play in (the account has none; the garden is the grade's). */
+const plant = (seed: string, col: number, row: number, more: Partial<Plant> = {}): Plant => ({
+  seed,
+  col,
+  row,
+  growth: 0,
+  produce: 0,
+  cared: false,
+  ...more,
+});
+const daisy = plant('daisy', 0, 0);
+/** The grade the specs play in; its area is the Záhonek. */
 const GRADE = '1';
-/** A wallet of 100 acorns with grade 1's garden (and anything else in its parts). */
-function purse(garden: Partial<GardenState> = {}, parts: Record<string, unknown> = {}): WalletFile {
+const BED = 'flowerbed';
+/** A garden with the Záhonek open (1 column unless said) and these plants. */
+const bed = (plants: Plant[] = [], columns = 1, more: Partial<GardenState> = {}): GardenState => ({
+  ...emptyGarden(),
+  areas: { [BED]: { columns, plants } },
+  ...more,
+});
+/** A wallet of 100 acorns with this garden (and anything else in its parts). */
+function purse(garden: GardenState = bed(), parts: Record<string, unknown> = {}): WalletFile {
   const w = wallet({ acorns: 100 });
-  return {
-    ...w,
-    parts: {
-      ...w.parts,
-      [GARDENS.key]: { [GRADE]: { ...emptyGarden(GRADE), ...garden } },
-      ...parts,
-    },
-  };
+  return { ...w, parts: { ...w.parts, garden, ...parts } };
 }
 /** What this device last showed of the garden (the "Od minule" lines count from it). */
 const seenGarden = (games: number, weeds = 0) => ({
   'hrave-uceni:yard-seen': JSON.stringify({
     login: PROFILE.login,
-    gardens: { [GRADE]: { games, weeds, fruit: 0 } },
+    gardens: { garden: { games, weeds, fruit: 0 } },
   }),
 });
+const stored = (api: FakeApi) => gardenOf(api.wallet());
+const cell = (col: number, row: number) => `garden-cell-${BED}-${col}-${row}`;
+const at0 = (col: number, row: number) => `garden-plant-${BED}-${col}-${row}`;
 
 /** The fake API at the page clock's time. */
 async function open(page: Page, w: WalletFile, progress: object = STORED): Promise<FakeApi> {
@@ -140,8 +153,8 @@ test.describe('logged in', () => {
     await page.goto('/1/me');
     await expect(page.getByTestId('me-garden-what')).toHaveText('Sázej a zalévej 🌱');
     await page.getByTestId('me-garden').click();
-    await expect(page.getByTestId('garden-plots')).toHaveAttribute('data-count', '6');
-    await page.getByTestId('garden-plot-0').click();
+    await expect(page.getByTestId(`garden-area-${BED}`)).toHaveAttribute('data-columns', '1');
+    await page.getByTestId(cell(0, 0)).click();
     await expect(page.getByTestId('garden-dialog')).toBeVisible();
     await page.getByTestId('garden-cancel').click();
     await page.getByTestId('garden-feeder').click();
@@ -158,28 +171,42 @@ test.describe('logged in', () => {
     expect(beyondStart(api)).toEqual([]);
   });
 
+  test('the first area is free with the first game: the Záhonek, 1 column', async ({ page }) => {
+    const api = await open(page, purse(emptyGarden()));
+    await page.goto('/1/me/garden');
+    await expect(page.getByTestId('garden-first')).toContainText('🌷 Záhonek');
+    await page.goto('/1/english/unit1/quiz');
+    await answerQuiz(page, 3);
+    await expect(page).toHaveURL(/\/1\/english\/unit1\/results/);
+    await expect.poll(() => results(api)).toBe(1);
+    await page.goto('/1/me/garden');
+    await expect(page.getByTestId(`garden-area-${BED}`)).toHaveAttribute('data-state', 'open');
+    await expect(page.getByTestId(`garden-area-${BED}`)).toHaveAttribute('data-columns', '1');
+    await expect(page.getByTestId(`garden-bed-${BED}`).getByRole('button')).toHaveCount(2);
+    // Grade 2's Louka waits for its album; nothing was bought.
+    await expect(page.getByTestId('garden-area-lock-meadow')).toContainText('2. třídy');
+    expect(stored(api).areas).toEqual({ [BED]: { columns: 1, plants: [] } });
+    expect(shops(api)).toBe(0);
+  });
+
   test('sow (one request), then water by keyboard: a math round of 5, one batch, the flower blooms', async ({
     page,
   }) => {
     const api = await open(page, purse());
     await page.goto('/1/me/garden');
     await expect(page.getByTestId('garden-balance')).toHaveText('🌰 100');
-    // Sowing: pick a seed, confirm with its price.
-    await page.getByTestId('garden-plot-0').click();
+    // Sowing: pick a seed, see where it grows, confirm with its price.
+    await page.getByTestId(cell(0, 1)).click();
     await page.getByTestId('garden-pick-daisy').click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
       'Zasadit sedmikrásku za 2 🌰?',
     );
+    await expect(page.locator('[data-testid="garden-where"] [data-here="true"]')).toHaveCount(1);
     await page.getByTestId('garden-yes').click();
     await expect(page.getByTestId('garden-balance')).toHaveText('🌰 98');
-    await expect(page.getByTestId('garden-plot-0')).toHaveAttribute('data-stage', 'seed');
+    await expect(page.getByTestId(at0(0, 1))).toHaveAttribute('data-stage', 'seed');
     expect(beyondStart(api)).toEqual(['POST /api/shop']);
     expect(api.wallet().acorns).toBe(98);
-    // A seed locked by learning says what unlocks it.
-    await page.getByTestId('garden-plot-1').click();
-    await expect(page.getByTestId('garden-seed-cherry')).toHaveAttribute('data-state', 'locked');
-    await expect(page.getByTestId('garden-seed-cherry')).toContainText('Odemkne se');
-    await page.getByTestId('garden-cancel').click();
 
     await page.getByTestId('garden-water-math').click();
     await expect(page).toHaveURL('/1/math/garden');
@@ -198,19 +225,86 @@ test.describe('logged in', () => {
 
     await page.getByTestId('garden-done-back').click();
     await expect(page).toHaveURL('/1/me/garden');
-    await expect(page.getByTestId('garden-plot-0')).toHaveAttribute('data-stage', 'grown');
+    await expect(page.getByTestId(at0(0, 1))).toHaveAttribute('data-stage', 'grown');
     await expect(page.getByTestId('garden-water')).toHaveAttribute('data-water', '0');
     // The API made the same garden from the same lines.
-    const stored = (api.wallet().parts?.[GARDENS.key] as Record<string, GardenState>)['1'];
-    expect(stored).toMatchObject({ water: 0, games: 0 });
-    expect(stored.plots[0]).toMatchObject({ seed: 'daisy', growth: 2 });
+    expect(stored(api)).toMatchObject({ water: 0, games: 0 });
+    expect(stored(api).areas[BED]!.plants[0]).toMatchObject({ seed: 'daisy', growth: 2 });
     // The round was the garden's own: no rain for it.
     await expect(page.getByTestId('garden-message')).toHaveCount(0);
     expect(beyondStart(api)).toEqual(['POST /api/shop', 'POST /api/results']);
   });
 
+  test('column 2 is locked until the first sticker, then bought (one request)', async ({
+    page,
+  }) => {
+    // One fact learnt, not known yet: no sticker in grade 1's album.
+    const learning = { ...PROGRESS, items: { 'math:3+4': item(3) }, best: {}, recent: [] };
+    const api = await open(page, purse(), learning);
+    await page.goto('/1/me/garden');
+    const column = page.getByTestId(`garden-column-${BED}`);
+    await expect(column).toHaveAttribute('data-state', 'locked');
+    await expect(column).toContainText('🔒');
+    await expect(column).toContainText('Otevře se, až v albu 1. třídy získáš první nálepku.');
+    await expect(page.getByTestId(`garden-widen-${BED}`)).toHaveCount(0);
+    // Watering asks it; right, it reaches "umím": the first sticker.
+    await page.getByTestId('garden-water-math').click();
+    await expectRound(page, 1, 1);
+    await solve(page);
+    await page.getByTestId('garden-done-back').click();
+    await expect(column).toHaveAttribute('data-state', 'buy');
+    const before = Number(await page.getByTestId('garden-balance').getAttribute('data-balance'));
+    await page.getByTestId(`garden-widen-${BED}`).click();
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
+      'Rozšířit záhon za 5 🌰?',
+    );
+    await page.getByTestId('garden-yes').click();
+    await expect(page.getByTestId(`garden-area-${BED}`)).toHaveAttribute('data-columns', '2');
+    await expect(page.getByTestId('garden-balance')).toHaveAttribute(
+      'data-balance',
+      String(before - 5),
+    );
+    // The third waits for a whole album page.
+    await expect(column).toHaveAttribute('data-state', 'locked');
+    await expect(column).toContainText('doplníš celou stránku');
+    expect(shops(api)).toBe(1);
+    expect(stored(api).areas[BED]!.columns).toBe(2);
+  });
+
+  test('a tree needs 2 × 2: not in one column, in two it takes four cells', async ({ page }) => {
+    const api = await open(page, purse(bed([daisy], 2)));
+    await page.goto('/1/me/garden');
+    // Column 1 is half taken: no room for the cherry.
+    await page.getByTestId(cell(1, 0)).click();
+    const cherry = page.getByTestId('garden-seed-cherry');
+    await expect(cherry).toHaveAttribute('data-state', 'nofit');
+    await expect(cherry).toContainText('Sem se nevejde');
+    await expect(cherry).toContainText('2 × 2');
+    // A bush takes the free column.
+    await expect(page.getByTestId('garden-seed-lavender')).toHaveAttribute('data-state', 'buy');
+    await page.getByTestId('garden-cancel').click();
+    // Pull the daisy out (free), then the cherry fits from any cell.
+    await page.getByTestId(at0(0, 0)).click();
+    await page.getByTestId('garden-remove').click();
+    await page.getByTestId('garden-yes').click();
+    await page.getByTestId(cell(1, 1)).click();
+    await page.getByTestId('garden-pick-cherry').click();
+    await expect(page.locator('[data-testid="garden-where"] [data-here="true"]')).toHaveCount(4);
+    await page.getByTestId('garden-yes').click();
+    const tree = page.getByTestId(at0(0, 0));
+    await expect(tree).toHaveAttribute('data-kind', 'tree');
+    await expect(page.getByTestId(`garden-bed-${BED}`).getByRole('button')).toHaveCount(1);
+    // It spans both columns and both rows of the bed.
+    const box = (await tree.boundingBox())!;
+    const bedBox = (await page.getByTestId(`garden-bed-${BED}`).boundingBox())!;
+    expect(box.width).toBeCloseTo(bedBox.width, 0);
+    expect(box.height).toBeCloseTo(bedBox.height, 0);
+    expect(shops(api)).toBe(1);
+    expect(stored(api).areas[BED]!.plants).toEqual([plant('cherry', 0, 0)]);
+  });
+
   test('water by touch: an English round of 5 words', { tag: '@touch' }, async ({ page }) => {
-    const api = await open(page, purse({ plots: [daisy, null, null, null, null, null] }));
+    const api = await open(page, purse(bed([daisy])));
     await page.goto('/1/me/garden');
     await page.getByTestId('garden-water-english').click();
     await expect(page).toHaveURL('/1/english/garden');
@@ -221,7 +315,7 @@ test.describe('logged in', () => {
     expect(game).toMatchObject({ game: 'english:quiz', variant: 'garden', finished: true });
     expect(game.answers).toHaveLength(5);
     await page.getByTestId('garden-done-back').click();
-    await expect(page.getByTestId('garden-plot-0')).toHaveAttribute('data-stage', 'grown');
+    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-stage', 'grown');
     expect(results(api)).toBe(1);
   });
 
@@ -229,19 +323,12 @@ test.describe('logged in', () => {
     test.use({ storage: { ...LOGGED_IN, ...seenGarden(0) } });
 
     test('rain and weeds came with games, never by time', async ({ page }) => {
-      await open(
-        page,
-        purse({
-          plots: [{ ...daisy, growth: 2 }, null, null, null, null, null],
-          games: 4,
-          weeds: 1,
-        }),
-      );
+      await open(page, purse(bed([{ ...daisy, growth: 2 }], 1, { games: 4, weeds: 1 })));
       await page.goto('/1/me/garden');
       await expect(page.getByTestId('garden-message')).toHaveText(
         'Od minule 4× zapršelo 🌧️, vyrostl plevel 🌿',
       );
-      await expect(page.getByTestId('garden-plot-0')).toHaveAttribute('data-stage', 'grown');
+      await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-stage', 'grown');
       await expect(page.getByTestId('garden-weeds').getByRole('link')).toHaveCount(1);
       // A day later and nothing played: nothing changes, nothing is news.
       await page.clock.setSystemTime(new Date(2026, 11, 10, 12));
@@ -252,7 +339,7 @@ test.describe('logged in', () => {
   });
 
   test('a new device shows the garden as it is, with no burst of old news', async ({ page }) => {
-    await open(page, purse({ games: 40, weeds: 3 }));
+    await open(page, purse(bed([], 1, { games: 40, weeds: 3 })));
     await page.goto('/1/me/garden');
     await expect(page.getByTestId('garden-weeds').getByRole('link')).toHaveCount(3);
     await expect(page.getByTestId('garden-message')).toHaveCount(0);
@@ -261,18 +348,18 @@ test.describe('logged in', () => {
   });
 
   test('a game played rains on the garden', async ({ page }) => {
-    const api = await open(page, purse({ plots: [daisy, null, null, null, null, null] }));
+    const api = await open(page, purse(bed([daisy])));
     await page.goto('/1/english/unit1/quiz');
     await answerQuiz(page, 3);
     await expect(page).toHaveURL(/\/1\/english\/unit1\/results/);
     await expect.poll(() => results(api)).toBe(1);
     await page.goto('/1/me/garden');
-    await expect(page.getByTestId('garden-plot-0')).toHaveAttribute('data-stage', 'sprout');
-    expect(api.wallet().parts?.[GARDENS.key]).toMatchObject({ '1': { games: 1 } });
+    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-stage', 'sprout');
+    expect(stored(api)).toMatchObject({ games: 1 });
   });
 
   test('right pulls a weed, wrong leaves it: "Zkusíme to příště"', async ({ page }) => {
-    const api = await open(page, purse({ weeds: 2 }), MATH_KNOWN);
+    const api = await open(page, purse(bed([], 1, { weeds: 2 })), MATH_KNOWN);
     await page.goto('/1/me/garden');
     const weeds = page.getByTestId('garden-weeds').getByRole('link');
     await expect(weeds).toHaveCount(2);
@@ -298,45 +385,86 @@ test.describe('logged in', () => {
       variant: 'garden-weed',
       answers: [{ item: first, right: true }],
     });
-    expect(api.wallet().parts?.[GARDENS.key]).toMatchObject({ '1': { weeds: 1 } });
+    expect(stored(api)).toMatchObject({ weeds: 1 });
     // A weed that is not up leads back to the garden.
     await page.goto(`/1/math/garden?weed=${encodeURIComponent('math:1+1')}`);
     await expect(page).toHaveURL('/1/me/garden');
   });
 
-  test('moving, pulling out and picking ask nothing: they ride with the next batch', async ({
-    page,
-  }) => {
-    const apple = { seed: 'apple', growth: 8, fruit: 1, cared: true };
-    const api = await open(page, purse({ plots: [daisy, apple, null, null, null, null] }));
+  test('moving and pulling out ask nothing: they ride with the next batch', async ({ page }) => {
+    const api = await open(page, purse(bed([daisy, plant('tulip', 1, 0)], 2)));
     await page.goto('/1/me/garden');
-    await page.getByTestId('garden-plot-0').click();
+    await page.getByTestId(at0(0, 0)).click();
     await page.getByTestId('garden-move').click();
-    await page.getByTestId('garden-plot-4').click();
+    await expect(page.getByTestId(at0(0, 0))).toHaveClass(/is-chosen/);
+    await page.getByTestId(cell(1, 1)).click();
     await expect(page.getByTestId('garden-message')).toHaveText('Přesazeno 🌱');
-    await expect(page.getByTestId('garden-plot-4')).toHaveAttribute('data-stage', 'seed');
-    await page.getByTestId('garden-plot-1').click();
-    await page.getByTestId('garden-harvest').click();
-    await expect(page.getByTestId('garden-basket')).toBeVisible();
-    await page.getByTestId('garden-plot-4').click();
+    await expect(page.getByTestId(at0(1, 1))).toHaveAttribute('data-seed', 'daisy');
+    await page.getByTestId(at0(1, 0)).click();
     await page.getByTestId('garden-remove').click();
     await page.getByTestId('garden-yes').click();
-    await expect(page.getByTestId('garden-plot-4')).toHaveAttribute('data-stage', 'empty');
+    await expect(page.getByTestId(cell(1, 0))).toBeVisible();
     expect(beyondStart(api)).toEqual([]);
-    // Still there after a reload (the queue is stored), and the next game takes them along.
+    // Still there after a reload (the queue is stored; leaving the page may beacon them),
+    // and the next game takes them along at the latest.
     await page.reload();
-    await expect(page.getByTestId('garden-basket')).toBeVisible();
+    await expect(page.getByTestId(at0(1, 1))).toHaveAttribute('data-seed', 'daisy');
+    await page.goto('/1/english/unit1/quiz');
+    await answerQuiz(page, 3);
+    await expect.poll(() => results(api)).toBe(1);
+    expect(sent(api)[0].changes?.map((c) => c.kind)).toEqual(['move-plant', 'remove-plant']);
+    expect(sent(api)[0].changes?.every((c) => c.grade === GRADE)).toBe(true);
+    await expect
+      .poll(() => stored(api).areas[BED]!.plants)
+      .toEqual([expect.objectContaining({ seed: 'daisy', col: 1, row: 1 })]);
+  });
+
+  test('harvest into the basket, then to the owl, a wish and the feeder: no acorns, no request', async ({
+    page,
+  }) => {
+    const wishes = {
+      ...emptyWishes(),
+      made: 1,
+      open: { id: 'hare-carrot', day: '2026-12-09' },
+      lastDay: '2026-12-09',
+    };
+    const carrots = plant('carrot', 0, 0, { growth: 4, produce: 3, cared: true });
+    const api = await open(page, purse(bed([carrots]), { [WISHES.key]: wishes }));
+    await page.goto('/1/me/garden');
+    await page.getByTestId(at0(0, 0)).click();
+    await page.getByTestId('garden-harvest').click();
+    await expect(page.getByTestId('garden-message')).toHaveText('Do košíku: 3 🥕');
+    const basket = page.getByTestId('garden-produce-carrot');
+    await expect(basket).toHaveAttribute('data-count', '3');
+    // To the owl.
+    await basket.click();
+    await page.getByTestId('garden-give-owl').click();
+    await expect(page.getByTestId('garden-message')).toHaveText('Sova: Mňam, děkuju!');
+    await expect(basket).toHaveAttribute('data-count', '2');
+    // To the hare's wish, free from the basket.
+    await basket.click();
+    await page.getByTestId('garden-give-wish').click();
+    await expect(page.getByTestId('garden-message')).toContainText('Zajíc má radost!');
+    await expect(basket).toHaveAttribute('data-count', '1');
+    // Into the feeder, on the feeder's page.
+    await page.getByTestId('garden-feeder').click();
+    await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', '');
+    await page.getByTestId('feeder-basket-carrot').click();
+    await expect(page.getByTestId('feeder-food')).toHaveAttribute('data-food', 'carrot');
+    await expect(page.getByTestId('feeder-balance')).toHaveText('🌰 100');
+    expect(beyondStart(api)).toEqual([]);
     await page.goto('/1/english/unit1/quiz');
     await answerQuiz(page, 3);
     await expect.poll(() => results(api)).toBe(1);
     expect(sent(api)[0].changes?.map((c) => c.kind)).toEqual([
-      'move-plant',
       'harvest',
-      'remove-plant',
+      'give-fruit',
+      'basket-gift',
+      'basket-feeder',
     ]);
-    // Each change names the garden's grade (the page it was made on).
-    expect(sent(api)[0].changes?.every((c) => c.grade === GRADE)).toBe(true);
-    expect(api.wallet().parts?.[GARDENS.key]).toMatchObject({ '1': { basket: { apple: 2 } } });
+    await expect.poll(() => stored(api).basket).toEqual({});
+    expect(api.wallet().parts?.[WISHES.key]).toMatchObject({ fulfilled: ['hare-carrot'] });
+    expect(shops(api)).toBe(0);
   });
 
   test('food in the feeder (one request) brings its visitor with the next game; a sticker', async ({
@@ -386,9 +514,10 @@ test.describe('logged in', () => {
       fulfilled: ['ladybird-flower'],
       lastDay: '2026-12-09',
     };
-    const api = await open(page, purse({}, { [WISHES.key]: wishes }));
+    const api = await open(page, purse(bed(), { [WISHES.key]: wishes }));
     await page.goto('/1/me/feeder');
     await expect(page.getByTestId('feeder-wish')).toHaveAttribute('data-wish', 'snail-lettuce');
+    await expect(page.getByTestId('feeder-gift-basket')).toHaveCount(0);
     await page.getByTestId('feeder-gift').click();
     await expect(page.getByTestId('feeder-confirm').getByRole('heading')).toHaveText(
       'Darovat salát za 2 🌰?',
@@ -413,10 +542,14 @@ test.describe('logged in', () => {
       `garden and feeder fit ${width} × ${height}: no sideways scroll, 48px controls`,
       { tag: '@touch' },
       async ({ page }) => {
-        await open(page, purse({ weeds: 2 }));
+        const full = bed([daisy, plant('lavender', 1, 0), plant('cherry', 2, 0)], 4, {
+          weeds: 2,
+          basket: { carrot: 3, cherry: 2 },
+        });
+        await open(page, purse(full));
         await page.setViewportSize({ width, height });
         await page.goto('/1/me/garden');
-        await expect(page.getByTestId('garden-plots')).toBeVisible();
+        await expect(page.getByTestId(`garden-bed-${BED}`)).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(
           0,
         );
@@ -424,15 +557,22 @@ test.describe('logged in', () => {
         const water = (await page.getByTestId('garden-water-math').boundingBox())!;
         expect(water.y + water.height).toBeLessThanOrEqual(height);
         for (const control of await page
-          .locator('[data-testid^="garden-plot-"], [data-testid^="garden-water-"]')
-          .all())
-          expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+          .locator(
+            '[data-testid^="garden-cell-"], [data-testid^="garden-plant-"], [data-testid^="garden-water-"], [data-testid^="garden-produce-"]',
+          )
+          .all()) {
+          const box = (await control.boundingBox())!;
+          expect(box.height).toBeGreaterThanOrEqual(48);
+          expect(box.width).toBeGreaterThanOrEqual(48);
+        }
         await page.goto('/1/me/feeder');
         await expect(page.getByTestId('feeder-foods')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(
           0,
         );
-        for (const control of await page.locator('[data-testid^="feeder-buy-"]').all())
+        for (const control of await page
+          .locator('[data-testid^="feeder-buy-"], [data-testid^="feeder-basket-"]')
+          .all())
           expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
         // "Můj pokrok" with its four tiles: no sideways scroll, the practice button in view.
         await page.goto('/1/me');

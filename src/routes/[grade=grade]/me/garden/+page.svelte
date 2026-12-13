@@ -117,10 +117,10 @@
     return parts.length ? { kind: 'info', text: parts.join(', ') } : null;
   }
 
-  const drops = (n: number) => `${n} ${czechPlural(n, ['kapka', 'kapky', 'kapek'])}`;
+  const drops = (n: number) => `${n}\u00a0${czechPlural(n, ['kapka', 'kapky', 'kapek'])}`;
   /** "půl zalití", "2 zalití", "1,5 zalití" (the same word for every number). */
   const waterings = (n: number) =>
-    n === 0.5 ? 'půl zalití' : `${String(n).replace('.', ',')} zalití`;
+    n === 0.5 ? 'půl zalití' : `${String(n).replace('.', ',')}\u00a0zalití`;
 
   function stageText(plant: Plant): string {
     const s = stage(plant);
@@ -284,7 +284,7 @@
     if (!before || !seed?.produce) return;
     const n = Math.min(harvestYield(before), basketRoom(garden, seed.produce));
     changeGarden(data.grade, 'harvest', { area: s.area, col: s.col, row: s.row });
-    message = { kind: 'right', text: `Do košíku: ${n} ${PRODUCE[seed.produce].emoji}` };
+    message = { kind: 'right', text: `Do košíku: ${n}\u00a0${PRODUCE[seed.produce].emoji}` };
   }
 
   /** What one produce from the basket can do now. */
@@ -678,8 +678,8 @@
       {@const s = sheet}
       <h2 id="garden-dialog-title">
         {s.kind === 'column'
-          ? `Rozšířit záhon za ${s.price} 🌰?`
-          : `Otevřít ${AREAS[s.area as keyof typeof AREAS]?.accusative ?? ''} za ${s.price} 🌰?`}
+          ? `Rozšířit záhon za ${s.price}\u00a0🌰?`
+          : `Otevřít ${AREAS[s.area as keyof typeof AREAS]?.accusative ?? ''} za ${s.price}\u00a0🌰?`}
       </h2>
       <div class="actions">
         <button class="btn btn-secondary" type="button" onclick={close} data-testid="garden-no">
@@ -1032,7 +1032,6 @@
   }
   .place.plant {
     background: var(--subject-tint);
-    border-color: var(--subject-ring);
   }
   .ripe {
     position: absolute;
@@ -1065,11 +1064,7 @@
     align-self: stretch;
     height: 12px;
     margin: -2px -4px 4px;
-    background: repeating-linear-gradient(
-      90deg,
-      transparent 0 8px,
-      var(--border-strong) 8px 12px
-    );
+    background: repeating-linear-gradient(90deg, transparent 0 8px, var(--border-strong) 8px 12px);
   }
   .fence.open::before {
     content: none;
