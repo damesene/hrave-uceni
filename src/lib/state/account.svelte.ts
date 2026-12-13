@@ -30,6 +30,7 @@ import {
   type ProgressFile,
 } from '#lib/progress/files.js';
 import { randomId, type Arrangement, type ResultsBatch } from '#lib/progress/batch.js';
+import { apiBeacon, apiFetch } from './api-transport.js';
 import { persisted } from './persisted.svelte.js';
 import { ResultsQueue, type QueueState, type SendResult } from './results-queue.js';
 import { appStorage } from './storage.js';
@@ -159,7 +160,7 @@ const shown = $derived(shownAll?.progress ?? null);
 
 async function postBatch(batch: ResultsBatch): Promise<SendResult> {
   try {
-    const res = await fetch(API.results, {
+    const res = await apiFetch(API.results, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(batch),
@@ -186,10 +187,9 @@ async function postBatch(batch: ResultsBatch): Promise<SendResult> {
 }
 
 function beacon(batch: ResultsBatch): boolean {
-  if (typeof navigator === 'undefined' || !navigator.sendBeacon) return false;
   // text/plain: a CORS-safelisted type, which every browser's sendBeacon takes (the API accepts it).
   const body = new Blob([JSON.stringify(batch)], { type: 'text/plain;charset=UTF-8' });
-  return navigator.sendBeacon(API.results, body);
+  return apiBeacon(API.results, body);
 }
 
 export const queue = new ResultsQueue({
@@ -334,7 +334,7 @@ export async function buy(kind: string, args: Record<string, unknown>): Promise<
   if (!local.ok) return local;
   buying = [...buying, request];
   try {
-    const res = await fetch(API.shop, {
+    const res = await apiFetch(API.shop, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: request.id, kind, tz: request.tz, ...args }),
@@ -382,7 +382,7 @@ export async function logIn(
   remember: boolean,
 ): Promise<LoginResult> {
   try {
-    const res = await fetch(API.login, {
+    const res = await apiFetch(API.login, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ login, password, remember }),
@@ -416,7 +416,7 @@ export async function logOut(): Promise<void> {
   queue.useLogin(null);
   forget();
   try {
-    await fetch(API.logout, { method: 'POST', credentials: 'same-origin' });
+    await apiFetch(API.logout, { method: 'POST', credentials: 'same-origin' });
   } catch {
     // The cookie ends by itself; the app is logged out either way.
   }
@@ -454,7 +454,7 @@ export function startAccount(): void {
 
 async function loadProgress(p: Profile): Promise<void> {
   try {
-    const res = await fetch(API.progress(p.grade), { credentials: 'same-origin' });
+    const res = await apiFetch(API.progress(p.grade), { credentials: 'same-origin' });
     if (res.status === 401) return forget();
     if (!res.ok) return;
     const body = (await res.json()) as { profile?: unknown; progress?: unknown; wallet?: unknown };

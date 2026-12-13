@@ -12,7 +12,7 @@ import { GAME_IDS } from '#lib/progress/batch.js';
  *   report `recordPractice(`;
  * - only `account.svelte.ts` (and `parent-api.ts`, the parent view's) talks
  *   to the API (`/api/`, `sendBeacon`), so menus and games never make a
- *   request of their own.
+ *   request of their own; both send through `api-transport.ts`.
  */
 const src = join(import.meta.dirname, '..', '..');
 const components = join(src, 'lib', 'components');
@@ -64,9 +64,15 @@ describe('only the account talks to the API (A2)', () => {
     .map((f) => f.split('\\').join('/'))
     .filter((f) => /\.(svelte|ts)$/.test(f) && !f.endsWith('.test.ts'));
 
+  /** The account's requests, the parent view's (on its page only, on demand) and their transport. */
+  const ALLOWED = [
+    'lib/state/account.svelte.ts',
+    'lib/state/parent-api.ts',
+    'lib/state/api-transport.ts',
+  ];
+
   it.each(files)('%s', (file) => {
-    // The account's requests, and the parent view's (on its page only, on demand).
-    if (file === 'lib/state/account.svelte.ts' || file === 'lib/state/parent-api.ts') return;
+    if (ALLOWED.includes(file)) return;
     const code = script(join(src, file));
     expect(code, `${relative(src, join(src, file))} calls the API`).not.toMatch(
       /['"`]\/api\/|sendBeacon|\bAPI\./,

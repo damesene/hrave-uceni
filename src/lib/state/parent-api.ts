@@ -20,6 +20,7 @@ import type {
 import { decodeBundle } from '#lib/progress/bundle.js';
 import type { ItemKey } from '#lib/progress/items.js';
 import { parentChanged, sessionEnded } from './account.svelte.js';
+import { apiFetch } from './api-transport.js';
 
 export const PARENT_API = {
   unlock: '/api/parent/unlock',
@@ -47,7 +48,7 @@ export type UnlockResult = 'ok' | 'pin' | 'wrong' | 'wait' | 'offline' | 'logged
 
 export async function unlockParent(pin?: string): Promise<UnlockResult> {
   try {
-    const res = await fetch(PARENT_API.unlock, {
+    const res = await apiFetch(PARENT_API.unlock, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(pin === undefined ? {} : { pin }),
@@ -90,7 +91,7 @@ export type ParentFailure = 'locked' | 'offline' | 'logged-out';
 async function send(url: string, init: RequestInit = {}): Promise<Response | ParentFailure> {
   if (!token || !parentUnlocked()) return 'locked';
   try {
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       ...init,
       headers: { ...init.headers, [TOKEN_HEADER]: token.value },
       credentials: 'same-origin',
