@@ -6,6 +6,7 @@
  *   pnpm user:deactivate <login>      cannot log in, every device logged out
  *   pnpm user:activate <login>        can log in again
  *   pnpm user:remove <login>          the user's files and entry
+ *   pnpm user:pin <login> [--clear]   the parent view's 4-digit PIN, or none
  *   pnpm user:rebuild <login> [--grade 2]   progress.json again from history
  *   pnpm data:pull [--out r2-data]    everything to a local folder, same layout
  *   pnpm data:push <file> [--root r2-data]  one file back, validated first
@@ -76,6 +77,7 @@ const { positionals, values } = parseArgs({
     'persist-to': { type: 'string' },
     dir: { type: 'string' },
     yes: { type: 'boolean', default: false },
+    clear: { type: 'boolean', default: false },
   },
 });
 
@@ -175,18 +177,25 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
   \`pnpm user:deactivate\` / \`user:activate\`; if you edit \`active\` by hand, also raise
   \`sessionVersion\` in the user's user.json, or a device logged in stays logged in.
 - \`users/<login>/user.json\`: name, avatar, grade, password hash, sessionVersion
-  (raise it to log out every device), failedLogins and lastAttempt (the login wait).
-  Edit name, avatar and grade by hand; the password only with \`pnpm user:passwd\`.
+  (raise it to log out every device), failedLogins and lastAttempt (the login wait),
+  \`pin\` the parent view's PIN hash (null: no PIN, the parent view opens behind a
+  "Pro rodiče" step) with failedPins and lastPinAttempt (the PIN wait). Edit name,
+  avatar and grade by hand; the password only with \`pnpm user:passwd\`, the PIN only
+  with \`pnpm user:pin\` (\`--clear\` removes it).
 - \`users/<login>/grade-<id>/progress.json\`: item levels and best results; rebuild it
   from history with \`pnpm user:rebuild <login>\` after a hand edit goes wrong. Each item
   is one line with short names: \`l\` level (0 never played, 1 "nejde mi", 2 "učím se",
   3 "připomenout", 4 "umím"), \`r\` right and \`w\` wrong answers, \`p\` times practised
-  in Learn or Pexeso (left out when 0), \`t\` last answered (left out when never).
+  in Learn or Pexeso (left out when 0), \`t\` last answered (left out when never), \`k\`
+  since when it is at level 4 (the parent's "Vývoj"; left out below 4).
   \`best\` holds the best result per game and variant (an English game's variant is the
   unit, \`english:quiz:unit1\`), \`stars\` as the done screen showed them. \`recent\` lists
   the games of the last 10 days for "Tento týden", one line each: \`id\` the game, \`g\`
   which game, \`at\` when it started, \`n\` answers and practised items in it.
-- \`users/<login>/grade-<id>/history/<YYYY-MM-DD>.json\`: every game of that day (UTC).
+- \`users/<login>/grade-<id>/history/<YYYY-MM-DD>.json\`: every game of that day (UTC),
+  each answer one line (\`item\`, \`right\`, \`at\`, and \`g\` what the child answered, on
+  some wrong answers), and \`actions\`: the parent's changes that day (\`known\` sets an
+  item to level 4, \`reset\` forgets it), which \`pnpm user:rebuild\` makes again.
 - \`users/<login>/grade-<id>/history/index.json\`: the days that have a file.
 
 Every file has "version": 1. Edit a local copy (\`pnpm data:pull\`) and send it back with
@@ -254,6 +263,30 @@ async function setActive(active: boolean) {
       ? `${login} can log in again.`
       : `${login} cannot log in any more; every device is logged out.`,
   );
+}
+
+/** The parent view's PIN (A5): 4 digits, asked for and hashed here; `--clear` removes it. */
+async function userPin() {
+  const folder = await folderOf(loginArg());
+  const user = await readUser(folder);
+  if (values.clear) {
+    await put(userKey(folder), { ...user, pin: null, failedPins: 0, lastPinAttempt: null });
+    console.log(`${user.login} has no PIN: the parent view opens behind the "Pro rodiče" step.`);
+    return;
+  }
+  const pin = await ask('PIN (4 číslice): ', true);
+  if (!/^[0-9]{4}$/.test(pin)) fail('The PIN is 4 digits (1234).');
+  if (process.stdin.isTTY) {
+    const again = await ask('PIN znovu: ', true);
+    if (again !== pin) fail('The PINs differ.');
+  }
+  await put(userKey(folder), {
+    ...user,
+    pin: await hashPassword(pin),
+    failedPins: 0,
+    lastPinAttempt: null,
+  });
+  console.log(`${user.login}'s parent view now asks for the PIN.`);
 }
 
 /** Days from the account's creation to today (when history/index.json is missing). */
@@ -399,6 +432,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   'user:deactivate': () => setActive(false),
   'user:activate': () => setActive(true),
   'user:remove': userRemove,
+  'user:pin': userPin,
   'user:rebuild': userRebuild,
   'data:pull': dataPull,
   'data:push': dataPush,
