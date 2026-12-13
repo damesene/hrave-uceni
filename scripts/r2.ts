@@ -19,7 +19,7 @@ import type { Store } from '../server/core/store.ts';
 
 const run = promisify(execFile);
 
-export const BUCKETS = { production: 'hrave-uceni-data', preview: 'hrave-uceni-preview' } as const;
+export const BUCKETS = { production: 'hrave-uceni-data', preview: 'hrave-uceni-data-preview' } as const;
 
 export interface Target {
   bucket: string;
