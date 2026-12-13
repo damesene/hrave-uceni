@@ -34,7 +34,7 @@ pnpm test:e2e e2e/math/   # one domain's e2e tests only
 python scripts/generate-audio.py   # Generate TTS audio for all words
 
 pnpm dev:api         # build, then the app with the API (wrangler pages dev, local R2) on localhost:4319
-pnpm serve:node      # the build and the API on Node with the data in a folder (SESSION_KEY, DATA_DIR); not deployed
+pnpm serve:node      # the build and the API on Node, data in a folder (SESSION_KEY, PUBLIC_ORIGIN, DATA_DIR); not deployed
 pnpm user:add anicka --name "Anička" --grade 2   # accounts and data in R2: user:passwd, user:pin, user:remove,
 pnpm data:pull       # user:rebuild, data:pull, data:push, data:backup; --local, --preview, --dir <folder> (docs/accounts-setup.md)
 pnpm bench:pbkdf2    # password hashing time in workerd and Node (F0); bench:results, bench:parent: API CPU
@@ -221,7 +221,7 @@ The API is one framework-free core; hosts and storage are adapters around it, so
 
 - **Core** (`server/core/`): handlers are plain functions `(request: Request, ctx: Context, params) => Promise<Response>` (`http.ts`: `Context` is `{ store, secrets, now, log }`), all routes in one table (`ROUTES` in `router.ts`, `handle(request, ctx)`), the store interface and the JSON layer on top of it (`store.ts`: `readFile`, `updateFile` with retries, `writeFile`), passwords and sessions. **The core never imports a provider or a runtime**: no Cloudflare types, no `node:` modules, nothing from `functions/` (`tests/unit/server/core.guard.test.ts`; it is type-checked with the Workers types in `functions/tsconfig.json` and the Node types in `server/tsconfig.json`).
 - **Store** (`Store` in `server/core/store.ts`, our own terms): `read(key)` gives `{ text, version }` or null, `write(key, text, { ifVersion } | { ifAbsent })` gives the new version or null on a conflict, `delete(key)`, and `list(prefix)` only where listing is cheap (optional). Adapters: `r2Store` (`functions/_lib/r2-store.ts`, etags and `onlyIf`), `fsStore` (`server/fs-store.ts`: a folder with the bucket's layout, temp file and rename, content-hash versions, a per-key lock in the process), `MemoryStore` (`server/core/memory-store.ts`, tests and benches), `wranglerStore` (`scripts/r2.ts`, the owner's scripts; no conditional put, no listing).
-- **Hosts**: Cloudflare Pages only wires (`functions/api/[[path]].ts`: `env.DATA` to `r2Store`, `SESSION_KEY` to `secrets`, `handle`); `server/node.ts` (`pnpm serve:node`, `SESSION_KEY`, `DATA_DIR`, `BUILD_DIR`, `PORT`) serves `build/` and `/api/*` through the same core with `fsStore`, not deployed. The scripts take `--dir <path>` to manage such a folder instead of R2.
+- **Hosts**: Cloudflare Pages only wires (`functions/api/[[path]].ts`: `env.DATA` to `r2Store`, `SESSION_KEY` to `secrets`, `handle`); `server/node.ts` (`pnpm serve:node`, `SESSION_KEY`, `PUBLIC_ORIGIN`, `DATA_DIR`, `BUILD_DIR`, `PORT`; the host is `server/node-server.ts`) serves `build/` and `/api/*` through the same core with `fsStore`, not deployed. The scripts take `--dir <path>` to manage such a folder instead of R2.
 - **Add an endpoint**: a handler in `server/core/` (use `guarded`, `json`, `error`, `foreign` for POSTs, `sessionUser`), a line in `ROUTES`, unit tests on `MemoryStore`. Nothing in `functions/` changes.
 - **Add a store**: implement `Store` (conditions must be atomic for the API's writes) and add it to `STORES` in `tests/unit/server/store.contract.test.ts` (absent keys, conditional writes, conflicts, parallel updates, an API flow; R2 runs there through Miniflare).
 
