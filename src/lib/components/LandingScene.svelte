@@ -72,7 +72,9 @@
   /* The owl in the sky: a plain link or button around the drawing. */
   .landing-owl {
     display: block;
-    width: 132px;
+    /* The owl's body as large as the old landing owl's (120px, 90px on phones): the
+       drawing has room for wings and props around it (viewBox 240 wide). */
+    width: 144px;
     padding: 0;
     border: 0;
     background: none;
@@ -137,6 +139,9 @@
   @media (max-width: 500px) {
     h1 {
       font-size: 1.8rem;
+    }
+    .landing-owl {
+      width: 108px;
     }
   }
 
