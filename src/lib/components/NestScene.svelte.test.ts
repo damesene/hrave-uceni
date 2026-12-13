@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import ItemPicture from '#lib/nest/art/ItemPicture.svelte';
 import { ITEMS } from '#lib/nest/catalogue.js';
 import { emptyNest, use, type NestState } from '#lib/nest/state.js';
+import { TRICKS } from '#lib/nest/tricks.js';
+import type { OwlAnimation } from '#lib/owl/owl.js';
 import NestScene from './NestScene.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -13,7 +15,13 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function scene(props: { state: NestState; eating?: string | null; onowl?: () => void }) {
+function scene(props: {
+  state: NestState;
+  eating?: string | null;
+  onowl?: () => void;
+  play?: OwlAnimation | null;
+  showing?: boolean;
+}) {
   app = mount(NestScene, { target: document.body, props });
   flushSync();
   return document.body.querySelector('[data-testid="nest-scene"]')!;
@@ -84,5 +92,43 @@ describe('ItemPicture', () => {
     // Drawn, and still on a card.
     if (svg) expect(svg.querySelector('path, circle, ellipse, rect')).not.toBeNull();
     expect(document.body.querySelector('.move')).toBeNull();
+  });
+
+  it.each(Object.keys(TRICKS) as (keyof typeof TRICKS)[])(
+    '%s: a show with its pose, particles and shout while it is on',
+    (trick) => {
+      const el = scene({ state: emptyNest(), play: trick, showing: true });
+      const show = el.querySelector('[data-testid="trick-show"]')!;
+      expect(show.getAttribute('data-trick')).toBe(trick);
+      expect(show.getAttribute('data-particle')).toBe(TRICKS[trick].particle);
+      expect(show.querySelectorAll('.particle').length).toBeGreaterThanOrEqual(6);
+      expect(
+        show.querySelector('[data-testid="trick-shout"] path:last-child')!.getAttribute('d'),
+      ).toMatch(/^M/);
+      const svg = el.querySelector('[data-testid="owl-guide"] svg')!;
+      expect(svg.classList.contains(`anim-${trick}`)).toBe(true);
+      for (const extra of TRICKS[trick].pose.animations ?? [])
+        expect(svg.classList.contains(`anim-${extra}`)).toBe(true);
+      if (TRICKS[trick].pose.mouth)
+        expect(el.querySelector('[data-testid="owl-guide"]')!.getAttribute('data-mouth')).toBe(
+          TRICKS[trick].pose.mouth,
+        );
+    },
+  );
+
+  it('shows no trick when the show is off or the owl eats', () => {
+    expect(
+      scene({ state: emptyNest(), play: 'spin' }).querySelector('[data-testid="trick-show"]'),
+    ).toBeNull();
+    unmount(app!);
+    app = undefined;
+    expect(
+      scene({
+        state: emptyNest(),
+        play: 'spin',
+        showing: true,
+        eating: 'food-apple',
+      }).querySelector('[data-testid="trick-show"]'),
+    ).toBeNull();
   });
 });

@@ -19,11 +19,22 @@
   import { HUES, hueName, hueOf, recolorable } from '#lib/nest/colors.js';
   import { fullness, FULLNESS_TEXT, THANKS, type Fullness } from '#lib/nest/food.js';
   import { activeSpells, SPELLS, type SpellDef } from '#lib/nest/spells.js';
-  import { canBuy, emptyNest, inUse, takeOff, use, type NestState } from '#lib/nest/state.js';
+  import {
+    activateTrick,
+    canBuy,
+    deactivateTrick,
+    emptyNest,
+    inUse,
+    takeOff,
+    use,
+    type NestState,
+  } from '#lib/nest/state.js';
+  import { MAX_ACTIVE_TRICKS, TRICK_MS, TRICKS } from '#lib/nest/tricks.js';
+  import type { TrickName } from '#lib/nest/catalogue.js';
   import type { OwlAnimation } from '#lib/owl/owl.js';
   import { routes } from '#lib/routes.js';
   import { account, arrangeNest, buy, type ShopResult } from '#lib/state/account.svelte.js';
-  import { after } from '#lib/utils.js';
+  import { after, delay } from '#lib/utils.js';
 
   /**
    * The owl's nest and shop (accounts plan, A18, F6) on the account's acorns:
@@ -54,12 +65,21 @@
 
   let play = $state<OwlAnimation | null>(null);
   let run = $state(0);
+  /** A trick's show is on (its pose, particles and shout), for `TRICK_MS` a time. */
+  let showing = $state(false);
+  /**
+   * A fourth trick to make active (just bought, or tapped "Zapnout" with three
+   * on): the dialog asks which active one it replaces.
+   */
+  let swapping = $state<NestItem | null>(null);
+  let swapDialog = $state<HTMLDialogElement>();
   let eating = $state<string | null>(null);
   let trickIndex = -1;
   let now = $state(Date.now());
 
   const destroyed = destroySignal();
   const meal = sequence(destroyed);
+  const act = sequence(destroyed);
 
   // The time moves on (spells end at midnight, the owl gets peckish): a look each half minute.
   $effect(() => {
@@ -72,8 +92,9 @@
   const mood: Record<Fullness, string> = { full: '😊', content: '🙂', peckish: '🫐' };
   const feeling = $derived(fullness(nest, now));
   const items = $derived(itemsIn(tab));
+  /** The active tricks, played in turn when the owl is tapped (at most three). */
   const tricks = $derived(
-    itemsIn('tricks').filter((i) => i.category === 'tricks' && nest.owned.includes(i.id)),
+    nest.tricks.map((id) => getItem(id)).filter((i) => i?.category === 'tricks') as NestItem[],
   );
 
   /** What a card shows: why it cannot be bought, or what can be done with it. */
@@ -132,14 +153,20 @@
       return;
     }
     // Bought things are on or in the nest at once (the purchase put them there).
-    if (item.category === 'tricks') show(item.trick);
     message = { kind: 'right', text: 'Hurá, koupeno! 🎉' };
+    if (item.category === 'tricks') {
+      // A new trick plays twice; with three active already, which one it replaces.
+      void show(item.trick, 2);
+      if (!nest.tricks.includes(item.id)) askSwap(item);
+    }
   }
 
   function feedOwl(id: string) {
     now = Date.now();
     eating = id;
     play = null;
+    showing = false;
+    act.start();
     run++;
     message = { kind: 'info', text: THANKS };
     const signal = meal.start();
@@ -153,12 +180,45 @@
     );
   }
 
-  /** Put on or take off (free): shown at once, sent with the next results batch. */
+  /** The nest arranged (free): shown at once, sent with the next results batch. */
+  function arranged(state: NestState) {
+    arrangeNest({ worn: state.worn, placed: state.placed, tricks: state.tricks });
+  }
+
+  /** Put on or take off (free); a trick made active or put aside. */
   function toggle(item: NestItem) {
     message = null;
-    const changed = inUse(nest, item.id) ? takeOff(nest, item.id) : use(nest, item.id);
+    if (item.category === 'tricks' && !inUse(nest, item.id) && tricks.length >= MAX_ACTIVE_TRICKS)
+      return askSwap(item);
+    const changed =
+      item.category === 'tricks'
+        ? inUse(nest, item.id)
+          ? deactivateTrick(nest, item.id)
+          : activateTrick(nest, item.id)
+        : inUse(nest, item.id)
+          ? takeOff(nest, item.id)
+          : use(nest, item.id);
     if (!changed.ok) return;
-    arrangeNest({ worn: changed.state.worn, placed: changed.state.placed });
+    arranged(changed.state);
+  }
+
+  function askSwap(item: NestItem) {
+    swapping = item;
+    swapDialog?.showModal();
+  }
+
+  function closeSwap() {
+    swapDialog?.close();
+    swapping = null;
+  }
+
+  /** The new trick in place of an active one (free), or kept aside ("Nechat neaktivní"). */
+  function swap(replace: string | null) {
+    const item = swapping;
+    closeSwap();
+    if (!item || replace === null) return;
+    const changed = activateTrick(nest, item.id, replace);
+    if (changed.ok) arranged(changed.state);
   }
 
   function openPalette(item: NestItem) {
@@ -182,13 +242,23 @@
     if (notNow(result)) closePalette();
   }
 
-  function show(trick: OwlAnimation) {
+  /**
+   * A trick's show, `times` in a row: the owl's motion, her pose, particles,
+   * a shout and its sound, `TRICK_MS` each. A tap meanwhile starts the next.
+   */
+  async function show(trick: TrickName, times = 1) {
     if (eating) return;
     // The next tap goes on from this trick.
     trickIndex = tricks.findIndex((t) => t.category === 'tricks' && t.trick === trick);
-    play = trick;
-    run++;
-    if (trick === 'hoot') void playEffect('hoot', destroyed);
+    const signal = act.start();
+    for (let i = 0; i < times; i++) {
+      play = trick;
+      showing = true;
+      run++;
+      void playEffect(TRICKS[trick].effect, signal);
+      if ((await delay(TRICK_MS, signal)) !== 'done') return;
+    }
+    showing = false;
   }
 
   /** Tapping the owl: her tricks one after another. */
@@ -196,11 +266,11 @@
     if (!tricks.length || eating) return;
     trickIndex = (trickIndex + 1) % tricks.length;
     const item = tricks[trickIndex];
-    if (item.category === 'tricks') show(item.trick);
+    if (item.category === 'tricks') void show(item.trick);
   }
 
   function useLabel(item: NestItem, used: boolean): string {
-    if (item.category === 'tricks') return 'Předvést';
+    if (item.category === 'tricks') return used ? 'Odložit' : 'Zapnout';
     if (item.category === 'home') return 'Bydlet tady';
     if (item.category === 'bubbles') return used ? 'Schovat' : 'Vybrat';
     if (itemPlace(item) === 'owl') return used ? 'Sundat' : 'Nasadit';
@@ -229,7 +299,7 @@
 <div class="page" data-testid="nest">
   <div class="layout">
     <section class="home" aria-label="Hnízdo">
-      <NestScene state={nest} {play} {run} {eating} spells={spellsOn} onowl={owlTapped} />
+      <NestScene state={nest} {play} {run} {showing} {eating} spells={spellsOn} onowl={owlTapped} />
       <p class="feeling" data-testid="nest-fullness" data-fullness={feeling}>
         {FULLNESS_TEXT[feeling]}&nbsp;{mood[feeling]}
       </p>
@@ -281,6 +351,11 @@
       </div>
 
       <div id="nest-items" role="tabpanel" aria-labelledby="nest-tab-{tab}" tabindex="0">
+        {#if tab === 'tricks'}
+          <p class="tricks-note" data-testid="nest-tricks-note" data-active={tricks.length}>
+            Sova předvádí {MAX_ACTIVE_TRICKS} triky. Zapnuté: {tricks.length} ze {MAX_ACTIVE_TRICKS}
+          </p>
+        {/if}
         <ul class="items" data-testid="nest-items">
           {#each items as item (item.id)}
             {@const s = cardState(item)}
@@ -305,10 +380,22 @@
                     <button
                       class="btn btn-secondary use"
                       type="button"
-                      onclick={() => (item.category === 'tricks' ? show(item.trick) : toggle(item))}
+                      onclick={() => toggle(item)}
+                      disabled={item.category === 'tricks' && s === 'used' && tricks.length <= 1}
                       data-testid="nest-use-{item.id}"
                     >
                       {useLabel(item, s === 'used')}
+                    </button>
+                  {/if}
+                  {#if item.category === 'tricks'}
+                    <button
+                      class="btn btn-secondary paint"
+                      type="button"
+                      aria-label="Předvést: {item.name}"
+                      onclick={() => show(item.trick)}
+                      data-testid="nest-show-{item.id}"
+                    >
+                      ▶️
                     </button>
                   {/if}
                   {#if recolorable(item)}
@@ -412,6 +499,42 @@
         </button>
         <button class="btn btn-primary" type="button" onclick={confirmBuy} data-testid="nest-yes">
           {confirming.kind === 'spell' ? 'Kouzlit' : 'Koupit'}
+        </button>
+      </div>
+    {/if}
+  </dialog>
+
+  <dialog
+    bind:this={swapDialog}
+    class="confirm glass"
+    aria-labelledby="nest-swap-title"
+    onclose={() => (swapping = null)}
+    data-testid="nest-swap"
+  >
+    {#if swapping}
+      <span class="picture big"><ItemPicture id={swapping.id} /></span>
+      <h2 id="nest-swap-title">Místo kterého triku?</h2>
+      <p class="hint">Sova předvádí nejvíc {MAX_ACTIVE_TRICKS} triky.</p>
+      <div class="swap-choices">
+        {#each tricks as active (active.id)}
+          <button
+            class="btn btn-secondary"
+            type="button"
+            onclick={() => swap(active.id)}
+            data-testid="nest-swap-{active.id}"
+          >
+            Místo: {active.name}
+          </button>
+        {/each}
+      </div>
+      <div class="actions">
+        <button
+          class="btn btn-quiet"
+          type="button"
+          onclick={() => swap(null)}
+          data-testid="nest-swap-keep"
+        >
+          Nechat neaktivní
         </button>
       </div>
     {/if}
@@ -669,6 +792,17 @@
   }
   .confirm::backdrop {
     background: rgb(0 0 0 / 0.35);
+  }
+  .tricks-note {
+    margin: 12px 0 0;
+    text-align: center;
+    font-weight: 700;
+    color: var(--text-light);
+  }
+  .swap-choices {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
   }
   .confirm h2 {
     margin-top: 8px;

@@ -210,7 +210,15 @@ describe('nest state', () => {
     const raw = (tricks?: unknown) => ({ version: 1, owned, tricks });
     expect(
       normalizeNest(
-        raw(['trick-spin', 'trick-spin', 'bow', 'trick-unknown', 'trick-hoot', 'trick-wink', 'trick-dance']),
+        raw([
+          'trick-spin',
+          'trick-spin',
+          'bow',
+          'trick-unknown',
+          'trick-hoot',
+          'trick-wink',
+          'trick-dance',
+        ]),
       ).tricks,
     ).toEqual(['trick-spin', 'trick-hoot', 'trick-wink']);
     // A nest from before active tricks: the owned ones in catalogue order, up to three.
@@ -218,7 +226,11 @@ describe('nest state', () => {
     expect(normalizeNest(raw([])).tricks).toEqual(['trick-wave', 'trick-wink', 'trick-dance']);
     expect(normalizeNest(raw(['trick-hoot'])).tricks).toEqual(['trick-hoot']);
     // The rainbow is a spell only: a stored rainbow sky is gone without a trace.
-    const old = normalizeNest({ version: 1, owned: ['sky-rainbow'], placed: { sky: 'sky-rainbow' } });
+    const old = normalizeNest({
+      version: 1,
+      owned: ['sky-rainbow'],
+      placed: { sky: 'sky-rainbow' },
+    });
     expect(old.owned).not.toContain('sky-rainbow');
     expect(old.placed.sky).toBeNull();
   });

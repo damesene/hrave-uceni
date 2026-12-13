@@ -287,29 +287,57 @@
   }
 
   /*
-   * The nest's tricks and eating, played once (a new run remounts the owl).
-   * They come after bob, so a trick on the whole owl replaces the bob while it plays.
+   * The nest's tricks (each a 1.8s show, TRICK_MS in src/lib/nest/tricks.ts)
+   * and eating, played once (a new run remounts the owl). They come after bob,
+   * so a trick on the whole owl replaces the bob while it plays.
    */
+  /*
+   * Hop and flap: only in a trick's show (its pose's animations,
+   * src/lib/nest/tricks.ts), over the trick's own motion. Mávání is the wave
+   * (also the done screen's and the landing owl's) with both.
+   */
+  .anim-hop .owl-all {
+    animation: owlHop 0.6s ease-in-out 3;
+  }
+  .anim-flap .owl-wing-l .owl-wing-move {
+    animation: owlFlapL 0.3s ease-in-out 6;
+  }
+  .anim-flap .owl-wing-r .owl-wing-move {
+    animation: owlFlapR 0.3s ease-in-out 6;
+  }
+  /* Mrknutí: the head tilts, the right eye winks twice, a little bounce. */
   .anim-wink .owl-eye-r .owl-lid {
-    animation: owlWink 0.9s ease-in-out 1;
+    animation: owlWink 0.9s ease-in-out 2;
   }
   /* A wink on a blinking owl: the eye blinks on after it (the later animation wins while it plays). */
   .anim-blink.anim-wink .owl-eye-r .owl-lid {
     animation:
       owlBlink 5.5s ease-in-out 1.2s infinite,
-      owlWink 0.9s ease-in-out 1;
+      owlWink 0.9s ease-in-out 2;
   }
+  .anim-wink .owl-head {
+    animation: owlTilt 1.8s ease-in-out 1;
+  }
+  .anim-wink .owl-all {
+    animation: owlBounce 0.9s ease-in-out 2;
+  }
+  /* Tanec: rocking jumps side to side (the show adds flapping). */
   .anim-dance .owl-all {
     animation: owlDance 0.6s ease-in-out 3;
   }
+  /* Otočka: a jump with two turns on the spot (the show adds flapping). */
   .anim-spin .owl-all {
-    animation: owlSpin 1s ease-in-out 1;
+    animation: owlSpin 1.8s ease-in-out 1;
   }
+  /* Hú hú: the head stretches up with each call, the body puffs. */
   .anim-hoot .owl-head {
-    animation: owlHoot 0.45s ease-in-out 2;
+    animation: owlHoot 0.45s ease-in-out 4;
   }
   .anim-hoot .owl-beak {
-    animation: owlBeak 0.45s ease-in-out 2;
+    animation: owlBeak 0.45s ease-in-out 4;
+  }
+  .anim-hoot .owl-all {
+    animation: owlPuff 0.9s ease-in-out 2;
   }
   .anim-eat .owl-head {
     animation: owlEat 0.5s ease-in-out 3;
@@ -327,30 +355,91 @@
       visibility: visible;
     }
   }
+  @keyframes owlHop {
+    0%,
+    100% {
+      transform: translateY(0) scale(1, 1);
+    }
+    15% {
+      transform: translateY(0) scale(1.08, 0.9);
+    }
+    50% {
+      transform: translateY(-26px) scale(0.96, 1.06);
+    }
+    85% {
+      transform: translateY(0) scale(1.06, 0.94);
+    }
+  }
+  @keyframes owlFlapL {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: rotate(-60deg);
+    }
+  }
+  @keyframes owlFlapR {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: rotate(60deg);
+    }
+  }
+  @keyframes owlTilt {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    20%,
+    80% {
+      transform: rotate(-14deg);
+    }
+  }
+  @keyframes owlBounce {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-12px);
+    }
+  }
   @keyframes owlDance {
     0%,
     100% {
       transform: rotate(0) translateY(0);
     }
     25% {
-      transform: rotate(-8deg) translateY(-6px);
+      transform: rotate(-16deg) translate(-10px, -18px);
+    }
+    50% {
+      transform: rotate(0) translateY(0);
     }
     75% {
-      transform: rotate(8deg) translateY(-6px);
+      transform: rotate(16deg) translate(10px, -18px);
     }
   }
-  /* A turn on the spot: narrows to its edge, shows its other side, and back. */
+  /* A jump with two turns on the spot: narrows to its edge, shows its other side, and back. */
   @keyframes owlSpin {
     0%,
     100% {
-      transform: scaleX(1);
+      transform: translateY(0) scaleX(1);
+    }
+    12.5%,
+    37.5%,
+    62.5%,
+    87.5% {
+      transform: translateY(-24px) scaleX(0.05);
     }
     25%,
     75% {
-      transform: scaleX(0.05);
+      transform: translateY(-30px) scaleX(-1);
     }
     50% {
-      transform: scaleX(-1);
+      transform: translateY(-32px) scaleX(1);
     }
   }
   @keyframes owlHoot {
@@ -359,7 +448,7 @@
       transform: translateY(0);
     }
     50% {
-      transform: translateY(-5px) rotate(-3deg);
+      transform: translateY(-12px) rotate(-5deg);
     }
   }
   @keyframes owlBeak {
@@ -368,7 +457,16 @@
       transform: scale(1);
     }
     50% {
-      transform: scale(1.3);
+      transform: scale(1.5);
+    }
+  }
+  @keyframes owlPuff {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.1, 1.06);
     }
   }
   @keyframes owlEat {

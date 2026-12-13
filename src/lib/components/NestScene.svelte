@@ -4,6 +4,8 @@
   import Backdrop from '#lib/nest/art/Backdrop.svelte';
   import HueFilters from '#lib/nest/art/HueFilters.svelte';
   import Spells from '#lib/nest/art/Spells.svelte';
+  import TrickShow from '#lib/nest/art/TrickShow.svelte';
+  import { isTrick, TRICKS } from '#lib/nest/tricks.js';
   import { SCENE_SLOTS, type SceneSlot } from '#lib/nest/catalogue.js';
   import { hueFilter, hueOf } from '#lib/nest/colors.js';
   import type { SpellId } from '#lib/nest/spells.js';
@@ -14,21 +16,33 @@
    * The owl's nest: the scene (viewBox 400 × 300) with the home, the sky
    * effect, the decorations and a friend, and the owl wearing her things. The
    * owl is a button: tapping it asks for a trick (`onowl`). `play` with a new
-   * `run` plays an animation once (the owl is drawn anew); `eating` puts that
-   * food in her wings with a happy face. Everything else is decorative.
+   * `run` plays an animation once (the owl is drawn anew); with `showing` a
+   * trick is a show (src/lib/nest/tricks.ts): her pose for it, particles and
+   * a shout around her (`TrickShow`), until the page ends it. `eating` puts
+   * that food in her wings with a happy face. Everything else is decorative.
    */
   interface Props {
     state: NestState;
     play?: OwlAnimation | null;
     /** A new number replays `play`. */
     run?: number;
+    /** A trick in `play` is shown (pose, particles, shout) while this is true. */
+    showing?: boolean;
     eating?: string | null;
     /** Spells cast for today (F6), over the nest. */
     spells?: readonly SpellId[];
     onowl?: () => void;
   }
 
-  let { state, play = null, run = 0, eating = null, spells = [], onowl }: Props = $props();
+  let {
+    state,
+    play = null,
+    run = 0,
+    showing = false,
+    eating = null,
+    spells = [],
+    onowl,
+  }: Props = $props();
   const uid = $props.id();
   /** A recoloured thing's filter in one of the two layers (each has its own defs). */
   const tint = (layer: 'back' | 'front', id: string) =>
@@ -54,6 +68,8 @@
       ? [...wornProps(state), { slot: 'hand' as const, prop: FOOD_ART[eating] }]
       : wornProps(state),
   );
+  /** The trick being shown, if one is. */
+  const trick = $derived(showing && !eating && isTrick(play) ? play : null);
   const mood = $derived(
     eating
       ? {
@@ -62,7 +78,9 @@
           blush: true,
           wings: ['hold', 'hold'] as ['hold', 'hold'],
         }
-      : undefined,
+      : trick
+        ? TRICKS[trick].pose
+        : undefined,
   );
 </script>
 
@@ -116,6 +134,9 @@
     {/each}
     {#if spells.length}
       <g data-testid="nest-spells" data-spells={spells.join(' ')}><Spells {spells} /></g>
+    {/if}
+    {#if trick}
+      {#key run}<TrickShow {trick} />{/key}
     {/if}
   </svg>
 </div>

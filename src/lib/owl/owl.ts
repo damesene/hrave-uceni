@@ -32,7 +32,8 @@ export type Eyes = 'open' | 'smile' | 'half';
 export type Wing = 'rest' | 'hold' | 'out' | 'raise' | 'up';
 export type Mouth = 'closed' | 'open';
 /** Animations: classes on the root (`anim-blink` ...), stopped by reduced motion. */
-export type OwlAnimation = 'blink' | 'bob' | 'wave' | 'wink' | 'dance' | 'hoot' | 'spin' | 'eat';
+export type OwlAnimation =
+  'blink' | 'bob' | 'wave' | 'wink' | 'dance' | 'hoot' | 'spin' | 'eat' | 'hop' | 'flap';
 
 /** Every animation (OwlGuide.svelte.test.ts checks each has its `.anim-<name>` rule). */
 export const OWL_ANIMATIONS: readonly OwlAnimation[] = [
@@ -44,6 +45,8 @@ export const OWL_ANIMATIONS: readonly OwlAnimation[] = [
   'hoot',
   'spin',
   'eat',
+  'hop',
+  'flap',
 ];
 
 export interface Pose {

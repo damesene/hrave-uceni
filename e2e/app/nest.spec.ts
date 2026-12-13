@@ -251,25 +251,141 @@ test.describe('nest', () => {
     await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'buy');
   });
 
-  test('tricks: tapping the owl, the hoot sounds', async ({ page }) => {
+  test('tricks: tapping the owl, each a show with its sound; a new one plays twice', async ({
+    page,
+  }) => {
     await open(page);
     await page.goto('/1/me/nest');
     await page.getByTestId('nest-owl').click();
     await expect(owl(page)).toHaveAttribute('data-play', 'wave');
+    // The show: particles and a shout around her, her pose (reduced motion: still).
+    const show = page.getByTestId('trick-show');
+    await expect(show).toHaveAttribute('data-particle', 'hearts');
+    await expect(show.getByTestId('trick-shout')).toHaveAttribute('data-words', 'Hurá!');
+    await expect(owl(page)).toHaveAttribute('data-mouth', 'open');
+    await expect.poll(() => effectLog(page)).toEqual(['cheer']);
+    // Nothing more by itself: the show ends after its time.
+    await skipPause(page, 2000);
+    await expect(show).toHaveCount(0);
+    expect(await effectLog(page)).toEqual(['cheer']);
+
     await page.getByTestId('nest-tab-tricks').click();
     await page.getByTestId('nest-buy-trick-hoot').click();
     await page.getByTestId('nest-yes').click();
     await expect(owl(page)).toHaveAttribute('data-play', 'hoot');
-    await expect.poll(() => effectLog(page)).toEqual(['hoot']);
+    await expect(show).toHaveAttribute('data-particle', 'rings');
+    await expect.poll(() => effectLog(page)).toEqual(['cheer', 'hoot']);
+    // Twice, as it is new; then over.
+    await skipPause(page, 1900);
+    await expect.poll(() => effectLog(page)).toEqual(['cheer', 'hoot', 'hoot']);
+    await skipPause(page, 2000);
+    await expect(show).toHaveCount(0);
+    // Room for it: active at once, played in turn.
+    await expect(page.getByTestId('nest-item-trick-hoot')).toHaveAttribute('data-state', 'used');
+    await expect(page.getByTestId('nest-swap')).toBeHidden();
     await page.getByTestId('nest-owl').click();
     await expect(owl(page)).toHaveAttribute('data-play', 'wave');
+    await page.getByTestId('nest-owl').click();
+    await expect(owl(page)).toHaveAttribute('data-play', 'hoot');
+  });
+
+  test('reduced motion: the trick stands still, pose and particles in place', async ({ page }) => {
+    await open(page);
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-owl').click();
+    const particle = page.getByTestId('trick-show').locator('.particle').first();
+    await expect(particle).toBeVisible();
+    const [name, transform, opacity] = await particle.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.animationName, s.transform, s.opacity];
+    });
+    expect(name).toBe('none');
+    expect(transform).not.toBe('none');
+    expect(opacity).toBe('1');
+    await expect(owl(page).locator('[data-wing]').first()).toHaveAttribute('data-wing', 'raise');
+  });
+
+  test('at most three active tricks: swapping is free, a fourth asks', async ({ page }) => {
+    const api = await open(page, {
+      nest: nest(['trick-wink', 'trick-dance'], { tricks: ['trick-wave', 'trick-wink'] }),
+    });
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-tab-tricks').click();
+    const note = page.getByTestId('nest-tricks-note');
+    await expect(note).toHaveAttribute('data-active', '2');
+    const card = (id: string) => page.getByTestId(`nest-item-${id}`);
+    await expect(card('trick-dance')).toHaveAttribute('data-state', 'owned');
+    // Switching on and off: free, no request.
+    await card('trick-dance').getByTestId('nest-use-trick-dance').click();
+    await expect(note).toHaveAttribute('data-active', '3');
+    await card('trick-wave').getByTestId('nest-use-trick-wave').click();
+    await expect(card('trick-wave')).toHaveAttribute('data-state', 'owned');
+    await card('trick-wave').getByTestId('nest-use-trick-wave').click();
+    // Three on: switching a fourth asks which one it replaces.
+    await expect(note).toHaveAttribute('data-active', '3');
+    expect(shopCalls(api)).toHaveLength(0);
+
+    // Buying a fourth asks too; "Nechat neaktivní" keeps it aside.
+    await card('trick-hoot').getByTestId('nest-buy-trick-hoot').click();
+    await page.getByTestId('nest-yes').click();
+    const swap = page.getByTestId('nest-swap');
+    await expect(swap).toBeVisible();
+    await expect(swap.getByRole('button', { name: /Místo/ })).toHaveCount(3);
+    await swap.getByTestId('nest-swap-keep').click();
+    await expect(swap).toBeHidden();
+    await expect(card('trick-hoot')).toHaveAttribute('data-state', 'owned');
+    await expect(note).toHaveAttribute('data-active', '3');
+
+    // Switched on later, in place of the wink.
+    await card('trick-hoot').getByTestId('nest-use-trick-hoot').click();
+    await expect(swap).toBeVisible();
+    await swap.getByTestId('nest-swap-trick-wink').click();
+    await expect(card('trick-hoot')).toHaveAttribute('data-state', 'used');
+    await expect(card('trick-wink')).toHaveAttribute('data-state', 'owned');
+    expect(shopCalls(api)).toHaveLength(1);
+
+    // Tapping plays the active ones in turn, the hoot in the wink's place.
+    for (const trick of ['hoot', 'dance', 'wave', 'hoot']) {
+      await page.getByTestId('nest-owl').click();
+      await expect(owl(page)).toHaveAttribute('data-play', trick);
+    }
+
+    // The choice rides with the next results batch (the one the next start sends).
+    await page.reload();
+    await expect
+      .poll(() => api.wallet().nest.tricks)
+      .toEqual(['trick-hoot', 'trick-dance', 'trick-wave']);
+  });
+
+  test('buying a fourth trick can take the place of an active one', async ({ page }) => {
+    const api = await open(page, {
+      nest: nest(['trick-wink', 'trick-dance'], {
+        tricks: ['trick-wave', 'trick-wink', 'trick-dance'],
+      }),
+    });
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-tab-tricks').click();
+    await page.getByTestId('nest-buy-trick-hoot').click();
+    await page.getByTestId('nest-yes').click();
+    await page.getByTestId('nest-swap').getByTestId('nest-swap-trick-wave').click();
+    await expect(page.getByTestId('nest-item-trick-hoot')).toHaveAttribute('data-state', 'used');
+    await expect(page.getByTestId('nest-item-trick-wave')).toHaveAttribute('data-state', 'owned');
+    await page.reload();
+    await expect
+      .poll(() => api.wallet().nest.tricks)
+      .toEqual(['trick-hoot', 'trick-wink', 'trick-dance']);
   });
 
   test(
     'both eyes stay after a wink and scrolling the shop away and back',
     { tag: '@touch' },
     async ({ page, hasTouch }) => {
-      await open(page, { nest: nest(['glasses', 'trick-wink'], { worn: { eyes: 'glasses' } }) });
+      await open(page, {
+        nest: nest(['glasses', 'trick-wink'], {
+          worn: { eyes: 'glasses' },
+          tricks: ['trick-wave', 'trick-wink'],
+        }),
+      });
       await page.goto('/1/me/nest');
       const scene = page.getByTestId('nest-owl');
       // Wave, then wink (the tricks in turn).
