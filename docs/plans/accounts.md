@@ -217,6 +217,37 @@ Built ahead of F6 as a self-contained mini-game *(owner)*: `/[grade]/me/nest`, n
 - Earning acorns (A16), daily challenges and the weekly trip; the nest tile on "Můj pokrok".
 - The dressed owl across the app (menus, `GameDone`, progress): pass `wornProps(state)` to `OwlGuide`'s `worn`; the greeting bubble replaces the subject bubble on menus.
 
+## F6 decisions (owner, 2026-12-13)
+
+These replace the acorn numbers in A16 and the price curve of the standalone nest. All numbers live in one data module so they can be tuned without code changes.
+
+### Economy: small numbers a child can count
+- **One wallet per account** (not per grade), stored with the nest (user level), so it carries over to the next grade. Every earning and spending is logged in the day history, so the balance can be rebuilt.
+- **Earning:** finished game or practice round 1; a good game (2 or 3 stars) or a practice round where something improved +1; Odvážlivec +3; a daily challenge +2 (at most 3 a day). **Daily cap 15 from games** (challenges not counted); past it the game still plays and a calm line says "Dnes už máš všechny žaludy 🌰, zítra další". Replaces the "half after 30 minutes" rule (A16).
+- **Targets:** a very active week about 80 to 100, a normal week (2 to 3 games a day) about 30 to 40.
+- **Prices:** food 1 to 2; seeds flower 2, bush 5, tree 10; common items 5 to 15; better items 20 to 30; long goals 40 to 60; homes 30 / 60 / 100. The first item after 2 to 3 games; a grade's shop (about 30 items, about 600) lasts a school year of normal play, part of it unlocked by learning.
+- **The shop grows with the child:** each grade adds a batch of 20 to 30 items and a new garden area; never thousands of items; nothing is ever removed or time-limited.
+- **No pressure rules stay:** fixed prices, no sales, no random rewards for acorns, never real money, nothing disappears or decays by itself, no upkeep that must be paid.
+
+### Spending (all wanted, never needed)
+- **Recolouring:** everything visible can be recoloured (wearables, friends, decorations, homes, garden plants), about 6 colours per item, 1 acorn per change, back and forth any number of times.
+- **Spells for the day:** fireworks, bubbles, balloons, confetti, a rainbow over the nest: 2 acorns, active until local midnight.
+- **Feeder for forest visitors:** put food in the feeder (acorn 1: squirrel; seeds 1: sparrow; apple 2: hedgehog; berries 2: jay; later rarer guests). The visitor comes with the next finished game and stays in the nest that day. **Who comes is decided by the food, never random.** Each new visitor becomes an album sticker (page "Návštěvy").
+- **Friends' wishes:** a new wish appears only when **at least 5 games** were played **and at least 2 days** passed since the last wish; at most one open wish; it never expires; fulfilling it (a gift bought for acorns) gives joy and a sticker; ignoring it costs nothing.
+- **Sets:** completing a set (e.g. Zimní, Kouzelnická) gives an album sticker.
+
+### Garden (practice as care)
+- Seeds are bought with acorns; plots: 6 at the start, +6 per completed album page, at most 24 per grade; each grade opens a new area (grade 2 meadow, grade 3 pond, grade 4 orchard); rarer seeds unlock by learning.
+- **Watering = a short practice:** the watering can starts a round of 5 questions (weak items and items due again, from the practice choice). Every answered question adds water, right or wrong. A full can grows every plant one step: flower blooms after 1 watering, bush 2, tree 4.
+- **Rain:** a normal finished game grows the garden half a step.
+- **Weeds = review of known items:** about every 4th game (by games, never by time) a weed appears; at most 3 at once. Each weed is one question about an item the child knows and is due again; a right answer pulls it; a wrong one leaves it ("Zkusíme to příště"). Weeds never harm or slow plants.
+- **Care bonus:** a tree the child watered gives an extra fruit at harvest. Fruit trees and bushes give fruit about every 5 games, a treat for the owl (not a replacement for buying food).
+- **Removing a plant** is the child's choice, with a confirm ("Vytrhnout jabloň? Semínko se nevrátí."): the seed is lost (a gentle acorn sink). Moving a plant is free. Nothing ever wilts or dies.
+
+### Split
+- **F6a:** economy (earning, cap, wallet, ledger), daily challenges, the shop on real acorns (account store, login required, API purchase), the dressed owl across the app, recolouring, spells for the day, the prices above.
+- **F6b:** garden (watering practice, rain, weeds, fruit), feeder and visitors, friends' wishes, sets.
+
 ## Sources checked (2026-12-13)
 
 - Cloudflare R2 pricing (free: 10 GB-month, 1M Class A, 10M Class B operations a month): https://developers.cloudflare.com/r2/pricing/
