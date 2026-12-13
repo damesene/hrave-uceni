@@ -83,6 +83,8 @@
     /** Per area, the short reactions of its plants (`col:row` → `pour`). */
     fx: Record<string, Record<string, string>>;
     moving?: { area: string; plant: Plant } | null;
+    /** The area whose beds are being changed (✋). */
+    editing?: string | null;
     target?: (
       area: string,
       col: number,
@@ -123,6 +125,7 @@
     callout = null,
     fx,
     moving = null,
+    editing = null,
     target = () => null,
     nestHref,
     still = false,
@@ -152,9 +155,18 @@
   const fitScale = $derived(Math.min(frameW / W, availH / H));
   /** The whole world when it fits at a sensible size (a cell stays a finger wide). */
   const fits = $derived(fitScale >= 0.7);
-  /** Else about a place per screen: a place's width, never smaller than three quarters. */
+  /**
+   * Else, when the world's width fits at the smallest scale (a wide, short
+   * window), that scale, panning up and down only; else about a place per
+   * screen: a place's width, never smaller than three quarters.
+   */
+  const MIN_SCALE = 0.75;
   const s = $derived(
-    fits ? fitScale : Math.max(0.75, Math.min(1.3, frameW / COL, availH / ROW + 0.1)),
+    fits
+      ? fitScale
+      : frameW >= W * MIN_SCALE
+        ? MIN_SCALE
+        : Math.max(MIN_SCALE, Math.min(1.3, frameW / COL, availH / ROW + 0.1)),
   );
   /** Panning in each direction: only where the world is bigger than the window. */
   const panX = $derived(!fits && W * s > frameW + 1);
@@ -162,7 +174,11 @@
 
   let vp: HTMLDivElement | undefined = $state();
   let sizer: HTMLDivElement | undefined = $state();
-  let at = $state<{ col: number; row: number }>({ col: 1, row: 1 });
+  // svelte-ignore state_referenced_locally
+  let at = $state<{ col: number; row: number }>({
+    col: getPlace(start).col,
+    row: getPlace(start).row,
+  });
   const here = $derived(placeAt(at.col, at.row)?.id ?? start);
 
   function measure() {
@@ -171,8 +187,19 @@
     const v = vp.getBoundingClientRect();
     const cx = v.left + v.width / 2 - r.left;
     const cy = v.top + v.height / 2 - r.top;
-    const col = Math.max(0, Math.min(WORLD_COLS - 1, Math.floor(cx / (COL * s))));
-    const row = Math.max(0, Math.min(WORLD_ROWS - 1, Math.floor(cy / (ROW * s))));
+    // A window wider or taller than a place: the place whose snap the scroll
+    // sits at stays (several places share the scroll's end), else the centre's.
+    const { scrollWidth, scrollHeight, clientWidth, clientHeight, scrollLeft, scrollTop } = vp;
+    const snapX = (c: number) => Math.min(c * COL * s, scrollWidth - clientWidth);
+    const snapY = (r: number) => (r === 0 ? 0 : scrollHeight - clientHeight);
+    const keepCol = Math.abs(snapX(at.col) - scrollLeft) < 2;
+    const keepRow = Math.abs(snapY(at.row) - scrollTop) < 2;
+    const col = keepCol
+      ? at.col
+      : Math.max(0, Math.min(WORLD_COLS - 1, Math.floor(cx / (COL * s))));
+    const row = keepRow
+      ? at.row
+      : Math.max(0, Math.min(WORLD_ROWS - 1, Math.floor(cy / (ROW * s))));
     if (col !== at.col || row !== at.row) {
       at = { col, row };
       onplace?.(placeAt(col, row)!.id);
@@ -202,7 +229,7 @@
     const off = panY && at.row === 1 ? H * s - frameH : 0;
     const clamp = (y: number) => Math.max(8, Math.min(frameH - SIGN_H - 8, y));
     const band = clamp(signBand(here) * s - off);
-    return { band, here: at.row === 1 ? clamp(band - SIGN_H - 6) : 8 };
+    return { band, here: at.row === 1 ? clamp(band - SIGN_H - 2) : 8 };
   });
 
   onMount(() => {
@@ -227,7 +254,7 @@
   let downAt: { x: number; y: number } | null = null;
   let pointer = { x: 0, y: 0 };
   let moved = false;
-  let lastPour = 0;
+  let lastPour = -Infinity;
   let over: Element | null = null;
   let raf = 0;
   let armed = { left: false, right: false, top: false, bottom: false };
@@ -528,12 +555,14 @@
           </button>
         {/if}
 
-        {#if fits}
+        <!-- The places' names on the ground when the whole width shows (no here sign then). -->
+        {#if !panX}
           {#each PLACES as p (p.id)}
             <span
               class="plate"
-              style="left: {p.col * COL + COL / 2}px; top: {p.row * ROW +
-                (p.row === 0 ? 150 : 520)}px"
+              style="left: {p.col * COL + COL / 2}px; top: {p.row === 0
+                ? 150
+                : signBand(p.id) + 8}px"
               aria-hidden="true"
             >
               {p.name}
@@ -581,7 +610,7 @@
           <button
             type="button"
             class="edit"
-            class:is-chosen={moving?.area === view.id}
+            class:is-chosen={editing === view.id || moving?.area === view.id}
             style="left: {tools.can.x + 120}px; top: {tools.can.y + 8}px"
             aria-label="Přesadit nebo vytrhnout"
             data-testid="garden-edit-{view.id}"

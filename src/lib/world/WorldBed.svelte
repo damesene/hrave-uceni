@@ -112,7 +112,7 @@
     if (t) return `${base}: ${t.ok ? 'prohodit sem' : t.text}`;
     return s === 'grown' ? base : `${base}, zalít`;
   }
-  const isChosen = (p: PlantState) => chosen === p;
+  const isChosen = (p: PlantState) => !!chosen && chosen.col === p.col && chosen.row === p.row;
 </script>
 
 <div
@@ -134,8 +134,7 @@
       class="cell"
       class:target={t?.ok}
       class:is-off={t && !t.ok}
-      style="left: {c.col * cell}px; top: {c.row * row +
-        row * 0.36}px; width: {cell}px; height: {row * 0.64}px"
+      style="left: {c.col * cell}px; top: {c.row * row}px; width: {cell}px; height: {row}px"
       aria-label={t ? `Volné místo: ${t.ok ? 'přesadit sem' : t.text}` : 'Volné místo, zasadit'}
       title={t && !t.ok ? t.text : undefined}
       data-testid="garden-cell-{area}-{c.col}-{c.row}"

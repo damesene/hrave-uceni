@@ -83,8 +83,8 @@ const FIXED: Partial<Record<AnimalId, AnimalSpot>> = {
 /** The garden animals: by the bed they stay at, from its place's corner and its bed top. */
 const BY_BED: Partial<Record<AnimalId, { dx: number; dy: number; k: number; flip?: boolean }>> = {
   snail: { dx: 330, dy: 214, k: 1 },
-  butterfly: { dx: 300, dy: -36, k: 1 },
-  ladybird: { dx: 28, dy: -16, k: 1.2 },
+  butterfly: { dx: 326, dy: 46, k: 1 },
+  ladybird: { dx: 44, dy: 50, k: 1.2 },
   mouse: { dx: 228, dy: 262, k: 1 },
 };
 
@@ -102,9 +102,9 @@ export function animalSpot(id: AnimalId, place: PlaceId): AnimalSpot {
  * on a far place under its can and basket, on a near place over its beds
  * (with the place's name above it).
  */
-export const SIGN_BAND = { far: 490, near: 556 } as const;
-/** A place whose band stands elsewhere: at the nest higher, clear of the owl and her bubble. */
-const SIGN_BAND_AT: Partial<Record<PlaceId, number>> = { nest: 496 };
+export const SIGN_BAND = { far: 520, near: 570 } as const;
+/** A place whose band stands elsewhere: higher over and at the nest, clear of the owl and her bubble. */
+const SIGN_BAND_AT: Partial<Record<PlaceId, number>> = { pond: 480, nest: 496 };
 /** The signs' band at a place (world units). */
 export function signBand(place: PlaceId): number {
   const p = getPlace(place);
@@ -116,25 +116,33 @@ export const WISH_BOX = { width: 60, height: 52 } as const;
 
 /**
  * Where a wish bubble stands by its animal (top left, world units): above
- * it, else to its right or left, the first spot that covers no feeding place
- * and stays in the world (a bubble over the feeder would take its taps).
+ * it, else to its right or left, else higher up; the first spot that covers
+ * no feeding place (a bubble over the feeder would take its taps) and stays
+ * in the animal's own place.
  */
 export function wishSpot(spot: AnimalSpot): { x: number; y: number } {
   const top = spot.y - 56 * spot.k;
+  const side = 34 * spot.k + 4;
+  const { width: w, height: h } = WISH_BOX;
   const candidates = [
-    { x: spot.x - WISH_BOX.width / 2, y: top - WISH_BOX.height - 6 },
-    { x: spot.x + 34 * spot.k + 4, y: top - WISH_BOX.height / 2 },
-    { x: spot.x - 34 * spot.k - 4 - WISH_BOX.width, y: top - WISH_BOX.height / 2 },
+    { x: spot.x - w / 2, y: top - h - 6 },
+    { x: spot.x + side, y: top - h / 2 },
+    { x: spot.x - side - w, y: top - h / 2 },
+    { x: spot.x - side - w, y: top - h - 6 },
+    { x: spot.x + side, y: top - h - 6 },
+    ...[1, 2, 3].map((n) => ({ x: spot.x - w / 2, y: top - h - 6 - n * 60 })),
   ];
+  const col = Math.floor(spot.x / WORLD.col);
+  const row = Math.floor((spot.y - 1) / WORLD.row);
   const clear = (b: { x: number; y: number }) =>
-    b.x >= 0 &&
-    b.y >= 0 &&
-    b.x + WISH_BOX.width <= WORLD.width &&
+    b.x >= col * WORLD.col &&
+    b.x + w <= (col + 1) * WORLD.col &&
+    b.y >= row * WORLD.row &&
     Object.values(FEEDING_SPOTS).every(
       ({ hit }) =>
-        b.x + WISH_BOX.width <= hit.x ||
+        b.x + w <= hit.x ||
         b.x >= hit.x + hit.width ||
-        b.y + WISH_BOX.height <= hit.y ||
+        b.y + h <= hit.y ||
         b.y >= hit.y + hit.height,
     );
   return candidates.find(clear) ?? candidates[0]!;

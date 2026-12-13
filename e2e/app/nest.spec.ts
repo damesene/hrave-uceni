@@ -27,7 +27,7 @@ import { answerQuiz, skipPause } from '../play';
 const acornsText = (n: number) => plural(n, ACORN_FORMS);
 
 /*
- * The owl's nest and shop on the account (accounts plan, A18, F6) against
+ * The owl's nest and the things for her on the account (accounts plan, A18, F6) against
  * the fake API: buying is one request each, wearing and placing ride with
  * the next results batch, colours and spells for the day, the acorns a game
  * brings on its done screen, the day's challenges, the dressed owl on the
@@ -61,6 +61,14 @@ async function open(page: Page, over: Partial<WalletFile> = {}, at = START): Pro
   return api;
 }
 
+/** The nest with the things for the owl open (a tap away, as on every screen). */
+async function goNest(page: Page, query = '') {
+  await page.goto(`/1/me/nest${query}`);
+  const open = page.getByTestId('nest-open-things');
+  if (!query.includes('tab=') && !query.includes('item=')) await open.click();
+  await expect(page.getByTestId('nest-things')).toBeVisible();
+}
+
 const owl = (page: Page) => page.getByTestId('nest-owl').getByTestId('owl-guide');
 const shopCalls = (api: FakeApi) => api.calls().filter((c) => c === 'POST /api/shop');
 
@@ -89,13 +97,13 @@ test.describe('nest', () => {
 
   test('every tab, every card; the balance from the account', async ({ page }) => {
     const api = await open(page);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await expect(page.getByTestId('header-balance')).toHaveText('100 žaludů');
     // The drawn acorn, never the chestnut emoji (owner).
     await expect(page.getByTestId('header-balance').locator('svg.acorn')).toBeVisible();
     await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-nest');
     await expect(owl(page).locator('[data-slot="bubble"]')).toHaveCount(1);
-    for (const tab of ['wear', 'friends', 'decor', 'home', 'sky', 'tricks', 'bubbles', 'food']) {
+    for (const tab of ['wear', 'decor', 'home', 'sky', 'tricks', 'bubbles', 'food']) {
       await page.getByTestId(`nest-tab-${tab}`).click();
       await expect(page.getByTestId(`nest-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByTestId('nest-items').locator('li').first()).toBeVisible();
@@ -109,16 +117,16 @@ test.describe('nest', () => {
     { tag: '@touch' },
     async ({ page }) => {
       const api = await open(page);
-      await page.goto('/1/me/nest');
+      await goNest(page);
       const card = page.getByTestId('nest-item-bow');
       await expect(page.getByTestId('nest-price-bow')).toHaveText('5 žaludů');
       await card.getByTestId('nest-buy-bow').click();
       const dialog = page.getByTestId('nest-confirm');
-      await expect(dialog).toContainText('Koupit mašli za 5 žaludů?');
+      await expect(dialog).toContainText('Získat mašli za 5 žaludů?');
       await dialog.getByTestId('nest-yes').click();
       await expect(dialog).toBeHidden();
       await expect(page.getByTestId('header-balance')).toHaveText('95 žaludů');
-      await expect(page.getByTestId('nest-message')).toHaveText('Hurá, koupeno! 🎉');
+      await expect(page.getByTestId('nest-message')).toHaveText('Hurá, je tvoje! 🎉');
       await expect(card).toHaveAttribute('data-state', 'used');
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(1);
       expect(shopCalls(api)).toHaveLength(1);
@@ -133,6 +141,7 @@ test.describe('nest', () => {
 
       // It rides with the next results batch (here the one the next start sends).
       await page.reload();
+      await page.getByTestId('nest-open-things').click();
       await expect(page.getByTestId('nest-item-bow')).toHaveAttribute('data-state', 'owned');
       await expect.poll(() => api.wallet().nest.worn.neck ?? null).toBeNull();
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveCount(0);
@@ -141,7 +150,7 @@ test.describe('nest', () => {
 
   test('"Ne" buys nothing', async ({ page }) => {
     const api = await open(page);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-buy-beanie').click();
     await page.getByTestId('nest-no').click();
     await expect(page.getByTestId('nest-confirm')).toBeHidden();
@@ -152,7 +161,7 @@ test.describe('nest', () => {
 
   test('a locked item says what unlocks it, calmly', async ({ page }) => {
     await open(page);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     const card = page.getByTestId('nest-item-wizard-hat');
     await expect(card).toHaveAttribute('data-state', 'locked');
     await expect(page.getByTestId('nest-locked-wizard-hat')).toHaveText(
@@ -169,7 +178,7 @@ test.describe('nest', () => {
 
   test('not enough: how many to collect, in the calm text colour', async ({ page }) => {
     await open(page, { acorns: 3 });
-    await page.goto('/1/me/nest');
+    await goNest(page);
     const note = page.getByTestId('nest-short-bow');
     await expect(note).toHaveText('Ještě nasbírej 2 žaludy');
     await expect(page.getByTestId('nest-buy-bow')).toHaveCount(0);
@@ -190,7 +199,7 @@ test.describe('nest', () => {
 
   test('a new home changes the scene; things go into the nest', async ({ page }) => {
     await open(page);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-tab-home').click();
     await page.getByTestId('nest-buy-home-cosy').click();
     await page.getByTestId('nest-yes').click();
@@ -212,10 +221,12 @@ test.describe('nest', () => {
     { tag: '@touch' },
     async ({ page }) => {
       const api = await open(page, { acorns: 2, nest: nest(['bow'], { worn: { neck: 'bow' } }) });
-      await page.goto('/1/me/nest');
+      await goNest(page);
       await page.getByTestId('nest-paint-bow').click();
       const palette = page.getByTestId('nest-palette');
-      await expect(palette).toContainText(`Každá změna stojí ${acornsText(RECOLOR_PRICE)}`);
+      await expect(palette).toContainText(
+        `Přebarvit: každá změna stojí ${acornsText(RECOLOR_PRICE)}`,
+      );
       await expect(palette.locator('[data-testid^="nest-hue-"]')).toHaveCount(6);
       await expect(page.getByTestId('nest-hue-0')).toHaveAttribute('aria-pressed', 'true');
       await page.getByTestId('nest-hue-2').click();
@@ -236,7 +247,7 @@ test.describe('nest', () => {
     // Two games finished today open the spells (SPELL_GAMES_TODAY).
     const played = { '2026-12-09': { g: 4, c: [], f: SPELL_GAMES_TODAY } };
     const api = await open(page, { days: played }, evening);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-tab-sky').click();
     await page.getByTestId('nest-cast-fireworks').click();
     await expect(page.getByTestId('nest-confirm')).toContainText(
@@ -287,7 +298,7 @@ test.describe('nest', () => {
   test('spells open after two games today: locked before, in child words', async ({ page }) => {
     const noon = new Date(2026, 11, 9, 12, 0).getTime();
     const api = await open(page, { days: { '2026-12-09': { g: 2, c: [], f: 1 } } }, noon);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-tab-sky').click();
     const card = page.getByTestId('nest-spell-fireworks');
     await expect(card).toHaveAttribute('data-state', 'locked');
@@ -302,7 +313,7 @@ test.describe('nest', () => {
     page,
   }) => {
     await open(page);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-owl').click();
     await expect(owl(page)).toHaveAttribute('data-play', 'wave');
     // The show: particles and a shout around her, her pose (reduced motion: still).
@@ -338,7 +349,7 @@ test.describe('nest', () => {
 
   test('reduced motion: the trick stands still, pose and particles in place', async ({ page }) => {
     await open(page);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-owl').click();
     const particle = page.getByTestId('trick-show').locator('.particle').first();
     await expect(particle).toBeVisible();
@@ -356,10 +367,15 @@ test.describe('nest', () => {
     const api = await open(page, {
       nest: nest(['trick-wink', 'trick-dance'], { tricks: ['trick-wave', 'trick-wink'] }),
     });
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-tab-tricks').click();
     const note = page.getByTestId('nest-tricks-note');
     await expect(note).toHaveAttribute('data-active', '2');
+    // Three slots: the two on, one free place.
+    await expect(page.getByTestId('nest-slot-0')).toHaveAttribute('data-trick', 'trick-wave');
+    await expect(page.getByTestId('nest-slot-1')).toHaveAttribute('data-trick', 'trick-wink');
+    await expect(page.getByTestId('nest-slot-2')).toHaveAttribute('data-trick', '');
+    await expect(page.getByTestId('nest-slot-2')).toHaveText('volné místo');
     const card = (id: string) => page.getByTestId(`nest-item-${id}`);
     await expect(card('trick-dance')).toHaveAttribute('data-state', 'owned');
     // Switching on and off: free, no request.
@@ -404,13 +420,40 @@ test.describe('nest', () => {
       .toEqual(['trick-hoot', 'trick-dance', 'trick-wave']);
   });
 
+  test(
+    'the things open with a tap; after getting one the scene is in view, its verbs, never "Koupit"',
+    { tag: '@touch' },
+    async ({ page }) => {
+      await open(page);
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto('/1/me/nest');
+      await expect(page.getByTestId('nest-things')).toHaveCount(0);
+      await expect(page.getByTestId('nest-world')).toHaveAttribute(
+        'href',
+        '/1/me/garden?place=nest',
+      );
+      await page.getByTestId('nest-open-things').click();
+      const things = page.getByTestId('nest-things');
+      await expect(things).toBeVisible();
+      await expect(page.locator('body')).not.toContainText(/Koupit|koupeno|[Oo]bchod/);
+      await page.getByTestId('nest-buy-bow').scrollIntoViewIfNeeded();
+      await page.getByTestId('nest-buy-bow').click();
+      await expect(page.getByTestId('nest-confirm')).toContainText('Získat mašli');
+      await page.getByTestId('nest-yes').click();
+      await expect(page.getByTestId('nest-message')).toHaveText('Hurá, je tvoje! 🎉');
+      // The bow is seen on the owl: the scene comes back into view.
+      await expect(page.getByTestId('nest-scene')).toBeInViewport();
+      await expect(page.getByTestId('nest-use-bow')).toHaveText('Sundat');
+    },
+  );
+
   test('buying a fourth trick can take the place of an active one', async ({ page }) => {
     const api = await open(page, {
       nest: nest(['trick-wink', 'trick-dance'], {
         tricks: ['trick-wave', 'trick-wink', 'trick-dance'],
       }),
     });
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await page.getByTestId('nest-tab-tricks').click();
     await page.getByTestId('nest-buy-trick-hoot').click();
     await page.getByTestId('nest-yes').click();
@@ -433,7 +476,7 @@ test.describe('nest', () => {
           tricks: ['trick-wave', 'trick-wink'],
         }),
       });
-      await page.goto('/1/me/nest');
+      await goNest(page);
       const scene = page.getByTestId('nest-owl');
       // Wave, then wink (the tricks in turn).
       for (const trick of ['wave', 'wink']) {
@@ -471,13 +514,11 @@ test.describe('nest', () => {
 
   test('feeding: "Mňam, děkuju!", full, and again when full', async ({ page }) => {
     await open(page);
-    await page.goto('/1/me/nest');
+    await goNest(page);
     await expect(page.getByTestId('nest-fullness')).toHaveAttribute('data-fullness', 'content');
     await page.getByTestId('nest-tab-food').click();
     await page.getByTestId('nest-buy-food-apple').click();
-    await expect(page.getByTestId('nest-confirm')).toContainText(
-      'Koupit sově jablíčko za 1 žalud?',
-    );
+    await expect(page.getByTestId('nest-confirm')).toContainText('Dát sově jablíčko za 1 žalud?');
     await page.getByTestId('nest-yes').click();
     await expect(page.getByTestId('nest-message')).toHaveText('Mňam, děkuju!');
     await expect(owl(page)).toHaveAttribute('data-play', 'eat');
@@ -568,7 +609,7 @@ test.describe('nest', () => {
             0,
           );
         }
-        await page.goto('/1/me/nest');
+        await goNest(page);
         const box = (await page.getByTestId('nest-scene').boundingBox())!;
         expect(box.y + box.height).toBeLessThanOrEqual(height);
         for (const control of await page

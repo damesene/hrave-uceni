@@ -12,12 +12,6 @@ export type PlantKind = 'flower' | 'bush' | 'tree';
 
 export { SEED_PRICE };
 
-export const KIND_NAMES: Record<PlantKind, string> = {
-  flower: 'Kytička',
-  bush: 'Keř',
-  tree: 'Strom',
-};
-
 /** Cells a plant takes in the bed (2 rows): a flower one, a bush a column, a tree 2 × 2. */
 export const FOOTPRINT: Readonly<Record<PlantKind, { cols: number; rows: number }>> = {
   flower: { cols: 1, rows: 1 },
@@ -25,11 +19,14 @@ export const FOOTPRINT: Readonly<Record<PlantKind, { cols: number; rows: number 
   tree: { cols: 2, rows: 2 },
 };
 
-/** What fits where, in the child's words ("Strom potřebuje volné místo 2 × 2"). */
+/**
+ * What a seed needs, in the child's words, never naming its kind (a carrot is
+ * no "kytička"); the sowing dialog shows the footprint as a picture beside it.
+ */
 export const FIT_TEXT: Record<PlantKind, string> = {
-  flower: 'Kytička potřebuje jedno volné místo.',
-  bush: 'Keř potřebuje celý volný sloupeček.',
-  tree: 'Strom potřebuje volné místo 2 × 2.',
+  flower: 'Potřebuje jedno volné políčko.',
+  bush: 'Potřebuje celý volný sloupeček.',
+  tree: 'Potřebuje volné místo 2 × 2.',
 };
 
 export type ProduceId =

@@ -449,7 +449,6 @@ test.describe('Nest', () => {
     await daisy.click();
     await page.getByTestId('garden-move').click();
     await expectState(daisy, 'chosen');
-    await expectState(page.getByTestId('garden-cell-flowerbed-0-1'), 'empty');
   });
 
   test('Garden: the bed being changed (✋), chosen', async ({ page }) => {

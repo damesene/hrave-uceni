@@ -76,7 +76,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   .here {
-    min-height: 36px;
+    min-height: 44px;
     padding: 4px 14px;
     font-size: var(--fs-md);
     cursor: default;

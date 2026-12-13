@@ -72,7 +72,11 @@ describe('the world', () => {
     const beds = BED_PLACES.flatMap((place) => {
       const bed = bedBox(place, GARDEN.maxColumns, true);
       const { can, basket } = bedTools(place);
-      return [bed, { ...can, ...CAN_BOX }, { ...basket, width: 90, height: 80 }];
+      return [
+        bed,
+        { ...can, ...CAN_BOX, height: CAN_BOX.height + 20 },
+        { ...basket, width: 90, height: 80 },
+      ];
     });
     const things = [
       ...beds,
@@ -99,8 +103,31 @@ describe('the world', () => {
       expect(spot.x).toBeLessThanOrEqual(WORLD.width);
       expect(spot.y).toBeLessThanOrEqual(WORLD.height);
       const bubble = { ...wishSpot(spot), ...WISH_BOX };
+      // In the animal's own place.
+      const col = Math.floor(spot.x / WORLD.col);
+      expect(bubble.x, `${id} wish`).toBeGreaterThanOrEqual(col * WORLD.col);
+      expect(bubble.x + bubble.width, `${id} wish`).toBeLessThanOrEqual((col + 1) * WORLD.col);
       for (const { hit } of Object.values(FEEDING_SPOTS))
         expect(overlaps(bubble, hit), `${id} wish`).toBe(false);
+    }
+  });
+
+  it('no animal stands under the signs of its place', () => {
+    const garden = emptyGarden();
+    for (const id of ANIMAL_IDS) {
+      const place = placeOfAnimal(id, garden);
+      for (const p of BED_PLACES.includes(place) ? BED_PLACES : [place]) {
+        const spot = animalSpot(id, p);
+        const box = {
+          x: spot.x - 34 * spot.k,
+          y: spot.y - 56 * spot.k,
+          width: 68 * spot.k,
+          height: 56 * spot.k,
+        };
+        const o = originOf(p);
+        const band = { x: o.x, y: signBand(p), width: WORLD.col, height: SIGN };
+        expect(overlaps(box, band), `${id} at ${p}`).toBe(false);
+      }
     }
   });
 

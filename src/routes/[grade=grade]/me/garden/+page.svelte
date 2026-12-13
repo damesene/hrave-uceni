@@ -243,7 +243,11 @@
   // ---- the beds ----
   function onplant(area: string, plant: Plant, how: 'tap' | 'drag'): 'poured' | 'other' {
     if (how === 'tap' && moving) {
-      if (moving.area === area && moving.plant === plant) {
+      if (
+        moving.area === area &&
+        moving.plant.col === plant.col &&
+        moving.plant.row === plant.row
+      ) {
         moving = null;
         message = null;
       } else moveTo(area, plant.col, plant.row);
@@ -325,7 +329,8 @@
   function target(area: string, col: number, row: number) {
     if (!moving || moving.area !== area) return null;
     const m = moving.plant;
-    if (plantOf(area, col, row) === m) return null;
+    const there = plantOf(area, col, row);
+    if (there && there.col === m.col && there.row === m.row) return null;
     const t = moveTargetAt(garden, area, m.col, m.row, col, row);
     return t.ok
       ? { ok: true as const }
@@ -474,6 +479,7 @@
     {callout}
     {fx}
     {moving}
+    {editing}
     {target}
     nestHref={routes.nest(data.grade)}
     {onplant}
