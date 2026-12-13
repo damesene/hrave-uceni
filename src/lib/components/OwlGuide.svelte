@@ -1,7 +1,15 @@
 <script lang="ts">
   import type { SubjectId } from '#lib/curriculum/types.js';
   import type { Reaction } from '#lib/data/scoring.js';
-  import { owlOutfit, SLOTS, WING_ANGLES, type Layer } from '#lib/owl/owl.js';
+  import {
+    owlOutfit,
+    SLOTS,
+    WING_ANGLES,
+    type Layer,
+    type OwlAnimation,
+    type OwlProp,
+    type Pose,
+  } from '#lib/owl/owl.js';
 
   /**
    * The owl guide (the landing owl's body), rigged for animation: every part is
@@ -18,12 +26,19 @@
     reaction?: Reaction;
     /** The menu owl: beside the grid on wide screens, a small one above it on phones. */
     menu?: boolean;
+    /** What the owl wears from the nest (each takes its slot). */
+    worn?: readonly OwlProp[];
+    /** Pose changes on top of the outfit's (the nest: eating). */
+    mood?: Partial<Pose>;
+    /** A trick or the eating animation, played once on top of the pose's. */
+    play?: OwlAnimation | null;
   }
 
-  let { subject, reaction, menu = false }: Props = $props();
+  let { subject, reaction, menu = false, worn, mood, play = null }: Props = $props();
 
-  const outfit = $derived(owlOutfit({ subject, reaction }));
-  const pose = $derived(outfit.pose);
+  const outfit = $derived(owlOutfit({ subject, reaction, worn }));
+  const pose = $derived({ ...outfit.pose, ...mood });
+  const animations = $derived(play ? [...pose.animations, play] : pose.animations);
   const [lx, ly] = $derived(pose.look);
   const name = $derived(reaction ?? subject ?? 'plain');
   const inLayer = (layer: Layer) => outfit.props.filter((p) => SLOTS[p.slot].layer === layer);
@@ -36,9 +51,9 @@
 </script>
 
 {#snippet slotted(layer: Layer)}
-  {#each inLayer(layer) as { slot, prop: Prop } (slot)}
+  {#each inLayer(layer) as { slot, prop: Prop, args } (slot)}
     <g class="owl-slot" data-slot={slot} transform="translate({SLOTS[slot].x} {SLOTS[slot].y})">
-      <Prop />
+      <Prop {...args} />
     </g>
   {/each}
 {/snippet}
@@ -111,10 +126,11 @@
   data-owl={name}
   data-eyes={pose.eyes}
   data-mouth={pose.mouth}
+  data-play={play}
 >
   <svg
     {viewBox}
-    class="owl {pose.animations.map((a) => `anim-${a}`).join(' ')}"
+    class="owl {animations.map((a) => `anim-${a}`).join(' ')}"
     aria-hidden="true"
     focusable="false"
   >
@@ -250,6 +266,93 @@
   }
   .anim-wave .owl-wing-r .owl-wing-move {
     animation: owlWaveR 0.5s ease-in-out 4 alternate;
+  }
+
+  /*
+   * The nest's tricks and eating, played once (a new run remounts the owl).
+   * They come after bob, so a trick on the whole owl replaces the bob while it plays.
+   */
+  .anim-wink .owl-eye-r .owl-lid {
+    animation: owlWink 0.9s ease-in-out 1;
+  }
+  .anim-dance .owl-all {
+    animation: owlDance 0.6s ease-in-out 3;
+  }
+  .anim-spin .owl-all {
+    animation: owlSpin 1s ease-in-out 1;
+  }
+  .anim-hoot .owl-head {
+    animation: owlHoot 0.45s ease-in-out 2;
+  }
+  .anim-hoot .owl-beak {
+    animation: owlBeak 0.45s ease-in-out 2;
+  }
+  .anim-eat .owl-head {
+    animation: owlEat 0.5s ease-in-out 3;
+  }
+
+  @keyframes owlWink {
+    0%,
+    100% {
+      transform: scaleY(0);
+    }
+    30%,
+    70% {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes owlDance {
+    0%,
+    100% {
+      transform: rotate(0) translateY(0);
+    }
+    25% {
+      transform: rotate(-8deg) translateY(-6px);
+    }
+    75% {
+      transform: rotate(8deg) translateY(-6px);
+    }
+  }
+  /* A turn on the spot: narrows to its edge, shows its other side, and back. */
+  @keyframes owlSpin {
+    0%,
+    100% {
+      transform: scaleX(1);
+    }
+    25%,
+    75% {
+      transform: scaleX(0.05);
+    }
+    50% {
+      transform: scaleX(-1);
+    }
+  }
+  @keyframes owlHoot {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-5px) rotate(-3deg);
+    }
+  }
+  @keyframes owlBeak {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.3);
+    }
+  }
+  @keyframes owlEat {
+    0%,
+    100% {
+      transform: rotate(0) translateY(0);
+    }
+    50% {
+      transform: rotate(5deg) translateY(4px);
+    }
   }
 
   @keyframes owlBob {

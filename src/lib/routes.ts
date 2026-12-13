@@ -56,6 +56,8 @@ export const routes = {
       math: resolve('/[grade=grade]/math/practice', { grade }),
       world: resolve('/[grade=grade]/world/practice', { grade }),
     })[subject],
+  /** The owl's nest and shop (accounts plan, A18; no link to it yet, F6 adds the tile). */
+  nest: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/nest', { grade }),
   /** The subjects of a grade. */
   gradeHome: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]', { grade }),
   subjectHome: (grade: Grade, subject: SubjectId): ResolvedPathname =>

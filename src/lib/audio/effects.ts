@@ -5,7 +5,8 @@
  */
 import { delay } from '#lib/utils.js';
 
-export type Effect = 'correct' | 'wrong' | 'finish';
+/** `hoot`: the owl's "hú hú" trick in the nest. */
+export type Effect = 'correct' | 'wrong' | 'finish' | 'hoot';
 
 /** One tone of an effect. Times are in seconds from the start of the effect. */
 export interface Note {
@@ -37,6 +38,11 @@ export const EFFECTS: Record<Effect, readonly Note[]> = {
   wrong: [
     { at: 0, midi: 72, type: 'sine', dur: 0.3, gain: 0.32, over: 4 },
     { at: 0.16, midi: 69, type: 'sine', dur: 0.45, gain: 0.32, over: 4 },
+  ],
+  // "Hú hú": two soft, low owl calls, the second a step lower.
+  hoot: [
+    { at: 0, midi: 67, type: 'sine', dur: 0.32, gain: 0.3 },
+    { at: 0.42, midi: 64, type: 'sine', dur: 0.5, gain: 0.3 },
   ],
   // "Fanfára": three short tones and a higher one, then a long chord.
   finish: [

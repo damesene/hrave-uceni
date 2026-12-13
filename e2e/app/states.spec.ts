@@ -390,3 +390,11 @@ test.describe('Parent view', () => {
     await expectState(row, 'chosen');
   });
 });
+
+test.describe('Nest', () => {
+  test('Nest: an item in use, chosen', async ({ page }) => {
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-tab-bubbles').click();
+    await expectState(page.getByTestId('nest-item-bubble-ahoj'), 'chosen');
+  });
+});

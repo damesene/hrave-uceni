@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import ItemPicture from '#lib/nest/art/ItemPicture.svelte';
+import { ITEMS } from '#lib/nest/catalogue.js';
+import { emptyNest, use, type NestState } from '#lib/nest/state.js';
+import NestScene from './NestScene.svelte';
+
+let app: ReturnType<typeof mount> | undefined;
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = '';
+});
+
+function scene(props: { state: NestState; eating?: string | null; onowl?: () => void }) {
+  app = mount(NestScene, { target: document.body, props });
+  flushSync();
+  return document.body.querySelector('[data-testid="nest-scene"]')!;
+}
+
+function dressed(...ids: string[]): NestState {
+  let state = emptyNest();
+  state.owned.push(...ids);
+  for (const id of ids) {
+    const r = use(state, id);
+    if (r.ok) state = r.state;
+  }
+  return state;
+}
+
+describe('NestScene', () => {
+  it('draws the plain nest and the owl with her greeting', () => {
+    const el = scene({ state: emptyNest() });
+    expect(el.getAttribute('data-home')).toBe('home-nest');
+    expect(el.querySelector('[data-spot="home"]')).not.toBeNull();
+    expect(el.querySelector('[data-slot="bubble"]')).not.toBeNull();
+    expect(el.querySelectorAll('[data-spot]')).toHaveLength(1);
+  });
+
+  it('places things in their spots, behind or in front of the owl', () => {
+    const el = scene({ state: dressed('lantern', 'mouse', 'rug', 'sky-snow', 'home-cosy') });
+    const layers = [...el.querySelectorAll('svg.layer')];
+    const where = (id: string) =>
+      layers.findIndex((svg) => svg.querySelector(`[data-item="${id}"]`) !== null);
+    expect(where('lantern')).toBe(0);
+    expect(where('sky-snow')).toBe(0);
+    expect(where('mouse')).toBe(1);
+    expect(where('rug')).toBe(1);
+    expect(el.getAttribute('data-home')).toBe('home-cosy');
+  });
+
+  it('dresses the owl', () => {
+    const el = scene({ state: dressed('crown', 'glasses', 'cape') });
+    for (const slot of ['head', 'eyes', 'back'])
+      expect(el.querySelector(`[data-slot="${slot}"]`), slot).not.toBeNull();
+  });
+
+  it('shows the food in her wings while she eats, with a happy face', () => {
+    const el = scene({ state: emptyNest(), eating: 'food-apple' });
+    expect(el.querySelector('[data-slot="hand"]')).not.toBeNull();
+    const owl = el.querySelector('[data-testid="owl-guide"]')!;
+    expect(owl.getAttribute('data-eyes')).toBe('smile');
+    expect(owl.getAttribute('data-play')).toBe('eat');
+  });
+
+  it('the owl is a button that asks for a trick', () => {
+    let taps = 0;
+    const el = scene({ state: emptyNest(), onowl: () => taps++ });
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="nest-owl"]')!;
+    expect(button.getAttribute('aria-label')).toMatch(/trik/);
+    button.click();
+    expect(taps).toBe(1);
+  });
+});
+
+describe('ItemPicture', () => {
+  it.each(ITEMS.map((i) => i.id))('%s has a picture', (id) => {
+    app = mount(ItemPicture, { target: document.body, props: { id } });
+    flushSync();
+    const svg = document.body.querySelector('svg');
+    const emoji = document.body.querySelector('.emoji');
+    expect(svg ?? emoji).not.toBeNull();
+    // Drawn, and still on a card.
+    if (svg) expect(svg.querySelector('path, circle, ellipse, rect')).not.toBeNull();
+    expect(document.body.querySelector('.move')).toBeNull();
+  });
+});

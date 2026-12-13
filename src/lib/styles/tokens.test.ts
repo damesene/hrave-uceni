@@ -24,7 +24,7 @@ const ILLUSTRATIONS = new Set([
 ]);
 
 /** Folders of illustrations: the owl guide's props (src/lib/owl/props). */
-const ILLUSTRATION_DIRS = ['lib/owl/props/'];
+const ILLUSTRATION_DIRS = ['lib/owl/props/', 'lib/nest/art/'];
 const isIllustration = (file: string) =>
   ILLUSTRATIONS.has(file) || ILLUSTRATION_DIRS.some((dir) => file.startsWith(dir));
 
@@ -350,6 +350,7 @@ describe('the shared states stay shared', () => {
     'lib/components/SpeechRecognition.svelte': { right: 1, wrong: 1 },
     'lib/components/TrueFalse.svelte': { right: 3, wrong: 3, off: 2 },
     'lib/components/parent/ParentItems.svelte': { chosen: 1 },
+    'routes/[grade=grade]/me/nest/+page.svelte': { chosen: 1 },
   };
   it('every state binding has its row in states.spec', () => {
     const found: Record<string, Record<string, number>> = {};

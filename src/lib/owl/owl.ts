@@ -32,7 +32,19 @@ export type Eyes = 'open' | 'smile' | 'half';
 export type Wing = 'rest' | 'hold' | 'out' | 'raise' | 'up';
 export type Mouth = 'closed' | 'open';
 /** Animations: classes on the root (`anim-blink` ...), stopped by reduced motion. */
-export type OwlAnimation = 'blink' | 'bob' | 'wave';
+export type OwlAnimation = 'blink' | 'bob' | 'wave' | 'wink' | 'dance' | 'hoot' | 'spin' | 'eat';
+
+/** Every animation (OwlGuide.svelte.test.ts checks each has its `.anim-<name>` rule). */
+export const OWL_ANIMATIONS: readonly OwlAnimation[] = [
+  'blink',
+  'bob',
+  'wave',
+  'wink',
+  'dance',
+  'hoot',
+  'spin',
+  'eat',
+];
 
 export interface Pose {
   eyes: Eyes;
@@ -67,13 +79,22 @@ export const SLOTS = {
   bubble: { x: 170, y: 32, layer: 'front' },
   /** The middle of the owl, for things all round it (sparkles). */
   around: { x: 100, y: 110, layer: 'front' },
+  /** Between the eyes, for glasses (the nest). */
+  eyes: { x: 100, y: 90, layer: 'front' },
+  /** Under the head, for a scarf or a bow: the head covers its top, the wings its ends. */
+  neck: { x: 100, y: 128, layer: 'hand' },
+  /** Behind the body, for a backpack or a cape. */
+  back: { x: 100, y: 130, layer: 'behind' },
 } as const;
 export type Slot = keyof typeof SLOTS;
 export type Layer = (typeof SLOTS)[Slot]['layer'];
 
 export interface OwlProp {
   slot: Slot;
-  prop: Component;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each prop's own props
+  prop: Component<any>;
+  /** Props for the drawing (a bubble's text). */
+  args?: Record<string, unknown>;
 }
 
 export interface Outfit {
@@ -138,8 +159,16 @@ export const OWL_REACTIONS: Record<Reaction, Outfit> = {
   },
 };
 
-/** The owl for a subject's menu, a medal, or neither (the 404 page, an empty grade). */
-export function owlOutfit(look: { subject?: SubjectId; reaction?: Reaction }): {
+/**
+ * The owl for a subject's menu, a medal, or neither (the 404 page, an empty
+ * grade). `worn` are the nest's things (src/lib/nest/art.ts, `wornProps`):
+ * each takes its slot, the outfit's props keep the other slots.
+ */
+export function owlOutfit(look: {
+  subject?: SubjectId;
+  reaction?: Reaction;
+  worn?: readonly OwlProp[];
+}): {
   pose: Pose;
   props: OwlProp[];
 } {
@@ -148,5 +177,10 @@ export function owlOutfit(look: { subject?: SubjectId; reaction?: Reaction }): {
     : look.subject
       ? OWL_SUBJECTS[look.subject]
       : { pose: {}, props: [] };
-  return { pose: { ...BASE_POSE, ...outfit.pose }, props: outfit.props };
+  const worn = look.worn ?? [];
+  const taken = new Set(worn.map((p) => p.slot));
+  return {
+    pose: { ...BASE_POSE, ...outfit.pose },
+    props: [...outfit.props.filter((p) => !taken.has(p.slot)), ...worn],
+  };
 }
