@@ -32,6 +32,7 @@ describe('validateCategories', () => {
     ['a category without words', [category([])]],
     ['a category id twice', [category([word]), category([word])]],
     ['the reserved category id custom', [{ ...category([word]), id: 'custom' }]],
+    ['the reserved category id practice', [{ ...category([word]), id: 'practice' }]],
     ['a category id with spaces', [{ ...category([word]), id: 'unit 1' }]],
     ['a non-text ipa', [category([{ ...word, ipa: 3 }])]],
     ['a word without ipa', [category([{ ...word, ipa: undefined }])]],

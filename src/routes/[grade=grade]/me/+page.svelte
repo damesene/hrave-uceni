@@ -10,6 +10,7 @@
   import { routes } from '#lib/routes.js';
   import { account, logOut } from '#lib/state/account.svelte.js';
   import { gradeProgress } from '#lib/state/shown-progress.js';
+  import { waitingIn } from '#lib/state/practice.js';
 
   /**
    * "Můj pokrok" (accounts plan, A12, F2): the greeting and the owl, what the
@@ -26,6 +27,11 @@
   const week = $derived(progress ? thisWeek(progress, new Date()) : { games: 0, items: 0 });
   const owlSubject = $derived(progress ? lastSubject(progress) : null);
   const subjects = $derived(gradeSubjects(data.grade));
+  /** What waits to be practised per subject (A13), never a zero. */
+  const waiting = $derived(waitingIn(data.grade) ?? []);
+  const playedAny = $derived(
+    !!counts && Object.values(counts).some((c) => c.known + c.learning + c.struggling > 0),
+  );
 
   /** Czech plural: 1, 2 to 4, 5 and more (and 0). */
   const plural = (n: number, [one, few, many]: readonly [string, string, string]) =>
@@ -47,6 +53,18 @@
     math: ['příklad', 'příklady', 'příkladů'],
     world: ['úlohu', 'úlohy', 'úloh'],
   } as const;
+
+  /** The same things waiting ("7 slovíček a 3 příklady"). */
+  const WAITING_NOUNS = {
+    english: ['slovíčko', 'slovíčka', 'slovíček'],
+    math: ['příklad', 'příklady', 'příkladů'],
+    world: ['úloha', 'úlohy', 'úloh'],
+  } as const;
+
+  const waitingText = $derived.by(() => {
+    const parts = waiting.map((w) => plural(w.count, WAITING_NOUNS[w.subject]));
+    return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} a ${parts.at(-1)}` : parts[0];
+  });
 
   const ROWS: { key: Mastery; label: string }[] = [
     { key: 'known', label: 'umím' },
@@ -98,6 +116,34 @@
           <div class="saving">
             <Feedback kind="info" text="Ukládá se později" testid="me-saving-later" />
           </div>
+        {/if}
+      </section>
+
+      <!-- The page's main button (A12, A13): one per subject with something waiting. -->
+      <section class="practice glass" data-testid="me-practice">
+        <h3 class="practice-title">🎯 Procvičit, co mi nejde</h3>
+        {#if waiting.length > 0}
+          <p class="practice-what" data-testid="me-practice-what">Na procvičení: {waitingText}</p>
+          <div class="practice-go">
+            {#each waiting as w (w.subject)}
+              {@const subject = subjects.find((s) => s.id === w.subject)}
+              <a
+                class="btn btn-primary"
+                href={routes.practice(data.grade, w.subject)}
+                data-subject={w.subject}
+                data-count={w.count}
+                data-testid="me-practice-{w.subject}"
+              >
+                {#if subject}<Icon id={subject.icon} size={28} />{subject.name}{/if}
+              </a>
+            {/each}
+          </div>
+        {:else if playedAny}
+          <p class="practice-what" data-testid="me-practice-done">Všechno ti jde!&nbsp;🎉</p>
+        {:else}
+          <p class="practice-what" data-testid="me-practice-fresh">
+            Až si zahraješ, najdeš tu, co procvičit&nbsp;🌱
+          </p>
         {/if}
       </section>
 
@@ -308,6 +354,36 @@
   }
   .struggling {
     background: var(--star);
+  }
+
+  .practice {
+    border-radius: var(--radius-lg);
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .practice-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-xl);
+    line-height: 1.2;
+  }
+
+  .practice-what {
+    font-weight: 700;
+  }
+
+  .practice-go {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .practice-go .btn {
+    gap: 8px;
   }
 
   .fresh {
