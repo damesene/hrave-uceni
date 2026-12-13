@@ -38,6 +38,15 @@ describe('parseProgress', () => {
     expect(parseProgress({ ...before, recent: [game] })).not.toBeNull();
   });
 
+  it("takes an item's sticker mark (F5): 1 to 3, or none", () => {
+    const p = emptyProgress('1', NOW);
+    const marked = (s: unknown) => ({ ...p, items: { 'math:3+4': { l: 4, r: 3, w: 1, s } } });
+    expect(parseProgress(marked(undefined))).not.toBeNull();
+    expect(parseProgress(marked(3))).not.toBeNull();
+    expect(parseProgress(marked(4))).toBeNull();
+    expect(parseProgress(marked('3'))).toBeNull();
+  });
+
   it('refuses broken recent games', () => {
     const p = emptyProgress('1', NOW);
     expect(parseProgress({ ...p, recent: {} })).toBeNull();

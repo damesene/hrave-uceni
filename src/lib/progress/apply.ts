@@ -13,6 +13,7 @@ import {
   type ItemProgress,
   type ProgressFile,
   type RecentGame,
+  type StickerMark,
 } from './files.js';
 
 export const MAX_LEVEL = 4;
@@ -50,6 +51,22 @@ export function nextLevel(level: number, right: boolean): number {
 export function currentLevel(item: Pick<ItemProgress, 'l' | 't'>, now: number): number {
   if (item.l < MAX_LEVEL || item.t === undefined) return item.l;
   return now - Date.parse(item.t) >= REVIEW_AFTER_DAYS * DAY_MS ? MAX_LEVEL - 1 : item.l;
+}
+
+/**
+ * The sticker mark after an answer took an item to `level` (A14, F5): once
+ * reached, "umím" stays in the album (2), and 3 when the item was "nejde mi"
+ * on the way (Odvážlivec); before that, 1 notes that it was "nejde mi". An
+ * item from before the mark (none) counts its level: 4 reached, 1 hard.
+ */
+export function nextMark(
+  item: Pick<ItemProgress, 'l' | 's'>,
+  level: number,
+): StickerMark | undefined {
+  if (item.s === 2 || item.s === 3) return item.s;
+  const hard = item.s === 1 || item.l === 1 || level === 1;
+  if (item.l === MAX_LEVEL || level === MAX_LEVEL) return hard && item.l !== MAX_LEVEL ? 3 : 2;
+  return hard ? 1 : undefined;
 }
 
 const blankItem = (): ItemProgress => ({ l: 0, r: 0, w: 0 });
@@ -102,13 +119,16 @@ function applyGame(progress: ProgressFile, game: BatchGame, count: { items: numb
     const it = item(answer.item);
     if (!it) continue;
     const at = Date.parse(answer.at);
+    const level = nextLevel(currentLevel(it, at), answer.right);
     const next: ItemProgress = {
       ...it,
-      l: nextLevel(currentLevel(it, at), answer.right),
+      l: level,
       r: it.r + (answer.right ? 1 : 0),
       w: it.w + (answer.right ? 0 : 1),
       t: it.t && it.t > answer.at ? it.t : answer.at,
     };
+    const mark = nextMark(it, level);
+    if (mark !== undefined) next.s = mark;
     progress.items[answer.item] = next;
   }
   for (const key of game.practised) {

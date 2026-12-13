@@ -7,6 +7,7 @@ import {
   RECENT_DAYS,
   currentLevel,
   nextLevel,
+  nextMark,
   rebuildProgress,
 } from './apply.js';
 import type { BatchGame, ResultsBatch } from './batch.js';
@@ -49,6 +50,67 @@ describe('mastery (A10)', () => {
     expect(currentLevel({ l: 4, t: last }, Date.parse('2026-12-14T23:00:00.000Z'))).toBe(4);
     expect(currentLevel({ l: 4, t: last }, Date.parse('2026-12-15T00:00:00.000Z'))).toBe(3);
     expect(currentLevel({ l: 2, t: last }, Date.parse('2027-06-01T00:00:00.000Z'))).toBe(2);
+  });
+});
+
+describe('sticker mark (A14, F5)', () => {
+  /** The marks along a path of answers on one item. */
+  function path(answers: boolean[]) {
+    let p = emptyProgress('2', NOW);
+    const marks: (number | undefined)[] = [];
+    answers.forEach((right, i) => {
+      const at = `2026-12-13T09:5${i}:00.000Z`;
+      const g = game({ id: `game-000${i}`, answers: [{ item: 'math:3+4', right, at }] });
+      p = applyToProgress(p, batch(`batch-000${i}`, g), NOW);
+      marks.push(p.items['math:3+4'].s);
+    });
+    return { marks, levels: p.items['math:3+4'] };
+  }
+
+  it('notes "nejde mi" and makes it Odvážlivec on reaching "umím"', () => {
+    // 1, 2, 3, 4: hard first, then known.
+    expect(path([false, true, true, true]).marks).toEqual([1, 1, 1, 3]);
+  });
+
+  it('a plain "umím" without "nejde mi" on the way', () => {
+    expect(path([true, true, true]).marks).toEqual([undefined, undefined, 2]);
+    // Hard after being known: the sticker stays, no Odvážlivec later.
+    expect(path([true, true, true, false, false, true, true, true]).marks).toEqual([
+      undefined,
+      undefined,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+    ]);
+  });
+
+  it('never goes back; an item from before the mark counts its level', () => {
+    expect(nextMark({ l: 4, s: 3 }, 1)).toBe(3);
+    expect(nextMark({ l: 2, s: 2 }, 1)).toBe(2);
+    expect(nextMark({ l: 1 }, 2)).toBe(1);
+    expect(nextMark({ l: 4 }, 2)).toBe(2);
+    expect(nextMark({ l: 3 }, 4)).toBe(2);
+    expect(nextMark({ l: 3, s: 1 }, 4)).toBe(3);
+    expect(nextMark({ l: 0 }, 2)).toBeUndefined();
+  });
+
+  it('is rebuilt from history', () => {
+    let p = emptyProgress('2', NOW);
+    const days = [false, true, true, true].map((right, i) => {
+      const at = `2026-12-1${i}T09:00:00.000Z`;
+      const g = game({
+        id: `game-000${i}`,
+        started: at,
+        answers: [{ item: 'math:3+4', right, at }],
+      });
+      p = applyToProgress(p, batch(`batch-000${i}`, g), NOW);
+      return applyToHistory(emptyHistory(at.slice(0, 10)), batch(`batch-000${i}`, g));
+    });
+    expect(rebuildProgress('2', days, NOW).items['math:3+4']).toEqual(p.items['math:3+4']);
+    expect(p.items['math:3+4'].s).toBe(3);
   });
 });
 
