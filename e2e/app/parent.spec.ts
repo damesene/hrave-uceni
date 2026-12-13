@@ -102,9 +102,14 @@ test.describe('without a PIN', () => {
       await days.first().getByTestId('parent-day-summary').click();
       await expect(quiz).toContainText('Angličtina · Kvíz · Unit 1');
       await expect(quiz.locator('.subject-icon')).toHaveCount(1);
-      // Compact: each game on one line, on a phone too (the subject as its icon there).
-      for (const line of await days.first().locator('.game').all())
-        expect((await line.boundingBox())!.height).toBeLessThan(30);
+      // Each game's name whole, never cut: a long one wraps to a second line, no more
+      // (on a phone the subject as its icon).
+      for (const line of await days.first().locator('.game').all()) {
+        const what = line.locator('.what');
+        expect(await what.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        expect(await what.evaluate((el) => getComputedStyle(el).textOverflow)).not.toBe('ellipsis');
+        expect((await line.boundingBox())!.height).toBeLessThan(50);
+      }
       await expect(quiz).toContainText('2 z 3');
       await expect(quiz).toContainText('1:05');
       await expect(quiz.getByTestId('parent-answer')).toHaveText('pen → „pencil“');

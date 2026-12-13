@@ -95,7 +95,7 @@
                 <li data-testid="parent-game" data-game={game.game}>
                   <span class="game">
                     <span class="time">{clock(game.started)}</span>
-                    <span class="what" title={names.game(game.game, game.variant, game.grade)}>
+                    <span class="what">
                       {#if subject}<span class="subject" data-testid="parent-game-subject">
                           <span class="subject-icon" aria-hidden="true">
                             <Icon id={subject.icon} size={16} />
@@ -196,13 +196,14 @@
     gap: 0 8px;
     font-weight: 700;
   }
-  /* The game's name on one line: on a phone the subject is its icon (its name for screen readers). */
+  /*
+   * The game's name, never cut: a long one wraps to a second line beside the
+   * outcome and the time. On a phone the subject is its icon (its name for
+   * screen readers).
+   */
   .what {
     flex: 1 1 0;
     min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
   .subject-icon {
     display: inline-block;
