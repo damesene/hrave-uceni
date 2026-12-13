@@ -306,7 +306,7 @@
           Ne
         </button>
         <button class="btn btn-primary" type="button" onclick={confirmBuy} data-testid="nest-yes">
-          Ano, koupit
+          Koupit
         </button>
       </div>
     {/if}
