@@ -499,12 +499,15 @@
               {#if view.column.kind === 'locked'}
                 <div
                   class="fence"
+                  role="img"
+                  aria-label="Zamčený sloupeček"
+                  aria-describedby="garden-column-rule-{view.id}"
                   data-testid="garden-column-{view.id}"
                   data-state="locked"
                   data-column={view.column.number}
                 >
                   <span class="lock" aria-hidden="true">🔒</span>
-                  <span>{view.column.text}</span>
+                  <span class="short" aria-hidden="true">brzy</span>
                 </div>
               {:else if view.column.kind === 'buy'}
                 {@const price = view.column.price}
@@ -515,23 +518,38 @@
                   data-column={view.column.number}
                 >
                   {#if balance < price}
-                    <span>
-                      Další sloupeček za {price}&nbsp;🌰. Ještě nasbírej {price - balance}&nbsp;🌰
-                    </span>
+                    <span class="lock" aria-hidden="true">➕</span>
+                    <span class="price">{price}&nbsp;🌰</span>
                   {:else}
                     <button
-                      class="btn btn-secondary"
+                      class="widen"
                       type="button"
                       onclick={() => open({ kind: 'column', area: view.id, price })}
                       disabled={busy}
+                      aria-label="Rozšířit záhon za {price} žaludů"
                       data-testid="garden-widen-{view.id}"
                     >
-                      ➕ Rozšířit · {price}&nbsp;🌰
+                      <span aria-hidden="true">➕</span>
+                      <span class="price" aria-hidden="true">{price}&nbsp;🌰</span>
                     </button>
                   {/if}
                 </div>
               {/if}
             </div>
+            {#if view.column.kind === 'locked'}
+              <p
+                class="column-rule"
+                id="garden-column-rule-{view.id}"
+                data-testid="garden-column-rule-{view.id}"
+              >
+                🔒 Další sloupeček: {view.column.text}
+              </p>
+            {:else if view.column.kind === 'buy' && balance < view.column.price}
+              <p class="column-rule" data-testid="garden-column-rule-{view.id}">
+                Další sloupeček za {view.column.price}&nbsp;🌰. Ještě nasbírej {view.column.price -
+                  balance}&nbsp;🌰
+              </p>
+            {/if}
           {:else if view.offer?.kind === 'locked'}
             <p class="offer note" data-testid="garden-area-lock-{view.id}">🔒 {view.offer.text}</p>
           {:else if view.offer?.kind === 'buy'}
@@ -994,11 +1012,11 @@
     font-size: var(--fs-sm);
     color: var(--text-light);
   }
+  /* The bed and its next column side by side, on phones too (at most 5 columns and the fence). */
   .bed-row {
     display: flex;
-    flex-wrap: wrap;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
   }
   .bed-box {
     position: relative;
@@ -1040,37 +1058,78 @@
     font-size: 1.1rem;
     line-height: 1;
   }
+  /* The next column: as narrow as a bed column, a fence along its top, 🔒 or its price. */
   .fence {
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    flex: 1 1 140px;
-    max-width: 240px;
-    min-height: calc(2 * var(--cell-h) + 22px);
-    padding: 8px 10px;
+    gap: 2px;
+    width: calc(var(--cell) + 8px);
+    padding: 18px 2px 6px;
+    position: relative;
     border-radius: var(--radius-md);
-    border: 2px solid var(--border);
+    border: 2px dashed var(--border-strong);
     background: var(--card-solid);
     font-size: var(--fs-sm);
     font-weight: 700;
     color: var(--text-light);
     text-align: center;
   }
-  /* The fence: pickets along the top of a column not open yet. */
   .fence::before {
     content: '';
-    align-self: stretch;
-    height: 12px;
-    margin: -2px -4px 4px;
-    background: repeating-linear-gradient(90deg, transparent 0 8px, var(--border-strong) 8px 12px);
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    height: 10px;
+    background: repeating-linear-gradient(90deg, transparent 0 6px, var(--border-strong) 6px 10px);
+  }
+  .fence.open {
+    padding: 4px;
+    border-style: solid;
   }
   .fence.open::before {
     content: none;
   }
   .fence .lock {
     font-size: 1.4rem;
+    line-height: 1;
+  }
+  .price,
+  .short {
+    white-space: nowrap;
+  }
+  .short {
+    font-size: var(--fs-xs);
+  }
+  .widen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    flex: 1;
+    min-height: 48px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--subject-accent);
+    color: white;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .widen:disabled {
+    background: var(--disabled-bg);
+    color: var(--disabled-text);
+    cursor: default;
+  }
+  .column-rule {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-light);
   }
   .offer {
     align-self: flex-start;

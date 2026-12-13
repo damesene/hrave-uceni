@@ -245,7 +245,10 @@ test.describe('logged in', () => {
     const column = page.getByTestId(`garden-column-${BED}`);
     await expect(column).toHaveAttribute('data-state', 'locked');
     await expect(column).toContainText('🔒');
-    await expect(column).toContainText('Otevře se, až v albu 1. třídy získáš první nálepku.');
+    const rule = page.getByTestId(`garden-column-rule-${BED}`);
+    await expect(rule).toHaveText(
+      '🔒 Další sloupeček: Otevře se, až v albu 1. třídy získáš první nálepku.',
+    );
     await expect(page.getByTestId(`garden-widen-${BED}`)).toHaveCount(0);
     // Watering asks it; right, it reaches "umím": the first sticker.
     await page.getByTestId('garden-water-math').click();
@@ -266,7 +269,7 @@ test.describe('logged in', () => {
     );
     // The third waits for a whole album page.
     await expect(column).toHaveAttribute('data-state', 'locked');
-    await expect(column).toContainText('doplníš celou stránku');
+    await expect(rule).toContainText('doplníš celou stránku');
     expect(shops(api)).toBe(1);
     expect(stored(api).areas[BED]!.columns).toBe(2);
   });
@@ -553,6 +556,13 @@ test.describe('logged in', () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(
           0,
         );
+        // The next column is a narrow fence beside the bed, not a card under it.
+        const bedBox = (await page.getByTestId(`garden-bed-${BED}`).boundingBox())!;
+        const fence = (await page.getByTestId(`garden-column-${BED}`).boundingBox())!;
+        expect(fence.x).toBeGreaterThanOrEqual(bedBox.x + bedBox.width);
+        expect(fence.y).toBeLessThan(bedBox.y + bedBox.height / 2);
+        expect(fence.width).toBeLessThanOrEqual(100);
+        expect(fence.x + fence.width).toBeLessThanOrEqual(width);
         // The can and its buttons are in view at the start.
         const water = (await page.getByTestId('garden-water-math').boundingBox())!;
         expect(water.y + water.height).toBeLessThanOrEqual(height);
