@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { fakeApi, LOGGED_IN, PROGRESS } from '../accounts-fake';
 import { expect, gradeStorage, test } from '../fixtures';
-import { answerQuiz, skipPause, typeNumber } from '../play';
+import { answerQuiz, skipPause, solvePyramid, typeNumber } from '../play';
 
 /**
  * Optional accounts (docs/plans/accounts.md, F1) against a fake API: the
@@ -415,12 +415,43 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       await expect(page.getByTestId('menu-subtraction-stars')).toHaveAttribute('data-stars', '0');
       await page.getByTestId('header-back').click();
       await expect(page).toHaveURL('/1/math');
-      // The section shows the best of its variants; the Pyramid's end has no stars, nor its card.
+      // The section shows the best of its variants.
       await expect(page.getByTestId('menu-learn-stars')).toHaveAttribute('data-stars', '3');
       await expect(page.getByTestId('menu-cauldron-stars')).toHaveAttribute('data-stars', '0');
-      await expect(page.getByTestId('menu-pyramids-stars')).toHaveCount(0);
+      await expect(page.getByTestId('menu-pyramids-stars')).toHaveAttribute('data-stars', '0');
       expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
       await expect(page.getByTestId('menu-learn-stars')).toHaveAttribute('data-stars', '3');
+    });
+
+    test('the Pyramid: its stars on the variant and the section card', async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem('hrave-uceni:grade-1:math:pyramid-count', '2'),
+      );
+      const api = await fakeApi(page);
+      await page.goto('/1/math/pyramids');
+      await expect.poll(() => api.calls()).toEqual(['GET /api/progress']);
+      await expect(page.getByTestId('menu-addition-stars')).toHaveAttribute('data-stars', '0');
+      await page.getByTestId('menu-addition').click();
+      await solvePyramid(page, [0, 3]);
+      await skipPause(page);
+      await solvePyramid(page);
+      // 12 cells, 2 mistakes: 83 %, silver, two stars.
+      await expect(page.getByTestId('done-stars')).toHaveAttribute('data-stars', '2');
+      await page.getByTestId('done-home').click();
+      await expect(page).toHaveURL('/1/math/pyramids');
+      await expect(page.getByTestId('menu-addition-stars')).toHaveAttribute('data-stars', '2');
+      await expect(page.getByTestId('menu-subtraction-stars')).toHaveAttribute('data-stars', '0');
+      await page.getByTestId('header-back').click();
+      await expect(page.getByTestId('menu-pyramids-stars')).toHaveAttribute('data-stars', '2');
+      expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
+      const batch = api.requests[1].postDataJSON() as {
+        games: { game: string; variant: string; result: unknown }[];
+      };
+      expect(batch.games[0]).toMatchObject({
+        game: 'math:pyramids',
+        variant: 'addition',
+        result: { correct: 10, total: 12, mode: 'score' },
+      });
     });
 
     test('the custom selection has no stars (it changes)', async ({ page }) => {

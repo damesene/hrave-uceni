@@ -6,8 +6,10 @@ import {
   CAULDRON_BREW_PAUSE,
   setRange,
   skipPause,
+  solvePyramid,
   typeNumber,
   weigh,
+  wrongNumber,
 } from '../play';
 
 /**
@@ -86,6 +88,108 @@ test.describe('Pyramid up to 100', { tag: '@touch' }, () => {
     await cell.click();
     for (const digit of '123') await page.getByTestId(`numpad-${digit}`).click();
     await expect(cell).toContainText('123');
+  });
+});
+
+/*
+ * Pyramids in rounds: a pill per pyramid (wrong when a check found a wrong
+ * cell, right when solved without one), every wrong cell a mistake, the medal
+ * from the accuracy over every cell to fill (6 a pyramid at difficulty 0).
+ */
+test.describe('Pyramid rounds', () => {
+  test.use({
+    storage: { ...MINIMAL_SETTINGS, ...gradeStorage('1', { 'math:pyramid-count': '2' }) },
+  });
+
+  test(
+    'two pyramids, two mistakes in the first: pills, summary, silver',
+    { tag: '@touch' },
+    async ({ page }) => {
+      await page.goto('/1/math/pyramids/addition');
+      await expectPills(page, ['current', 'future']);
+      await expect(page.getByRole('progressbar')).toHaveAttribute(
+        'aria-valuetext',
+        'Pyramida 1 z 2, správně 0, špatně 0',
+      );
+
+      await solvePyramid(page, [0, 3]);
+      // Solved after a fix: "Správně", the pill stays wrong, then the next pyramid.
+      await expect(page.getByTestId('pyramid-feedback')).toHaveText('✓ Správně!');
+      await expectPills(page, ['wrong', 'future']);
+      await expect(page.getByTestId('numpad-1')).toBeDisabled();
+      await skipPause(page);
+      await expectPills(page, ['wrong', 'current']);
+      await expect(page.getByTestId('pyramid-check')).toBeVisible();
+      await expect(page.locator('[data-testid="pyramid-cell"].is-empty')).toHaveCount(5);
+
+      await solvePyramid(page);
+      await expect(page.getByTestId('done-screen')).toBeVisible();
+      await expectPills(page, ['wrong', 'right']);
+      // 12 cells, 2 mistakes: 10 / 12 = 83 %.
+      await expect(page.getByTestId('done-medal')).toHaveAttribute('data-reaction', 'silver');
+      await expect(page.getByTestId('done-stars')).toHaveAttribute('data-stars', '2');
+      await expect(page.getByTestId('done-score')).toHaveText('83 %');
+      await expect(page.getByTestId('done-label')).toHaveText('2 opravy z 12 políček');
+      await expect(page.getByTestId('done-screen')).toBeInViewport();
+
+      // Again: new pyramids, nothing counted.
+      await page.getByTestId('done-restart').click();
+      await expectPills(page, ['current', 'future']);
+    },
+  );
+
+  test('by keyboard: digits and Enter, the check by Enter; no mistake is gold', async ({
+    page,
+  }) => {
+    await page.goto('/1/math/pyramids/addition');
+    const selected = page.locator('[data-testid="pyramid-cell"].is-chosen');
+    for (let round = 0; round < 2; round++) {
+      await expect(page.getByTestId('pyramid-check')).toBeVisible();
+      // The selected cell moves on by itself after each Enter, the base first.
+      while ((await selected.count()) > 0) {
+        const answer = (await selected.getAttribute('data-answer')) ?? '';
+        await page.keyboard.type(answer);
+        await page.keyboard.press('Enter');
+      }
+      await page.getByTestId('pyramid-check').focus();
+      await page.keyboard.press('Enter');
+      if (round === 0) {
+        await expect(page.getByTestId('pyramid-feedback')).toBeVisible();
+        await skipPause(page);
+      }
+    }
+    await expect(page.getByTestId('done-screen')).toBeVisible();
+    await expectPills(page, ['right', 'right']);
+    await expect(page.getByTestId('done-medal')).toHaveAttribute('data-reaction', 'gold');
+    await expect(page.getByTestId('done-score')).toHaveText('Bez chyby!');
+    await expect(page.getByTestId('done-label')).toHaveText('Všech 12 políček napoprvé');
+  });
+
+  test('a wrong cell typed by keyboard and fixed: one mistake', async ({ page }) => {
+    await page.goto('/1/math/pyramids/addition');
+    const selected = page.locator('[data-testid="pyramid-cell"].is-chosen');
+    await expect(selected).toHaveCount(1);
+    let first = true;
+    while ((await selected.count()) > 0) {
+      const answer = (await selected.getAttribute('data-answer')) ?? '';
+      await page.keyboard.type(first ? wrongNumber(answer) : answer);
+      await page.keyboard.press('Enter');
+      first = false;
+    }
+    await page.getByTestId('pyramid-check').focus();
+    await page.keyboard.press('Enter');
+    await expectPills(page, ['wrong', 'future']);
+    // The wrong cell is selected: its right number replaces the old one.
+    const answer = (await selected.getAttribute('data-answer')) ?? '';
+    await page.keyboard.type(answer);
+    await page.keyboard.press('Enter');
+    await page.getByTestId('pyramid-check').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('pyramid-feedback')).toBeVisible();
+    await skipPause(page);
+    await solvePyramid(page);
+    await expect(page.getByTestId('done-label')).toHaveText('1 oprava z 12 políček');
+    await expect(page.getByTestId('done-score')).toHaveText('91 %');
   });
 });
 
@@ -491,14 +595,19 @@ test.describe('360 × 740', () => {
     expect(box.y + box.height, testId).toBeLessThanOrEqual(740);
   };
 
-  test('Pyramids: the keypad and the check fit the screen', { tag: '@touch' }, async ({ page }) => {
-    await page.goto('/1/math/pyramids/mixed');
-    await expect(page.getByTestId('pyramid-cell').first()).toBeVisible();
-    for (const id of ['numpad-0', 'numpad-confirm', 'pyramid-check']) await onScreen(page, id);
-    // The top cell is under the header, not behind it.
-    const top = (await page.getByTestId('pyramid-cell').first().boundingBox())!;
-    expect(top.y).toBeGreaterThan(56);
-  });
+  test(
+    'Pyramids: the progress, keypad and check fit the screen',
+    { tag: '@touch' },
+    async ({ page }) => {
+      await page.goto('/1/math/pyramids/mixed');
+      await expect(page.getByTestId('pyramid-cell').first()).toBeVisible();
+      for (const id of ['game-progress', 'numpad-0', 'numpad-confirm', 'pyramid-check'])
+        await onScreen(page, id);
+      // The top cell is under the header, not behind it.
+      const top = (await page.getByTestId('pyramid-cell').first().boundingBox())!;
+      expect(top.y).toBeGreaterThan(56);
+    },
+  );
 
   test.describe('the longest train', () => {
     // 20 wagons (train-min and train-max): the most rows of wagons.
@@ -544,5 +653,23 @@ test.describe('360 × 740', () => {
           await onScreen(page, id);
       },
     );
+  });
+});
+
+// A laptop: the Pyramid's progress (ten pyramids, one row), board, keypad and check without scrolling.
+test.describe('1280 × 800', () => {
+  test.use({
+    viewport: { width: 1280, height: 800 },
+    storage: { ...MINIMAL_SETTINGS, ...gradeStorage('1', { 'math:pyramid-count': '10' }) },
+  });
+
+  test('Pyramids: the progress, keypad and check fit the screen', async ({ page }) => {
+    await page.goto('/1/math/pyramids/mixed');
+    await expect(page.getByTestId('progress-pill')).toHaveCount(10);
+    for (const id of ['game-progress', 'numpad-0', 'numpad-confirm', 'pyramid-check']) {
+      const box = (await page.getByTestId(id).boundingBox())!;
+      expect(box.y, id).toBeGreaterThanOrEqual(56);
+      expect(box.y + box.height, id).toBeLessThanOrEqual(800);
+    }
   });
 });

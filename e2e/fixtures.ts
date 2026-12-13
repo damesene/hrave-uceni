@@ -28,6 +28,8 @@ export const MINIMAL_SETTINGS: Record<string, string> = {
     'math:learn-count': '3',
     'math:cauldron-count': '1',
     'math:train-count': '3',
+    // One pyramid where a test solves a single one (the rounds have their own tests).
+    'math:pyramid-count': '1',
   }),
 };
 
