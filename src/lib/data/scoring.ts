@@ -113,9 +113,9 @@ export interface DoneSummary {
 /** How the owl of the done screen reacts, and which medal it stands on. */
 export type Reaction = 'gold' | 'silver' | 'bronze';
 
-/** The owl's reaction to a medal: joy for gold (and a solved pyramid's 🏆), happy for silver, encouraging for bronze. */
+/** The owl's reaction to a medal: joy for gold, happy for silver, encouraging for bronze. */
 export function medalReaction(medal: string): Reaction {
-  if (medal === '🥇' || medal === '🏆') return 'gold';
+  if (medal === '🥇') return 'gold';
   if (medal === '🥈') return 'silver';
   return 'bronze';
 }
@@ -162,4 +162,33 @@ export function resultSummary(result: {
     };
   }
   return scoreSummary(correct, total, 'správných odpovědí');
+}
+
+/** "1 oprava", "3 opravy", "5 oprav". */
+export function fixes(n: number): string {
+  if (n === 1) return '1 oprava';
+  if (n >= 2 && n <= 4) return `${n} opravy`;
+  return `${n} oprav`;
+}
+
+/**
+ * The Pyramid's end: the score tiers on the accuracy over every pyramid
+ * ((cells − mistakes) / cells, never below 0; a mistake is a cell found wrong
+ * at a check). The big line is "Bez chyby!" or the share in whole percent
+ * (rounded down, so it never shows 90 % for a silver), the line under it the
+ * fixes needed, never the word "chyba": "3 opravy z 30 políček".
+ */
+export function pyramidSummary(cells: number, mistakes: number): DoneSummary {
+  const right = Math.max(0, cells - mistakes);
+  const tier = getScoreTier(scoreScoring, cells > 0 ? right / cells : 0);
+  const percent = cells > 0 ? Math.floor((right / cells) * 100) : 0;
+  return {
+    medal: tier.emoji,
+    title: tier.title,
+    stars: tier.stars,
+    score: mistakes === 0 ? 'Bez chyby!' : `${percent} %`,
+    label:
+      mistakes === 0 ? `Všech ${cells} políček napoprvé` : `${fixes(mistakes)} z ${cells} políček`,
+    text: tier.suffix,
+  };
 }

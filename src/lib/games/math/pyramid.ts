@@ -1,6 +1,7 @@
 import { pick, type Random } from '#lib/utils.js';
 
 import type { PYRAMID_KINDS } from '#lib/curriculum/games.js';
+import type { GameResult } from '#lib/results.js';
 
 export type PyrType = (typeof PYRAMID_KINDS)[number];
 export type Op = '+' | '-';
@@ -419,4 +420,28 @@ export function cellFact(values: readonly number[], ops: readonly Op[], i: numbe
   const parent = values[above[pos - 1]];
   const left = values[PYRAMID_ROWS[row][pos - 1]];
   return op === '+' ? { a: parent, op: '-', b: left } : { a: left, op: '-', b: parent };
+}
+
+/** The cells the child fills in (not given). */
+export function openCellCount(cells: readonly PyramidCell[]): number {
+  return cells.filter((c) => !c.given).length;
+}
+
+/**
+ * The mistakes a check found: the cells wrong after it that were not wrong
+ * before it. A wrong entry counts once; editing a cell makes it idle again,
+ * so the same cell counts again only when it is wrong again at a later check.
+ */
+export function newMistakes(before: readonly PyramidCell[], after: readonly PyramidCell[]): number {
+  return after.filter((c, i) => c.status === 'wrong' && before[i]?.status !== 'wrong').length;
+}
+
+/**
+ * The game's result, scored like a score game: of all the cells to fill in
+ * every pyramid, each mistake takes one away, never below 0. So the medal and
+ * the stars follow the accuracy ((cells − mistakes) / cells) with the score
+ * tiers (90 % gold, 60 % silver).
+ */
+export function pyramidResult(cells: number, mistakes: number): GameResult {
+  return { correct: Math.max(0, cells - mistakes), total: cells, mode: 'score' };
 }
