@@ -45,6 +45,7 @@
   import GameDone from './GameDone.svelte';
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
+  import { partStrip, type RoundPart } from './round-part.js';
   import { judged, type RoundResult } from '#lib/progress.js';
   import { clockItem } from '#lib/progress/items.js';
   import { PRACTICE_VARIANT } from '#lib/progress/practice.js';
@@ -69,6 +70,7 @@
         rounds?: undefined;
         onfinish?: undefined;
         recordAs?: undefined;
+        part?: undefined;
       }
     | {
         /**
@@ -80,6 +82,8 @@
         onfinish: (result: GameResult) => void;
         /** The variant the rounds are recorded with (default practice; the garden's `garden`). */
         recordAs?: string;
+        /** A question of a mixed round: its host records, times and counts (`RoundPart`). */
+        part?: RoundPart;
         kind?: undefined;
         direction?: undefined;
         precision?: undefined;
@@ -98,6 +102,7 @@
     onexit,
     onfinish,
     recordAs,
+    part: roundPart,
   }: Props = $props();
 
   /**
@@ -180,16 +185,21 @@
   const destroyed = destroySignal();
   /** Answers and the result, for a logged-in child (no-op otherwise). */
   // svelte-ignore state_referenced_locally
-  const record = gameRecorder('world:clock', fixed ? (recordAs ?? PRACTICE_VARIANT) : setKind);
+  const record =
+    roundPart?.record ??
+    gameRecorder('world:clock', fixed ? (recordAs ?? PRACTICE_VARIANT) : setKind);
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
   /** Reading the time aloud; a new round or another reading stops it. */
   const timeReader = reader<'time'>(destroyed);
 
-  onMount(() => timer.start());
+  // A question of a mixed round: the host keeps the round's timer.
+  onMount(() => {
+    if (!roundPart) timer.start();
+  });
   onDestroy(() => {
     cancelSpeech();
-    timer.hide();
+    if (!roundPart) timer.hide();
   });
 
   function readTime() {
@@ -337,7 +347,7 @@
     if (round >= count) {
       const result: GameResult = { correct: score, total: count, mode: 'score' };
       stopReading();
-      timer.stop();
+      if (!roundPart) timer.stop();
       record.recordGame(result);
       if (onfinish) onfinish(result);
       else phase = 'done';
@@ -410,7 +420,7 @@
   data-school={school}
 >
   {#if phase !== 'done'}
-    <GameProgress {results} {count} current={round} />
+    <GameProgress {...partStrip(roundPart, results, count, round)} />
 
     {#if task === 'to-clock'}
       <button

@@ -61,22 +61,17 @@ export const routes = {
   /** The feeder, the friends' wishes and the sets (accounts plan, F6b). */
   feeder: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/feeder', { grade }),
   /**
-   * The garden's watering round of a subject (F6b), or with `weed` one weed's
-   * question: inside the subject, with its header, like practice.
+   * The garden's watering round ("💧 Zalít", "Garden v2"): one round across
+   * the grade's subjects, each question in its own game.
    */
-  watering: (grade: Grade, subject: SubjectId, weed?: string): ResolvedPathname => {
-    const w = weed && encodeURIComponent(weed);
-    if (subject === 'english')
-      return w
-        ? resolve(`/[grade=grade]/english/garden?weed=${w}`, { grade })
-        : resolve('/[grade=grade]/english/garden', { grade });
-    if (subject === 'math')
-      return w
-        ? resolve(`/[grade=grade]/math/garden?weed=${w}`, { grade })
-        : resolve('/[grade=grade]/math/garden', { grade });
-    return w
-      ? resolve(`/[grade=grade]/world/garden?weed=${w}`, { grade })
-      : resolve('/[grade=grade]/world/garden', { grade });
+  gardenWater: (grade: Grade): ResolvedPathname =>
+    resolve('/[grade=grade]/me/garden/water', { grade }),
+  /** One weed's question (F6b): inside the item's subject, with its header, like practice. */
+  weed: (grade: Grade, subject: SubjectId, weed: string): ResolvedPathname => {
+    const w = encodeURIComponent(weed);
+    if (subject === 'english') return resolve(`/[grade=grade]/english/garden?weed=${w}`, { grade });
+    if (subject === 'math') return resolve(`/[grade=grade]/math/garden?weed=${w}`, { grade });
+    return resolve(`/[grade=grade]/world/garden?weed=${w}`, { grade });
   },
   /** The owl's nest and shop (accounts plan, A18, F6; the 🪺 tile on "Můj pokrok"). */
   nest: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/nest', { grade }),

@@ -26,7 +26,12 @@ import {
   type GradeAlbum,
 } from '#lib/garden/unlocks.js';
 import { isEarned } from '#lib/progress/album.js';
-import { chooseWatering, wateringSubjects, weedCandidates } from '#lib/garden/practice.js';
+import {
+  chooseMixedWatering,
+  wateringSubjects,
+  weedCandidates,
+  type WateringItem,
+} from '#lib/garden/practice.js';
 import type { FeederState } from '#lib/nest/feeder.js';
 import { emptyFeeder } from '#lib/nest/feeder.js';
 import { emptyWishes, type WishState } from '#lib/nest/wishes.js';
@@ -171,17 +176,20 @@ export interface GardenRun {
   before: GardenState;
 }
 
+/**
+ * The watering round ("💧 Zalít"): its questions across the grade's
+ * subjects (`chooseMixedWatering`), from the progress shown.
+ */
 export function startWatering(
   grade: Grade,
-  subject: ProgressSubject,
   words?: readonly Word[],
-): GardenRun {
+): GardenRun & { items: WateringItem[] } {
   const progress = gradeProgress(grade);
   const before = gardenShown();
   if (!progress) return { items: [], weed: false, before };
-  const items = chooseWatering(
+  const items = chooseMixedWatering(
     progress,
-    subject,
+    gradeSubjects(grade).map((s) => s.id),
     Date.now(),
     Math.random,
     playableIn(grade, words),
@@ -225,21 +233,25 @@ export function requireGarden(grade: Grade): void {
   if (!account.loggedIn) redirect(307, routes.gradeHome(grade));
 }
 
+/** The watering round's guard (its load): as the garden's; nothing to water, the garden. */
+export function requireWatering(grade: Grade, words?: readonly Word[]): void {
+  requireGarden(grade);
+  if (wateringIn(grade, words).length === 0) redirect(307, routes.garden(grade));
+}
+
 /**
- * A garden round's guard (its load): as the garden's; a weed that is not
- * up or of another subject, or a subject with nothing to water, the garden.
+ * A weed's question's guard (its load, inside the item's subject): as the
+ * garden's; no weed asked (an old watering link of a subject) the watering
+ * round; a weed that is not up or of another subject, the garden.
  */
-export function requireGardenRound(
+export function requireWeed(
   grade: Grade,
   subject: ProgressSubject,
   weed: string | null,
   words?: readonly Word[],
-): void {
+): asserts weed is string {
   requireGarden(grade);
-  if (weed !== null) {
-    const up = weedsShown(grade, words).includes(weed as ItemKey);
-    if (!up || weedSubject(weed as ItemKey) !== subject) redirect(307, routes.garden(grade));
-    return;
-  }
-  if (!wateringIn(grade, words).includes(subject)) redirect(307, routes.garden(grade));
+  if (weed === null) redirect(307, routes.gardenWater(grade));
+  const up = weedsShown(grade, words).includes(weed as ItemKey);
+  if (!up || weedSubject(weed as ItemKey) !== subject) redirect(307, routes.garden(grade));
 }

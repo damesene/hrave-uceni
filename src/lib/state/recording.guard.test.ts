@@ -27,10 +27,17 @@ function script(file: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 }
 
-const games = readdirSync(components)
+/**
+ * Hosts of a mixed round (the garden's watering): they play other games for a
+ * question each and record one game per subject through them.
+ */
+const MIXED_HOSTS = ['WateringRound.svelte'];
+
+const all = readdirSync(components)
   .filter((f) => f.endsWith('.svelte'))
   .map((f) => ({ file: f, code: script(join(components, f)) }))
   .filter(({ code }) => code.includes('timer.start('));
+const games = all.filter((g) => !MIXED_HOSTS.includes(g.file));
 
 const PRACTICE_ONLY = ['Learn.svelte', 'Pexeso.svelte'];
 
@@ -58,6 +65,29 @@ describe('every game records (A9)', () => {
     expect(judgedGame, 'a game that is neither judged nor practice-only').toBe(true);
     expect(code).toMatch(/\.recordAnswer\(/);
     expect(code).toMatch(/\.recordGame\(/);
+  });
+});
+
+describe('a mixed round records one game per subject, sent once (Garden v2)', () => {
+  const host = all.find((g) => g.file === 'WateringRound.svelte')!.code;
+  const raw = readFileSync(join(components, 'WateringRound.svelte'), 'utf8');
+
+  it('each subject a recorder with the round id; the questions through it', () => {
+    expect(host).toMatch(/gameRecorder\(GAMES\[s\], GARDEN_VARIANT, \{ round \}\)/);
+    expect(host).toMatch(/questionRecorder\(/);
+    expect(host).toMatch(/\.recordGame\(/);
+    expect(host).toMatch(/\broundEnded\(\)/);
+  });
+
+  it('every game it plays gets the part (no recording, timer or strip of its own)', () => {
+    const tags = [...raw.matchAll(/<(Quiz|ProblemsGame|ClockGame)\b[\s\S]*?\/>/g)];
+    expect(tags.map((t) => t[1]).sort()).toEqual(['ClockGame', 'ProblemsGame', 'Quiz']);
+    for (const [tag] of tags) expect(tag).toMatch(/part=\{part\(index, '\w+'\)\}/);
+    for (const game of ['Quiz.svelte', 'ProblemsGame.svelte', 'ClockGame.svelte']) {
+      const code = script(join(components, game));
+      expect(code, game).toMatch(/[pP]art\?\.record \?\?\s*gameRecorder\(/);
+      expect(code, game).toMatch(/if \(!(part|roundPart)\) timer\.start\(\)/);
+    }
   });
 });
 

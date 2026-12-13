@@ -4,13 +4,13 @@
   import Quiz from '#lib/components/Quiz.svelte';
   import { quizRounds } from '#lib/games/practice.js';
   import { routes } from '#lib/routes.js';
-  import { gardenSession } from '#lib/state/garden.svelte.js';
+  import { weedSession } from '#lib/state/garden.svelte.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
   // One round per page: the grade and its words do not change under it.
   // svelte-ignore state_referenced_locally
-  const session = gardenSession(data.grade, 'english', data.weed, data.words);
+  const session = weedSession(data.grade, data.weed);
   const rounds = $derived(
     quizRounds(
       session.run.items.map((i) => i.play),

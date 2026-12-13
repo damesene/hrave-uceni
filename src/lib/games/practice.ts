@@ -98,6 +98,42 @@ export function clockRoundOf(key: ItemKey, random: Random): KindRound | null {
 export const clockRoundsOf = (keys: readonly ItemKey[], random: Random): KindRound[] =>
   keys.map((k) => clockRoundOf(k, random)).filter((r): r is KindRound => r !== null);
 
+/** A question of the mixed watering round, as the game of its subject plays it. */
+export type MixedQuestion =
+  | { subject: 'english'; item: ItemKey; quiz: QuizRound }
+  | { subject: 'math'; item: ItemKey; problem: Problem }
+  | { subject: 'world'; item: ItemKey; clock: KindRound };
+
+/**
+ * The watering round's items as questions, in their order: an English item
+ * a Quiz question, a fact a Příklady problem, a clock task a clock (its time
+ * drawn now). An item that cannot be asked (a word the grade no longer has)
+ * is left out.
+ */
+export function mixedQuestions(
+  items: readonly { play: ItemKey }[],
+  words: readonly Word[],
+  random: Random,
+): MixedQuestion[] {
+  const byId = new Map(words.map((w) => [w.id, w]));
+  const out: MixedQuestion[] = [];
+  for (const { play } of items) {
+    const quiz = englishRound(play, byId);
+    if (quiz) {
+      out.push({ subject: 'english', item: play, quiz });
+      continue;
+    }
+    const problem = factProblem(play);
+    if (problem) {
+      out.push({ subject: 'math', item: play, problem });
+      continue;
+    }
+    const clock = clockRoundOf(play, random);
+    if (clock) out.push({ subject: 'world', item: play, clock });
+  }
+  return out;
+}
+
 const CLOCK_KIND_WORDS: Record<ClockTimeKind, string> = {
   hour: 'celé hodiny',
   half: 'půl',

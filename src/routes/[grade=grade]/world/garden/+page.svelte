@@ -4,7 +4,7 @@
   import GardenDone from '#lib/components/GardenDone.svelte';
   import { clockRoundsOf } from '#lib/games/practice.js';
   import { routes } from '#lib/routes.js';
-  import { gardenSession } from '#lib/state/garden.svelte.js';
+  import { weedSession } from '#lib/state/garden.svelte.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
   import type { PageProps } from './$types';
 
@@ -12,7 +12,7 @@
   const settings = $derived(subjectSettings(data.grade, 'world'));
   // One round per page ({#key grade} in SubjectLayout).
   // svelte-ignore state_referenced_locally
-  const session = gardenSession(data.grade, 'world', data.weed);
+  const session = weedSession(data.grade, data.weed);
   // A time of each kind, drawn once.
   const rounds = clockRoundsOf(
     session.run.items.map((i) => i.play),

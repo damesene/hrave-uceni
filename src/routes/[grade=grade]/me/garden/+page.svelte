@@ -37,7 +37,6 @@
   import { FEEDER_FOODS, getFeederFood } from '#lib/nest/feeder.js';
   import { THANKS } from '#lib/nest/food.js';
   import { getWish } from '#lib/nest/wishes.js';
-  import { SUBJECTS } from '#lib/curriculum/games.js';
   import { routes } from '#lib/routes.js';
   import { account, buy, changeGarden, type ShopResult } from '#lib/state/account.svelte.js';
   import {
@@ -375,7 +374,7 @@
       </div>
       <div class="can-text">
         <h2 id="garden-can-title">Konvička</h2>
-        <p data-testid="garden-water" data-water={garden.water}>
+        <p data-testid="garden-water-level" data-water={garden.water}>
           {garden.water > 0
             ? `V konvičce ${drops(garden.water)} z ${CAN_SIZE}`
             : 'Za každou odpověď kapka 💧'}
@@ -383,17 +382,13 @@
       </div>
       {#if subjects.length}
         <div class="water-buttons">
-          {#each subjects as subject (subject)}
-            {@const def = SUBJECTS.find((s) => s.id === subject)}
-            <a
-              class="btn btn-primary"
-              href={routes.watering(data.grade, subject)}
-              data-subject={subject}
-              data-testid="garden-water-{subject}"
-            >
-              💧 Zalít: {def?.name}
-            </a>
-          {/each}
+          <a
+            class="btn btn-primary"
+            href={routes.gardenWater(data.grade)}
+            data-testid="garden-water"
+          >
+            💧 Zalít
+          </a>
         </div>
       {:else}
         <p class="note">Až si zahraješ, bude čím zalévat 🌱</p>
@@ -433,7 +428,7 @@
                 <li>
                   <a
                     class="weed"
-                    href={routes.watering(data.grade, subject, weed)}
+                    href={routes.weed(data.grade, subject, weed)}
                     aria-label="Vytrhnout plevel"
                     data-testid="garden-weed-{i}"
                     data-item={weed}

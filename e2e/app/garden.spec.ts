@@ -104,6 +104,8 @@ interface SentBatch {
   games: {
     game: string;
     variant?: string;
+    grade: string;
+    round?: string;
     finished: boolean;
     answers: { item: string; right: boolean }[];
   }[];
@@ -115,23 +117,59 @@ const sent = (api: FakeApi): SentBatch[] =>
     .map((r) => r.postDataJSON() as SentBatch);
 const sentGames = (api: FakeApi) => sent(api).flatMap((b) => b.games);
 
-/** Answers the Příklady problem shown (right, or first a wrong try). */
-async function solve(page: Page, { wrongFirst = false } = {}) {
+/** Answers the Příklady problem shown (right, or first a wrong try), by keys or by the keypad's buttons. */
+async function solve(page: Page, { wrongFirst = false, touch = false } = {}) {
   const problem = page.getByTestId('problems-problem');
   const [a, op, b] = await Promise.all(
     ['data-a', 'data-op', 'data-b'].map((n) => problem.getAttribute(n)),
   );
   const answer = op === 'add' ? Number(a) + Number(b) : Number(a) - Number(b);
+  const enter = async (n: number) => {
+    if (!touch) {
+      await page.keyboard.type(String(n));
+      await page.keyboard.press('Enter');
+      return;
+    }
+    for (const d of String(n)) await page.getByTestId(`numpad-${d}`).click();
+    await page.getByTestId('numpad-confirm').click();
+  };
   if (wrongFirst) {
-    await page.keyboard.type(String(answer + 1));
-    await page.keyboard.press('Enter');
+    await enter(answer + 1);
     await expect(page.getByTestId('problems-status')).toContainText('Zkus to znovu');
-    for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+    for (let i = 0; i < 3; i++)
+      if (touch) await page.getByTestId('numpad-back').click();
+      else await page.keyboard.press('Backspace');
   }
-  await page.keyboard.type(String(answer));
-  await page.keyboard.press('Enter');
+  await enter(answer);
   await expect(page.getByTestId('problems-status')).toContainText('Správně');
   await skipPause(page);
+}
+
+/**
+ * Plays the watering round ("💧 Zalít"): each question in its subject's game
+ * under one strip of `total`; the questions in `wrong` get a wrong first try.
+ * Gives the subject of each question, in order.
+ */
+async function water(
+  page: Page,
+  total: number,
+  { wrong = [] as number[], touch = false } = {},
+): Promise<string[]> {
+  const subjects: string[] = [];
+  for (let i = 1; i <= total; i++) {
+    await expectRound(page, i, total);
+    const question = page.getByTestId('watering-question');
+    await expect(page.getByTestId('watering-round')).toHaveAttribute(
+      'data-question',
+      String(i - 1),
+    );
+    const subject = (await question.getAttribute('data-subject'))!;
+    subjects.push(subject);
+    if (subject === 'english')
+      await answerQuiz(page, 1, { total, from: i, wrong: wrong.includes(i) ? [i] : [] });
+    else await solve(page, { wrongFirst: wrong.includes(i), touch });
+  }
+  return subjects;
 }
 
 test.describe('logged out', () => {
@@ -189,7 +227,7 @@ test.describe('logged in', () => {
     expect(shops(api)).toBe(0);
   });
 
-  test('sow (one request), then water by keyboard: a math round of 5, one batch, the flower blooms', async ({
+  test('sow (one request), then water by keyboard: one round of 5 across subjects, one batch, the flower blooms', async ({
     page,
   }) => {
     const api = await open(page, purse());
@@ -208,25 +246,32 @@ test.describe('logged in', () => {
     expect(beyondStart(api)).toEqual(['POST /api/shop']);
     expect(api.wallet().acorns).toBe(98);
 
-    await page.getByTestId('garden-water-math').click();
-    await expect(page).toHaveURL('/1/math/garden');
-    await expect(page.getByTestId('header-subtitle')).toHaveText('1. třída · 🌻 Zahrádka');
-    await expect(page.getByTestId('header-back')).toHaveAttribute('href', '/1/me/garden');
-    for (let round = 1; round <= 5; round++) {
-      await expectRound(page, round, 5);
-      await solve(page, { wrongFirst: round === 2 });
-    }
+    // One can for the grade: a round of 5 across English and math, by keyboard.
+    await page.getByTestId('garden-water').click();
+    await expect(page).toHaveURL('/1/me/garden/water');
+    await expect(page.getByTestId('watering-back')).toHaveAttribute('href', '/1/me/garden');
+    const subjects = await water(page, 5, { wrong: [2] });
+    // Both subjects wait (weak items in each): both are asked, one after another, never 3 in a row.
+    expect(new Set(subjects)).toEqual(new Set(['english', 'math']));
+    for (let i = 2; i < subjects.length; i++)
+      expect(new Set(subjects.slice(i - 2, i + 1)).size).toBeGreaterThan(1);
     await expect(page.getByTestId('garden-done-title')).toHaveText('Zalito! 💧');
+    // One batch: a game per subject, the same round, the answers each in its own.
     await expect.poll(() => results(api)).toBe(1);
-    const [game] = sentGames(api);
-    expect(game).toMatchObject({ game: 'math:problems', variant: 'garden', finished: true });
-    expect(game.answers).toHaveLength(5);
-    expect(game.answers.filter((a) => !a.right)).toHaveLength(1);
+    expect(sent(api)).toHaveLength(1);
+    const games = sentGames(api);
+    expect(games.map((g) => g.game).sort()).toEqual(['english:quiz', 'math:problems']);
+    for (const g of games) {
+      expect(g).toMatchObject({ variant: 'garden', grade: '1', finished: true });
+      expect(g.round).toBe(games[0].round);
+      expect(g.answers).toHaveLength(subjects.filter((s) => g.game.startsWith(s)).length);
+    }
+    expect(games.flatMap((g) => g.answers).filter((a) => !a.right)).toHaveLength(1);
 
     await page.getByTestId('garden-done-back').click();
     await expect(page).toHaveURL('/1/me/garden');
     await expect(page.getByTestId(at0(0, 1))).toHaveAttribute('data-stage', 'grown');
-    await expect(page.getByTestId('garden-water')).toHaveAttribute('data-water', '0');
+    await expect(page.getByTestId('garden-water-level')).toHaveAttribute('data-water', '0');
     // The API made the same garden from the same lines.
     expect(stored(api)).toMatchObject({ water: 0, games: 0 });
     expect(stored(api).areas[BED]!.plants[0]).toMatchObject({ seed: 'daisy', growth: 2 });
@@ -251,9 +296,8 @@ test.describe('logged in', () => {
     );
     await expect(page.getByTestId(`garden-widen-${BED}`)).toHaveCount(0);
     // Watering asks it; right, it reaches "umím": the first sticker.
-    await page.getByTestId('garden-water-math').click();
-    await expectRound(page, 1, 1);
-    await solve(page);
+    await page.getByTestId('garden-water').click();
+    await water(page, 1);
     await page.getByTestId('garden-done-back').click();
     await expect(column).toHaveAttribute('data-state', 'buy');
     const before = Number(await page.getByTestId('garden-balance').getAttribute('data-balance'));
@@ -306,20 +350,30 @@ test.describe('logged in', () => {
     expect(stored(api).areas[BED]!.plants).toEqual([plant('cherry', 0, 0)]);
   });
 
-  test('water by touch: an English round of 5 words', { tag: '@touch' }, async ({ page }) => {
-    const api = await open(page, purse(bed([daisy])));
-    await page.goto('/1/me/garden');
-    await page.getByTestId('garden-water-english').click();
-    await expect(page).toHaveURL('/1/english/garden');
-    await answerQuiz(page, 5, { wrong: [3] });
-    await expect(page.getByTestId('garden-done-title')).toHaveText('Zalito! 💧');
-    await expect.poll(() => results(api)).toBe(1);
-    const [game] = sentGames(api);
-    expect(game).toMatchObject({ game: 'english:quiz', variant: 'garden', finished: true });
-    expect(game.answers).toHaveLength(5);
-    await page.getByTestId('garden-done-back').click();
-    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-stage', 'grown');
-    expect(results(api)).toBe(1);
+  test(
+    'water by touch: one round across the subjects, one batch',
+    { tag: '@touch' },
+    async ({ page }) => {
+      const api = await open(page, purse(bed([daisy])));
+      await page.goto('/1/me/garden');
+      await page.getByTestId('garden-water').click();
+      await expect(page).toHaveURL('/1/me/garden/water');
+      await water(page, 5, { wrong: [3], touch: true });
+      await expect(page.getByTestId('garden-done-title')).toHaveText('Zalito! 💧');
+      await expect.poll(() => results(api)).toBe(1);
+      const games = sentGames(api);
+      expect(games.every((g) => g.variant === 'garden' && g.round === games[0].round)).toBe(true);
+      expect(games.flatMap((g) => g.answers)).toHaveLength(5);
+      await page.getByTestId('garden-done-back').click();
+      await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-stage', 'grown');
+      expect(results(api)).toBe(1);
+    },
+  );
+
+  test('nothing played: the watering page goes back to the garden', async ({ page }) => {
+    await open(page, purse(), { ...PROGRESS, items: {}, best: {}, recent: [] });
+    await page.goto('/1/me/garden/water');
+    await expect(page).toHaveURL('/1/me/garden');
   });
 
   test.describe('since last time', () => {
@@ -606,11 +660,11 @@ test.describe('logged in', () => {
         expect(fence.width).toBeLessThanOrEqual(100);
         expect(fence.x + fence.width).toBeLessThanOrEqual(width);
         // The can and its buttons are in view at the start.
-        const water = (await page.getByTestId('garden-water-math').boundingBox())!;
+        const water = (await page.getByTestId('garden-water').boundingBox())!;
         expect(water.y + water.height).toBeLessThanOrEqual(height);
         for (const control of await page
           .locator(
-            '[data-testid^="garden-cell-"], [data-testid^="garden-plant-"], [data-testid^="garden-water-"], [data-testid^="garden-produce-"]',
+            '[data-testid^="garden-cell-"], [data-testid^="garden-plant-"], [data-testid="garden-water"], [data-testid^="garden-produce-"]',
           )
           .all()) {
           const box = (await control.boundingBox())!;

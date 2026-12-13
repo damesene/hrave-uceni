@@ -17,7 +17,8 @@ import { harvestYield } from '#lib/garden/garden.js';
 import { GARDEN_VARIANT, WATERING_SIZE } from '#lib/garden/practice.js';
 import { areaOfGrade, areaSeeds, type PlantKind } from '#lib/garden/seeds.js';
 import { gardenOf } from '#lib/economy/yard.js';
-import { mathItem } from '#lib/progress/items.js';
+import { gradeSubjects } from '#lib/curriculum/index.js';
+import { clockItem, englishItem, mathItem } from '#lib/progress/items.js';
 import { ITEMS } from '#lib/nest/catalogue.js';
 import { randomId, type ResultsBatch } from '#lib/progress/batch.js';
 import { API } from '#lib/state/account.svelte.js';
@@ -234,39 +235,62 @@ const harvest: StageStep<{ day: number }> = {
 };
 
 /**
- * One watering round (5 right answers, the garden's practice variant):
- * the can fills once and every plant grows a step, as from the app.
+ * One watering round through the API, as the app sends it ("💧 Zalít": one
+ * mixed round of `WATERING_SIZE` questions across the grade's subjects, one
+ * game per subject with the same `round`, in one batch): every plant grows a
+ * step (a full can). English asks the grade's first word, math facts, the
+ * clock an analog task.
  */
-export async function growOnce(server: DevServer, grade: GradeId, now: number): Promise<void> {
+export async function growOnce(
+  server: DevServer,
+  grade: GradeId,
+  now: number,
+  categories: readonly Category[] = [],
+): Promise<void> {
   const started = now - 3 * MINUTE;
-  const answers = Array.from({ length: WATERING_SIZE }, (_, i) => ({
-    item: mathItem(i + 1, '+', 1),
-    right: true,
-    at: new Date(started + (i + 1) * 8000).toISOString(),
-  }));
-  await sendBatch(
-    server,
-    {
-      version: 1,
+  const word = categories[0]?.words[0];
+  const has = (s: string) => gradeSubjects(grade).some((x) => x.id === s);
+  const subjects = [
+    ...(has('math') ? (['math'] as const) : []),
+    ...(has('english') && word ? (['english'] as const) : []),
+    ...(has('world') ? (['world'] as const) : []),
+  ];
+  if (!subjects.length) return;
+  const GAME = { english: 'english:quiz', math: 'math:problems', world: 'world:clock' } as const;
+  const itemOf = (subject: (typeof subjects)[number], i: number) =>
+    subject === 'english'
+      ? englishItem(word!.id, i % 2 ? 'en-cs' : 'cs-en')
+      : subject === 'world'
+        ? clockItem('analog', 'to-clock', 30)
+        : mathItem(i + 1, '+', 1);
+  // The questions one subject after another, as the app interleaves them.
+  const asked = Array.from({ length: WATERING_SIZE }, (_, i) => subjects[i % subjects.length]);
+  const round = randomId();
+  const games = subjects.map((subject) => {
+    const answers = asked
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => s === subject)
+      .map(({ i }, n) => ({
+        item: itemOf(subject, n),
+        right: true,
+        at: new Date(started + (i + 1) * 8000).toISOString(),
+      }));
+    return {
       id: randomId(),
-      games: [
-        {
-          id: randomId(),
-          game: 'math:problems',
-          grade,
-          variant: GARDEN_VARIANT,
-          started: new Date(started).toISOString(),
-          finished: true,
-          seconds: 60,
-          answers,
-          practised: [],
-          result: { correct: WATERING_SIZE, total: WATERING_SIZE, mode: 'score' },
-          tz: deviceOffset(new Date(started)),
-        },
-      ],
-    },
-    now,
-  );
+      game: GAME[subject],
+      grade,
+      variant: GARDEN_VARIANT,
+      started: new Date(started).toISOString(),
+      finished: true,
+      seconds: 60,
+      answers,
+      practised: [],
+      result: { correct: answers.length, total: answers.length, mode: 'score' as const },
+      tz: deviceOffset(new Date(started)),
+      round,
+    };
+  });
+  await sendBatch(server, { version: 1, id: randomId(), games }, now);
 }
 
 const feeder: StageStep<{ day: number; food: string }> = {

@@ -24,6 +24,7 @@
   import { gameRecorder } from '#lib/state/recorder.js';
   import NumPad from './NumPad.svelte';
   import ProblemLine from './ProblemLine.svelte';
+  import { partStrip, type RoundPart } from './round-part.js';
 
   type Props = {
     /** Leave the game; the route page navigates to the game's menu. */
@@ -36,6 +37,7 @@
         rounds?: undefined;
         onfinish?: undefined;
         recordAs?: undefined;
+        part?: undefined;
       }
     | {
         /**
@@ -46,12 +48,14 @@
         onfinish: (result: GameResult) => void;
         /** The variant the rounds are recorded with (default practice; the garden's `garden`). */
         recordAs?: string;
+        /** A question of a mixed round: its host records, times and counts (`RoundPart`). */
+        part?: RoundPart;
         range?: undefined;
         count?: undefined;
       }
   );
 
-  let { range, count: setCount, rounds: fixed, onexit, onfinish, recordAs }: Props = $props();
+  let { range, count: setCount, rounds: fixed, onexit, onfinish, recordAs, part }: Props = $props();
 
   /**
    * A round is `playing` until answered right, then shows "Správně" for a moment.
@@ -95,12 +99,19 @@
   const destroyed = destroySignal();
   /** Facts and the result, for a logged-in child (no-op otherwise). */
   // svelte-ignore state_referenced_locally
-  const record = gameRecorder('math:problems', fixed ? (recordAs ?? PRACTICE_VARIANT) : undefined);
+  const record =
+    part?.record ??
+    gameRecorder('math:problems', fixed ? (recordAs ?? PRACTICE_VARIANT) : undefined);
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
 
-  onMount(() => timer.start());
-  onDestroy(() => timer.hide());
+  // A question of a mixed round: the host keeps the round's timer.
+  onMount(() => {
+    if (!part) timer.start();
+  });
+  onDestroy(() => {
+    if (!part) timer.hide();
+  });
 
   /** A key press: every press ends `fresh`; one that changes nothing keeps the mark. */
   function setInput(next: string) {
@@ -156,7 +167,7 @@
     round++;
     if (round >= count) {
       const result: GameResult = { correct: score, total: count, mode: 'score' };
-      timer.stop();
+      if (!part) timer.stop();
       record.recordGame(result);
       if (onfinish) onfinish(result);
       else phase = 'done';
@@ -190,9 +201,7 @@
   {#if phase !== 'done'}
     <div class="task-stack">
       <GameProgress
-        {results}
-        {count}
-        current={round}
+        {...partStrip(part, results, count, round)}
         label="Příklad"
         attached
         frame={phase === 'correct' ? 'right' : wrongFlash ? 'wrong' : undefined}

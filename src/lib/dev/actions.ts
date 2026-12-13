@@ -95,14 +95,15 @@ const playOne: DevAction = {
   },
 };
 
-/** One watering round through the API: every plant grows a step (as a full can from the app). */
+/** One watering round through the API, as "💧 Zalít" sends it: every plant grows a step (a full can). */
 const grow: DevAction = {
   id: 'grow',
   group: 'Data',
   label: '🌱 Vyrůst',
   async run(app) {
     if (!(await devUser(app.store))) return 'Nejdřív se přihlas jako Test.';
-    await growOnce(app.server, currentGrade(app), app.clock.now());
+    const grade = currentGrade(app);
+    await growOnce(app.server, grade, app.clock.now(), await app.words(grade));
     await showData(app);
   },
 };
