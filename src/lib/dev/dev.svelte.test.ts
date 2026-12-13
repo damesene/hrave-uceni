@@ -15,11 +15,12 @@ import {
   progressKey,
   historyKey,
 } from '#lib/progress/files.js';
-import { account, logOut } from '#lib/state/account.svelte.js';
+import { account, API, logOut } from '#lib/state/account.svelte.js';
 import { setApiTransport } from '#lib/state/api-transport.js';
 import { createStorage } from '#lib/state/storage.js';
 import { ACTIONS, DEV_GROUPS } from './actions.js';
 import { applyStage, clearAllDev, createDevApp, devLogIn, type DevApp } from './app.js';
+import { randomId } from '#lib/progress/batch.js';
 import { DEV_PREFIX } from './marker.js';
 import { gameSpecs, playGame, seeded } from './play.js';
 import { STAGES, STAGE_IDS, STEPS, devAcorns } from './stages.js';
@@ -101,7 +102,10 @@ describe('stages', () => {
       expect(await json(historyKey(DEV_LOGIN, day), parseHistory)).not.toBeNull();
     const wallet = await json(walletKey(DEV_LOGIN), parseWallet);
     expect(wallet!.acorns).toBeGreaterThan(0);
-    expect(gardenOf(wallet!, '1').plots.filter((p) => p !== null).length).toBeGreaterThan(0);
+    // The garden: the current grade's area, a second column, a flower and a bush.
+    const garden = gardenOf(wallet!);
+    expect(garden.areas.flowerbed).toMatchObject({ columns: 2 });
+    expect(garden.areas.flowerbed!.plants).toHaveLength(2);
     expect(feederOf(wallet!).visited.length).toBeGreaterThan(0);
     expect(wishesOf(wallet!).open).not.toBeNull();
     // An account plays every grade: the current one most, the other too.
@@ -125,6 +129,12 @@ describe('stages', () => {
   it('month has more than a week; start is one day', async () => {
     await applyStage(app, 'month');
     const month = await json(progressKey(DEV_LOGIN), parseProgress);
+    // Four columns with a tree (2 × 2), the other grade's area, a harvest in the basket.
+    const garden = gardenOf((await json(walletKey(DEV_LOGIN), parseWallet))!);
+    expect(garden.areas.flowerbed).toMatchObject({ columns: 4 });
+    expect(garden.areas.flowerbed!.plants.map((p) => p.seed)).toContain('cherry');
+    expect(garden.areas.meadow).toBeDefined();
+    expect(Object.values(garden.basket).some((n) => n > 0)).toBe(true);
     await applyStage(app, 'start');
     const start = await json(progressKey(DEV_LOGIN), parseProgress);
     expect(Object.keys(month!.items).length).toBeGreaterThan(Object.keys(start!.items).length);
@@ -160,6 +170,38 @@ describe('actions', () => {
     expect(app.clock.days).toBe(1);
     expect(app.clock.now() - before).toBeGreaterThanOrEqual(86_400_000);
     expect(reloads).toBeGreaterThan(0);
+  });
+
+  it('"🌱 Vyrůst" waters the garden once: every plant grows a step', async () => {
+    await devLogIn(app);
+    const run = (id: string) => ACTIONS.find((a) => a.id === id)!.run(app);
+    await run('acorns-50');
+    await run('play-one');
+    const at = app.clock.now();
+    const res = await app.server.request(
+      API.shop,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: randomId(),
+          kind: 'seed',
+          seed: 'tulip',
+          area: 'flowerbed',
+          col: 0,
+          row: 0,
+          grade: '1',
+          tz: 0,
+        }),
+      },
+      at,
+    );
+    expect(res.status).toBe(200);
+    const growth = async () =>
+      gardenOf((await json(walletKey(DEV_LOGIN), parseWallet))!).areas.flowerbed!.plants[0].growth;
+    const before = await growth();
+    await run('grow');
+    expect(await growth()).toBe(before + 2);
   });
 
   it('"Smazat vše" removes only dev keys', async () => {

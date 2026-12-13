@@ -10,7 +10,7 @@ import { account } from '#lib/state/account.svelte.js';
 import { mathReach } from '#lib/state/album.js';
 import { applyStage, clearAllDev, currentGrade, devLogIn, type DevApp } from './app.js';
 import { gameSpecs, playGame, seeded } from './play.js';
-import { STAGES, STAGE_IDS, addAcorns, sendBatch } from './stages.js';
+import { STAGES, STAGE_IDS, addAcorns, growOnce, sendBatch } from './stages.js';
 import { devUser } from './user.js';
 
 export const DEV_GROUPS = ['Účet', 'Stav', 'Žaludy', 'Čas', 'Data'] as const;
@@ -95,6 +95,18 @@ const playOne: DevAction = {
   },
 };
 
+/** One watering round through the API: every plant grows a step (as a full can from the app). */
+const grow: DevAction = {
+  id: 'grow',
+  group: 'Data',
+  label: '🌱 Vyrůst',
+  async run(app) {
+    if (!(await devUser(app.store))) return 'Nejdřív se přihlas jako Test.';
+    await growOnce(app.server, currentGrade(app), app.clock.now());
+    await showData(app);
+  },
+};
+
 const clearAll: DevAction = {
   id: 'clear',
   group: 'Data',
@@ -113,5 +125,6 @@ export const ACTIONS: readonly DevAction[] = [
   acorns(50),
   nextDay,
   playOne,
+  grow,
   clearAll,
 ];

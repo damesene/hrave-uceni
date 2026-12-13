@@ -13,6 +13,11 @@ import type { Category } from '#lib/content/types.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
 import { deviceOffset } from '#lib/economy/days.js';
 import { emptyWallet, parseWallet, walletKey } from '#lib/economy/wallet.js';
+import { harvestYield } from '#lib/garden/garden.js';
+import { GARDEN_VARIANT, WATERING_SIZE } from '#lib/garden/practice.js';
+import { areaOfGrade, areaSeeds, type PlantKind } from '#lib/garden/seeds.js';
+import { gardenOf } from '#lib/economy/yard.js';
+import { mathItem } from '#lib/progress/items.js';
 import { ITEMS } from '#lib/nest/catalogue.js';
 import { randomId, type ResultsBatch } from '#lib/progress/batch.js';
 import { API } from '#lib/state/account.svelte.js';
@@ -168,16 +173,101 @@ export async function addAcorns(server: DevServer, count: number, now: number): 
   );
 }
 
-const garden: StageStep<{ day: number; seeds: string[] }> = {
+/** What the garden step does ("Garden v2"): in the current grade's area, then maybe another's. */
+export interface GardenParams {
+  day: number;
+  /** Columns to buy in the first area (each in order; the API checks order and price). */
+  columns: number;
+  /** Plants of the first area by kind (its seed of that kind, one with produce first), at their top left cell. */
+  plants: { kind: PlantKind; col: number; row: number }[];
+  /** Also open the next grade's area (one purchase). */
+  area?: boolean;
+}
+
+const garden: StageStep<GardenParams> = {
   id: 'garden',
-  label: 'Zasadit',
-  async run(ctx, { day, seeds }) {
-    let plot = 0;
-    for (const seed of seeds)
-      if (await shop(ctx, 'seed', { seed, plot }, afterGames(ctx, day))) plot++;
-    ctx.log.push(`${plot} rostlin`);
+  label: 'Zahrádka',
+  async run(ctx, { day, columns, plants, area }) {
+    const at = afterGames(ctx, day);
+    const first = areaOfGrade(ctx.grades[0].grade);
+    if (!first) return;
+    let widened = 0;
+    for (let i = 0; i < columns; i++) if (await shop(ctx, 'column', { area: first }, at)) widened++;
+    let planted = 0;
+    const seeds = areaSeeds(first).toSorted((a, b) => Number(!!b.produce) - Number(!!a.produce));
+    for (const { kind, col, row } of plants) {
+      const seed = seeds.find((s) => s.kind === kind);
+      if (seed && (await shop(ctx, 'seed', { seed: seed.id, area: first, col, row }, at)))
+        planted++;
+    }
+    const other = ctx.grades
+      .slice(1)
+      .map((g) => areaOfGrade(g.grade))
+      .find(Boolean);
+    const opened = area && other ? await shop(ctx, 'area', { area: other }, at) : false;
+    ctx.log.push(`${widened} sloupečků, ${planted} rostlin${opened ? `, ${other}` : ''}`);
   },
 };
+
+/** Picks every plant's produce into the basket (free changes, one batch at the time of `day`). */
+const harvest: StageStep<{ day: number }> = {
+  id: 'harvest',
+  label: 'Sklizeň',
+  async run(ctx, { day }) {
+    const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
+    if (!wallet) return;
+    const state = gardenOf(wallet.value);
+    const grade = ctx.grades[0].grade;
+    const changes = Object.entries(state.areas).flatMap(([area, a]) =>
+      a.plants
+        .filter((p) => harvestYield(p) > 0)
+        .map((p) => ({ kind: 'harvest', grade, args: { area, col: p.col, row: p.row } })),
+    );
+    if (changes.length)
+      await sendBatch(
+        ctx.server,
+        { version: 1, id: randomId(), games: [], changes },
+        afterGames(ctx, day),
+      );
+    ctx.log.push(`sklizeň: ${changes.length}`);
+  },
+};
+
+/**
+ * One watering round (5 right answers, the garden's practice variant):
+ * the can fills once and every plant grows a step, as from the app.
+ */
+export async function growOnce(server: DevServer, grade: GradeId, now: number): Promise<void> {
+  const started = now - 3 * MINUTE;
+  const answers = Array.from({ length: WATERING_SIZE }, (_, i) => ({
+    item: mathItem(i + 1, '+', 1),
+    right: true,
+    at: new Date(started + (i + 1) * 8000).toISOString(),
+  }));
+  await sendBatch(
+    server,
+    {
+      version: 1,
+      id: randomId(),
+      games: [
+        {
+          id: randomId(),
+          game: 'math:problems',
+          grade,
+          variant: GARDEN_VARIANT,
+          started: new Date(started).toISOString(),
+          finished: true,
+          seconds: 60,
+          answers,
+          practised: [],
+          result: { correct: WATERING_SIZE, total: WATERING_SIZE, mode: 'score' },
+          tz: deviceOffset(new Date(started)),
+        },
+      ],
+    },
+    now,
+  );
+}
 
 const feeder: StageStep<{ day: number; food: string }> = {
   id: 'feeder',
@@ -211,7 +301,7 @@ const nest: StageStep<{ day: number; cheapest: number }> = {
 };
 
 /** Every step a stage can use, by id. */
-export const STEPS = { games, acorns, garden, feeder, nest } as const;
+export const STEPS = { games, acorns, garden, harvest, feeder, nest } as const;
 
 export type StepCall = {
   [K in keyof typeof STEPS]: {
@@ -225,6 +315,21 @@ export interface Stage {
   steps: StepCall[];
 }
 
+/**
+ * The plants of the stages, by kind so every grade's area has them: a
+ * flower, a bush (a column), a tree (2 × 2) in the month's four columns.
+ */
+const GARDEN_WEEK: GardenParams['plants'] = [
+  { kind: 'flower', col: 0, row: 0 },
+  { kind: 'bush', col: 1, row: 0 },
+];
+const GARDEN_MONTH: GardenParams['plants'] = [
+  { kind: 'flower', col: 0, row: 0 },
+  { kind: 'flower', col: 0, row: 1 },
+  { kind: 'tree', col: 1, row: 0 },
+  { kind: 'bush', col: 3, row: 0 },
+];
+
 export const STAGE_IDS = ['start', 'week', 'month'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
@@ -237,7 +342,7 @@ export const STAGES: Record<StageId, Stage> = {
     label: 'týden',
     steps: [
       { step: 'games', params: { from: 6, to: 3, perDay: 3 } },
-      { step: 'garden', params: { day: 3, seeds: ['daisy', 'tulip', 'daisy'] } },
+      { step: 'garden', params: { day: 3, columns: 1, plants: GARDEN_WEEK } },
       { step: 'nest', params: { day: 3, cheapest: 1 } },
       { step: 'games', params: { from: 2, to: 1, perDay: 3 } },
       { step: 'feeder', params: { day: 0, food: 'acorns' } },
@@ -249,10 +354,11 @@ export const STAGES: Record<StageId, Stage> = {
     label: 'měsíc',
     steps: [
       { step: 'games', params: { from: 29, to: 15, perDay: 3 } },
-      { step: 'garden', params: { day: 15, seeds: ['daisy', 'tulip', 'daisy', 'tulip'] } },
+      { step: 'garden', params: { day: 15, columns: 3, plants: GARDEN_MONTH, area: true } },
       { step: 'nest', params: { day: 15, cheapest: 3 } },
       { step: 'games', params: { from: 14, to: 1, perDay: 4 } },
       { step: 'nest', params: { day: 1, cheapest: 5 } },
+      { step: 'harvest', params: { day: 1 } },
       { step: 'feeder', params: { day: 0, food: 'seeds' } },
       { step: 'games', params: { from: 0, to: 0, perDay: 3 } },
       { step: 'acorns', params: { count: 20 } },
