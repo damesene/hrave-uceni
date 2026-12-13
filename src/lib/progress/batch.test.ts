@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BATCH_LIMITS, monthOf, parseBatch, randomId, type ResultsBatch } from './batch.js';
+import { BATCH_LIMITS, dayOf, parseBatch, randomId, type ResultsBatch } from './batch.js';
 
 const NOW = Date.parse('2026-12-13T10:00:00.000Z');
 
@@ -31,7 +31,7 @@ describe('parseBatch', () => {
       id: 'game-0002',
       game: 'math:learn',
       variant: 'addition',
-      started: '2026-12-13T09:50:00Z',
+      started: '2026-12-13T09:50:00.000Z',
       finished: false,
       answers: [],
       practised: [],
@@ -51,8 +51,6 @@ describe('parseBatch', () => {
       'a right that is not boolean',
       (b) => ((b.games[0].answers[0] as { right: unknown }).right = 1),
     ],
-    ['a time far ahead', (b) => (b.games[0].answers[0].at = '2027-01-01T00:00:00.000Z')],
-    ['a time long ago', (b) => (b.games[0].started = '2025-01-01T00:00:00.000Z')],
     ['a time not ISO', (b) => (b.games[0].started = '13. 12. 2026')],
     [
       'more right than played',
@@ -71,11 +69,39 @@ describe('parseBatch', () => {
           at: '2026-12-13T09:50:10.000Z',
         }))),
     ],
+    [
+      'too many answers in all games together',
+      (b) => {
+        const answers = Array.from({ length: 200 }, () => ({
+          item: 'math:1+1',
+          right: true,
+          at: '2026-12-13T09:50:10.000Z',
+        }));
+        b.games = [
+          { ...b.games[0], answers },
+          { ...b.games[0], id: 'game-0002', answers },
+        ];
+      },
+    ],
   ];
   it.each(broken)('rejects %s', (_name, change) => {
     const b = batch() as ResultsBatch & Record<string, unknown>;
     change(b);
     expect(parseBatch(b, NOW)).toBeNull();
+  });
+
+  // A device clock set wrong never makes a batch fail: its times become the server's.
+  it.each([
+    ['3 days ahead', '2026-12-16T10:00:00.000Z'],
+    ['in the year 2000', '2000-01-01T08:00:00.000Z'],
+  ])('takes times from a clock %s as now', (_name, wrong) => {
+    const b = batch();
+    b.games[0].started = wrong;
+    for (const a of b.games[0].answers) a.at = wrong;
+    const parsed = parseBatch(b, NOW)!;
+    const now = new Date(NOW).toISOString();
+    expect(parsed.games[0].started).toBe(now);
+    expect(parsed.games[0].answers.map((a) => a.at)).toEqual([now, now]);
   });
 
   it('rejects what is not a batch', () => {
@@ -91,7 +117,7 @@ describe('helpers', () => {
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{22}$/);
   });
 
-  it('names the month of a time', () => {
-    expect(monthOf('2026-12-31T23:59:59.000Z')).toBe('2026-12');
+  it('names the day of a time', () => {
+    expect(dayOf('2026-12-31T23:59:59.000Z')).toBe('2026-12-31');
   });
 });

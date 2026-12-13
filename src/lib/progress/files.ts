@@ -5,8 +5,12 @@
  * users.json                         login name -> folder, active
  * users/<login>/user.json            profile, password hash, sessionVersion
  * users/<login>/grade-<id>/progress.json
- * users/<login>/grade-<id>/history/<YYYY-MM>.json
+ * users/<login>/grade-<id>/history/<YYYY-MM-DD>.json   one file per day (UTC)
+ * users/<login>/grade-<id>/history/index.json          the days present
  * ```
+ *
+ * A day per file keeps each write small (CPU per request stays flat over a
+ * month); the parent view will read a month as up to 31 files on demand.
  *
  * The parsers accept what the API and the scripts write and reject anything
  * else, so a broken hand edit affects only that user and is logged.
@@ -52,20 +56,27 @@ export interface UserFile {
   pin: PasswordHash | null;
   /** Bumped by `user:passwd` and "log out everywhere": older cookies stop working. */
   sessionVersion: number;
-  /** Failed logins in a row; from 5 on, a short wait (`lockedUntil`). */
+  /**
+   * Login attempts that did not succeed yet, counted before the password is
+   * checked (so parallel guesses take turns). Forgotten 15 minutes after
+   * `lastAttempt`; from 5 on, the next try waits until 30 s after it.
+   */
   failedLogins: number;
-  lockedUntil: string | null;
+  lastAttempt: string | null;
 }
 
-/** An item's state (A10): level 0 to 4, counts, last answer. */
+/**
+ * An item's state (A10), with short names as progress.json may hold
+ * thousands (the bucket's README.md explains them): `l` level 0 to 4, `r`
+ * right and `w` wrong answers, `p` times practised (Learn, Pexeso; left out
+ * when 0), `t` last answered (ISO time; left out when never answered).
+ */
 export interface ItemProgress {
-  level: number;
-  right: number;
-  wrong: number;
-  /** Seen in Learn or Pexeso. */
-  practised: number;
-  /** Last answered (ISO time); null when only practised. */
-  last: string | null;
+  l: number;
+  r: number;
+  w: number;
+  p?: number;
+  t?: string;
 }
 
 export interface BestResult extends BatchResult {
@@ -80,8 +91,6 @@ export interface ProgressFile {
   items: Record<ItemKey, ItemProgress>;
   /** Best result per game (`english:quiz`, `math:learn:addition`). */
   best: Record<string, BestResult>;
-  /** History months with data, oldest first (the scripts read them). */
-  months: string[];
   /** The last batch ids stored, so a batch sent twice is stored once. */
   applied: string[];
 }
@@ -102,16 +111,25 @@ export interface HistoryGame {
 
 export interface HistoryFile {
   version: 1;
-  month: string;
+  /** `YYYY-MM-DD` (UTC). */
+  day: string;
   games: HistoryGame[];
+}
+
+/** The history days present, so the scripts find them (R2 cannot be listed through wrangler). */
+export interface HistoryIndex {
+  version: 1;
+  days: string[];
 }
 
 export const usersKey = 'users.json';
 export const userKey = (login: string) => `users/${login}/user.json`;
 export const progressKey = (login: string, grade: string) =>
   `users/${login}/grade-${grade}/progress.json`;
-export const historyKey = (login: string, grade: string, month: string) =>
-  `users/${login}/grade-${grade}/history/${month}.json`;
+export const historyKey = (login: string, grade: string, day: string) =>
+  `users/${login}/grade-${grade}/history/${day}.json`;
+export const historyIndexKey = (login: string, grade: string) =>
+  `users/${login}/grade-${grade}/history/index.json`;
 
 export const emptyProgress = (grade: string, now: string): ProgressFile => ({
   version: 1,
@@ -119,11 +137,11 @@ export const emptyProgress = (grade: string, now: string): ProgressFile => ({
   updated: now,
   items: {},
   best: {},
-  months: [],
   applied: [],
 });
 
-export const emptyHistory = (month: string): HistoryFile => ({ version: 1, month, games: [] });
+export const emptyHistory = (day: string): HistoryFile => ({ version: 1, day, games: [] });
+export const emptyIndex = (): HistoryIndex => ({ version: 1, days: [] });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -159,25 +177,25 @@ export function parseUser(value: unknown): UserFile | null {
   if (!isString(v.created) || !isHash(v.password)) return null;
   if (v.pin !== null && !isHash(v.pin)) return null;
   if (!isCount(v.sessionVersion) || !isCount(v.failedLogins)) return null;
-  if (v.lockedUntil !== null && !isString(v.lockedUntil)) return null;
+  if (v.lastAttempt !== null && !isString(v.lastAttempt)) return null;
   return v as unknown as UserFile;
 }
 
 export function parseProgress(value: unknown): ProgressFile | null {
   if (!isRecord(value) || value.version !== 1 || !isString(value.grade)) return null;
   if (!isRecord(value.items) || !isRecord(value.best)) return null;
-  if (!Array.isArray(value.months) || !value.months.every(isString)) return null;
   if (!Array.isArray(value.applied) || !value.applied.every(isString)) return null;
   for (const item of Object.values(value.items)) {
-    if (!isRecord(item) || !isCount(item.level) || (item.level as number) > 4) return null;
-    if (!isCount(item.right) || !isCount(item.wrong) || !isCount(item.practised)) return null;
-    if (item.last !== null && !isString(item.last)) return null;
+    if (!isRecord(item) || !isCount(item.l) || (item.l as number) > 4) return null;
+    if (!isCount(item.r) || !isCount(item.w)) return null;
+    if (item.p !== undefined && !isCount(item.p)) return null;
+    if (item.t !== undefined && !isString(item.t)) return null;
   }
   return value as unknown as ProgressFile;
 }
 
 export function parseHistory(value: unknown): HistoryFile | null {
-  if (!isRecord(value) || value.version !== 1 || !isString(value.month)) return null;
+  if (!isRecord(value) || value.version !== 1 || !isString(value.day)) return null;
   if (!Array.isArray(value.games)) return null;
   for (const game of value.games) {
     if (!isRecord(game) || !isString(game.id) || !isString(game.game)) return null;
@@ -187,5 +205,43 @@ export function parseHistory(value: unknown): HistoryFile | null {
   return value as unknown as HistoryFile;
 }
 
-/** Every file pretty-printed (A: hand-editable). */
-export const formatFile = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+export function parseIndex(value: unknown): HistoryIndex | null {
+  if (!isRecord(value) || value.version !== 1) return null;
+  if (!Array.isArray(value.days) || !value.days.every(isString)) return null;
+  return value as unknown as HistoryIndex;
+}
+
+/** An object or array holding only plain values (no object or array inside). */
+function isFlat(value: object): boolean {
+  for (const key in value) {
+    const v = (value as Record<string, unknown>)[key];
+    if (typeof v === 'object' && v !== null) return false;
+  }
+  return true;
+}
+
+/**
+ * Every file readable by a human: indented, but an object or array holding
+ * only plain values on one line as compact JSON (an item
+ * `"math:7+8": {"l":2,"r":1,"w":0}`, an answer), so thousands of items stay a
+ * line each. Native `JSON.stringify` writes those lines: this runs on every
+ * results request (CPU, plan F1).
+ */
+export function formatFile(value: unknown): string {
+  const write = (v: unknown, indent: string): string => {
+    if (typeof v !== 'object' || v === null) return JSON.stringify(v);
+    if (indent !== '' && isFlat(v)) return JSON.stringify(v);
+    const inner = `${indent}  `;
+    const lines: string[] = [];
+    if (Array.isArray(v)) {
+      for (const x of v) lines.push(inner + write(x, inner));
+      return lines.length ? `[\n${lines.join(',\n')}\n${indent}]` : '[]';
+    }
+    for (const key in v) {
+      const x = (v as Record<string, unknown>)[key];
+      if (x !== undefined) lines.push(`${inner}${JSON.stringify(key)}: ${write(x, inner)}`);
+    }
+    return lines.length ? `{\n${lines.join(',\n')}\n${indent}}` : '{}';
+  };
+  return `${write(value, '')}\n`;
+}

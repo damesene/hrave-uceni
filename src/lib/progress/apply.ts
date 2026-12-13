@@ -4,7 +4,7 @@
  * agree. Pure: every function returns new values.
  */
 import { resultSummary } from '../data/scoring.js';
-import { monthOf, type BatchGame, type BatchResult, type ResultsBatch } from './batch.js';
+import { dayOf, type BatchGame, type BatchResult, type ResultsBatch } from './batch.js';
 import {
   emptyProgress,
   type BestResult,
@@ -19,21 +19,31 @@ export const MAX_LEVEL = 4;
 export const REVIEW_AFTER_DAYS = 14;
 /** Batch ids kept in progress.json to store a batch sent twice only once. */
 export const APPLIED_KEPT = 200;
+/**
+ * Items progress.json holds at most; answers to further new items are not
+ * counted (history keeps them). Far more than a grade has (about 2,000).
+ */
+export const MAX_ITEMS = 5000;
 
 const DAY_MS = 86_400_000;
 
-/** A10: right one up (at most 4); wrong two down, never below 1 (0 means never played). */
+/**
+ * A10: the first answer sets the level, a right one to 2 ("učím se"), a
+ * wrong one to 1 ("nejde mi"). Then right is one up (at most 4), wrong two
+ * down, never below 1 (0 means never played).
+ */
 export function nextLevel(level: number, right: boolean): number {
+  if (level === 0) return right ? 2 : 1;
   return right ? Math.min(MAX_LEVEL, level + 1) : Math.max(1, level - 2);
 }
 
 /** The level now: a known item not seen for 14 days drops to 3. */
-export function currentLevel(item: Pick<ItemProgress, 'level' | 'last'>, now: number): number {
-  if (item.level < MAX_LEVEL || item.last === null) return item.level;
-  return now - Date.parse(item.last) >= REVIEW_AFTER_DAYS * DAY_MS ? MAX_LEVEL - 1 : item.level;
+export function currentLevel(item: Pick<ItemProgress, 'l' | 't'>, now: number): number {
+  if (item.l < MAX_LEVEL || item.t === undefined) return item.l;
+  return now - Date.parse(item.t) >= REVIEW_AFTER_DAYS * DAY_MS ? MAX_LEVEL - 1 : item.l;
 }
 
-const blankItem = (): ItemProgress => ({ level: 0, right: 0, wrong: 0, practised: 0, last: null });
+const blankItem = (): ItemProgress => ({ l: 0, r: 0, w: 0 });
 
 /** Stars of a result, as the done screen shows them. */
 export const resultStars = (result: BatchResult): number => resultSummary(result).stars ?? 0;
@@ -52,21 +62,31 @@ function isBetter(next: BestResult, old: BestResult | undefined): boolean {
   return false;
 }
 
-function applyGame(progress: ProgressFile, game: BatchGame): void {
+/** Applies one game to `progress` in place; `count` is the number of items so far. */
+function applyGame(progress: ProgressFile, game: BatchGame, count: { items: number }): void {
+  const item = (key: string): ItemProgress | null => {
+    const known = progress.items[key];
+    if (known) return known;
+    if (count.items >= MAX_ITEMS) return null;
+    count.items++;
+    return blankItem();
+  };
   for (const answer of game.answers) {
-    const item = progress.items[answer.item] ?? blankItem();
+    const it = item(answer.item);
+    if (!it) continue;
     const at = Date.parse(answer.at);
-    progress.items[answer.item] = {
-      ...item,
-      level: nextLevel(currentLevel(item, at), answer.right),
-      right: item.right + (answer.right ? 1 : 0),
-      wrong: item.wrong + (answer.right ? 0 : 1),
-      last: item.last && item.last > answer.at ? item.last : answer.at,
+    const next: ItemProgress = {
+      ...it,
+      l: nextLevel(currentLevel(it, at), answer.right),
+      r: it.r + (answer.right ? 1 : 0),
+      w: it.w + (answer.right ? 0 : 1),
+      t: it.t && it.t > answer.at ? it.t : answer.at,
     };
+    progress.items[answer.item] = next;
   }
   for (const key of game.practised) {
-    const item = progress.items[key] ?? blankItem();
-    progress.items[key] = { ...item, practised: item.practised + 1 };
+    const it = item(key);
+    if (it) progress.items[key] = { ...it, p: (it.p ?? 0) + 1 };
   }
   if (game.finished && game.result) {
     const best: BestResult = {
@@ -77,8 +97,6 @@ function applyGame(progress: ProgressFile, game: BatchGame): void {
     const key = bestKey(game);
     if (isBetter(best, progress.best[key])) progress.best[key] = best;
   }
-  const month = monthOf(game.started);
-  if (!progress.months.includes(month)) progress.months = [...progress.months, month].sort();
 }
 
 /**
@@ -90,28 +108,36 @@ export function applyToProgress(
   progress: ProgressFile,
   batch: ResultsBatch,
   now: string,
+  { reuse = false }: { reuse?: boolean } = {},
 ): ProgressFile {
   if (progress.applied.includes(batch.id)) return progress;
-  const next: ProgressFile = structuredClone(progress);
-  for (const game of batch.games) applyGame(next, game);
-  next.applied = [...next.applied, batch.id].slice(-APPLIED_KEPT);
+  // Copied where it changes, so `progress` stays as it was; `reuse` (the API,
+  // which parsed it for this request only) skips copying thousands of items.
+  const next: ProgressFile = {
+    ...progress,
+    items: reuse ? progress.items : { ...progress.items },
+    best: reuse ? progress.best : { ...progress.best },
+  };
+  const count = { items: Object.keys(next.items).length };
+  for (const game of batch.games) applyGame(next, game, count);
+  next.applied = [...progress.applied, batch.id].slice(-APPLIED_KEPT);
   next.updated = now;
   return next;
 }
 
-/** The months a batch writes to. */
-export const batchMonths = (batch: ResultsBatch): string[] =>
-  [...new Set(batch.games.map((g) => monthOf(g.started)))].sort();
+/** The days a batch writes to. */
+export const batchDays = (batch: ResultsBatch): string[] =>
+  [...new Set(batch.games.map((g) => dayOf(g.started)))].sort();
 
 /**
- * The history month after `batch`: its games of that month added, or merged
- * into the game with the same id (more answers, the result at the end). A
- * batch already in a game changes nothing.
+ * The history day after `batch`: its games of that day added, or merged into
+ * the game with the same id (more answers, the result at the end). A batch
+ * already in a game changes nothing.
  */
 export function applyToHistory(history: HistoryFile, batch: ResultsBatch): HistoryFile {
   const games = [...history.games];
   for (const game of batch.games) {
-    if (monthOf(game.started) !== history.month) continue;
+    if (dayOf(game.started) !== history.day) continue;
     const i = games.findIndex((g) => g.id === game.id);
     if (i === -1) {
       const entry: HistoryGame = { ...structuredClone(game), batches: [batch.id] };
@@ -137,7 +163,7 @@ export function applyToHistory(history: HistoryFile, batch: ResultsBatch): Histo
 
 /**
  * progress.json made again from the history (`pnpm user:rebuild`): every
- * stored batch replayed in order, so a hand edit of progress.json never
+ * stored game replayed in order, so a hand edit of progress.json never
  * breaks anything for good.
  */
 export function rebuildProgress(
@@ -149,6 +175,7 @@ export function rebuildProgress(
   const games = histories
     .flatMap((h) => h.games)
     .sort((a, b) => (a.started < b.started ? -1 : a.started > b.started ? 1 : 0));
+  const applied: string[] = [];
   for (const game of games) {
     const { batches, ...rest } = game;
     progress = applyToProgress(
@@ -156,9 +183,7 @@ export function rebuildProgress(
       { version: 1, id: `rebuild-${game.id}`, games: [rest] },
       now,
     );
-    progress.applied = progress.applied.filter((id) => !id.startsWith('rebuild-'));
-    progress.applied = [...new Set([...progress.applied, ...batches])].slice(-APPLIED_KEPT);
+    applied.push(...batches.filter((b) => !applied.includes(b)));
   }
-  progress.updated = now;
-  return progress;
+  return { ...progress, applied: applied.slice(-APPLIED_KEPT), updated: now };
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FAILED_LOGINS_BEFORE_WAIT,
+  FAILURES_FORGOTTEN_MS,
   LOGIN_WAIT_SECONDS,
   login,
   logout,
@@ -13,6 +14,7 @@ import { hashPassword } from '../../../functions/_lib/password.js';
 import { signSession } from '../../../functions/_lib/session.js';
 import type { ResultsBatch } from '../../../src/lib/progress/batch.js';
 import {
+  historyIndexKey,
   historyKey,
   progressKey,
   userKey,
@@ -38,7 +40,7 @@ async function addUser(login: string, password: string, over: Partial<UserFile> 
     pin: null,
     sessionVersion: 1,
     failedLogins: 0,
-    lockedUntil: null,
+    lastAttempt: null,
     ...over,
   };
   const users = (bucket.json(usersKey) as { version: 1; users: object }) ?? {
@@ -53,10 +55,11 @@ async function addUser(login: string, password: string, over: Partial<UserFile> 
   return user;
 }
 
+const ORIGIN = 'https://hrave-uceni.test';
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-  new Request(`https://hrave-uceni.test${path}`, {
+  new Request(`${ORIGIN}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
+    headers: { 'content-type': 'application/json', origin: ORIGIN, ...headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 
@@ -67,8 +70,8 @@ async function loggedIn(login = 'anicka'): Promise<string> {
   expect(res.status).toBe(200);
   return cookieOf(res);
 }
-const login_ = (name: string, password: string, remember?: boolean) =>
-  login(post('/api/login', { login: name, password, remember }), env, NOW);
+const login_ = (name: string, password: string, remember?: boolean, now = NOW) =>
+  login(post('/api/login', { login: name, password, remember }), env, now);
 
 const batch = (id = 'batch-0001'): ResultsBatch => ({
   version: 1,
@@ -101,9 +104,9 @@ describe('POST /api/login', () => {
   it('logs in with the right password and sets a signed, httpOnly cookie for 60 days', async () => {
     const res = await login_(' Anicka ', 'tajne-heslo');
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
+    // Only the profile: nothing heavier than needed.
+    expect(await res.json()).toEqual({
       profile: { login: 'anicka', name: 'Anička', avatar: '', grade: '2' },
-      progress: { version: 1, grade: '2', items: {} },
     });
     const cookie = res.headers.get('set-cookie')!;
     expect(cookie).toMatch(
@@ -134,7 +137,7 @@ describe('POST /api/login', () => {
     }
   });
 
-  it('waits after 5 failed logins, then lets the right password in and resets the count', async () => {
+  it('waits 30 s after 5 failed logins, then lets the right password in and resets the count', async () => {
     for (let i = 0; i < FAILED_LOGINS_BEFORE_WAIT; i++)
       expect((await login_('anicka', 'spatne')).status).toBe(401);
     const user = bucket.json(userKey('anicka')) as UserFile;
@@ -142,14 +145,58 @@ describe('POST /api/login', () => {
     const locked = await login_('anicka', 'tajne-heslo');
     expect(locked.status).toBe(429);
     expect(locked.headers.get('retry-after')).toBe(String(LOGIN_WAIT_SECONDS));
-    const later = NOW + LOGIN_WAIT_SECONDS * 1000;
-    const res = await login(
-      post('/api/login', { login: 'anicka', password: 'tajne-heslo' }),
-      env,
-      later,
-    );
+    const res = await login_('anicka', 'tajne-heslo', true, NOW + LOGIN_WAIT_SECONDS * 1000);
     expect(res.status).toBe(200);
-    expect(bucket.json(userKey('anicka'))).toMatchObject({ failedLogins: 0, lockedUntil: null });
+    expect(bucket.json(userKey('anicka'))).toMatchObject({ failedLogins: 0, lastAttempt: null });
+  });
+
+  it('a wrong guess after the wait waits 30 s again, never longer', async () => {
+    for (let i = 0; i < FAILED_LOGINS_BEFORE_WAIT; i++) await login_('anicka', 'spatne');
+    const later = NOW + LOGIN_WAIT_SECONDS * 1000;
+    expect((await login_('anicka', 'spatne', true, later)).status).toBe(401);
+    const again = await login_('anicka', 'tajne-heslo', true, later + 1000);
+    expect(again.status).toBe(429);
+    expect(Number(again.headers.get('retry-after'))).toBeLessThanOrEqual(LOGIN_WAIT_SECONDS);
+  });
+
+  it('forgets failures after 15 minutes', async () => {
+    for (let i = 0; i < FAILED_LOGINS_BEFORE_WAIT - 1; i++) await login_('anicka', 'spatne');
+    const later = NOW + FAILURES_FORGOTTEN_MS;
+    expect((await login_('anicka', 'spatne', true, later)).status).toBe(401);
+    // Counted from 0 again: 1, not 5.
+    expect((bucket.json(userKey('anicka')) as UserFile).failedLogins).toBe(1);
+    expect((await login_('anicka', 'tajne-heslo', true, later + 1000)).status).toBe(200);
+  });
+
+  it('parallel guesses take turns: one derivation per claimed attempt', async () => {
+    const tries = Array.from({ length: 20 }, () => login_('anicka', 'spatne'));
+    const statuses = (await Promise.all(tries)).map((r) => r.status);
+    const counted = (bucket.json(userKey('anicka')) as UserFile).failedLogins;
+    // Every 401 was claimed (and counted) before its derivation; the rest waited.
+    expect(statuses.filter((s) => s === 401)).toHaveLength(counted);
+    expect(statuses.every((s) => s === 401 || s === 429)).toBe(true);
+    expect(counted).toBeLessThan(20);
+  });
+
+  it('an unknown name answers like a wrong password and writes nothing', async () => {
+    const before = bucket.puts;
+    for (let i = 0; i < 8; i++) {
+      const res = await login_('nikdo', 'spatne');
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: 'wrong' });
+    }
+    expect(bucket.puts).toBe(before);
+  });
+
+  it('refuses a login from another site', async () => {
+    for (const origin of ['https://evil.test', '']) {
+      const res = await login(
+        post('/api/login', { login: 'anicka', password: 'tajne-heslo' }, { origin }),
+        env,
+        NOW,
+      );
+      expect(res.status).toBe(403);
+    }
   });
 
   it('rejects requests that are not a login', async () => {
@@ -169,7 +216,10 @@ describe('POST /api/login', () => {
 
 describe('POST /api/logout', () => {
   it('clears the cookie', async () => {
-    const res = await logout();
+    expect((await logout(post('/api/logout', '', { origin: 'https://evil.test' }))).status).toBe(
+      403,
+    );
+    const res = await logout(post('/api/logout', ''));
     expect(res.status).toBe(204);
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
   });
@@ -223,13 +273,21 @@ describe('POST /api/results', () => {
   it("stores the games in the history month and the progress of the user's grade", async () => {
     const res = await send(await loggedIn(), batch());
     expect(res.status).toBe(200);
-    const history = bucket.json(historyKey('anicka', '2', '2026-12')) as { games: unknown[] };
+    // Light: only the last batch ids, to confirm beacons.
+    expect(await res.json()).toEqual({ applied: ['batch-0001'] });
+    const history = bucket.json(historyKey('anicka', '2', '2026-12-13')) as { games: unknown[] };
     expect(history.games).toHaveLength(1);
+    expect(bucket.json(historyIndexKey('anicka', '2'))).toEqual({
+      version: 1,
+      days: ['2026-12-13'],
+    });
     const stored = bucket.json(progressKey('anicka', '2')) as { items: object; best: object };
     expect(Object.keys(stored.items)).toEqual(['en:jacket:cs-en', 'en:hat:cs-en']);
     expect(stored.best).toHaveProperty('english:quiz');
-    // Pretty-printed for hand edits.
-    expect(bucket.files.get(progressKey('anicka', '2'))!.text).toContain('\n  "version": 1');
+    // Readable for hand edits: indented, an item a line.
+    const text = bucket.files.get(progressKey('anicka', '2'))!.text;
+    expect(text).toContain('\n  "version": 1');
+    expect(text).toContain('"en:hat:cs-en": {"l":1,"r":0,"w":1,"t":');
   });
 
   it('takes a batch sent with sendBeacon (text/plain)', async () => {
@@ -246,20 +304,20 @@ describe('POST /api/results', () => {
     const cookie = await loggedIn();
     await send(cookie, batch());
     await send(cookie, batch());
-    const history = bucket.json(historyKey('anicka', '2', '2026-12')) as {
+    const history = bucket.json(historyKey('anicka', '2', '2026-12-13')) as {
       games: { answers: unknown[] }[];
     };
     expect(history.games[0].answers).toHaveLength(2);
     const stored = bucket.json(progressKey('anicka', '2')) as {
-      items: Record<string, { right: number }>;
+      items: Record<string, { r: number }>;
     };
-    expect(stored.items['en:jacket:cs-en'].right).toBe(1);
+    expect(stored.items['en:jacket:cs-en'].r).toBe(1);
   });
 
   it('takes the user and grade from the cookie, never from the body', async () => {
     await addUser('pepa', 'heslo-pepy', { grade: '1' });
     const cookie = cookieOf(await login_('pepa', 'heslo-pepy'));
-    expect((await send(cookie, { ...batch(), user: 'anicka', grade: '2' })).status).toBe(400);
+    expect((await send(cookie, { ...batch(), user: 'anicka', grade: '2' })).status).toBe(422);
     expect((await send(cookie, batch())).status).toBe(200);
     expect(bucket.files.has(progressKey('pepa', '1'))).toBe(true);
     expect(bucket.files.has(progressKey('anicka', '2'))).toBe(false);
@@ -270,9 +328,58 @@ describe('POST /api/results', () => {
     const cookie = await loggedIn();
     const bad = batch();
     bad.games[0].answers[0].item = 'en:<script>:cs-en';
-    expect((await send(cookie, bad)).status).toBe(400);
-    expect((await send(cookie, 'x'.repeat(70_000))).status).toBe(400);
+    expect((await send(cookie, bad)).status).toBe(422);
+    expect((await send(cookie, 'x'.repeat(70_000))).status).toBe(422);
     expect(bucket.files.has(progressKey('anicka', '2'))).toBe(false);
+  });
+
+  it('refuses results from another site', async () => {
+    const cookie = await loggedIn();
+    const res = await results(
+      post('/api/results', batch(), { cookie, origin: 'https://evil.test' }),
+      env,
+      NOW,
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it.each([
+    ['3 days ahead', '2026-12-16T10:00:00.000Z'],
+    ['in the year 2000', '2000-01-01T08:00:00.000Z'],
+  ])('stores a batch from a device clock %s under the server time', async (_name, wrong) => {
+    const cookie = await loggedIn();
+    const b = batch();
+    b.games[0].started = wrong;
+    for (const a of b.games[0].answers) a.at = wrong;
+    expect((await send(cookie, b)).status).toBe(200);
+    expect(bucket.files.has(historyKey('anicka', '2', '2026-12-13'))).toBe(true);
+  });
+
+  it('a new day goes into history/index.json once', async () => {
+    const cookie = await loggedIn();
+    await send(cookie, batch('batch-0001'));
+    const putsBefore = bucket.puts;
+    const second = batch('batch-0002');
+    second.games[0].id = 'game-0002';
+    await send(cookie, second);
+    // The day file and progress.json only: the index already has the day.
+    expect(bucket.puts - putsBefore).toBe(2);
+  });
+
+  it('lists a day before writing it, so a send that failed half way leaves no day unlisted', async () => {
+    const cookie = await loggedIn();
+    bucket.beforePut = (key) => {
+      if (key.includes('/history/2026-')) throw new Error('R2 down');
+    };
+    expect((await send(cookie, batch())).status).toBe(500);
+    expect(bucket.json(historyIndexKey('anicka', '2'))).toEqual({
+      version: 1,
+      days: ['2026-12-13'],
+    });
+    bucket.beforePut = null;
+    // Sent again: stored, the index unchanged.
+    expect((await send(cookie, batch())).status).toBe(200);
+    expect(bucket.files.has(historyKey('anicka', '2', '2026-12-13'))).toBe(true);
   });
 
   it('retries when another device wrote in between', async () => {

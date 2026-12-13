@@ -54,7 +54,7 @@ export interface BatchGame {
   game: GameId;
   /** The variant played (`addition`, `analog`), when the game has variants. */
   variant?: string;
-  /** When the game started (ISO time); its history month. */
+  /** When the game started (ISO time); its history day. */
   started: string;
   /** The game reached its end (its result is known). */
   finished: boolean;
@@ -77,35 +77,43 @@ export const BATCH_LIMITS = {
   /** Bytes of the request body. */
   bytes: 64 * 1024,
   games: 50,
+  /** Answers in one batch, all games together (the queue cuts batches at this). */
+  answers: 300,
   answersPerGame: 300,
   practisedPerGame: 300,
   /** A finished game played longer than this is not believed. */
   seconds: 6 * 3600,
   /** Counts in a result. */
   count: 1000,
-  /** Times may lie this far in the past (a queue kept offline) ... */
+  /**
+   * A time further back than this (a queue kept offline long, a device clock
+   * set to 2000) or ahead of the server (a clock running fast) is taken as
+   * the moment the API got it: never a reason to refuse a batch.
+   */
   pastDays: 366,
-  /** ... and this far ahead (a wrong clock on the device). */
-  futureDays: 1,
+  futureMinutes: 5,
 } as const;
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const VARIANT_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ISO_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
 
 export const isBatchId = (value: unknown): value is string =>
   typeof value === 'string' && ID_PATTERN.test(value);
 
-/** An ISO time (as `toISOString` writes it) inside the accepted window around `now`. */
-function isTime(value: unknown, now: number): value is string {
-  if (typeof value !== 'string' || !ISO_PATTERN.test(value)) return false;
+/**
+ * An ISO time as `toISOString` writes it, or null when it is not one. A time
+ * outside the window around `now` becomes `now` (a wrong device clock).
+ */
+function time(value: unknown, now: number): string | null {
+  if (typeof value !== 'string' || !ISO_PATTERN.test(value)) return null;
   const t = Date.parse(value);
-  return (
-    Number.isFinite(t) &&
-    t >= now - BATCH_LIMITS.pastDays * DAY_MS &&
-    t <= now + BATCH_LIMITS.futureDays * DAY_MS
-  );
+  if (!Number.isFinite(t)) return null;
+  const inside =
+    t >= now - BATCH_LIMITS.pastDays * DAY_MS && t <= now + BATCH_LIMITS.futureMinutes * MINUTE_MS;
+  return inside ? new Date(t).toISOString() : new Date(now).toISOString();
 }
 
 const isCount = (value: unknown, max: number): value is number =>
@@ -133,8 +141,9 @@ function parseResult(value: unknown): BatchResult | null {
 function parseAnswer(value: unknown, now: number): BatchAnswer | null {
   if (!isRecord(value) || !hasOnly(value, ['item', 'right', 'at'])) return null;
   const { item, right, at } = value;
-  if (!isItemKey(item) || typeof right !== 'boolean' || !isTime(at, now)) return null;
-  return { item, right, at };
+  const when = time(at, now);
+  if (!isItemKey(item) || typeof right !== 'boolean' || when === null) return null;
+  return { item, right, at: when };
 }
 
 function parseGame(value: unknown, now: number): BatchGame | null {
@@ -155,7 +164,8 @@ function parseGame(value: unknown, now: number): BatchGame | null {
   if (variant !== undefined && (typeof variant !== 'string' || !VARIANT_PATTERN.test(variant)))
     return null;
   if (variant !== undefined && variant.length > 20) return null;
-  if (!isTime(started, now) || typeof finished !== 'boolean') return null;
+  const start = time(started, now);
+  if (start === null || typeof finished !== 'boolean') return null;
   if (seconds !== undefined && !isCount(seconds, BATCH_LIMITS.seconds)) return null;
   if (!Array.isArray(answers) || answers.length > BATCH_LIMITS.answersPerGame) return null;
   if (!Array.isArray(practised) || practised.length > BATCH_LIMITS.practisedPerGame) return null;
@@ -173,7 +183,7 @@ function parseGame(value: unknown, now: number): BatchGame | null {
   const parsed: BatchGame = {
     id,
     game: game as GameId,
-    started,
+    started: start,
     finished,
     answers: parsedAnswers as BatchAnswer[],
     practised: [...practised],
@@ -186,8 +196,9 @@ function parseGame(value: unknown, now: number): BatchGame | null {
 
 /**
  * The batch in `value` (parsed JSON), or null when anything in it is not
- * what the app sends: unknown keys, games or items, times outside the
- * window, too many entries. Nothing is half accepted.
+ * what the app sends: unknown keys, games or items, times that are not
+ * times, too many entries. Nothing is half accepted. Times outside the
+ * window are moved to `now`, never refused.
  */
 export function parseBatch(value: unknown, now: number): ResultsBatch | null {
   if (!isRecord(value) || !hasOnly(value, ['version', 'id', 'games'])) return null;
@@ -198,6 +209,7 @@ export function parseBatch(value: unknown, now: number): ResultsBatch | null {
   if (parsed.some((g) => g === null)) return null;
   const list = parsed as BatchGame[];
   if (new Set(list.map((g) => g.id)).size !== list.length) return null;
+  if (list.reduce((n, g) => n + g.answers.length, 0) > BATCH_LIMITS.answers) return null;
   return { version: 1, id, games: list };
 }
 
@@ -210,5 +222,5 @@ export function randomId(): string {
     .replace(/=+$/, '');
 }
 
-/** `YYYY-MM` of an ISO time (UTC): the history file a game goes to. */
-export const monthOf = (iso: string): string => iso.slice(0, 7);
+/** `YYYY-MM-DD` of an ISO time (UTC): the history file a game goes to. */
+export const dayOf = (iso: string): string => iso.slice(0, 10);

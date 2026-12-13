@@ -3,6 +3,8 @@
  *
  *   pnpm user:add <login> --name "Anička" --grade 2 [--avatar 🦊]
  *   pnpm user:passwd <login>          new password, logs out every device
+ *   pnpm user:deactivate <login>      cannot log in, every device logged out
+ *   pnpm user:activate <login>        can log in again
  *   pnpm user:remove <login>          the user's files and entry
  *   pnpm user:rebuild <login> [--grade 2]   progress.json again from history
  *   pnpm data:pull [--out r2-data]    everything to a local folder, same layout
@@ -13,6 +15,11 @@
  * `--preview` (the previews' bucket). Passwords are asked for and hashed
  * here; only the hash goes to R2. Writes are not conditional: run the
  * commands while no child is playing.
+ *
+ * R2 cannot be listed through wrangler (wrangler 4 has `r2 object get`, `put`
+ * and `delete`, no `list`), so the history days come from each grade's
+ * `history/index.json`, which the API writes; without one, the scripts probe
+ * every day since the account was created (slow: a wrangler call a day).
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -22,9 +29,11 @@ import { hashPassword } from '../functions/_lib/password.ts';
 import { rebuildProgress } from '../src/lib/progress/apply.ts';
 import {
   formatFile,
+  historyIndexKey,
   historyKey,
   isLogin,
   parseHistory,
+  parseIndex,
   parseProgress,
   parseUser,
   parseUsers,
@@ -38,7 +47,8 @@ import {
 import { GRADE_SLUGS } from '../src/params.ts';
 import { BUCKETS, deleteObject, getJson, getText, putText, type Target } from './r2.ts';
 
-const MIN_PASSWORD = 6;
+/** Long enough for the 10,000 PBKDF2 iterations to matter (plan, F0); two words are easy for a child. */
+const MIN_PASSWORD = 8;
 const README_KEY = 'README.md';
 
 class UsageError extends Error {}
@@ -92,8 +102,12 @@ function ask(question: string, hidden = false): Promise<string> {
 }
 
 async function askPassword(): Promise<string> {
+  console.log(
+    `At least ${MIN_PASSWORD} characters. Two words a child remembers are best ("zelena-zirafa").`,
+  );
   const first = await ask('Heslo: ', true);
-  if (first.length < MIN_PASSWORD) fail(`The password needs at least ${MIN_PASSWORD} characters.`);
+  if (first.length < MIN_PASSWORD)
+    fail(`The password needs at least ${MIN_PASSWORD} characters; try two words ("modry-slon").`);
   if (process.stdin.isTTY) {
     const again = await ask('Heslo znovu: ', true);
     if (again !== first) fail('The passwords differ.');
@@ -138,13 +152,19 @@ const README = `# Hravé učení: data
 
 Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
 
-- \`users.json\`: login name -> folder, active (false: cannot log in).
+- \`users.json\`: login name -> folder, active (false: cannot log in). Use
+  \`pnpm user:deactivate\` / \`user:activate\`; if you edit \`active\` by hand, also raise
+  \`sessionVersion\` in the user's user.json, or a device logged in stays logged in.
 - \`users/<login>/user.json\`: name, avatar, grade, password hash, sessionVersion
-  (raise it to log out every device), failed logins. Edit name, avatar and grade by hand;
-  the password only with \`pnpm user:passwd\`.
+  (raise it to log out every device), failedLogins and lastAttempt (the login wait).
+  Edit name, avatar and grade by hand; the password only with \`pnpm user:passwd\`.
 - \`users/<login>/grade-<id>/progress.json\`: item levels and best results; rebuild it
-  from history with \`pnpm user:rebuild <login>\` after a hand edit goes wrong.
-- \`users/<login>/grade-<id>/history/<YYYY-MM>.json\`: every game of the month.
+  from history with \`pnpm user:rebuild <login>\` after a hand edit goes wrong. Each item
+  is one line with short names: \`l\` level (0 never played, 1 "nejde mi", 2 "učím se",
+  3 "připomenout", 4 "umím"), \`r\` right and \`w\` wrong answers, \`p\` times practised
+  in Learn or Pexeso (left out when 0), \`t\` last answered (left out when never).
+- \`users/<login>/grade-<id>/history/<YYYY-MM-DD>.json\`: every game of that day (UTC).
+- \`users/<login>/grade-<id>/history/index.json\`: the days that have a file.
 
 Every file has "version": 1. Edit a local copy (\`pnpm data:pull\`) and send it back with
 \`pnpm data:push <file>\`, which checks it first.
@@ -166,9 +186,10 @@ async function userAdd() {
     created: new Date().toISOString(),
     password: await hashPassword(password),
     pin: null,
-    sessionVersion: 1,
+    // Unique per account: a login removed and added again never accepts an old cookie.
+    sessionVersion: Math.floor(Date.now() / 1000),
     failedLogins: 0,
-    lockedUntil: null,
+    lastAttempt: null,
   };
   await put(userKey(login), user);
   await put(usersKey, {
@@ -189,20 +210,61 @@ async function userPasswd() {
     password: await hashPassword(password),
     sessionVersion: user.sessionVersion + 1,
     failedLogins: 0,
-    lockedUntil: null,
+    lastAttempt: null,
   });
   console.log(`New password for ${user.login}; every device is logged out.`);
 }
 
-/** Every key of a user's data that the layout names (R2 has no folders to list). */
+/** Every device of `folder` logged out: its cookies carry an older sessionVersion. */
+async function endSessions(folder: string): Promise<void> {
+  const user = await readUser(folder);
+  await put(userKey(folder), { ...user, sessionVersion: user.sessionVersion + 1 });
+}
+
+async function setActive(active: boolean) {
+  const login = loginArg();
+  const users = await readUsers();
+  const entry = users.users[login] ?? fail(`There is no user ${login}.`);
+  await put(usersKey, { ...users, users: { ...users.users, [login]: { ...entry, active } } });
+  await endSessions(entry.folder);
+  console.log(
+    active
+      ? `${login} can log in again.`
+      : `${login} cannot log in any more; every device is logged out.`,
+  );
+}
+
+/** Days from the account's creation to today (when history/index.json is missing). */
+function daysSince(created: string): string[] {
+  const days: string[] = [];
+  const d = new Date(`${created.slice(0, 10)}T00:00:00.000Z`);
+  const end = new Date().toISOString().slice(0, 10);
+  while (d.toISOString().slice(0, 10) <= end) {
+    days.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return days;
+}
+
+/** The history days of a grade: its index, or every day since `created` to probe. */
+async function historyDays(folder: string, grade: string, created: string): Promise<string[]> {
+  const index = parseIndex(await getJson(target, historyIndexKey(folder, grade)));
+  if (index) return index.days;
+  console.warn(`No ${historyIndexKey(folder, grade)}: probing every day since ${created}.`);
+  return daysSince(created);
+}
+
+/** Every key of a user's data that the layout names (R2 cannot be listed here). */
 async function userKeys(folder: string): Promise<string[]> {
   const keys = [userKey(folder), `users/${folder}/nest.json`];
+  const user = parseUser(await getJson(target, userKey(folder)));
   for (const grade of GRADE_SLUGS) {
-    const raw = await getJson(target, progressKey(folder, grade));
-    if (raw === null) continue;
-    keys.push(progressKey(folder, grade));
-    const months = parseProgress(raw)?.months ?? [];
-    for (const month of months) keys.push(historyKey(folder, grade, month));
+    const hasIndex = (await getText(target, historyIndexKey(folder, grade))) !== null;
+    const hasProgress = (await getText(target, progressKey(folder, grade))) !== null;
+    if (!hasIndex && !hasProgress) continue;
+    keys.push(progressKey(folder, grade), historyIndexKey(folder, grade));
+    const days = await historyDays(folder, grade, user?.created ?? new Date().toISOString());
+    for (const day of days) keys.push(historyKey(folder, grade, day));
   }
   return keys;
 }
@@ -216,6 +278,8 @@ async function userRemove() {
     if (answer.trim() !== login) fail('Nothing removed.');
   }
   const rest = Object.fromEntries(Object.entries(users.users).filter(([name]) => name !== login));
+  // Logged out first, so a cookie ends even if a delete below fails.
+  if ((await getText(target, userKey(entry.folder))) !== null) await endSessions(entry.folder);
   await put(usersKey, { ...users, users: rest });
   for (const key of await userKeys(entry.folder)) {
     if ((await getText(target, key)) !== null) await deleteObject(target, key);
@@ -223,34 +287,20 @@ async function userRemove() {
   console.log(`Removed ${login}.`);
 }
 
-/** Months from the account's creation to now (when progress.json cannot say). */
-function monthsSince(created: string): string[] {
-  const months: string[] = [];
-  const d = new Date(`${created.slice(0, 7)}-01T00:00:00.000Z`);
-  const end = new Date().toISOString().slice(0, 7);
-  while (d.toISOString().slice(0, 7) <= end) {
-    months.push(d.toISOString().slice(0, 7));
-    d.setUTCMonth(d.getUTCMonth() + 1);
-  }
-  return months;
-}
-
 async function userRebuild() {
   const folder = await folderOf(loginArg());
   const user = await readUser(folder);
   const grade = gradeArg(user.grade);
-  const old = parseProgress(await getJson(target, progressKey(folder, grade)));
-  const months = [...new Set([...(old?.months ?? []), ...monthsSince(user.created)])].sort();
   const histories: HistoryFile[] = [];
-  for (const month of months) {
-    const raw = await getJson(target, historyKey(folder, grade, month));
+  for (const day of await historyDays(folder, grade, user.created)) {
+    const raw = await getJson(target, historyKey(folder, grade, day));
     if (raw === null) continue;
-    histories.push(parseHistory(raw) ?? fail(`${historyKey(folder, grade, month)} is not valid.`));
+    histories.push(parseHistory(raw) ?? fail(`${historyKey(folder, grade, day)} is not valid.`));
   }
   const progress = rebuildProgress(grade, histories, new Date().toISOString());
   await put(progressKey(folder, grade), progress);
   console.log(
-    `Rebuilt ${progressKey(folder, grade)} from ${histories.length} month(s): ${Object.keys(progress.items).length} items.`,
+    `Rebuilt ${progressKey(folder, grade)} from ${histories.length} day(s): ${Object.keys(progress.items).length} items.`,
   );
 }
 
@@ -286,7 +336,9 @@ function parserFor(key: string): ((value: unknown) => unknown) | null {
   if (key === usersKey) return parseUsers;
   if (/^users\/[^/]+\/user\.json$/.test(key)) return parseUser;
   if (/^users\/[^/]+\/grade-[^/]+\/progress\.json$/.test(key)) return parseProgress;
-  if (/^users\/[^/]+\/grade-[^/]+\/history\/\d{4}-\d{2}\.json$/.test(key)) return parseHistory;
+  if (/^users\/[^/]+\/grade-[^/]+\/history\/index\.json$/.test(key)) return parseIndex;
+  if (/^users\/[^/]+\/grade-[^/]+\/history\/\d{4}-\d{2}-\d{2}\.json$/.test(key))
+    return parseHistory;
   return null;
 }
 
@@ -321,6 +373,8 @@ async function dataPush() {
 const COMMANDS: Record<string, () => Promise<void>> = {
   'user:add': userAdd,
   'user:passwd': userPasswd,
+  'user:deactivate': () => setActive(false),
+  'user:activate': () => setActive(true),
   'user:remove': userRemove,
   'user:rebuild': userRebuild,
   'data:pull': dataPull,
