@@ -321,13 +321,13 @@ test.describe('nest', () => {
     const api = await open(page, {
       nest: nest(['bow'], { worn: { neck: 'bow' }, colors: { bow: 4 } }),
     });
-    for (const path of ['/1/english', '/1/math', '/1/me']) {
+    for (const path of ['/1', '/grades', '/1/english', '/1/math', '/1/me']) {
       await page.goto(path);
       const neck = page.getByTestId('owl-guide').first().locator('[data-slot="neck"]');
       await expect(neck).toHaveAttribute('data-hue', '4');
     }
     // Each a reload here (an app start): the progress each time, nothing more.
-    expect(api.calls()).toEqual(Array(3).fill('GET /api/progress'));
+    expect(api.calls()).toEqual(Array(5).fill('GET /api/progress'));
     // "Můj pokrok": the nest tile with the balance.
     await expect(page.getByTestId('me-nest-acorns')).toHaveText('🌰 100');
     await page.getByTestId('me-nest').click();

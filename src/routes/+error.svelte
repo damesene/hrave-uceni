@@ -2,6 +2,7 @@
   import { routes } from '#lib/routes.js';
   import { page } from '$app/state';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
 </script>
 
 <svelte:head>
@@ -9,7 +10,7 @@
 </svelte:head>
 
 <main class="error-page glass" data-testid="error-page" data-status={page.status}>
-  <div class="error-owl"><OwlGuide /></div>
+  <div class="error-owl"><OwlGuide worn={dressedOwl()} /></div>
   <h1>{page.status === 404 ? 'Tahle stránka tu není' : 'Něco se pokazilo'}</h1>
   {#if page.status !== 404 && page.error?.message}
     <p class="error-detail">{page.error.message}</p>

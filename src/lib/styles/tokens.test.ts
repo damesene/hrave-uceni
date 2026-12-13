@@ -16,7 +16,6 @@ const ILLUSTRATIONS = new Set([
   'lib/components/Confetti.svelte',
   'lib/components/MathLearnDots.svelte',
   'lib/components/Medal.svelte',
-  'lib/components/Owl.svelte',
   'lib/components/OwlGuide.svelte',
   'lib/components/SkyScene.svelte',
   'lib/components/ThemeIcon.svelte',

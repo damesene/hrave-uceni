@@ -4,6 +4,7 @@
   import LandingScene from '#lib/components/LandingScene.svelte';
   import MenuCard from '#lib/components/MenuCard.svelte';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
   import { gradeSubjects } from '#lib/curriculum/index.js';
   import type { IconId } from '#lib/icons/icons.js';
   import { albumSummary } from '#lib/progress/album.js';
@@ -38,7 +39,7 @@
 
 <LandingScene>
   {#snippet owl()}
-    <div class="owl"><OwlGuide /></div>
+    <div class="owl"><OwlGuide worn={dressedOwl()} /></div>
   {/snippet}
   {#snippet top()}
     <a class="btn btn-secondary btn-sm back" href={routes.me(data.grade)} data-testid="album-back">

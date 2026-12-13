@@ -4,6 +4,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
   import type { Word } from '#lib/content/types.js';
   import type { IconId } from '#lib/icons/icons.js';
   import { routes } from '#lib/routes.js';
@@ -38,7 +39,7 @@
 
 <LandingScene>
   {#snippet owl()}
-    <div class="owl"><OwlGuide subject={page?.subject} /></div>
+    <div class="owl"><OwlGuide subject={page?.subject} worn={dressedOwl()} /></div>
   {/snippet}
   {#snippet top()}
     <a

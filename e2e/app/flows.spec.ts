@@ -39,6 +39,9 @@ test('tapping the owl shows no focus box', { tag: '@touch' }, async ({ page, has
     await (hasTouch ? owl.tap() : owl.click());
     await expect(owl).toBeFocused();
     expect(await owl.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+    // Logged out a tap only waves (no flying away, no navigation; any request fails the test).
+    await expect(owl.getByTestId('owl-guide')).toHaveAttribute('data-play', 'wave');
+    await expect(page).toHaveURL(url);
   }
 });
 

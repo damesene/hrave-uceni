@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Owl from '#lib/components/Owl.svelte';
+  import type { ResolvedPathname } from '$app/types';
+  import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
   import SkyScene from '#lib/components/SkyScene.svelte';
 
   interface Props {
@@ -12,29 +14,48 @@
     children: Snippet;
     /** Up to three cards in a row on wide screens (the grade hub). */
     wide?: boolean;
-    /** The owl in the sky; the landing owl by default ("Můj pokrok" dresses it). */
+    /**
+     * The owl in the sky ("Můj pokrok" has its own). By default the owl in
+     * what a logged-in child's owl wears (`dressedOwl`, as on the menus;
+     * logged out the plain owl).
+     */
     owl?: Snippet;
+    /**
+     * Where a tap on the default owl goes ("Můj pokrok" of a logged-in child);
+     * without it a tap makes the owl wave, and nothing else.
+     */
+    owlHref?: ResolvedPathname;
   }
 
-  let { prompt = '', top, children, wide = false, owl }: Props = $props();
+  let { prompt = '', top, children, wide = false, owl, owlHref }: Props = $props();
 
-  let mouseX = $state(0);
-  let mouseY = $state(0);
+  /** What a logged-in child's owl wears; logged out undefined: the plain owl. */
+  const worn = $derived(dressedOwl());
 
-  function handleMouseMove(e: MouseEvent) {
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-  }
+  /** Taps so far: each plays the wave once more (a new key restarts it). */
+  let waves = $state(0);
 </script>
-
-<svelte:window onmousemove={handleMouseMove} />
 
 <div class="landing" class:wide>
   <SkyScene>
     {#if owl}
       {@render owl()}
+    {:else if owlHref}
+      <a class="landing-owl" href={owlHref} aria-label="Sova: Můj pokrok" data-testid="landing-owl">
+        <OwlGuide {worn} />
+      </a>
     {:else}
-      <Owl {mouseX} {mouseY} />
+      <button
+        class="landing-owl"
+        type="button"
+        aria-label="Sova"
+        onclick={() => waves++}
+        data-testid="landing-owl"
+      >
+        {#key waves}
+          <OwlGuide {worn} play={waves > 0 ? 'wave' : null} />
+        {/key}
+      </button>
     {/if}
   </SkyScene>
   <h1>Hravé <span>učení</span></h1>
@@ -48,6 +69,18 @@
 </div>
 
 <style>
+  /* The owl in the sky: a plain link or button around the drawing. */
+  .landing-owl {
+    display: block;
+    width: 132px;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 50%;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   .landing {
     max-width: 700px;
     margin: 0 auto;

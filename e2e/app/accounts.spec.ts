@@ -399,6 +399,25 @@ test.describe('logged in', () => {
   });
 });
 
+test.describe('the owl in the sky', () => {
+  test.use({ storage: LOGGED_IN });
+  test(
+    'logged in, a tap on the owl opens "Můj pokrok"',
+    { tag: '@touch' },
+    async ({ page, hasTouch }) => {
+      const api = await fakeApi(page);
+      for (const url of ['/1', '/grades']) {
+        await page.goto(url);
+        const owl = page.getByRole('link', { name: 'Sova: Můj pokrok' });
+        await (hasTouch ? owl.tap() : owl.click());
+        await expect(page).toHaveURL('/1/me');
+      }
+      // Each start loads the progress; the taps themselves make no request.
+      expect(api.calls()).toEqual(['GET /api/progress', 'GET /api/progress']);
+    },
+  );
+});
+
 test.describe('on a phone', () => {
   test(
     'the menu button, its menu and the login form fit',
