@@ -21,7 +21,7 @@ const old = '2026-11-01T10:00:00.000Z';
 
 const item = (l: number, t = recent): ItemProgress => ({ l, r: 1, w: 1, t });
 const withItems = (items: Record<string, ItemProgress>): ProgressFile => ({
-  ...emptyProgress('2', NOW),
+  ...emptyProgress(NOW),
   items,
 });
 
@@ -201,6 +201,7 @@ describe('what got better', () => {
           {
             id: 'game-0001',
             game: 'math:problems',
+            grade: '2',
             variant: 'practice',
             started: NOW,
             finished: true,

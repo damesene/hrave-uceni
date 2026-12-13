@@ -21,6 +21,7 @@ function game(over: Partial<BatchGame> = {}): BatchGame {
   return {
     id: 'game-0001',
     game: 'english:quiz',
+    grade: '2',
     started: '2026-12-13T09:50:00.000Z',
     finished: true,
     result: { correct: 1, total: 2, mode: 'score' },
@@ -58,7 +59,7 @@ describe('mastery (A10)', () => {
 describe('sticker mark (A14, F5)', () => {
   /** The marks along a path of answers on one item. */
   function path(answers: boolean[]) {
-    let p = emptyProgress('2', NOW);
+    let p = emptyProgress(NOW);
     const marks: (number | undefined)[] = [];
     answers.forEach((right, i) => {
       const at = `2026-12-13T09:5${i}:00.000Z`;
@@ -100,7 +101,7 @@ describe('sticker mark (A14, F5)', () => {
   });
 
   it('is rebuilt from history', () => {
-    let p = emptyProgress('2', NOW);
+    let p = emptyProgress(NOW);
     const days = [false, true, true, true].map((right, i) => {
       const at = `2026-12-1${i}T09:00:00.000Z`;
       const g = game({
@@ -111,29 +112,29 @@ describe('sticker mark (A14, F5)', () => {
       p = applyToProgress(p, batch(`batch-000${i}`, g), NOW);
       return applyToHistory(emptyHistory(at.slice(0, 10)), batch(`batch-000${i}`, g));
     });
-    expect(rebuildProgress('2', days, NOW).items['math:3+4']).toEqual(p.items['math:3+4']);
+    expect(rebuildProgress(days, NOW).items['math:3+4']).toEqual(p.items['math:3+4']);
     expect(p.items['math:3+4'].s).toBe(3);
   });
 });
 
 describe('applyToProgress', () => {
   it('counts answers, sets levels and keeps the best result', () => {
-    const p = applyToProgress(emptyProgress('2', NOW), batch('batch-0001', game()), NOW);
+    const p = applyToProgress(emptyProgress(NOW), batch('batch-0001', game()), NOW);
     expect(p.items['en:jacket:cs-en']).toEqual({ l: 2, r: 1, w: 0, t: '2026-12-13T09:50:10.000Z' });
     expect(p.items['en:hat:cs-en']).toMatchObject({ l: 1, r: 0, w: 1 });
-    expect(p.best['english:quiz']).toMatchObject({ correct: 1, total: 2, stars: 1 });
+    expect(p.best['2']['english:quiz']).toMatchObject({ correct: 1, total: 2, stars: 1 });
     expect(p.applied).toEqual(['batch-0001']);
 
     const better = game({ id: 'game-0002', result: { correct: 2, total: 2, mode: 'score' } });
     const worse = game({ id: 'game-0003', result: { correct: 0, total: 2, mode: 'score' } });
     const q = applyToProgress(p, batch('batch-0002', better, worse), NOW);
-    expect(q.best['english:quiz']).toMatchObject({ correct: 2, stars: 3 });
+    expect(q.best['2']['english:quiz']).toMatchObject({ correct: 2, stars: 3 });
     expect(q.items['en:jacket:cs-en'].l).toBe(4);
   });
 
   it('stores a batch sent twice once', () => {
     const b = batch('batch-0001', game());
-    const once = applyToProgress(emptyProgress('2', NOW), b, NOW);
+    const once = applyToProgress(emptyProgress(NOW), b, NOW);
     expect(applyToProgress(once, b, '2026-12-13T11:00:00.000Z')).toBe(once);
   });
 
@@ -151,24 +152,42 @@ describe('applyToProgress', () => {
       practised: ['en:hat:cs-en'],
       result: { correct: 4, total: 4, mode: 'pexeso', time: 30 },
     });
-    const p = applyToProgress(emptyProgress('2', NOW), batch('batch-0001', learn, pexeso), NOW);
-    expect(Object.keys(p.best).sort()).toEqual(['english:pexeso', 'math:learn:addition']);
-    expect(p.best['english:pexeso'].stars).toBe(3);
+    const p = applyToProgress(emptyProgress(NOW), batch('batch-0001', learn, pexeso), NOW);
+    expect(Object.keys(p.best['2']).sort()).toEqual(['english:pexeso', 'math:learn:addition']);
+    expect(p.best['2']['english:pexeso'].stars).toBe(3);
     expect(p.items['en:hat:cs-en']).toEqual({ l: 0, r: 0, w: 0, p: 1 });
   });
 
+  it('keeps best results per grade and items for all grades', () => {
+    // unit1 of grade 1 and unit1 of grade 2 are other words: each grade its own best.
+    const one = game({ id: 'game-g1', grade: '1', variant: 'unit1' });
+    const two = game({
+      id: 'game-g2',
+      grade: '2',
+      variant: 'unit1',
+      result: { correct: 2, total: 2, mode: 'score' },
+      answers: [{ item: 'en:jacket:cs-en', right: true, at: '2026-12-13T09:55:00.000Z' }],
+    });
+    const p = applyToProgress(emptyProgress(NOW), batch('batch-0001', one, two), NOW);
+    expect(p.best['1']['english:quiz:unit1'].stars).toBe(1);
+    expect(p.best['2']['english:quiz:unit1'].stars).toBe(3);
+    // The same word answered in both grades is one item: right twice, level 3.
+    expect(p.items['en:jacket:cs-en']).toMatchObject({ l: 3, r: 2 });
+    expect(p.recent?.map((g) => g.gr)).toEqual(['1', '2']);
+  });
+
   it('does not change the progress it is given', () => {
-    const p = emptyProgress('2', NOW);
+    const p = emptyProgress(NOW);
     applyToProgress(p, batch('batch-0001', game()), NOW);
-    expect(p).toEqual(emptyProgress('2', NOW));
+    expect(p).toEqual(emptyProgress(NOW));
   });
 });
 
 describe('reuse', () => {
   it('gives the same result, changing the given progress in place', () => {
     const b = batch('batch-0001', game());
-    const kept = applyToProgress(emptyProgress('2', NOW), b, NOW);
-    const own = emptyProgress('2', NOW);
+    const kept = applyToProgress(emptyProgress(NOW), b, NOW);
+    const own = emptyProgress(NOW);
     const reused = applyToProgress(own, b, NOW, { reuse: true });
     expect(reused).toEqual(kept);
     expect(reused).not.toBe(own);
@@ -178,7 +197,7 @@ describe('reuse', () => {
 
 describe('item cap', () => {
   it('counts no new items past MAX_ITEMS, known ones still', () => {
-    const full = emptyProgress('2', NOW);
+    const full = emptyProgress(NOW);
     for (let i = 0; i < MAX_ITEMS; i++) full.items[`math:${i}+1`] = { l: 2, r: 1, w: 0 };
     const answers = [
       { item: 'math:0+1', right: true, at: '2026-12-13T09:50:10.000Z' },
@@ -218,10 +237,10 @@ describe('applyToHistory', () => {
 });
 
 describe('rebuildProgress', () => {
-  it('gives the progress the batches gave', () => {
+  it('gives the progress the batches gave, every grade in one', () => {
     const b1 = batch('batch-0001', game({ started: '2026-11-30T09:00:00.000Z' }));
-    const b2 = batch('batch-0002', game({ id: 'game-0002' }));
-    let progress = emptyProgress('2', NOW);
+    const b2 = batch('batch-0002', game({ id: 'game-0002', grade: '1' }));
+    let progress = emptyProgress(NOW);
     let nov = emptyHistory('2026-11-30');
     let dec = emptyHistory('2026-12-13');
     for (const b of [b1, b2]) {
@@ -229,9 +248,10 @@ describe('rebuildProgress', () => {
       nov = applyToHistory(nov, b);
       dec = applyToHistory(dec, b);
     }
-    const rebuilt = rebuildProgress('2', [dec, nov], NOW);
+    const rebuilt = rebuildProgress([dec, nov], NOW);
     expect(rebuilt.items).toEqual(progress.items);
     expect(rebuilt.best).toEqual(progress.best);
+    expect(Object.keys(rebuilt.best).sort()).toEqual(['1', '2']);
     expect(rebuilt.recent).toEqual(progress.recent);
     expect([...rebuilt.applied].sort()).toEqual([...progress.applied].sort());
   });
@@ -252,14 +272,22 @@ describe('recent games (Tento týden)', () => {
       answers: [],
       practised: ['en:cap:cs-en', 'en:hat:cs-en'],
     });
-    let p = applyToProgress(emptyProgress('2', NOW), batch('batch-0001', first), NOW);
+    let p = applyToProgress(emptyProgress(NOW), batch('batch-0001', first), NOW);
     p = applyToProgress(p, batch('batch-0002', rest, learn), NOW);
     expect(p.recent).toEqual([
-      { id: 'game-0002', g: 'english:learn', at: '2026-12-13T09:40:00.000Z', n: 2, f: 1 },
+      {
+        id: 'game-0002',
+        g: 'english:learn',
+        gr: '2',
+        at: '2026-12-13T09:40:00.000Z',
+        n: 2,
+        f: 1,
+      },
       // F6: finished, right answers and stars, for the day's challenges.
       {
         id: 'game-0001',
         g: 'english:quiz',
+        gr: '2',
         at: '2026-12-13T09:50:00.000Z',
         n: 3,
         f: 1,
@@ -271,7 +299,7 @@ describe('recent games (Tento týden)', () => {
 
   it(`keeps only the last ${RECENT_DAYS} days; a file without recent reads as none`, () => {
     const old = game({ id: 'game-0003', started: '2026-12-01T09:00:00.000Z' });
-    const withoutRecent = emptyProgress('2', NOW);
+    const withoutRecent = emptyProgress(NOW);
     delete withoutRecent.recent;
     const p = applyToProgress(withoutRecent, batch('batch-0001', old, game()), NOW);
     expect(p.recent?.map((r) => r.id)).toEqual(['game-0001']);
@@ -282,7 +310,7 @@ describe('known since (k, F3)', () => {
   const answer = (right: boolean, at: string): BatchAnswer => ({ item: 'math:7+8', right, at });
   const play = (...answers: BatchAnswer[]) =>
     applyToProgress(
-      emptyProgress('2', NOW),
+      emptyProgress(NOW),
       batch('batch-k', game({ answers, game: 'math:problems' })),
       NOW,
     ).items['math:7+8'];
@@ -314,7 +342,7 @@ describe('known since (k, F3)', () => {
 
 describe('parent actions (F3)', () => {
   const at = '2026-12-13T11:00:00.000Z';
-  const base = applyToProgress(emptyProgress('2', NOW), batch('batch-0001', game()), NOW);
+  const base = applyToProgress(emptyProgress(NOW), batch('batch-0001', game()), NOW);
 
   it('"known" sets level 4 now, keeping the counts', () => {
     const p = applyParentAction(base, { item: 'en:hat:cs-en', action: 'known', at });
@@ -365,12 +393,12 @@ describe('parent actions (F3)', () => {
     );
     const known = { item: 'en:hat:cs-en', action: 'known', at } as const;
     const reset = { item: 'en:jacket:cs-en', action: 'reset', at } as const;
-    let progress = applyToProgress(emptyProgress('2', NOW), b1, NOW);
+    let progress = applyToProgress(emptyProgress(NOW), b1, NOW);
     progress = applyParentAction(applyParentAction(progress, known), reset);
     progress = applyToProgress(progress, b2, NOW);
     let day = applyToHistory(applyToHistory(emptyHistory('2026-12-13'), b1), b2);
     day = addParentAction(addParentAction(day, known), reset);
-    const rebuilt = rebuildProgress('2', [day], NOW);
+    const rebuilt = rebuildProgress([day], NOW);
     expect(rebuilt.items).toEqual(progress.items);
     // Known at 11:00, wrong at 12:00: two down.
     expect(rebuilt.items['en:hat:cs-en']).toMatchObject({ l: 2, r: 0, w: 2 });

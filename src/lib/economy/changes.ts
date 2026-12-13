@@ -10,6 +10,7 @@
  * only (no runtime import of batch.ts, which imports this).
  */
 import type { LedgerEntry } from '../progress/files.js';
+import { isRecordedGrade } from '../progress/grades.js';
 import { giveFruitChange } from './kinds/give-fruit.js';
 import { harvestChange } from './kinds/harvest.js';
 import { movePlantChange } from './kinds/move-plant.js';
@@ -24,9 +25,14 @@ export const FREE_CHANGES: Readonly<Record<string, PurchaseKind<unknown>>> = {
   [giveFruitChange.kind]: giveFruitChange,
 };
 
-/** One free change as it rides in a batch: `{ kind: 'move-plant', args: { from: 0, to: 4 } }`. */
+/**
+ * One free change as it rides in a batch:
+ * `{ kind: 'move-plant', grade: '1', args: { from: 0, to: 4 } }`; `grade` is
+ * the garden's (the grade whose page made it).
+ */
 export interface Change {
   kind: string;
+  grade: string;
   args: Record<string, unknown>;
 }
 
@@ -38,11 +44,13 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 /** A change from a batch (parsed JSON), or null when it is not one a kind takes. */
 export function parseChange(value: unknown): Change | null {
-  if (!isRecord(value) || Object.keys(value).some((k) => k !== 'kind' && k !== 'args')) return null;
-  const { kind, args } = value;
+  if (!isRecord(value) || Object.keys(value).some((k) => !['kind', 'grade', 'args'].includes(k)))
+    return null;
+  const { kind, grade, args } = value;
   if (typeof kind !== 'string' || !Object.hasOwn(FREE_CHANGES, kind) || !isRecord(args))
     return null;
-  return FREE_CHANGES[kind].parse(args) === null ? null : { kind, args: { ...args } };
+  if (!isRecordedGrade(grade)) return null;
+  return FREE_CHANGES[kind].parse(args) === null ? null : { kind, grade, args: { ...args } };
 }
 
 /**

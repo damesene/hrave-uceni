@@ -18,7 +18,7 @@
 import { currentLevel, MAX_LEVEL } from './apply.js';
 import type { ItemProgress, ProgressFile } from './files.js';
 import { CLOCK_TASKS, CLOCK_TIME_KINDS, type ItemKey } from './items.js';
-import { unitKnown, type ProgressSubject } from './summary.js';
+import { unitKnown, type GradeProgress, type ProgressSubject } from './summary.js';
 
 export type StickerState = 'new' | 'learning' | 'known' | 'due';
 
@@ -302,24 +302,30 @@ export type Suggestion =
  */
 const NOT_PLAYED: ReadonlySet<string> = new Set(['practice', 'garden', 'garden-weed']);
 
-/** The games played: a best result (not practice), English Learn by its practised words. */
-function playedGames(progress: Pick<ProgressFile, 'items' | 'best' | 'recent'>): Set<string> {
+/**
+ * The games played in the grade: a best result (not practice), English Learn
+ * by a Learn game in the grade or a practised word of its units.
+ */
+function playedGames(progress: GradeProgress, units: NewOffer['units']): Set<string> {
   const out = new Set<string>();
   for (const key of Object.keys(progress.best)) {
     const [subject, game, variant] = key.split(':');
     if (!NOT_PLAYED.has(variant)) out.add(`${subject}:${game}`);
   }
   // Learn has no result: its words are practised (as in Pexeso), or it is among the last games.
+  const words = new Set(units.flatMap((u) => u.words));
   const learnt =
-    (progress.recent ?? []).some((g) => g.g === 'english:learn') ||
-    Object.entries(progress.items).some(([k, i]) => k.startsWith('en:') && (i.p ?? 0) > 0);
+    progress.recent.some((g) => g.g === 'english:learn') ||
+    Object.entries(progress.items).some(
+      ([k, i]) => k.startsWith('en:') && words.has(k.split(':')[1]) && (i.p ?? 0) > 0,
+    );
   if (learnt) out.add('english:learn');
   return out;
 }
 
 /** Whether something of a unit was played (a word answered or practised, a game in it). */
 function unitPlayed(
-  progress: Pick<ProgressFile, 'items' | 'best'>,
+  progress: Pick<GradeProgress, 'items' | 'best'>,
   unit: NewOffer['units'][number],
 ): boolean {
   const words = new Set(unit.words);
@@ -341,11 +347,11 @@ function unitPlayed(
  * game played and every unit known.
  */
 export function suggestNew(
-  progress: Pick<ProgressFile, 'items' | 'best' | 'recent'>,
+  progress: GradeProgress,
   offer: NewOffer,
   now: number,
 ): Suggestion | null {
-  const played = playedGames(progress);
+  const played = playedGames(progress, offer.units);
   const playedUnits = offer.units.filter((u) => unitPlayed(progress, u));
   const home = playedUnits[0] ?? offer.units[0];
   for (const g of offer.games) {

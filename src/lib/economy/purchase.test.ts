@@ -25,6 +25,7 @@ const req = (kind: string, args: Record<string, unknown>): PurchaseRequest => ({
   id: `buy-${String(++n).padStart(6, '0')}`,
   kind,
   tz: 60,
+  grade: '2',
   args,
 });
 const buy = (
@@ -59,19 +60,26 @@ describe('the purchase pipeline (F6)', () => {
   });
 
   it('reads a request: id, kind, tz and the kind’s own arguments', () => {
-    expect(parsePurchase({ id: 'buy-000001', kind: 'item', tz: 60, item: 'bow' })).toEqual({
+    expect(
+      parsePurchase({ id: 'buy-000001', kind: 'item', tz: 60, grade: '1', item: 'bow' }),
+    ).toEqual({
       id: 'buy-000001',
       kind: 'item',
       tz: 60,
+      grade: '1',
       args: { item: 'bow' },
     });
     for (const bad of [
       null,
       [],
-      { kind: 'item', tz: 0, item: 'bow' },
-      { id: 'x', kind: 'item', tz: 0 },
-      { id: 'buy-000001', kind: 'item', tz: 2000 },
-      { id: 'buy-000001', kind: 3, tz: 0 },
+      // The grade of the page: one the app has, always.
+      { id: 'buy-000001', kind: 'item', tz: 60, item: 'bow' },
+      { id: 'buy-000001', kind: 'item', tz: 60, grade: '9', item: 'bow' },
+      { id: 'buy-000001', kind: 'item', tz: 60, grade: 1, item: 'bow' },
+      { kind: 'item', tz: 0, grade: '1', item: 'bow' },
+      { id: 'x', kind: 'item', tz: 0, grade: '1' },
+      { id: 'buy-000001', kind: 'item', tz: 2000, grade: '1' },
+      { id: 'buy-000001', kind: 3, tz: 0, grade: '1' },
     ])
       expect(parsePurchase(bad)).toBeNull();
   });

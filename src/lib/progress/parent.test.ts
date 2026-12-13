@@ -145,6 +145,7 @@ describe('the last 30 days', () => {
       games: seconds.map((s, i) => ({
         id: `game-${name}-${i}`,
         game: 'math:problems',
+        grade: '2',
         started: `${name}T10:00:00.000Z`,
         finished: true,
         seconds: s,
@@ -215,6 +216,7 @@ describe("the child's local days", () => {
   const game = (started: string) => ({
     id: `game-${started}`,
     game: 'math:problems' as const,
+    grade: '2',
     started,
     finished: true,
     seconds: 60,

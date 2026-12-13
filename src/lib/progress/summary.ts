@@ -2,14 +2,36 @@
  * What "Můj pokrok" and the menu cards show of a grade's progress (accounts
  * plan, A11, A12). Pure: computed in the browser from the progress loaded at
  * the app start (and the games played since), never a request of its own.
+ * The account's progress is one for every grade: a grade's pages see it
+ * through `inGrade` (its own best results and recent games, the shared
+ * items) and count the items of the grade's content (`include`).
  *
  * Mastery is shown in words, never numbers (A10): level 4 "umím", 2 and 3
  * "učím se" (3 is also a known item due again), 1 "nejde mi", 0 not played.
  */
 import { currentLevel, MAX_LEVEL } from './apply.js';
 import type { GameId } from './batch.js';
-import type { ProgressFile } from './files.js';
-import { ENGLISH_DIRECTIONS } from './items.js';
+import type { GradeBest, ProgressFile, RecentGame } from './files.js';
+import { ENGLISH_DIRECTIONS, type ItemKey } from './items.js';
+
+/** The account's progress as a grade's pages see it. */
+export interface GradeProgress {
+  /** Every item, of any grade (lookups by key; counts filter with an `InGrade`). */
+  items: ProgressFile['items'];
+  /** The grade's own best results. */
+  best: GradeBest;
+  /** The recent games played in the grade. */
+  recent: RecentGame[];
+}
+
+/** The progress seen from `grade`: the shared items, the grade's best results and games. */
+export function inGrade(progress: ProgressFile, grade: string): GradeProgress {
+  return {
+    items: progress.items,
+    best: progress.best[grade] ?? {},
+    recent: (progress.recent ?? []).filter((g) => g.gr === grade),
+  };
+}
 
 export type Mastery = 'known' | 'learning' | 'struggling';
 
@@ -35,7 +57,7 @@ export const STARLESS_GAMES: readonly GameId[] = ['english:learn', 'math:pyramid
  * (Pyramids, the clock) shows the best of the variants it offers.
  */
 export function bestStars(
-  progress: Pick<ProgressFile, 'best'>,
+  progress: Pick<GradeProgress, 'best'>,
   game: GameId,
   variants?: readonly string[],
 ): number | null {
@@ -89,16 +111,20 @@ export interface MasteryCounts {
  * Per subject, how many things the child knows, is learning and finds hard:
  * English by word (`wordLevel`, both directions together), math by fact
  * (`math:7+8`), the clock by kind of task (`clock:analog:to-words:quarter`).
+ * With `include`, only the items it takes (a grade's content); without, all
+ * (the shop's unlocks count the whole account).
  */
 export function subjectCounts(
   progress: Pick<ProgressFile, 'items'>,
   now: number,
+  include?: (key: ItemKey) => boolean,
 ): Record<ProgressSubject, MasteryCounts> {
   const counts = Object.fromEntries(
     PROGRESS_SUBJECTS.map((s) => [s, { known: 0, learning: 0, struggling: 0 }]),
   ) as Record<ProgressSubject, MasteryCounts>;
   const words = new Set<string>();
   for (const [key, item] of Object.entries(progress.items)) {
+    if (include && !include(key)) continue;
     const [kind, id] = key.split(':');
     if (kind === 'en') {
       words.add(id);
@@ -128,7 +154,7 @@ export function weekStart(now: Date): Date {
  * practised items in them. Only this week, never compared with another.
  */
 export function thisWeek(
-  progress: Pick<ProgressFile, 'recent'>,
+  progress: Pick<GradeProgress, 'recent'>,
   now: Date,
 ): { games: number; items: number } {
   const from = weekStart(now).getTime();
@@ -137,7 +163,7 @@ export function thisWeek(
 }
 
 /** The subject of the last game played (the owl dresses for it), or null. */
-export function lastSubject(progress: Pick<ProgressFile, 'recent'>): ProgressSubject | null {
+export function lastSubject(progress: Pick<GradeProgress, 'recent'>): ProgressSubject | null {
   const last = progress.recent?.at(-1);
   if (!last) return null;
   const subject = last.g.split(':')[0];

@@ -9,6 +9,7 @@
  */
 import type { NestStats } from '../nest/catalogue.js';
 import { isBatchId, isOffset } from '../progress/batch.js';
+import { isRecordedGrade } from '../progress/grades.js';
 import type { LedgerEntry } from '../progress/files.js';
 import { SPENT_KEPT, withApplied, type WalletFile } from './wallet.js';
 
@@ -18,7 +19,7 @@ export interface PurchaseContext {
   now: number;
   /** The child's local day (`YYYY-MM-DD`): a spell lasts until its end. */
   day: string;
-  /** The account's grade (the garden a seed goes to, F6b). */
+  /** The grade it is bought in (the garden a seed goes to, F6b). */
   grade: string;
   /** Learning milestones for unlocks (computed only when a kind asks). */
   stats(): NestStats;
@@ -67,13 +68,15 @@ export interface PurchaseKind<A> {
   apply(wallet: WalletFile, args: A, ctx: PurchaseContext): WalletFile;
 }
 
-/** A purchase request: `POST /api/shop` `{ id, kind, tz, ...args }`. */
+/** A purchase request: `POST /api/shop` `{ id, kind, tz, grade, ...args }`. */
 export interface PurchaseRequest {
   /** Made by the browser, so a purchase sent twice is paid once. */
   id: string;
   kind: string;
   /** The device's offset from UTC in minutes (the child's local day). */
   tz: number;
+  /** The grade of the page it is bought on (`RECORDED_GRADES`; the garden of a seed). */
+  grade: string;
   args: Record<string, unknown>;
 }
 
@@ -86,10 +89,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 /** The request in a body (parsed JSON), or null; the kind's own arguments are checked by `purchase`. */
 export function parsePurchase(body: unknown): PurchaseRequest | null {
   if (!isRecord(body)) return null;
-  const { id, kind, tz, ...args } = body;
+  const { id, kind, tz, grade, ...args } = body;
   if (!isBatchId(id) || typeof kind !== 'string' || !isOffset(tz)) return null;
+  if (!isRecordedGrade(grade)) return null;
   if (Object.keys(args).length > 8) return null;
-  return { id, kind, tz, args };
+  return { id, kind, tz, grade, args };
 }
 
 /**

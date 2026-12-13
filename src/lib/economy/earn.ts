@@ -2,9 +2,10 @@
  * Earning acorns (F6, owner): a finished game or practice round
  * `EARN.finished`; a good game (`GOOD_STARS` or more) or a practice round
  * where something got better `EARN.good` more; each Odvážlivec `EARN.brave`;
- * at most `DAILY_GAME_CAP` from games in the child's local day (past it the
- * game still plays and counts, `capped`); a finished daily challenge
- * `EARN.challenge`, outside the cap. Never taken away, never for a mistake.
+ * at most `DAILY_GAME_CAP` from games in the child's local day, all grades
+ * together (past it the game still plays and counts, `capped`); a finished
+ * daily challenge of the game's grade `EARN.challenge`, outside the cap.
+ * Never taken away, never for a mistake.
  *
  * The browser (the acorns shown at once, "+2 🌰" on the done screen) and the
  * API (the wallet stored) run this same code on the same progress and batch,
@@ -18,7 +19,7 @@ import type { LedgerEntry, ProgressFile } from '../progress/files.js';
 import { PRACTICE_VARIANT } from '../progress/practice.js';
 import { normalizeNest } from '../nest/state.js';
 import { applyChange } from './changes.js';
-import { challengeDone, dailyChallenges, dayGames } from './challenges.js';
+import { challengeDone, challengeKey, dailyChallenges, dayGames, paidIn } from './challenges.js';
 import { daysFrom, localDayAt } from './days.js';
 import {
   CHALLENGES_PER_DAY,
@@ -58,10 +59,9 @@ export function earnBatch(input: {
   batch: ResultsBatch;
   now: number;
   login: string;
-  grade: string;
   reuse?: boolean;
 }): Earned {
-  const { wallet, batch, now, login, grade } = input;
+  const { wallet, batch, now, login } = input;
   const at = new Date(now).toISOString();
   if (input.progress.applied.includes(batch.id)) return { progress: input.progress, entries: [] };
 
@@ -79,8 +79,11 @@ export function earnBatch(input: {
   const used = new Map<string, number>();
   const usedOn = (d: string) => used.get(d) ?? wallet.days[d]?.g ?? 0;
   const entries: LedgerEntry[] = [];
-  /** The last finished game of each local day in the batch: it finishes the day's challenges. */
-  const lastOfDay = new Map<string, string>();
+  /**
+   * The last finished game of each local day and grade in the batch (by
+   * `<day>|<grade>`): it finishes that grade's challenges of the day.
+   */
+  const lastOfDay = new Map<string, { d: string; grade: string; game: string }>();
 
   batch.games.forEach((game, i) => {
     if (!game.finished) return;
@@ -97,7 +100,15 @@ export function earnBatch(input: {
       : EARN.finished + (good ? EARN.good : 0) + (brave.get(i) ?? 0) * EARN.brave;
     const n = Math.min(full, Math.max(0, DAILY_GAME_CAP - usedOn(d)));
     used.set(d, usedOn(d) + n);
-    const entry: LedgerEntry = { at, n, why: 'game', d, game: game.id, b: batch.id, gr: grade };
+    const entry: LedgerEntry = {
+      at,
+      n,
+      why: 'game',
+      d,
+      game: game.id,
+      b: batch.id,
+      gr: game.grade,
+    };
     if (n < full) entry.capped = 1;
     if (round) {
       entry.gd = round;
@@ -105,22 +116,23 @@ export function earnBatch(input: {
       entry.r = game.result?.correct ?? 0;
     }
     entries.push(entry);
-    if (!late) lastOfDay.set(d, game.id);
+    if (!late) lastOfDay.set(`${d}|${game.grade}`, { d, grade: game.grade, game: game.id });
   });
 
-  for (const [d, gameId] of lastOfDay) {
+  for (const { d, grade, game: gameId } of lastOfDay.values()) {
     const paid = wallet.days[d]?.c ?? [];
-    let count = paid.length;
-    const games = dayGames(progress.recent, d);
+    let count = paidIn(paid, grade);
+    const games = dayGames(progress.recent, d, grade);
     for (const challenge of dailyChallenges(d, login, grade)) {
       if (count >= CHALLENGES_PER_DAY) break;
-      if (paid.includes(challenge.id) || !challengeDone(challenge, games)) continue;
+      const key = challengeKey(grade, challenge.id);
+      if (paid.includes(key) || !challengeDone(challenge, games)) continue;
       entries.push({
         at,
         n: EARN.challenge,
         why: 'challenge',
         d,
-        ch: challenge.id,
+        ch: key,
         game: gameId,
         b: batch.id,
       });
@@ -135,7 +147,7 @@ export function earnBatch(input: {
       why: 'change',
       b: batch.id,
       i,
-      gr: grade,
+      gr: change.grade,
       kind: change.kind,
       args: change.args,
     }),

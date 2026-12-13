@@ -1,12 +1,14 @@
 /**
- * Daily challenges (A17, F6): three a day, optional, never a streak; a
- * finished one pays `EARN.challenge` (at most `CHALLENGES_PER_DAY` a day). The
- * day's three come from the date, the login and the grade only, so they stay
- * the same all day while the child plays and the API picks the same ones when
- * it pays (it cannot know how the progress looked at the start of the day).
- * Whether one is done is counted from the day's finished games in
- * progress.json's `recent` (`f`, `r`, `s`, `z`), which the browser and the API
- * both have. Pure, relative imports only.
+ * Daily challenges (A17, F6): three a day in each grade, optional, never a
+ * streak; a finished one pays `EARN.challenge` (at most `CHALLENGES_PER_DAY`
+ * a day in a grade). The day's three come from the date, the login and the
+ * grade only, so they stay the same all day while the child plays and the
+ * API picks the same ones when it pays (it cannot know how the progress
+ * looked at the start of the day). Whether one is done is counted from the
+ * day's finished games of that grade in progress.json's `recent` (`f`, `r`,
+ * `s`, `z`, `gr`), which the browser and the API both have. A grade's
+ * challenges are paid under their own key (`challengeKey`), so the same
+ * challenge in another grade is another. Pure, relative imports only.
  */
 import type { GameId } from '../progress/batch.js';
 import type { RecentGame } from '../progress/files.js';
@@ -120,10 +122,21 @@ export interface DayGame {
   s?: number;
 }
 
-/** The finished games of the child's local `day` in `recent` (each in its own zone). */
-export function dayGames(recent: readonly RecentGame[] | undefined, day: string): DayGame[] {
+/** The key a grade's challenge is paid under (the wallet's day, the ledger): `2:games`. */
+export const challengeKey = (grade: string, id: string): string => `${grade}:${id}`;
+
+/** How many of a grade's challenges a day's paid keys hold. */
+export const paidIn = (paid: readonly string[], grade: string): number =>
+  paid.filter((key) => key.startsWith(`${grade}:`)).length;
+
+/** The finished games of `grade` on the child's local `day` in `recent` (each in its own zone). */
+export function dayGames(
+  recent: readonly RecentGame[] | undefined,
+  day: string,
+  grade: string,
+): DayGame[] {
   return (recent ?? [])
-    .filter((g) => g.f === 1 && localDayAt(g.at, g.z ?? 0) === day)
+    .filter((g) => g.f === 1 && g.gr === grade && localDayAt(g.at, g.z ?? 0) === day)
     .map((g) => ({ g: g.g, r: g.r ?? 0, ...(g.s === undefined ? {} : { s: g.s }) }));
 }
 

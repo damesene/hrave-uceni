@@ -3,9 +3,12 @@ import {
   emptyHistory,
   emptyProgress,
   formatFile,
+  historyIndexKey,
+  historyKey,
   parseHistory,
   parseProgress,
   parseUser,
+  progressKey,
 } from './files.js';
 
 describe('formatFile', () => {
@@ -36,17 +39,17 @@ describe('formatFile', () => {
 
 describe('parseProgress', () => {
   const NOW = '2026-12-13T10:00:00.000Z';
-  const game = { id: 'game-0001', g: 'english:quiz', at: NOW, n: 3 };
+  const game = { id: 'game-0001', g: 'english:quiz', gr: '1', at: NOW, n: 3 };
 
   it('takes a file with or without recent games (F2 added them)', () => {
-    const before = emptyProgress('1', NOW);
+    const before = emptyProgress(NOW);
     delete before.recent;
     expect(parseProgress(before)).not.toBeNull();
     expect(parseProgress({ ...before, recent: [game] })).not.toBeNull();
   });
 
   it("takes an item's sticker mark (F5): 1 to 3, or none", () => {
-    const p = emptyProgress('1', NOW);
+    const p = emptyProgress(NOW);
     const marked = (s: unknown) => ({ ...p, items: { 'math:3+4': { l: 4, r: 3, w: 1, s } } });
     expect(parseProgress(marked(undefined))).not.toBeNull();
     expect(parseProgress(marked(3))).not.toBeNull();
@@ -55,10 +58,27 @@ describe('parseProgress', () => {
   });
 
   it('refuses broken recent games', () => {
-    const p = emptyProgress('1', NOW);
+    const p = emptyProgress(NOW);
     expect(parseProgress({ ...p, recent: {} })).toBeNull();
     expect(parseProgress({ ...p, recent: [{ ...game, n: -1 }] })).toBeNull();
     expect(parseProgress({ ...p, recent: [{ ...game, at: 5 }] })).toBeNull();
+    expect(parseProgress({ ...p, recent: [{ ...game, gr: undefined }] })).toBeNull();
+  });
+
+  it('keeps best results per grade', () => {
+    const p = emptyProgress(NOW);
+    const best = { correct: 2, total: 2, mode: 'score', stars: 3, at: NOW };
+    expect(parseProgress({ ...p, best: { '1': { 'english:quiz:unit1': best } } })).not.toBeNull();
+    // The layout before grades left the account: one grade's results at the top.
+    expect(parseProgress({ ...p, best: { 'english:quiz:unit1': best } })).toBeNull();
+    expect(parseProgress({ ...p, best: { '1': { 'english:quiz': 3 } } })).toBeNull();
+  });
+
+  it('has no grade: one file for every grade', () => {
+    expect(emptyProgress(NOW)).not.toHaveProperty('grade');
+    expect(progressKey('anicka')).toBe('users/anicka/progress.json');
+    expect(historyKey('anicka', '2026-12-13')).toBe('users/anicka/history/2026-12-13.json');
+    expect(historyIndexKey('anicka')).toBe('users/anicka/history/index.json');
   });
 });
 
@@ -77,6 +97,7 @@ describe('F3 additions', () => {
     const game = {
       id: 'game-1',
       game: 'math:problems',
+      grade: '2',
       started: '2026-12-13T09:00:00.000Z',
       finished: true,
       answers: [],
@@ -97,7 +118,7 @@ describe('F3 additions', () => {
   });
 
   it('items take a known-since time', () => {
-    const p = emptyProgress('1', '2026-12-13T10:00:00.000Z');
+    const p = emptyProgress('2026-12-13T10:00:00.000Z');
     const item = { l: 4, r: 3, w: 0, t: '2026-12-13T10:00:00.000Z' };
     expect(parseProgress({ ...p, items: { 'math:7+8': { ...item, k: item.t } } })).not.toBeNull();
     expect(parseProgress({ ...p, items: { 'math:7+8': { ...item, k: 4 } } })).toBeNull();
@@ -110,7 +131,6 @@ describe('F3 additions', () => {
       login: 'anicka',
       name: 'Anička',
       avatar: '',
-      grade: '2',
       created: '2026-12-01T00:00:00.000Z',
       password: hash,
       pin: hash,

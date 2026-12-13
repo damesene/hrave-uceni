@@ -24,6 +24,7 @@ const req = (kind: string, args: Record<string, unknown>): PurchaseRequest => ({
   id: `buy-${String(++n).padStart(6, '0')}`,
   kind,
   tz: 60,
+  grade: '2',
   args,
 });
 const buy = (w: WalletFile, kind: string, args: Record<string, unknown>, c = ctx()) =>
@@ -36,7 +37,7 @@ const bought = (w: WalletFile, kind: string, args: Record<string, unknown>, c = 
 
 /** A batch applied as the API applies it (earn, then the wallet), against `p`. */
 function play(w: WalletFile, p: ProgressFile, batch: ResultsBatch, now = NOW) {
-  const r = earnBatch({ wallet: w, progress: p, batch, now, login: 'anicka', grade: '2' });
+  const r = earnBatch({ wallet: w, progress: p, batch, now, login: 'anicka' });
   return {
     wallet: applyEarnings(w, r.entries, batch.id, new Date(now).toISOString(), batch.nest),
     progress: r.progress,
@@ -165,7 +166,7 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
 describe('free changes ride with the batch (F6b)', () => {
   it('a batch takes changes strictly, after its games; alone too', () => {
     const now = NOW;
-    const move = { kind: 'move-plant', args: { from: 0, to: 3 } };
+    const move = { kind: 'move-plant', grade: '2', args: { from: 0, to: 3 } };
     expect(parseBatch({ version: 1, id: 'batch-c0001', games: [], changes: [move] }, now)).toEqual({
       version: 1,
       id: 'batch-c0001',
@@ -174,10 +175,13 @@ describe('free changes ride with the batch (F6b)', () => {
     });
     for (const changes of [
       [],
-      [{ kind: 'seed', args: { seed: 'daisy', plot: 0 } }],
-      [{ kind: 'move-plant', args: { from: 0, to: 0 } }],
-      [{ kind: 'harvest', args: { plot: 0 }, extra: 1 }],
-      [{ kind: 'give-fruit', args: { fruit: 'plum' } }],
+      [{ kind: 'seed', grade: '2', args: { seed: 'daisy', plot: 0 } }],
+      [{ kind: 'move-plant', grade: '2', args: { from: 0, to: 0 } }],
+      [{ kind: 'harvest', grade: '2', args: { plot: 0 }, extra: 1 }],
+      [{ kind: 'give-fruit', grade: '2', args: { fruit: 'plum' } }],
+      // The garden's grade: one the app has, always.
+      [{ kind: 'move-plant', args: { from: 0, to: 3 } }],
+      [{ kind: 'move-plant', grade: '7', args: { from: 0, to: 3 } }],
       Array.from({ length: 51 }, () => move),
     ])
       expect(parseBatch({ version: 1, id: 'batch-c0001', games: [], changes }, now)).toBeNull();
@@ -198,11 +202,11 @@ describe('free changes ride with the batch (F6b)', () => {
       batch(
         [],
         [
-          { kind: 'move-plant', args: { from: 0, to: 4 } },
-          { kind: 'harvest', args: { plot: 4 } },
-          { kind: 'give-fruit', args: { fruit: 'apple' } },
-          { kind: 'harvest', args: { plot: 4 } },
-          { kind: 'remove-plant', args: { plot: 0 } },
+          { kind: 'move-plant', grade: '2', args: { from: 0, to: 4 } },
+          { kind: 'harvest', grade: '2', args: { plot: 4 } },
+          { kind: 'give-fruit', grade: '2', args: { fruit: 'apple' } },
+          { kind: 'harvest', grade: '2', args: { plot: 4 } },
+          { kind: 'remove-plant', grade: '2', args: { plot: 0 } },
         ],
       ),
     );
@@ -236,7 +240,6 @@ describe('user:rebuild makes the garden, feeder and wishes again from the ledger
         batch: one,
         now: t,
         login: 'anicka',
-        grade: '2',
       });
       p = r.progress;
       h = addLedger(h, r.entries);
@@ -254,10 +257,10 @@ describe('user:rebuild makes the garden, feeder and wishes again from the ledger
     shop('seed', { seed: 'daisy', plot: 0 });
     shop('feeder', { food: 'seeds' });
     apply([round('garden', 3, 5), quiz({}, 2, 2)]);
-    apply([], [{ kind: 'move-plant', args: { from: 1, to: 5 } }]);
+    apply([], [{ kind: 'move-plant', grade: '2', args: { from: 1, to: 5 } }]);
     apply([round('garden', 5, 5)]);
     shop('gift', { wish: 'ladybird-flower' });
-    apply([], [{ kind: 'remove-plant', args: { plot: 0 } }]);
+    apply([], [{ kind: 'remove-plant', grade: '2', args: { plot: 0 } }]);
     for (let i = 0; i < 9; i++) apply([quiz({}, 1, 2)]);
 
     const rebuilt = rebuildWallet([h], w.updated);

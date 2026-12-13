@@ -1,5 +1,5 @@
 /**
- * `move-plant` (free, F6b): a plant to another plot of the account grade's
+ * `move-plant` (free, F6b): a plant to another plot of the grade's
  * garden; onto a planted plot the two swap. Rides with the results batch
  * (`changes.ts`). `{ from: 0, to: 4 }`.
  */

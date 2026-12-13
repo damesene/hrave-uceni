@@ -14,6 +14,7 @@ export function quiz(over: Partial<BatchGame> = {}, right = 1, total = 2): Batch
   return {
     id,
     game: 'english:quiz',
+    grade: '2',
     started,
     finished: true,
     result: { correct: right, total, mode: 'score' },
@@ -36,7 +37,7 @@ export const batchOf = (id: string, ...games: BatchGame[]): ResultsBatch => ({
 });
 
 export const progress = (over: Partial<ProgressFile> = {}): ProgressFile => ({
-  ...emptyProgress('2', ISO),
+  ...emptyProgress(ISO),
   ...over,
 });
 

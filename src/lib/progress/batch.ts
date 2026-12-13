@@ -2,11 +2,12 @@
  * The results batch (accounts plan, A2): what the browser queues while a
  * logged-in child plays and sends at the end of a game (at most every 2
  * minutes) or on page hide. The API validates it strictly with
- * `parseBatch`; nothing in it names the user or the grade (the session
- * cookie does).
+ * `parseBatch`; nothing in it names the user (the session cookie does).
+ * Each game names the grade it was played in (an account has no grade).
  */
 import { MAX_CHANGES, parseChange, type Change } from '../economy/changes.js';
 import { SCENE_SLOTS, WEAR_SLOTS } from '../nest/catalogue.js';
+import { isRecordedGrade } from './grades.js';
 import { isItemKey, type ItemKey } from './items.js';
 
 /** Every game that records, as `<subject>:<game>`. `registry.test.ts` keeps it equal to the registry. */
@@ -73,6 +74,8 @@ export interface BatchGame {
   /** Made by the browser for each game played. */
   id: string;
   game: GameId;
+  /** The grade it was played in (`RECORDED_GRADES`): its best results and its garden. */
+  grade: string;
   /** The variant played (`addition`, `analog`), when the game has variants. */
   variant?: string;
   /** When the game started (ISO time); its history day. */
@@ -209,6 +212,7 @@ function parseGame(value: unknown, now: number): BatchGame | null {
   const keys = [
     'id',
     'game',
+    'grade',
     'variant',
     'started',
     'finished',
@@ -219,9 +223,11 @@ function parseGame(value: unknown, now: number): BatchGame | null {
     'tz',
   ];
   if (!isRecord(value) || !hasOnly(value, keys)) return null;
-  const { id, game, variant, started, finished, result, seconds, answers, practised, tz } = value;
+  const { id, game, grade, variant, started, finished, result, seconds, answers, practised, tz } =
+    value;
   if (tz !== undefined && !isOffset(tz)) return null;
   if (!isBatchId(id) || !GAME_IDS.includes(game as GameId)) return null;
+  if (!isRecordedGrade(grade)) return null;
   if (variant !== undefined && !isVariant(variant)) return null;
   const start = time(started, now);
   if (start === null || typeof finished !== 'boolean') return null;
@@ -242,6 +248,7 @@ function parseGame(value: unknown, now: number): BatchGame | null {
   const parsed: BatchGame = {
     id,
     game: game as GameId,
+    grade,
     started: start,
     finished,
     answers: parsedAnswers as BatchAnswer[],

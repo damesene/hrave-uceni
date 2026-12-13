@@ -1,9 +1,9 @@
 /**
- * The acorn ledger in the history (F6): each grade's day files keep the lines
+ * The acorn ledger in the history (F6): the account's day files keep the lines
  * of that day (`HistoryFile.ledger`), the wallet (nest.json) the sums. The
  * API writes the lines with the games they belong to, or the purchase; a
  * request sent twice adds nothing twice (`addLedger`). `rebuildWallet` makes
- * nest.json again from every grade's history (`pnpm user:rebuild`). Pure.
+ * nest.json again from the history (`pnpm user:rebuild`). Pure.
  */
 import { localDayAt } from './days.js';
 import type { HistoryFile, LedgerEntry } from '../progress/files.js';
@@ -30,7 +30,7 @@ export const linesOf = (histories: readonly HistoryFile[], id: string): LedgerEn
   histories.flatMap((h) => (h.ledger ?? []).filter((e) => e.b === id || e.p === id));
 
 /**
- * nest.json made again from the ledger of every grade's history: the lines in
+ * nest.json made again from the ledger of the history: the lines in
  * the order stored (by `at`; a tie keeps the files' order), earnings summed
  * per batch (the garden, feeder and wishes ticked by its games and its free
  * changes applied, as the API did), purchases run again. What the owl wears

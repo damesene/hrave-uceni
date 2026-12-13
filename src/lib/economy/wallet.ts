@@ -1,7 +1,7 @@
 /**
  * The wallet (F6, owner: "one wallet per account, stored with the nest"):
- * `users/<login>/nest.json`, shared by all grades, so acorns and the nest
- * carry over to the next grade. Every acorn earned or spent is also a line
+ * `users/<login>/nest.json`, one per account like the progress, so acorns
+ * and the nest are the same in every grade. Every acorn earned or spent is also a line
  * of the ledger in the day's history (`LedgerEntry`), so `user:rebuild`
  * makes the wallet again (ledger.ts). Pure, relative imports only.
  */

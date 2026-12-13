@@ -1,5 +1,5 @@
 /**
- * `remove-plant` (free, F6b): a plant pulled out of the account grade's
+ * `remove-plant` (free, F6b): a plant pulled out of the grade's
  * garden, after the page's confirm ("Vytrhnout jabloň? Semínko se
  * nevrátí."): the seed is gone. Rides with the results batch (`changes.ts`).
  * `{ plot: 2 }`.

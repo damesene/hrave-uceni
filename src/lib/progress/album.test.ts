@@ -15,7 +15,8 @@ import {
   type AlbumUnit,
   type NewOffer,
 } from './album.js';
-import { emptyProgress, type ItemProgress, type ProgressFile } from './files.js';
+import type { ItemProgress } from './files.js';
+import type { GradeProgress } from './summary.js';
 
 const NOW = Date.parse('2026-12-13T10:00:00.000Z');
 const RECENT = '2026-12-12T10:00:00.000Z';
@@ -28,11 +29,11 @@ const item = (l: number, s?: 1 | 2 | 3, t = RECENT): ItemProgress => ({
   ...(s ? { s } : {}),
 });
 
-const progress = (items: Record<string, ItemProgress>, over: Partial<ProgressFile> = {}) => ({
-  ...emptyProgress('1', RECENT),
-  items,
-  ...over,
-});
+/** A grade's view of the progress (`inGrade`): the items, its best results and games. */
+const progress = (
+  items: Record<string, ItemProgress>,
+  over: Partial<GradeProgress> = {},
+): GradeProgress => ({ items, best: {}, recent: [], ...over });
 
 const UNITS: AlbumUnit[] = [
   {
@@ -262,7 +263,10 @@ describe('suggestNew (A12)', () => {
       'math:pyramids:addition': best(),
     };
     const p = progress({ 'en:pen:cs-en': item(4), 'en:bag:cs-en': item(2) }, { best: allGames });
-    const learnt = { ...p, recent: [{ id: 'g', g: 'english:learn' as const, at: RECENT, n: 2 }] };
+    const learnt = {
+      ...p,
+      recent: [{ id: 'g', g: 'english:learn' as const, gr: '1', at: RECENT, n: 2 }],
+    };
     expect(suggestNew(learnt, offer, NOW)).toEqual({ kind: 'unit', id: 'unit2', fresh: true });
     const both = { ...learnt, items: { ...learnt.items, 'en:red:en-cs': item(2) } };
     expect(suggestNew(both, offer, NOW)).toEqual({ kind: 'unit', id: 'unit2', fresh: false });

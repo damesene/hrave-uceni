@@ -1,5 +1,5 @@
 /**
- * `seed`: a seed sown in an empty plot of the account grade's garden (F6b),
+ * `seed`: a seed sown in an empty plot of the garden of the grade it is bought in (F6b),
  * its price by kind (`SEED_PRICE`), rarer seeds unlocked by learning, the
  * plot open by album stickers (`plotCount`). `{ seed: 'apple', plot: 3 }`.
  */

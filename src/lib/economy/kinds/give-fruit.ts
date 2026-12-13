@@ -1,5 +1,5 @@
 /**
- * `give-fruit` (free, F6b): one fruit from the basket of the account grade's
+ * `give-fruit` (free, F6b): one fruit from the basket of the grade's
  * garden to the owl ("Mňam, děkuju!"; a treat, not the nest's food). Rides
  * with the results batch (`changes.ts`). `{ fruit: 'apple' }`.
  */

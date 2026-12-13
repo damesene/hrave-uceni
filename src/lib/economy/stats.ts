@@ -1,7 +1,7 @@
 /**
  * What unlocks things in the shop (F6): known words and facts and album
- * stickers in the account's grade (its progress.json), games finished in all
- * grades (the wallet). The browser and the API compute them alike. Pure.
+ * stickers of the whole account (progress.json, every grade), games finished
+ * (the wallet). The browser and the API compute them alike. Pure.
  */
 import type { NestStats } from '../nest/catalogue.js';
 import { currentLevel, MAX_LEVEL } from '../progress/apply.js';
@@ -46,8 +46,8 @@ export function nestStats(
 /**
  * What a purchase may look at (`PurchaseContext`), built the same way by the
  * API, the browser's optimistic purchase and the e2e fake: the time, the
- * child's local day from the request's offset, the account's grade, the
- * stats only when asked.
+ * child's local day from the request's offset, the grade it is bought in,
+ * the stats only when asked.
  */
 export function purchaseContext(
   now: number,

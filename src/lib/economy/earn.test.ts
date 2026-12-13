@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyNest } from '../nest/state.js';
 import type { ItemProgress } from '../progress/files.js';
+import { challengeDone, challengeKey, dailyChallenges, dayGames } from './challenges.js';
 import { applyEarnings, awardsOf, earnBatch } from './earn.js';
 import { DAILY_GAME_CAP, EARN, EARN_WINDOW_DAYS } from './numbers.js';
 import { batchOf, NOW, ISO, progress, quiz, wallet } from './test-helpers.js';
@@ -15,7 +16,6 @@ const earn = (
     batch: batchOf('batch-0001', ...games),
     now: NOW,
     login: 'anicka',
-    grade: '2',
     ...over,
   });
 
@@ -44,7 +44,6 @@ describe('earning acorns (F6)', () => {
       batch: batchOf('batch-0001', quiz({ id: 'game-once' })),
       now: NOW,
       login: 'anicka',
-      grade: '2',
     });
     expect(again.entries).toEqual([]);
     expect(again.progress).toBe(first.progress);
@@ -145,9 +144,38 @@ describe('earning acorns (F6)', () => {
       batch: batchOf('batch-0002', quiz({ id: 'game-ch-3' })),
       now: NOW,
       login: 'anicka',
-      grade: '2',
     });
     const repaid = again.entries.filter((e) => e.why === 'challenge').map((e) => e.ch);
     for (const e of paid) expect(repaid).not.toContain(e.ch);
+    // Paid under the game's grade.
+    for (const e of paid) expect(e.ch).toMatch(/^2:/);
+  });
+
+  it('keeps one cap for all grades and pays each grade’s own challenges', () => {
+    // Games in grade 1 and grade 2 the same day: the cap counts them together,
+    // the gardens and challenges are each grade's.
+    const games = [
+      ...Array.from({ length: 3 }, (_, i) => quiz({ id: `game-g1-${i}`, grade: '1' }, 1, 2)),
+      ...Array.from({ length: 3 }, (_, i) => quiz({ id: `game-g2-${i}`, grade: '2' }, 1, 2)),
+    ];
+    const r = earn(games, {
+      wallet: wallet({ days: { '2026-12-13': { g: DAILY_GAME_CAP - 2, c: [] } } }),
+    });
+    const lines = gameLines(r);
+    expect(lines.map((e) => e.gr)).toEqual(['1', '1', '1', '2', '2', '2']);
+    expect(lines.reduce((n, e) => n + e.n, 0)).toBe(2);
+    const paid = r.entries.filter((e) => e.why === 'challenge');
+    // Each grade's own three, counted from its own games, paid by its last game.
+    for (const grade of ['1', '2']) {
+      const games = dayGames(r.progress.recent, '2026-12-13', grade);
+      expect(games).toHaveLength(3);
+      const done = dailyChallenges('2026-12-13', 'anicka', grade)
+        .filter((c) => challengeDone(c, games))
+        .map((c) => challengeKey(grade, c.id));
+      const mine = paid.filter((e) => e.ch?.startsWith(`${grade}:`));
+      expect(mine.map((e) => e.ch)).toEqual(done);
+      for (const e of mine) expect(e.game).toBe(`game-g${grade}-2`);
+    }
+    expect(paid.length).toBeGreaterThan(0);
   });
 });

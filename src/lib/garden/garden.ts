@@ -59,7 +59,7 @@ export function emptyGarden(grade: string): GardenState {
 }
 
 /**
- * Plots open with `stickers` album stickers reached in the grade: 6, then 6
+ * Plots open with `stickers` album stickers reached (the account's): 6, then 6
  * more per 10 stickers (about an album page), at most 24. Counted from
  * progress.json alone, so the API checks a seed's plot without the content.
  */

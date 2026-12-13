@@ -22,7 +22,7 @@ export interface BundleHeader {
   version: 1;
   /** `YYYY-MM`. */
   month: string;
-  /** Every day played in the grade (history/index.json), for the calendar and "Starší". */
+  /** Every day the child played, any grade (history/index.json), for the calendar and "Starší". */
   days: string[];
   parts: BundlePart[];
 }

@@ -1,6 +1,6 @@
 /**
  * `harvest` (free, F6b): a plant's fruit picked into the basket of the
- * account grade's garden. Rides with the results batch (`changes.ts`).
+ * garden of the grade it was made in. Rides with the results batch (`changes.ts`).
  * `{ plot: 1 }`.
  */
 import { harvest, harvestYield } from '../../garden/garden.js';

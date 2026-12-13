@@ -4,10 +4,15 @@
  * ```
  * users.json                         login name -> folder, active
  * users/<login>/user.json            profile, password hash, sessionVersion
- * users/<login>/grade-<id>/progress.json
- * users/<login>/grade-<id>/history/<YYYY-MM-DD>.json   one file per day (UTC)
- * users/<login>/grade-<id>/history/index.json          the days present
+ * users/<login>/progress.json       items and best results, every grade
+ * users/<login>/history/<YYYY-MM-DD>.json   one file per day (UTC)
+ * users/<login>/history/index.json          the days present
+ * users/<login>/nest.json           the wallet (src/lib/economy/wallet.ts)
  * ```
+ *
+ * An account has no grade: the child plays in any grade, each game names
+ * the grade it was played in. Items are grade-free (a word known is known
+ * in every grade); best results are kept per grade.
  *
  * A day per file keeps each write small (CPU per request stays flat over a
  * month); the parent view will read a month as up to 31 files on demand.
@@ -48,7 +53,6 @@ export interface UserFile {
   name: string;
   /** An emoji, or empty: the first letter of the name is shown. */
   avatar: string;
-  grade: string;
   /** When the account was made (ISO time). */
   created: string;
   password: PasswordHash;
@@ -113,12 +117,13 @@ export interface BestResult extends BatchResult {
 /**
  * A game of the last days ("Tento týden" on "Můj pokrok", the owl's last
  * subject): `id` the game's id (a game sent in parts stays one entry), `g`
- * the game, `at` when it started (ISO time), `n` answers and practised items
- * in it.
+ * the game, `gr` the grade it was played in, `at` when it started (ISO
+ * time), `n` answers and practised items in it.
  */
 export interface RecentGame {
   id: string;
   g: GameId;
+  gr: string;
   at: string;
   n: number;
   /**
@@ -134,16 +139,20 @@ export interface RecentGame {
   v?: string;
 }
 
+/** Best results of one grade, by game and variant (`english:quiz:unit1`, `math:learn:addition`). */
+export type GradeBest = Record<string, BestResult>;
+
 export interface ProgressFile {
   version: 1;
-  grade: string;
   updated: string;
+  /** Every item played, in any grade. */
   items: Record<ItemKey, ItemProgress>;
   /**
-   * Best result per game (`english:quiz:unit1`, `math:learn:addition`): an
-   * English game's variant is the word set played.
+   * Best results per grade (`best['1']['english:quiz:unit1']`): an English
+   * game's variant is the word set played, and the same unit id names other
+   * words in another grade; math limits differ by grade.
    */
-  best: Record<string, BestResult>;
+  best: Record<string, GradeBest>;
   /**
    * The games of the last `RECENT_DAYS` days, oldest first (added in F2; a
    * file without it reads as none, and `user:rebuild` writes it again).
@@ -156,6 +165,8 @@ export interface ProgressFile {
 export interface HistoryGame {
   id: string;
   game: GameId;
+  /** The grade it was played in. */
+  grade: string;
   variant?: string;
   started: string;
   finished: boolean;
@@ -206,14 +217,14 @@ export interface ParentAction {
 
 /**
  * One line of the acorn ledger (F6), kept in the history day it happened
- * (UTC, the account's grade then), so `user:rebuild` makes the wallet again:
+ * (UTC), so `user:rebuild` makes the wallet again:
  * - `game`: a finished game's acorns (`n` may be 0 past the daily cap, so the
  *   games still count), `d` the child's local day, `game` its id, `b` the batch;
- * - `challenge`: a daily challenge paid, `ch` its id, `d`, `game` the game that
- *   finished it, `b`;
+ * - `challenge`: a daily challenge paid, `ch` its id with its grade
+ *   (`2:games`, `challengeKey`), `d`, `game` the game that finished it, `b`;
  * - `shop`: a purchase, `n` negative, `p` its id, `kind` and `args` as the app
- *   sent them (rebuilding runs the same purchase again), `gr` the account's
- *   grade then (a seed goes to that grade's garden);
+ *   sent them (rebuilding runs the same purchase again), `gr` the grade it
+ *   was bought in (a seed goes to that grade's garden);
  * - `change` (F6b): a free change that rode with batch `b` (moving or pulling
  *   out a plant, picking fruit, giving fruit to the owl), `n` 0, `i` its place
  *   in the batch, `kind` and `args`, `gr`.
@@ -282,16 +293,12 @@ export interface HistoryIndex {
 
 export const usersKey = 'users.json';
 export const userKey = (login: string) => `users/${login}/user.json`;
-export const progressKey = (login: string, grade: string) =>
-  `users/${login}/grade-${grade}/progress.json`;
-export const historyKey = (login: string, grade: string, day: string) =>
-  `users/${login}/grade-${grade}/history/${day}.json`;
-export const historyIndexKey = (login: string, grade: string) =>
-  `users/${login}/grade-${grade}/history/index.json`;
+export const progressKey = (login: string) => `users/${login}/progress.json`;
+export const historyKey = (login: string, day: string) => `users/${login}/history/${day}.json`;
+export const historyIndexKey = (login: string) => `users/${login}/history/index.json`;
 
-export const emptyProgress = (grade: string, now: string): ProgressFile => ({
+export const emptyProgress = (now: string): ProgressFile => ({
   version: 1,
-  grade,
   updated: now,
   items: {},
   best: {},
@@ -332,7 +339,7 @@ export function parseUser(value: unknown): UserFile | null {
   if (!isRecord(value) || value.version !== 1) return null;
   const v = value;
   if (!isLogin(v.login) || !isString(v.name) || v.name.length === 0) return null;
-  if (!isString(v.avatar) || !isString(v.grade) || !GRADE_PATTERN.test(v.grade)) return null;
+  if (!isString(v.avatar)) return null;
   if (!isString(v.created) || !isHash(v.password)) return null;
   if (v.pin !== null && !isHash(v.pin)) return null;
   if (!isCount(v.sessionVersion) || !isCount(v.failedLogins)) return null;
@@ -345,13 +352,17 @@ export function parseUser(value: unknown): UserFile | null {
 }
 
 export function parseProgress(value: unknown): ProgressFile | null {
-  if (!isRecord(value) || value.version !== 1 || !isString(value.grade)) return null;
+  if (!isRecord(value) || value.version !== 1 || !isString(value.updated)) return null;
   if (!isRecord(value.items) || !isRecord(value.best)) return null;
+  for (const [grade, best] of Object.entries(value.best))
+    if (!GRADE_PATTERN.test(grade) || !isRecord(best) || !Object.values(best).every(isRecord))
+      return null;
   if (!Array.isArray(value.applied) || !value.applied.every(isString)) return null;
   if (value.recent !== undefined) {
     if (!Array.isArray(value.recent)) return null;
     for (const game of value.recent) {
       if (!isRecord(game) || !isString(game.id) || !isString(game.g)) return null;
+      if (!isString(game.gr) || !GRADE_PATTERN.test(game.gr)) return null;
       if (!isString(game.at) || !isCount(game.n)) return null;
       if (game.f !== undefined && game.f !== 1) return null;
       if (game.r !== undefined && !isCount(game.r)) return null;
@@ -376,6 +387,7 @@ export function parseHistory(value: unknown): HistoryFile | null {
   if (!Array.isArray(value.games)) return null;
   for (const game of value.games) {
     if (!isRecord(game) || !isString(game.id) || !isString(game.game)) return null;
+    if (!isString(game.grade) || !GRADE_PATTERN.test(game.grade)) return null;
     if (!Array.isArray(game.answers) || !Array.isArray(game.practised)) return null;
     if (!Array.isArray(game.batches)) return null;
     if (game.parts !== undefined && (!Array.isArray(game.parts) || !game.parts.every(isGamePart)))

@@ -38,7 +38,6 @@ describe('the acorn ledger (F6)', () => {
         batch: batchOf(id, game),
         now,
         login: 'anicka',
-        grade: '2',
       });
       p = r.progress;
       h = addLedger(h, r.entries);
@@ -54,7 +53,7 @@ describe('the acorn ledger (F6)', () => {
       const r = purchase(
         PURCHASES,
         w,
-        { id: `buy-00000${i}`, kind, tz: 60, args },
+        { id: `buy-00000${i}`, kind, tz: 60, grade: '2', args },
         {
           now,
           day: '2026-12-13',

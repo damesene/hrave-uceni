@@ -76,7 +76,7 @@ const blankItem = (): ItemProgress => ({ l: 0, r: 0, w: 0 });
 /** Stars of a result, as the done screen shows them. */
 export const resultStars = (result: BatchResult): number => resultSummary(result).stars ?? 0;
 
-/** Where a game's best result is kept: the game, and its variant when it has one. */
+/** Where a game's best result is kept in its grade's `best`: the game, and its variant when it has one. */
 export const bestKey = (game: Pick<BatchGame, 'game' | 'variant'>): string =>
   game.variant ? `${game.game}:${game.variant}` : game.game;
 
@@ -96,7 +96,7 @@ function noteRecent(recent: RecentGame[], game: BatchGame): void {
   const right = game.answers.filter((a) => a.right).length;
   const i = recent.findIndex((r) => r.id === game.id);
   const old: RecentGame =
-    i === -1 ? { id: game.id, g: game.game, at: game.started, n: 0 } : recent[i];
+    i === -1 ? { id: game.id, g: game.game, gr: game.grade, at: game.started, n: 0 } : recent[i];
   const next: RecentGame = { ...old, n: old.n + n };
   if (right > 0 || old.r !== undefined) next.r = (old.r ?? 0) + right;
   if (game.tz !== undefined) next.z = game.tz;
@@ -181,7 +181,8 @@ function applyGame(
       at: game.started,
     };
     const key = bestKey(game);
-    if (isBetter(best, progress.best[key])) progress.best[key] = best;
+    const grade = progress.best[game.grade] ?? {};
+    if (isBetter(best, grade[key])) progress.best[game.grade] = { ...grade, [key]: best };
   }
 }
 
@@ -340,12 +341,8 @@ export function applyToHistory(
  * start, a change at its time), so a hand edit of progress.json never breaks
  * anything for good.
  */
-export function rebuildProgress(
-  grade: string,
-  histories: HistoryFile[],
-  now: string,
-): ProgressFile {
-  let progress = emptyProgress(grade, now);
+export function rebuildProgress(histories: HistoryFile[], now: string): ProgressFile {
+  let progress = emptyProgress(now);
   // Everything in the order the API applied it: each part of a game when it
   // arrived (`rcv`; files without parts: the game at its start), each parent
   // change at its time (the server's). The sort is stable: a tie keeps the

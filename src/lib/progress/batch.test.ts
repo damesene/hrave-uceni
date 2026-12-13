@@ -18,6 +18,7 @@ const batch = (): ResultsBatch => ({
     {
       id: 'game-0001',
       game: 'english:quiz',
+      grade: '2',
       started: '2026-12-13T09:50:00.000Z',
       finished: true,
       result: { correct: 1, total: 2, mode: 'score' },
@@ -57,6 +58,7 @@ describe('parseBatch', () => {
     learn.games[0] = {
       id: 'game-0002',
       game: 'math:learn',
+      grade: '1',
       variant: 'addition',
       started: '2026-12-13T09:50:00.000Z',
       finished: false,
@@ -68,7 +70,10 @@ describe('parseBatch', () => {
 
   const broken: [string, (b: ResultsBatch & Record<string, unknown>) => void][] = [
     ['an unknown key', (b) => (b.user = 'anicka')],
-    ['a grade', (b) => (b.grade = '2')],
+    ['a grade of the batch (each game has its own)', (b) => (b.grade = '2')],
+    ['a game without a grade', (b) => delete (b.games[0] as { grade?: string }).grade],
+    ['a grade the app does not have', (b) => (b.games[0].grade = '9')],
+    ['a grade that is not a text', (b) => ((b.games[0] as { grade: unknown }).grade = 2)],
     ['another version', (b) => ((b as { version: number }).version = 2)],
     ['a short id', (b) => (b.id = 'x')],
     ['no games', (b) => (b.games = [])],

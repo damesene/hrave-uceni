@@ -79,7 +79,7 @@ export interface NestStats {
   knownFacts: number;
   /** Games finished, all grades of the account (the wallet counts them). */
   games: number;
-  /** Album stickers reached in the account's grade (A14). */
+  /** Album stickers reached, every grade of the account (A14). */
   stickers: number;
 }
 
