@@ -81,6 +81,13 @@ export const test = base.extend<Options & { context: BrowserContext }>({
       problems.push(`external font request: ${route.request().url()}`);
       return route.abort();
     });
+    // Accounts plan, A2: logged out, the app never calls the API. A test of the
+    // account answers /api/ itself with page.route (fakeApi in accounts.spec.ts), which
+    // comes before this.
+    await context.route('**/api/**', (route) => {
+      problems.push(`API request without a fake API: ${route.request().url()}`);
+      return route.fulfill({ status: 404, body: '' });
+    });
     await context.addInitScript(installFakes);
     // Before any page loads. A test may install it again with a start time (Date.now()).
     // The page clock, before the app starts: time flows as usual, and a test skips the

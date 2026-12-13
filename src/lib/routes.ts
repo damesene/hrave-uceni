@@ -38,6 +38,11 @@ export const routes = {
   home: (): ResolvedPathname => resolve('/'),
   /** The grade picker. */
   grades: (): ResolvedPathname => resolve('/grades'),
+  /** Logging in (accounts plan, A6); `grade` is where "Hrát bez přihlášení" leads back. */
+  login: (grade?: Grade): ResolvedPathname =>
+    grade ? resolve(`/login?grade=${grade}`) : resolve('/login'),
+  /** "Můj pokrok" of a logged-in child. */
+  me: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me', { grade }),
   /** The subjects of a grade. */
   gradeHome: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]', { grade }),
   subjectHome: (grade: Grade, subject: SubjectId): ResolvedPathname =>

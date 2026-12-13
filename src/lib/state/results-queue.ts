@@ -9,6 +9,9 @@
  *
  * Each send is one batch with an id, kept in the outbox until the API
  * answers, so a batch sent again (after a lost answer) is stored once. A
+ * beacon gets no answer: its batch stays in the outbox, marked, until the
+ * API's progress lists its id (`applied`, from the next send or the next app
+ * start), and only then is it dropped; a beacon lost offline is sent again. A
  * failed send keeps everything and shows "Ukládá se později"; the game never
  * waits. Pure apart from its injected dependencies, so tests drive the clock.
  */
@@ -31,11 +34,22 @@ const BATCH_BYTES = 48 * 1024;
 
 export type SendStatus = 'ok' | 'logged-out' | 'failed';
 
+export interface SendResult {
+  status: SendStatus;
+  /** Batch ids the API has stored (progress.json `applied`), when it answered. */
+  applied?: readonly string[];
+}
+
+/** A batch waiting for the API; `beaconed` once sent with sendBeacon (no answer known). */
+export interface OutboxBatch extends ResultsBatch {
+  beaconed?: boolean;
+}
+
 export interface QueueDeps {
   storage: KeyValueStorage;
   now: () => number;
   /** POST /api/results. */
-  send: (batch: ResultsBatch) => Promise<SendStatus>;
+  send: (batch: ResultsBatch) => Promise<SendResult>;
   /** navigator.sendBeacon; false when the browser would not take it. */
   beacon: (batch: ResultsBatch) => boolean;
   /** Called after every change (the "Ukládá se později" line, logging out). */
@@ -56,7 +70,7 @@ export interface QueueState {
   /** Games with answers not yet in a batch. */
   games: BatchGame[];
   /** Batches made, waiting for the API. */
-  outbox: ResultsBatch[];
+  outbox: OutboxBatch[];
   /** When a send last succeeded (ms), for the 2 minutes. */
   lastSent: number;
   /** The last send failed: "Ukládá se později". */
@@ -123,6 +137,16 @@ export class ResultsQueue {
 
   clear(): void {
     this.#save(emptyState(this.state.login));
+  }
+
+  /** The API has these batches: they leave the outbox (a beacon that arrived). */
+  acknowledge(applied: readonly string[]): void {
+    const s = this.state;
+    const kept = s.outbox.filter((b) => !applied.includes(b.id));
+    if (kept.length === s.outbox.length) return;
+    s.outbox = kept;
+    if (!kept.length && !s.games.length) s.failed = false;
+    this.#save(s);
   }
 
   #game(state: QueueState, run: Run): BatchGame {
@@ -196,16 +220,23 @@ export class ResultsQueue {
     if (s.loggedOut || (!s.games.length && !s.outbox.length)) return;
     this.#seal(s);
     this.#save(s);
-    for (const batch of [...s.outbox]) {
-      const status = await this.#deps.send(batch).catch((): SendStatus => 'failed');
-      const now = this.state;
+    // Beaconed batches last: the answer to a new one may show they arrived.
+    const order = [...s.outbox.filter((b) => !b.beaconed), ...s.outbox.filter((b) => b.beaconed)];
+    for (const entry of order) {
+      if (!this.state.outbox.some((b) => b.id === entry.id)) continue;
+      const batch: ResultsBatch = { version: 1, id: entry.id, games: entry.games };
+      const { status, applied } = await this.#deps
+        .send(batch)
+        .catch((): SendResult => ({ status: 'failed' }));
       if (status === 'ok') {
-        now.outbox = now.outbox.filter((b) => b.id !== batch.id);
+        const now = this.state;
+        now.outbox = now.outbox.filter((b) => b.id !== batch.id && !applied?.includes(b.id));
         now.lastSent = this.#deps.now();
         now.failed = false;
         this.#save(now);
         continue;
       }
+      const now = this.state;
       if (status === 'logged-out') now.loggedOut = true;
       else now.failed = true;
       this.#save(now);
@@ -213,14 +244,17 @@ export class ResultsQueue {
     }
   }
 
-  /** The page is hidden (another app, a closed tab): everything goes with sendBeacon. */
+  /**
+   * The page is hidden (another app, a closed tab): what was not beaconed yet
+   * goes with sendBeacon, and stays in the outbox until the API confirms it.
+   */
   pageHidden(): void {
     const s = this.state;
-    if (s.loggedOut || this.#sending || (!s.games.length && !s.outbox.length)) return;
+    if (s.loggedOut || this.#sending) return;
     this.#seal(s);
-    const kept = s.outbox.filter((batch) => !this.#deps.beacon(batch));
-    if (kept.length < s.outbox.length) s.lastSent = this.#deps.now();
-    s.outbox = kept;
+    const fresh = s.outbox.filter((b) => !b.beaconed);
+    if (!fresh.length) return;
+    for (const batch of fresh) if (this.#deps.beacon(batch)) batch.beaconed = true;
     this.#save(s);
   }
 }

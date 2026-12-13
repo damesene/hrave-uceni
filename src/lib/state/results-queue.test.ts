@@ -6,13 +6,20 @@ import { createStorage } from './storage.js';
 
 const START = Date.parse('2026-12-13T10:00:00.000Z');
 
-function setup(status: SendStatus = 'ok') {
+/**
+ * A queue against a fake API that stores batch ids as progress.json's
+ * `applied`; `beaconArrives` says whether a beacon reaches it.
+ */
+function setup(status: SendStatus = 'ok', beaconArrives = true) {
   let now = START;
   const sent: ResultsBatch[] = [];
   const beaconed: ResultsBatch[] = [];
+  const applied: string[] = [];
   const send = vi.fn(async (batch: ResultsBatch) => {
     sent.push(batch);
-    return status;
+    if (status !== 'ok') return { status };
+    applied.push(batch.id);
+    return { status, applied: [...applied] };
   });
   const queue = new ResultsQueue({
     storage: createStorage(() => null),
@@ -20,12 +27,21 @@ function setup(status: SendStatus = 'ok') {
     send,
     beacon: (batch) => {
       beaconed.push(batch);
+      if (beaconArrives) applied.push(batch.id);
       return true;
     },
   });
   queue.useLogin('anicka');
   const advance = (ms: number) => (now += ms);
-  return { queue, sent, beaconed, send, advance, setStatus: (s: SendStatus) => (status = s) };
+  return {
+    queue,
+    sent,
+    beaconed,
+    send,
+    applied,
+    advance,
+    setStatus: (s: SendStatus) => (status = s),
+  };
 }
 
 const run = (id: string): Run => ({
@@ -103,8 +119,9 @@ describe('ResultsQueue (A2)', () => {
     queue.pageHidden();
     expect(beaconed).toHaveLength(1);
     expect(beaconed[0].games[0]).toMatchObject({ id: run('2').id, finished: false });
-    expect(queue.pending).toBe(false);
-    // Nothing waits: hiding again sends nothing.
+    // Kept until the API confirms it.
+    expect(queue.state.outbox).toEqual([{ ...beaconed[0], beaconed: true }]);
+    // Hiding again sends nothing new.
     queue.pageHidden();
     expect(beaconed).toHaveLength(1);
     // The rest of the game comes later under the same id.
@@ -112,8 +129,29 @@ describe('ResultsQueue (A2)', () => {
     advance(SEND_EVERY_MS);
     queue.finish(run('2'), { correct: 1, total: 2, mode: 'score' }, 20);
     await queue.gameEnded();
+    // The beacon arrived: the answer to the next send says so, and it is not sent again.
+    expect(sent).toHaveLength(2);
     expect(sent.at(-1)!.games[0]).toMatchObject({ id: run('2').id, finished: true });
     expect(sent.at(-1)!.games[0].answers.map((a) => a.item)).toEqual(['math:2+1']);
+    expect(queue.pending).toBe(false);
+  });
+
+  it('a beacon lost offline is sent again', async () => {
+    const { queue, sent, advance, beaconed } = setup('ok', false);
+    queue.answer(run('1'), 'math:1+1', true);
+    queue.pageHidden();
+    advance(SEND_EVERY_MS);
+    await play(queue, '2');
+    expect(sent.map((b) => b.id)).toEqual([expect.any(String), beaconed[0].id]);
+    expect(queue.pending).toBe(false);
+  });
+
+  it('the progress at the app start confirms beacons that arrived', () => {
+    const { queue, applied } = setup();
+    queue.answer(run('1'), 'math:1+1', true);
+    queue.pageHidden();
+    queue.acknowledge(applied);
+    expect(queue.pending).toBe(false);
   });
 
   it('cuts many games into batches the API takes', async () => {

@@ -16,7 +16,7 @@
 import { parseProgress, type ProgressFile } from '#lib/progress/files.js';
 import type { ResultsBatch } from '#lib/progress/batch.js';
 import { persisted } from './persisted.svelte.js';
-import { ResultsQueue, type QueueState, type SendStatus } from './results-queue.js';
+import { ResultsQueue, type QueueState, type SendResult } from './results-queue.js';
 import { appStorage } from './storage.js';
 
 /** The API's paths (Pages Functions, not app routes). */
@@ -61,7 +61,7 @@ let queueState = $state<Pick<QueueState, 'failed' | 'games' | 'outbox'>>({
   outbox: [],
 });
 
-async function postBatch(batch: ResultsBatch): Promise<SendStatus> {
+async function postBatch(batch: ResultsBatch): Promise<SendResult> {
   try {
     const res = await fetch(API.results, {
       method: 'POST',
@@ -69,14 +69,14 @@ async function postBatch(batch: ResultsBatch): Promise<SendStatus> {
       body: JSON.stringify(batch),
       credentials: 'same-origin',
     });
-    if (res.status === 401) return 'logged-out';
-    if (!res.ok) return 'failed';
+    if (res.status === 401) return { status: 'logged-out' };
+    if (!res.ok) return { status: 'failed' };
     const body = (await res.json()) as { progress?: unknown };
     const stored = parseProgress(body.progress);
     if (stored) progressCache.value = stored;
-    return 'ok';
+    return { status: 'ok', applied: stored?.applied };
   } catch {
-    return 'failed';
+    return { status: 'failed' };
   }
 }
 
@@ -214,7 +214,11 @@ async function loadProgress(p: Profile): Promise<void> {
     const fresh = parseProfile(JSON.stringify(body.profile ?? null));
     if (fresh) profile.value = fresh;
     const stored = parseProgress(body.progress);
-    if (stored) progressCache.value = stored;
+    if (stored) {
+      progressCache.value = stored;
+      // Batches sent with sendBeacon that arrived leave the queue.
+      queue.acknowledge(stored.applied);
+    }
   } catch {
     // Offline: the cached progress stays.
   }
