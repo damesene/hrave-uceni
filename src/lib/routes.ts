@@ -43,6 +43,10 @@ export const routes = {
     grade ? resolve(`/login?grade=${grade}`) : resolve('/login'),
   /** "Můj pokrok" of a logged-in child. */
   me: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me', { grade }),
+  /** "Moje album" (accounts plan, A14): its pages, and one page (`english-unit1`, `math-add-10`). */
+  album: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/album', { grade }),
+  albumPage: (grade: Grade, page: string): ResolvedPathname =>
+    resolve('/[grade=grade]/me/album/[page]', { grade, page }),
   /** "Procvičit, co mi nejde" of a subject (accounts plan, A13): inside the subject, with its header. */
   practice: (grade: Grade, subject: SubjectId): ResolvedPathname =>
     ({
