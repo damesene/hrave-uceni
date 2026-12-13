@@ -164,8 +164,19 @@ describe('stars (A11)', () => {
   });
 
   it('none for games whose done screen has none', () => {
-    const p = played({ game: 'math:pyramids', variant: 'addition' });
+    const p = played({ game: 'english:learn', variant: 'unit1' });
     for (const game of STARLESS_GAMES) expect(bestStars(inGrade(p, '1'), game)).toBeNull();
+  });
+
+  it('the Pyramid has stars: its result is the accuracy over every cell', () => {
+    // 18 cells, 2 mistakes: 16 / 18 = 89 %, silver.
+    const p = played({
+      game: 'math:pyramids',
+      variant: 'addition',
+      result: { correct: 16, total: 18, mode: 'score' },
+    });
+    expect(STARLESS_GAMES).not.toContain('math:pyramids');
+    expect(bestStars(inGrade(p, '1'), 'math:pyramids', ['addition', 'mixed'])).toBe(2);
   });
 });
 
