@@ -26,7 +26,7 @@ export type Grade = GradeId;
 /**
  * A category id, or `custom` for the custom selection (as `data.wordSetId`).
  * `resolve()` does not encode params; category ids are URL-safe
- * (`URL_SAFE_ID_PATTERN`); `custom` and `practice` are reserved by the validator.
+ * (`URL_SAFE_ID_PATTERN`); `custom`, `practice` and `garden` are reserved by the validator.
  */
 export type WordSetId = string;
 
@@ -56,6 +56,28 @@ export const routes = {
       math: resolve('/[grade=grade]/math/practice', { grade }),
       world: resolve('/[grade=grade]/world/practice', { grade }),
     })[subject],
+  /** The garden of the grade (accounts plan, F6b). */
+  garden: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/garden', { grade }),
+  /** The feeder, the friends' wishes and the sets (accounts plan, F6b). */
+  feeder: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/feeder', { grade }),
+  /**
+   * The garden's watering round of a subject (F6b), or with `weed` one weed's
+   * question: inside the subject, with its header, like practice.
+   */
+  watering: (grade: Grade, subject: SubjectId, weed?: string): ResolvedPathname => {
+    const w = weed && encodeURIComponent(weed);
+    if (subject === 'english')
+      return w
+        ? resolve(`/[grade=grade]/english/garden?weed=${w}`, { grade })
+        : resolve('/[grade=grade]/english/garden', { grade });
+    if (subject === 'math')
+      return w
+        ? resolve(`/[grade=grade]/math/garden?weed=${w}`, { grade })
+        : resolve('/[grade=grade]/math/garden', { grade });
+    return w
+      ? resolve(`/[grade=grade]/world/garden?weed=${w}`, { grade })
+      : resolve('/[grade=grade]/world/garden', { grade });
+  },
   /** The owl's nest and shop (accounts plan, A18; no link to it yet, F6 adds the tile). */
   nest: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/nest', { grade }),
   /** The subjects of a grade. */

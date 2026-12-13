@@ -47,7 +47,7 @@ describe('the nest’s album pages', () => {
     const [visits, gifts] = nestAlbumPages(
       { ...emptyFeeder(), visited: ['hedgehog'] },
       { ...emptyWishes(), fulfilled: [WISHES[1].id] },
-      { version: 1, completed: ['magic'] },
+      { completed: ['magic'] },
     );
     expect(visits.id).toBe(VISITS_PAGE);
     expect(visits.title).toBe('Návštěvy');
