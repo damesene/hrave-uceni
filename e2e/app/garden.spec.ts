@@ -422,6 +422,48 @@ test.describe('logged in', () => {
       .toEqual([expect.objectContaining({ seed: 'daisy', col: 1, row: 1 })]);
   });
 
+  test('a full bed: moving swaps a bush with a column of flowers; a flower cannot split the bush', async ({
+    page,
+  }) => {
+    const full = bed([daisy, plant('tulip', 0, 1), plant('lavender', 1, 0)], 2);
+    const api = await open(page, purse(full));
+    await page.goto('/1/me/garden');
+    // A flower: the other flower is a place to swap with, the bush is not (grey, why).
+    await page.getByTestId(at0(0, 0)).click();
+    await page.getByTestId('garden-move').click();
+    await expect(page.getByTestId(at0(0, 1))).toHaveAttribute('data-target', 'ok');
+    const bush = page.getByTestId(at0(1, 0));
+    await expect(bush).toHaveAttribute('data-target', 'no');
+    await expect(bush).toHaveClass(/is-off/);
+    await bush.click();
+    await expect(page.getByTestId('garden-message')).toHaveText(
+      'Rozdělila by jinou rostlinku. Ťukni na jiné místo.',
+    );
+    await page.getByTestId('garden-move-cancel').click();
+    // The bush onto the column of two flowers: they swap, keeping their rows.
+    await bush.click();
+    await page.getByTestId('garden-move').click();
+    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-target', 'ok');
+    await page.getByTestId(at0(0, 1)).click();
+    await expect(page.getByTestId('garden-message')).toHaveText('Prohozeno 🌱');
+    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-seed', 'lavender');
+    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'daisy');
+    await expect(page.getByTestId(at0(1, 1))).toHaveAttribute('data-seed', 'tulip');
+    expect(beyondStart(api)).toEqual([]);
+    // The next game takes the change along; the API applies the same swap.
+    await page.goto('/1/english/unit1/quiz');
+    await answerQuiz(page, 3);
+    await expect.poll(() => results(api)).toBe(1);
+    expect(sent(api)[0].changes?.map((c) => c.kind)).toEqual(['move-plant']);
+    await expect
+      .poll(() =>
+        stored(api)
+          .areas[BED]!.plants.map((p) => `${p.seed}@${p.col},${p.row}`)
+          .sort(),
+      )
+      .toEqual(['daisy@1,0', 'lavender@0,0', 'tulip@1,1']);
+  });
+
   test('harvest into the basket, then to the owl, a wish and the feeder: no acorns, no request', async ({
     page,
   }) => {

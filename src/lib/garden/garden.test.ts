@@ -12,6 +12,8 @@ import {
   harvest,
   harvestYield,
   movePlant,
+  moveTarget,
+  moveTargetAt,
   normalizeGarden,
   openArea,
   openAreas,
@@ -119,6 +121,87 @@ describe('the bed: 2 rows, columns, shapes', () => {
     expect(movePlant(g, 'flowerbed', 1, 0, 2, 0)).toBe(g);
     g = removePlant(g, 'flowerbed', 2, 1);
     expect(only(g)).toEqual([]);
+  });
+
+  describe('moving swaps what grows in the target block (a full bed too)', () => {
+    /** The plants as "seed@col,row", sorted. */
+    const at = (g: GardenState) =>
+      only(g)
+        .map((p) => `${p.seed}@${p.col},${p.row}`)
+        .sort();
+    const full = (...plants: [string, number, number][]) =>
+      plants.reduce((g, [seed, c, r]) => sown(g, seed, c, r), bed('flowerbed', 4));
+
+    it('flower and flower', () => {
+      const g = full(['tulip', 0, 0], ['daisy', 1, 1]);
+      expect(at(movePlant(g, 'flowerbed', 0, 0, 1, 1))).toEqual(['daisy@0,0', 'tulip@1,1']);
+      // Onto an empty cell: a plain move.
+      expect(at(movePlant(g, 'flowerbed', 0, 0, 3, 0))).toEqual(['daisy@1,1', 'tulip@3,0']);
+    });
+
+    it('a bush and the two flowers of a column (they keep their rows)', () => {
+      const g = full(['lavender', 0, 0], ['tulip', 2, 0], ['daisy', 2, 1]);
+      const swapped = movePlant(g, 'flowerbed', 0, 1, 2, 0);
+      expect(at(swapped)).toEqual(['daisy@0,1', 'lavender@2,0', 'tulip@0,0']);
+      // And back from a flower: it cannot take one cell of the bush.
+      expect(moveTarget(swapped, 'flowerbed', 0, 0, 2, 0)).toEqual({ ok: false, reason: 'split' });
+    });
+
+    it('a tree and a block of bushes and flowers; a tree one column over', () => {
+      const g = full(['cherry', 0, 0], ['lavender', 2, 0], ['tulip', 3, 1]);
+      expect(at(movePlant(g, 'flowerbed', 1, 1, 2, 0))).toEqual([
+        'cherry@2,0',
+        'lavender@0,0',
+        'tulip@1,1',
+      ]);
+      // One column over: the column it steps onto goes to the one it leaves.
+      expect(at(movePlant(g, 'flowerbed', 0, 0, 1, 0))).toEqual([
+        'cherry@1,0',
+        'lavender@0,0',
+        'tulip@3,1',
+      ]);
+    });
+
+    it('refuses a block crossing a plant, outside the bed, or where it stands', () => {
+      const g = full(['cherry', 0, 0], ['cherry', 2, 0]);
+      // A flower cannot take a cell of a tree.
+      const f = sown(bed('flowerbed', 5), 'cherry', 0, 0);
+      const flower = sown(f, 'tulip', 4, 0);
+      expect(moveTarget(flower, 'flowerbed', 4, 0, 1, 1)).toEqual({ ok: false, reason: 'split' });
+      // A tree's 2 × 2 over half of another tree.
+      const three = sown(sown(bed('flowerbed', 5), 'cherry', 0, 0), 'cherry', 3, 0);
+      expect(moveTarget(three, 'flowerbed', 0, 0, 2, 0)).toEqual({ ok: false, reason: 'split' });
+      // Two whole trees swap.
+      expect(at(movePlant(g, 'flowerbed', 0, 0, 2, 0))).toEqual(['cherry@0,0', 'cherry@2,0']);
+      expect(movePlant(g, 'flowerbed', 0, 0, 3, 0)).toBe(g);
+      expect(moveTarget(g, 'flowerbed', 0, 0, 3, 0)).toEqual({ ok: false, reason: 'outside' });
+      expect(moveTarget(g, 'flowerbed', 1, 1, 0, 0)).toEqual({ ok: false, reason: 'here' });
+      expect(moveTarget(bed(), 'flowerbed', 0, 0, 0, 1)).toEqual({ ok: false, reason: 'none' });
+      // Every move keeps the bed whole: no two plants on a cell.
+      for (const [tc, tr] of [
+        [1, 0],
+        [2, 0],
+        [3, 1],
+      ] as const) {
+        const moved = movePlant(
+          full(['lavender', 0, 0], ['tulip', 1, 0], ['daisy', 3, 1]),
+          'flowerbed',
+          1,
+          0,
+          tc,
+          tr,
+        );
+        const cells = only(moved).flatMap((p) => cellsOf(p).map(([c, r]) => `${c},${r}`));
+        expect(new Set(cells).size).toBe(cells.length);
+      }
+    });
+
+    it('a tap finds the block covering the tapped cell, or says why not', () => {
+      const g = full(['lavender', 0, 0], ['cherry', 2, 0]);
+      expect(moveTargetAt(g, 'flowerbed', 0, 0, 1, 1)).toEqual({ ok: true, col: 1, row: 0 });
+      expect(moveTargetAt(g, 'flowerbed', 0, 0, 3, 1)).toEqual({ ok: false, reason: 'split' });
+      expect(moveTargetAt(g, 'flowerbed', 2, 0, 0, 1)).toEqual({ ok: true, col: 0, row: 0 });
+    });
   });
 
   it('columns grow one at a time up to 6; areas open once, the first with a game', () => {

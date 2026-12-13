@@ -9,6 +9,8 @@
     basketRoom,
     cellsOf,
     harvestYield,
+    MOVE_TEXT,
+    moveTargetAt,
     placeAt,
     plantAt,
     plantKind,
@@ -183,10 +185,26 @@
       if (same) {
         moving = null;
         message = null;
-      } else message = { kind: 'info', text: 'Sem se nevejde. Ťukni na volné místo.' };
+      } else moveTo(area, plant.col, plant.row);
       return;
     }
     open({ kind: 'plant', area, col: plant.col, row: plant.row, remove: false });
+  }
+
+  /**
+   * While moving: where a tap on this place would put the plant (`moveTargetAt`:
+   * the block of its shape there, what grows in it swapping into its old
+   * place), or the short reason it cannot; null when not moving or not this area.
+   */
+  function targetOf(area: string, col: number, row: number) {
+    if (!moving || moving.area !== area) return null;
+    const m = moving;
+    if (plantOf(area, col, row) === plantOf(area, m.col, m.row)) return null;
+    const t = moveTargetAt(garden, area, m.col, m.row, col, row);
+    return t.ok ? { ok: true as const } : { ok: false as const, text: refusalText(t.reason) };
+  }
+  function refusalText(reason: 'none' | 'here' | 'outside' | 'split'): string {
+    return reason === 'none' ? MOVE_TEXT.outside : MOVE_TEXT[reason];
   }
 
   /** Where a seed goes from the tapped cell, or null (its shape does not fit there). */
@@ -247,23 +265,26 @@
     close();
     if (s?.kind !== 'plant') return;
     moving = { area: s.area, col: s.col, row: s.row };
-    message = { kind: 'info', text: 'Ťukni na volné místo, kam ji přesadit.' };
+    message = { kind: 'info', text: 'Ťukni, kam ji přesadit. Co tam roste, se prohodí.' };
   }
 
   function moveTo(area: string, col: number, row: number) {
     const m = moving!;
-    const a = garden.areas[m.area];
-    const plant = a ? a.plants[plantAt(a, m.col, m.row)] : undefined;
-    if (!plant || area !== m.area) {
+    if (area !== m.area) {
       moving = null;
       message = { kind: 'info', text: 'Přesadit jde jen na tomhle záhonu.' };
       return;
     }
-    const to = placeAt(garden, area, plant.seed, col, row, a!.plants.indexOf(plant));
-    if (!to) {
-      message = { kind: 'info', text: 'Sem se nevejde. Ťukni na jiné místo.' };
+    const to = moveTargetAt(garden, area, m.col, m.row, col, row);
+    if (!to.ok) {
+      message = { kind: 'info', text: `${refusalText(to.reason)} Ťukni na jiné místo.` };
       return;
     }
+    // Something grows where it goes: the two swap.
+    const a = garden.areas[area]!;
+    const mine = plantAt(a, m.col, m.row);
+    const block = cellsOf({ seed: a.plants[mine].seed, col: to.col, row: to.row });
+    const swapped = block.some(([c, r]) => ![-1, mine].includes(plantAt(a, c, r)));
     moving = null;
     changeGarden(data.grade, 'move-plant', {
       area,
@@ -272,7 +293,7 @@
       toCol: to.col,
       toRow: to.row,
     });
-    message = { kind: 'right', text: 'Přesazeno 🌱' };
+    message = { kind: 'right', text: swapped ? 'Prohozeno 🌱' : 'Přesazeno 🌱' };
   }
 
   function pick() {
@@ -459,6 +480,7 @@
                   data-testid="garden-bed-{view.id}"
                 >
                   {#each places(bed) as place (`${place.col}-${place.row}`)}
+                    {@const target = targetOf(view.id, place.col, place.row)}
                     {#if place.plant}
                       {@const plant = place.plant}
                       <li style={span(plant)}>
@@ -467,12 +489,18 @@
                           class="place plant"
                           class:is-chosen={moving?.area === view.id &&
                             plantOf(view.id, moving.col, moving.row) === plant}
-                          aria-label={plantLabel(plant)}
+                          class:target={target?.ok}
+                          class:is-off={target && !target.ok}
+                          aria-label={target
+                            ? `${plantLabel(plant)}: ${target.ok ? 'prohodit sem' : target.text}`
+                            : plantLabel(plant)}
+                          title={target && !target.ok ? target.text : undefined}
                           onclick={() => tapPlant(view.id, plant)}
                           data-testid="garden-plant-{view.id}-{plant.col}-{plant.row}"
                           data-seed={plant.seed}
                           data-kind={plantKind(plant)}
                           data-stage={stage(plant)}
+                          data-target={target ? (target.ok ? 'ok' : 'no') : undefined}
                         >
                           <PlotPicture {plant} />
                           {#if harvestYield(plant) > 0}
@@ -485,9 +513,15 @@
                         <button
                           type="button"
                           class="place empty is-empty"
-                          aria-label="Volné místo, zasadit"
+                          class:target={target?.ok}
+                          class:is-off={target && !target.ok}
+                          aria-label={target
+                            ? `Volné místo: ${target.ok ? 'přesadit sem' : target.text}`
+                            : 'Volné místo, zasadit'}
+                          title={target && !target.ok ? target.text : undefined}
                           onclick={() => tapCell(view.id, place.col, place.row)}
                           data-testid="garden-cell-{view.id}-{place.col}-{place.row}"
+                          data-target={target ? (target.ok ? 'ok' : 'no') : undefined}
                         >
                           <PlotPicture plant={null} />
                         </button>
@@ -1050,6 +1084,11 @@
   }
   .place.plant {
     background: var(--subject-tint);
+  }
+  /* Moving: where the plant can go, ringed in the subject's ink (where it cannot is .is-off). */
+  .place.target {
+    outline: 3px solid var(--subject-ring);
+    outline-offset: 1px;
   }
   .ripe {
     position: absolute;

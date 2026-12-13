@@ -353,7 +353,76 @@ export function removePlant(
   return next;
 }
 
-/** Moves the plant covering a cell so its top left cell is (toCol, toRow), if it fits there (free). */
+/** Why a plant cannot move to a place (`moveTarget`), in the child's words by `MOVE_TEXT`. */
+export type MoveRefusal = 'none' | 'here' | 'outside' | 'split';
+
+/** The short reason shown on a place a plant cannot move to. */
+export const MOVE_TEXT: Readonly<Record<Exclude<MoveRefusal, 'none'>, string>> = {
+  here: 'Tady už roste.',
+  outside: 'Sem se nevejde.',
+  split: 'Rozdělila by jinou rostlinku.',
+};
+
+/** One plant's move: its index in the area and its new top left cell. */
+export interface PlantMove {
+  index: number;
+  col: number;
+  row: number;
+}
+
+/**
+ * Moving a plant (free, "Garden v2"), the one rule for the browser, the API,
+ * the rebuild and the dev account: the plant covering (col, row) goes to the
+ * block of its own shape whose top left cell is (toCol, toRow) (a flower a
+ * cell, a bush a column, a tree 2 × 2), inside the same area's columns; what
+ * grows in that block swaps into the plant's old block, keeping where it
+ * stands within it (the same shape, so it always fits). Refused when a plant
+ * crosses the block's edge (a flower onto one cell of a bush, a tree's 2 × 2
+ * over half of another tree). When the two blocks overlap (a tree one column
+ * over), what stands in the column it steps onto goes to the column it leaves.
+ */
+export function moveTarget(
+  state: GardenState,
+  area: string,
+  col: number,
+  row: number,
+  toCol: number,
+  toRow: number,
+): { ok: true; moves: PlantMove[] } | { ok: false; reason: MoveRefusal } {
+  const a = state.areas[area];
+  const i = a ? plantAt(a, col, row) : -1;
+  if (!a || i < 0) return { ok: false, reason: 'none' };
+  const p = a.plants[i];
+  if (!getSeed(p.seed)) return { ok: false, reason: 'none' };
+  if (!Number.isInteger(toCol) || !Number.isInteger(toRow)) return { ok: false, reason: 'outside' };
+  const { cols, rows } = FOOTPRINT[plantKind(p)];
+  if (p.col === toCol && p.row === toRow) return { ok: false, reason: 'here' };
+  if (toCol < 0 || toRow < 0 || toCol + cols > a.columns || toRow + rows > GARDEN.rows)
+    return { ok: false, reason: 'outside' };
+  const inBlock = (c: number, r: number, bc: number, br: number) =>
+    c >= bc && c < bc + cols && r >= br && r < br + rows;
+  const dc = toCol - p.col;
+  const dr = toRow - p.row;
+  const overlap = Math.abs(dc) < cols && Math.abs(dr) < rows;
+  // Overlapping one way only (a tree one column over); both ways has no clean swap.
+  if (overlap && dc !== 0 && dr !== 0) return { ok: false, reason: 'split' };
+  // Where what stands in the target block goes: the old block, or the strip left free.
+  const shift = overlap
+    ? { c: dc === 0 ? 0 : -Math.sign(dc) * cols, r: dr === 0 ? 0 : -Math.sign(dr) * rows }
+    : { c: -dc, r: -dr };
+  const moves: PlantMove[] = [{ index: i, col: toCol, row: toRow }];
+  for (const [j, other] of a.plants.entries()) {
+    if (j === i) continue;
+    const cells = cellsOf(other);
+    const inside = cells.filter(([c, r]) => inBlock(c, r, toCol, toRow)).length;
+    if (inside === 0) continue;
+    if (inside < cells.length) return { ok: false, reason: 'split' };
+    moves.push({ index: j, col: other.col + shift.c, row: other.row + shift.r });
+  }
+  return { ok: true, moves };
+}
+
+/** Moves (or swaps) the plant covering a cell to the block at (toCol, toRow) (`moveTarget`); free. */
 export function movePlant(
   state: GardenState,
   area: string,
@@ -362,28 +431,53 @@ export function movePlant(
   toCol: number,
   toRow: number,
 ): GardenState {
-  if (!canMove(state, area, col, row, toCol, toRow)) return state;
+  const done = moveTarget(state, area, col, row, toCol, toRow);
+  if (!done.ok) return state;
   const next = clone(state);
-  const p = next.areas[area].plants[plantAt(next.areas[area], col, row)];
-  p.col = toCol;
-  p.row = toRow;
+  for (const m of done.moves) {
+    const p = next.areas[area].plants[m.index];
+    p.col = m.col;
+    p.row = m.row;
+  }
   return next;
 }
 
-export function canMove(
+export const canMove = (
   state: GardenState,
   area: string,
   col: number,
   row: number,
   toCol: number,
   toRow: number,
-): boolean {
+): boolean => moveTarget(state, area, col, row, toCol, toRow).ok;
+
+/**
+ * Where the plant covering (col, row) goes when the child taps (tapCol,
+ * tapRow) while moving it: the first block of its shape covering the tapped
+ * cell it can move to (as `placeAt` looks: right and down first), or the
+ * reason none can.
+ */
+export function moveTargetAt(
+  state: GardenState,
+  area: string,
+  col: number,
+  row: number,
+  tapCol: number,
+  tapRow: number,
+): { ok: true; col: number; row: number } | { ok: false; reason: MoveRefusal } {
   const a = state.areas[area];
   const i = a ? plantAt(a, col, row) : -1;
-  if (i < 0) return false;
-  const p = a.plants[i];
-  if (p.col === toCol && p.row === toRow) return false;
-  return getSeed(p.seed) !== undefined && fits(state, area, p.seed, toCol, toRow, i);
+  if (!a || i < 0) return { ok: false, reason: 'none' };
+  const { cols, rows } = FOOTPRINT[plantKind(a.plants[i])];
+  let reason: MoveRefusal | null = null;
+  for (let dc = 0; dc < cols; dc++)
+    for (let dr = 0; dr < rows; dr++) {
+      const done = moveTarget(state, area, col, row, tapCol - dc, tapRow - dr);
+      if (done.ok) return { ok: true, col: tapCol - dc, row: tapRow - dr };
+      // The most telling reason: a split or "already here" over "does not fit".
+      if (reason === null || reason === 'outside') reason = done.reason;
+    }
+  return { ok: false, reason: reason ?? 'outside' };
 }
 
 // ---------------------------------------------------------------- storage
