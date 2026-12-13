@@ -1,5 +1,6 @@
-import type { Page, Request } from '@playwright/test';
-import { expect, MINIMAL_SETTINGS, test } from '../fixtures';
+import type { Page } from '@playwright/test';
+import { fakeApi, LOGGED_IN, PROFILE, PROGRESS } from '../accounts-fake';
+import { expect, test } from '../fixtures';
 import { answerQuiz, skipPause, typeNumber } from '../play';
 
 /**
@@ -11,61 +12,6 @@ import { answerQuiz, skipPause, typeNumber } from '../play';
 
 // The fake API answers 401, 429 and 503 on purpose; each test asserts its calls exactly.
 test.use({ allowedErrors: ['/api/'] });
-
-const PROFILE = { login: 'anicka', name: 'Anička', avatar: '', grade: '1' };
-const PROGRESS = {
-  version: 1,
-  grade: '1',
-  updated: '2026-12-13T10:00:00.000Z',
-  items: {},
-  best: {},
-  applied: [],
-};
-const LOGGED_IN = { ...MINIMAL_SETTINGS, 'hrave-uceni:account': JSON.stringify(PROFILE) };
-
-interface FakeApi {
-  requests: Request[];
-  /** Paths and methods, in order ("POST /api/results"). */
-  calls(): string[];
-}
-
-/**
- * Answers /api/ as the Functions do; `status` overrides a path's status,
- * `progress` and `profile` are what the app start loads.
- */
-async function fakeApi(
-  page: Page,
-  status: Record<string, number> = {},
-  progress: object = PROGRESS,
-  profile: object = PROFILE,
-): Promise<FakeApi> {
-  const requests: Request[] = [];
-  await page.route('**/api/**', async (route) => {
-    const request = route.request();
-    requests.push(request);
-    const path = new URL(request.url()).pathname;
-    const code = status[path] ?? 200;
-    if (code !== 200)
-      return route.fulfill({ status: code, contentType: 'application/json', body: '{}' });
-    if (path === '/api/login') {
-      const { password } = request.postDataJSON() as { password: string };
-      if (password !== 'tajne-heslo')
-        return route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
-      return route.fulfill({ json: { profile: PROFILE } });
-    }
-    if (path === '/api/logout') return route.fulfill({ status: 204, body: '' });
-    if (path.startsWith('/api/progress/')) return route.fulfill({ json: { profile, progress } });
-    if (path === '/api/results') {
-      const { id } = JSON.parse(request.postData() ?? '{}') as { id?: string };
-      return route.fulfill({ json: { applied: [id] } });
-    }
-    return route.fulfill({ status: 404, body: '' });
-  });
-  return {
-    requests,
-    calls: () => requests.map((r) => `${r.method()} ${new URL(r.url()).pathname}`),
-  };
-}
 
 test.describe('logged out', () => {
   test('the grade page has a small login button; a game sends nothing', async ({ page }) => {
@@ -540,29 +486,31 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
         [1280, 800],
       ])
         test(
-          `"Můj pokrok" of grade 2 fits ${width}x${height}`,
+          `"Můj pokrok" of grade 2 at ${width}x${height}: the main button in view`,
           { tag: '@touch' },
           async ({ page }) => {
             await page.setViewportSize({ width, height });
             await fakeApi(page, {}, { ...STORED, grade: '2' }, { ...PROFILE, grade: '2' });
             await page.goto('/2/me');
-            await expect(page.getByTestId('me-subject-world')).toBeVisible();
+            await expect(page.getByTestId('me-subject-world')).toBeAttached();
             // Never a zero: Prvouka shows only what it has.
             await expect(page.getByTestId('me-world-learning')).toHaveText('učím se 1');
             await expect(page.getByTestId('me-world-known')).toHaveCount(0);
             await expect(page.getByTestId('me-world-struggling')).toHaveCount(0);
             await expect(page.getByTestId('me-subject-world')).not.toContainText(/\b0\b/);
+            // F4: with the practice tile the page scrolls on a phone (F5 adds two more
+            // tiles); the main button is in view at once, the rest a scroll away.
+            const practice = page.getByTestId('me-practice-english');
+            await expect(practice).toBeInViewport({ ratio: 1 });
+            expect((await practice.boundingBox())!.height).toBeGreaterThanOrEqual(48);
             const logout = page.getByTestId('me-logout');
+            await logout.scrollIntoViewIfNeeded();
             await expect(logout).toBeInViewport({ ratio: 1 });
             expect((await logout.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-            const overflow = await page.evaluate(() => {
-              const scene = document.querySelector<HTMLElement>('.landing')!;
-              return {
-                down: scene.scrollHeight - scene.clientHeight,
-                across: document.scrollingElement!.scrollWidth - innerWidth,
-              };
-            });
-            expect(overflow).toEqual({ down: 0, across: 0 });
+            const across = await page.evaluate(
+              () => document.scrollingElement!.scrollWidth - innerWidth,
+            );
+            expect(across).toBe(0);
           },
         );
     });

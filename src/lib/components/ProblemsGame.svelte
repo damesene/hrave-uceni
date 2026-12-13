@@ -10,6 +10,7 @@
     answerMax,
     problemRounds,
     typeAnswer,
+    type Problem,
     type ProblemRange,
   } from '#lib/games/math/problems.js';
   import { scoreSummary } from '#lib/data/scoring.js';
@@ -18,19 +19,36 @@
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
   import { mathItem } from '#lib/progress/items.js';
+  import { PRACTICE_VARIANT } from '#lib/progress/practice.js';
+  import type { GameResult } from '#lib/results.js';
   import { gameRecorder } from '#lib/state/recorder.js';
   import NumPad from './NumPad.svelte';
   import ProblemLine from './ProblemLine.svelte';
 
-  interface Props {
-    /** Operands, the largest result and the operations (normalized settings). */
-    range: ProblemRange;
-    count: number;
+  type Props = {
     /** Leave the game; the route page navigates to the game's menu. */
     onexit: () => void;
-  }
+  } & (
+    | {
+        /** Operands, the largest result and the operations (normalized settings). */
+        range: ProblemRange;
+        count: number;
+        rounds?: undefined;
+        onfinish?: undefined;
+      }
+    | {
+        /**
+         * A practice round (accounts plan, A13): these problems in this order,
+         * recorded as practice; the end goes to `onfinish` (the page shows it).
+         */
+        rounds: Problem[];
+        onfinish: (result: GameResult) => void;
+        range?: undefined;
+        count?: undefined;
+      }
+  );
 
-  let { range, count, onexit }: Props = $props();
+  let { range, count: setCount, rounds: fixed, onexit, onfinish }: Props = $props();
 
   /**
    * A round is `playing` until answered right, then shows "Správně" for a moment.
@@ -39,11 +57,14 @@
    */
   type Phase = 'playing' | 'correct' | 'done';
 
-  const newRounds = () => problemRounds(range, count, Math.random);
+  const newRounds = () => fixed ?? problemRounds(range!, setCount!, Math.random);
 
   // The game starts once from its props (a new game is a new page).
   let rounds = $state.raw(newRounds());
-  const digits = $derived(answerDigits(answerMax(range)));
+  const count = $derived(rounds.length);
+  const digits = $derived(
+    answerDigits(range ? answerMax(range) : Math.max(...rounds.map((p) => p.answer))),
+  );
   let round = $state(0);
   /** Each round's first answer, for the progress pills. */
   let results = $state.raw<RoundResult[]>([]);
@@ -70,7 +91,8 @@
 
   const destroyed = destroySignal();
   /** Facts and the result, for a logged-in child (no-op otherwise). */
-  const record = gameRecorder('math:problems');
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('math:problems', fixed ? PRACTICE_VARIANT : undefined);
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
 
@@ -130,9 +152,11 @@
   function nextRound() {
     round++;
     if (round >= count) {
-      phase = 'done';
+      const result: GameResult = { correct: score, total: count, mode: 'score' };
       timer.stop();
-      record.recordGame({ correct: score, total: count, mode: 'score' });
+      record.recordGame(result);
+      if (onfinish) onfinish(result);
+      else phase = 'done';
     } else startRound();
   }
 

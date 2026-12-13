@@ -188,7 +188,9 @@ Written by the API and \`scripts/accounts.ts\` (docs/plans/accounts.md, Data).
   is one line with short names: \`l\` level (0 never played, 1 "nejde mi", 2 "učím se",
   3 "připomenout", 4 "umím"), \`r\` right and \`w\` wrong answers, \`p\` times practised
   in Learn or Pexeso (left out when 0), \`t\` last answered (left out when never), \`k\`
-  since when it is at level 4 (the parent's "Vývoj"; left out below 4).
+  since when it is at level 4 (the parent's "Vývoj"; left out below 4), \`s\` the album
+  sticker (1 was "nejde mi", 2 reached "umím", 3 reached it after "nejde mi":
+  Odvážlivec; left out before any of these).
   \`best\` holds the best result per game and variant (an English game's variant is the
   unit, \`english:quiz:unit1\`), \`stars\` as the done screen showed them. \`recent\` lists
   the games of the last 10 days for "Tento týden", one line each: \`id\` the game, \`g\`

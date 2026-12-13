@@ -2,7 +2,7 @@
   import { medalReaction, type DoneSummary } from '#lib/data/scoring.js';
   import { playEffect } from '#lib/audio/effects.js';
   import { destroySignal } from '#lib/lifecycle.js';
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { prefersReducedMotion } from 'svelte/motion';
   import Confetti from './Confetti.svelte';
   import Medal from './Medal.svelte';
@@ -26,9 +26,18 @@
     onrestart?: () => void;
     /** Leave the game (the route page navigates). */
     onexit: () => void;
+    /** More under the closing line (a practice round: what got better). */
+    children?: Snippet;
   }
 
-  let { summary, restartLabel = '🔄 Hrát znovu', exitLabel, onrestart, onexit }: Props = $props();
+  let {
+    summary,
+    restartLabel = '🔄 Hrát znovu',
+    exitLabel,
+    onrestart,
+    onexit,
+    children,
+  }: Props = $props();
 
   const reaction = $derived(medalReaction(summary.medal));
   const confetti = $derived(reaction === 'gold');
@@ -71,6 +80,7 @@
     </div>
   {/if}
   <p class="text" data-testid="done-text">{summary.text}</p>
+  {@render children?.()}
   <div class="actions">
     {#if onrestart}
       <button class="btn btn-primary btn-lg" data-testid="done-restart" onclick={onrestart}>

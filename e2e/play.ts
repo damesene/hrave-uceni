@@ -58,15 +58,15 @@ export async function expectPills(page: Page, states: Pill[]): Promise<void> {
 }
 
 /**
- * Answers the first `answers` of `total` questions. Questions whose 1-based
- * number is in `wrong` get a wrong option.
+ * Answers `answers` of `total` questions, from question `from` on (1-based).
+ * Questions whose 1-based number is in `wrong` get a wrong option.
  */
 export async function answerQuiz(
   page: Page,
   answers: number,
-  { total = answers, wrong = [] as number[] } = {},
+  { total = answers, wrong = [] as number[], from = 1 } = {},
 ): Promise<void> {
-  for (let i = 1; i <= answers; i++) {
+  for (let i = from; i < from + answers; i++) {
     await expectRound(page, i, total);
     const word = await page.getByTestId('quiz-question').getAttribute('data-word');
     const options = page.getByTestId('quiz-option');

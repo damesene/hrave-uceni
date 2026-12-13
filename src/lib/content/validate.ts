@@ -2,8 +2,11 @@ import { CUSTOM_WORD_SET } from './types.js';
 import type { CauldronData, Category, DictionaryEntry, TrainIncident } from './types.js';
 
 export const URL_SAFE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-/** Category ids are URL segments; `custom` is taken by the custom selection. */
-const RESERVED_CATEGORY_IDS: ReadonlySet<string> = new Set([CUSTOM_WORD_SET]);
+/**
+ * Category ids are URL segments; `custom` is taken by the custom selection,
+ * `practice` by "Procvičit, co mi nejde" (`/[grade]/english/practice`).
+ */
+const RESERVED_CATEGORY_IDS: ReadonlySet<string> = new Set([CUSTOM_WORD_SET, 'practice']);
 
 function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';

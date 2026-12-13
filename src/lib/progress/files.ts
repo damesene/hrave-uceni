@@ -83,7 +83,8 @@ export interface UserFile {
  * thousands (the bucket's README.md explains them): `l` level 0 to 4, `r`
  * right and `w` wrong answers, `p` times practised (Learn, Pexeso; left out
  * when 0), `t` last answered (ISO time; left out when never answered), `k`
- * since when it is at level 4 (F3, the parent's "Vývoj"; left out below 4).
+ * since when it is at level 4 (F3, the parent's "Vývoj"; left out below 4),
+ * `s` its album sticker (A14, F5; left out until it means something).
  */
 export interface ItemProgress {
   l: number;
@@ -92,7 +93,17 @@ export interface ItemProgress {
   p?: number;
   t?: string;
   k?: string;
+  s?: StickerMark;
 }
+
+/**
+ * An item's album sticker (A14, F5), so it is never lost when the level
+ * drops again: 1 it was "nejde mi" (level 1) and is not known yet, 2 it
+ * reached "umím", 3 it reached "umím" after being "nejde mi" (Odvážlivec).
+ * Added without a version change: an item without it has none (an item at
+ * level 4 still counts as reached, one at 1 as "nejde mi").
+ */
+export type StickerMark = 1 | 2 | 3;
 
 export interface BestResult extends BatchResult {
   stars: number;
@@ -278,6 +289,7 @@ export function parseProgress(value: unknown): ProgressFile | null {
     if (item.p !== undefined && !isCount(item.p)) return null;
     if (item.t !== undefined && !isString(item.t)) return null;
     if (item.k !== undefined && !isString(item.k)) return null;
+    if (item.s !== undefined && item.s !== 1 && item.s !== 2 && item.s !== 3) return null;
   }
   return value as unknown as ProgressFile;
 }
