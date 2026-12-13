@@ -1,13 +1,17 @@
 /**
  * The worst realistic POST /api/results (accounts plan, F1 review): a child
  * with 2,000 items in progress.json who played 40 games today, sending the
- * 41st (or, after a day offline, 10 games at once). Runs the real API core
+ * 41st (or, after a day offline, 10 games at once); with F6 the acorns too,
+ * against a full nest.json. `games` 0 is the worst purchase instead
+ * (POST /api/shop of an item, which reads the progress for its unlock).
+ * Runs the real API core
  * (through its router) against the in-memory store, so only CPU is
  * measured, no storage.
  */
 import { MemoryStore } from '../../server/core/memory-store.ts';
 import { handle } from '../../server/core/router.ts';
 import { signSession } from '../../server/core/session.ts';
+import { emptyWallet, walletKey, type WalletFile } from '../../src/lib/economy/wallet.ts';
 import type { ResultsBatch } from '../../src/lib/progress/batch.ts';
 import {
   formatFile,
@@ -79,8 +83,25 @@ export function files(): Map<string, string> {
     failedLogins: 0,
     lastAttempt: null,
   };
+  // A wallet as full as it gets: every list at its cap, ten days of counters.
+  const wallet: WalletFile = {
+    ...emptyWallet(at(0)),
+    acorns: 500,
+    games: 400,
+    applied: Array.from({ length: 200 }, (_, i) => `batch-${String(i).padStart(8, '0')}`),
+    days: Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [
+        `2026-12-${String(4 + i).padStart(2, '0')}`,
+        {
+          g: 15,
+          c: ['games', 'right', 'gold'],
+        },
+      ]),
+    ),
+  };
   return new Map([
     [userKey(login), formatFile(user)],
+    [walletKey(login), formatFile(wallet)],
     [progressKey(login, '2'), formatFile(progress)],
     [historyKey(login, '2', '2026-12-13'), formatFile(history)],
     [historyIndexKey(login, '2'), formatFile({ version: 1, days: ['2026-12-13'] })],
@@ -106,10 +127,13 @@ export async function run(games: number, count: number): Promise<number[]> {
   for (let n = 0; n < count; n++) {
     const store = new MemoryStore();
     for (const [key, text] of texts) store.set(key, text);
-    const request = new Request(`${ORIGIN}/api/results`, {
+    const body = games
+      ? batch(games, n)
+      : { id: `buy-${String(n).padStart(8, '0')}`, kind: 'item', tz: 60, item: 'beanie' };
+    const request = new Request(`${ORIGIN}/api/${games ? 'results' : 'shop'}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
-      body: JSON.stringify(batch(games, n)),
+      body: JSON.stringify(body),
     });
     const ctx = { store, secrets: { sessionKey: KEY }, now: NOW, log: console };
     statuses.push((await handle(request, ctx)).status);

@@ -13,7 +13,8 @@ import { run, sizes } from './bench/results-case.ts';
 
 const PER_REQUEST = 50;
 const ROUNDS = 7;
-const CASES = [1, 10];
+/** Games in the batch; 0: one purchase (POST /api/shop). */
+const CASES = [1, 10, 0];
 
 const median = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -62,7 +63,7 @@ try {
       inNode.push((performance.now() - start) / PER_REQUEST);
     }
     console.log(
-      `${String(games).padStart(14)}   ${median(inWorker).toFixed(2).padStart(10)}   ${median(inNode).toFixed(2).padStart(7)}`,
+      `${(games ? String(games) : 'shop').padStart(14)}   ${median(inWorker).toFixed(2).padStart(10)}   ${median(inNode).toFixed(2).padStart(7)}`,
     );
   }
 } finally {
