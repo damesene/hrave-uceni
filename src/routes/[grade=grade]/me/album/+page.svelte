@@ -11,7 +11,7 @@
   import { routes } from '#lib/routes.js';
   import { nestAlbumPages } from '#lib/nest/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
-  import { feederShown, wishesShown } from '#lib/state/garden.js';
+  import { animalsShown, wishesShown } from '#lib/state/garden.js';
   import { account } from '#lib/state/account.svelte.js';
 
   /**
@@ -24,7 +24,7 @@
   const summary = $derived(albumSummary(album));
   /** The nest's pages (F6b): forest visitors, wishes and sets, from the wallet. */
   const nest = $derived(
-    nestAlbumPages(feederShown(), wishesShown(), account.wallet?.nest.owned ?? []),
+    nestAlbumPages(animalsShown(), wishesShown(), account.wallet?.nest.owned ?? []),
   );
   const subjects = $derived(
     gradeSubjects(data.grade)

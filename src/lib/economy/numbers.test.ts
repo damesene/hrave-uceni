@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../nest/catalogue.js';
-import { CHALLENGES_PER_DAY, DAILY_GAME_CAP, EARN, ITEM_TERMS } from './numbers.js';
+import {
+  CHALLENGES_PER_DAY,
+  DAILY_GAME_CAP,
+  EARN,
+  FEEDER_TERMS,
+  ITEM_TERMS,
+  TAME_VISITS,
+} from './numbers.js';
 
 /**
  * The owner's targets (plan, "F6 decisions"), checked on a simple model of a
@@ -24,12 +31,14 @@ describe('the economy’s numbers', () => {
     expect(DAILY_GAME_CAP * 7 + CHALLENGES_PER_DAY * EARN.challenge * 7).toBeGreaterThan(ACTIVE);
   });
 
-  it('puts the first thing after 2 or 3 games, and the whole shop over months, not days', () => {
+  it('puts the first thing after 2 or 3 games, and everything over months, not days', () => {
     const lasting = ITEMS.filter((i) => !i.starter && i.category !== 'food');
     const cheapest = Math.min(...lasting.map((i) => i.price));
     // A game brings 1 or 2: the cheapest thing after 2 or 3 good games.
     expect(cheapest / (EARN.finished + EARN.good)).toBeLessThanOrEqual(3);
-    const all = lasting.reduce((n, i) => n + i.price, 0);
+    // Everything kept, and taming every feeding animal (its food `TAME_VISITS` times).
+    const taming = Object.values(FEEDER_TERMS).reduce((n, t) => n + t.price * TAME_VISITS, 0);
+    const all = lasting.reduce((n, i) => n + i.price, 0) + taming;
     // Half a school year (about 20 weeks or more) of normal play, about ten weeks very active.
     expect(all / NORMAL).toBeGreaterThanOrEqual(20);
     expect(all / ACTIVE).toBeGreaterThanOrEqual(8);

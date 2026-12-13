@@ -25,8 +25,8 @@ export type StickerState = 'new' | 'learning' | 'known' | 'due';
 /**
  * What a page collects, which decides its states and its legend: `learning`
  * (words, facts, clocks: all four states and Odvážlivec), `visits` (the
- * feeder's guests) and `gifts` (wishes and sets) with only two, reached
- * (`known`) or not yet (`new`).
+ * animals: not yet, visiting, a friend) and `gifts` (wishes and sets) with
+ * only two, reached (`known`) or not yet (`new`).
  */
 export type AlbumKind = 'learning' | 'visits' | 'gifts';
 
@@ -50,7 +50,8 @@ export const ALBUM_LEGENDS: Readonly<Record<AlbumKind, readonly LegendItem[]>> =
   ],
   visits: [
     { state: 'new', text: 'Ještě nepřišel', name: 'ještě nepřišel' },
-    { state: 'known', text: 'Už tu byl', name: 'už tu byl' },
+    { state: 'learning', text: 'Chodí na návštěvu', name: 'chodí na návštěvu' },
+    { state: 'known', text: 'Kamarád', name: 'kamarád' },
   ],
   gifts: [
     { state: 'new', text: 'Ještě ne', name: 'ještě ne' },
@@ -73,6 +74,8 @@ export interface StickerDef {
   label: string;
   /** An English sticker's word id (it can read the word aloud). */
   word?: string;
+  /** A drawn picture instead of `face`: an animal or a produce of the owl's world. */
+  picture?: { animal: string } | { produce: string };
 }
 
 export interface AlbumPageDef {

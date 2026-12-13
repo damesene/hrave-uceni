@@ -2,10 +2,12 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import GardenDone from '#lib/components/GardenDone.svelte';
-import { FEEDER_FOODS, VISITORS, type VisitorId } from '#lib/nest/feeder.js';
-import { VISITOR_ART } from './art.js';
+import { ANIMAL_ART } from '#lib/nest/animal-art.js';
+import { ANIMAL_IDS } from '#lib/nest/animals.js';
+import AnimalPicture from '#lib/nest/art/AnimalPicture.svelte';
+import { PRODUCE } from './seeds.js';
 import PlotPicture from './art/PlotPicture.svelte';
-import VisitorPicture from './art/VisitorPicture.svelte';
+import ProducePicture from './art/ProducePicture.svelte';
 import WateringCan from './art/WateringCan.svelte';
 import { fullGrowth } from './garden.js';
 import { AREA_IDS, areaSeeds, CAN_SIZE, SEEDS } from './seeds.js';
@@ -28,16 +30,30 @@ function show<P extends Record<string, unknown>>(component: unknown, props: P) {
 }
 
 describe('garden drawings', () => {
-  it('every visitor has its drawing, and every food brings a drawn one', () => {
-    for (const id of Object.keys(VISITORS)) expect(VISITOR_ART[id as VisitorId]).toBeDefined();
-    for (const food of FEEDER_FOODS) {
-      const el = show(VisitorPicture, { id: food.visitor, still: true });
+  it('every animal has its drawing (one picture everywhere)', () => {
+    for (const id of ANIMAL_IDS) {
+      expect(ANIMAL_ART[id]).toBeDefined();
+      const el = show(AnimalPicture, { id, still: true });
       expect(
-        el.querySelector(`[data-visitor="${food.visitor}"] path, [data-visitor] ellipse`),
-      ).not.toBeNull();
+        el.querySelector(`[data-animal="${id}"]`)!.querySelectorAll('path, ellipse, circle').length,
+      ).toBeGreaterThan(2);
       unmount(app!);
       app = undefined;
     }
+  });
+
+  it('every produce has its own drawing', () => {
+    const drawn = new Set<string>();
+    for (const id of Object.keys(PRODUCE)) {
+      const el = show(ProducePicture, { id });
+      const svg = el.querySelector(`[data-produce="${id}"]`)!;
+      expect(svg.querySelectorAll('path, ellipse, circle').length, id).toBeGreaterThan(1);
+      drawn.add(svg.innerHTML.replace(/<!---->/g, ''));
+      unmount(app!);
+      app = undefined;
+    }
+    // Currant and blueberry share a shape in their own colours; no two are the same picture.
+    expect(drawn.size).toBe(Object.keys(PRODUCE).length);
   });
 
   it.each(SEEDS.map((s) => [s.id, s] as const))(
@@ -54,7 +70,7 @@ describe('garden drawings', () => {
         expect(svg.querySelectorAll('path, circle, ellipse').length).toBeGreaterThan(1);
         if (growth === full) {
           expect(svg.querySelector('.move')).not.toBeNull();
-          // Its own shape, never the plain plant of a seed the data no longer has.
+          // Its own shape.
           expect(svg.querySelector('[data-shape]')!.getAttribute('data-shape')).toBe(seed.shape);
         }
         unmount(app!);
@@ -70,14 +86,6 @@ describe('garden drawings', () => {
       expect(still.querySelector('.move')).toBeNull();
     },
   );
-
-  it('a plant whose seed is gone is still drawn (never taken away)', () => {
-    const el = show(PlotPicture, {
-      plant: { ...at, seed: 'mandrake', growth: 2, produce: 0, cared: false },
-    });
-    expect(el.querySelector('svg')!.getAttribute('data-stage')).toBe('grown');
-    expect(el.querySelectorAll('path, circle, ellipse').length).toBeGreaterThan(1);
-  });
 
   it.each(AREA_IDS)('the %s area has its own ground and plants of every kind', (area) => {
     const el = show(AreaBackdrop, { area });
@@ -109,28 +117,7 @@ describe('garden drawings', () => {
   });
 });
 
-describe('GardenDone', () => {
-  it('a full can: everything grew', () => {
-    const el = show(GardenDone, {
-      end: { kind: 'water', drops: 5, waterings: 1, water: 0 },
-      onback: () => {},
-    });
-    expect(el.querySelector('[data-testid="garden-done-title"]')!.textContent).toBe('Zalito! 💧');
-  });
-
-  it('some drops: how many more fill the can', () => {
-    const el = show(GardenDone, {
-      end: { kind: 'water', drops: 3, waterings: 0, water: 3 },
-      onback: () => {},
-    });
-    expect(el.querySelector('[data-testid="garden-done-title"]')!.textContent).toBe(
-      'Do konvičky 3 kapky 💧',
-    );
-    expect(el.querySelector('[data-testid="garden-done-line"]')!.textContent).toBe(
-      'Ještě 2 kapky a konvička bude plná.',
-    );
-  });
-
+describe('GardenDone (a weed)', () => {
   it('a weed left in is calm, never a failure', () => {
     const el = show(GardenDone, { end: { kind: 'weed', pulled: false }, onback: () => {} });
     expect(el.textContent).toContain('Zkusíme to příště');

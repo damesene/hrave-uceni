@@ -1,18 +1,21 @@
 /**
- * The album pages of the nest (accounts plan, F6b): "Návštěvy", a sticker per
- * forest visitor that has come to the feeder, and "Dárky a sbírky", a sticker
- * per wish fulfilled and per set completed. Built from the feeder and the wishes
- * in the wallet and what the nest owns (not from progress.json), in the same `AlbumPage` shape as the
- * learning pages, so the album's pages and `AlbumStickers` show them as they
- * are. A sticker is `new` (grey) until earned, then `known`; it never goes
- * back. Their kinds (`visits`, `gifts`) give them a two-state legend
- * (`ALBUM_LEGENDS`), never the learning one. Pure; relative imports only.
+ * The album pages of the owl's world (accounts plan, F6b): "Kamarádi", a
+ * sticker per animal (not yet: grey; visited: outlined with "2 ze 3"; a
+ * friend: full colour), and "Dárky a sbírky", a sticker per wish fulfilled
+ * and per set completed. Built from the animals and the wishes in the wallet
+ * and what the nest owns (not from progress.json), in the same `AlbumPage`
+ * shape as the learning pages, so the album's pages and `AlbumStickers` show
+ * them as they are. A sticker never goes back. Their kinds (`visits`,
+ * `gifts`) give them their own legend (`ALBUM_LEGENDS`), never the learning
+ * one. Pure; relative imports only.
  */
-import type { AlbumKind, AlbumPage, Sticker } from '../progress/album.js';
-import { VISITORS, type FeederState, type VisitorId } from './feeder.js';
+import { TAME_VISITS } from '../economy/numbers.js';
+import type { AlbumKind, AlbumPage, Sticker, StickerState } from '../progress/album.js';
+import { ANIMAL_IDS, ANIMALS, visitsOf, type AnimalsState } from './animals.js';
 import { isComplete, SETS } from './sets.js';
 import { WISHES, type WishState } from './wishes.js';
 
+/** The friends' page (its id kept from the first visitors' page). */
 export const VISITS_PAGE = 'nest-visits';
 export const GIFTS_PAGE = 'nest-gifts';
 export const NEST_PAGES: readonly string[] = [VISITS_PAGE, GIFTS_PAGE];
@@ -37,36 +40,46 @@ function page(
   };
 }
 
-const sticker = (id: string, face: string, caption: string, earned: boolean): Sticker => ({
-  id,
-  face,
-  caption,
-  label: caption,
-  state: earned ? 'known' : 'new',
-  brave: false,
-});
+const sticker = (
+  id: string,
+  face: string,
+  caption: string,
+  state: StickerState,
+  picture?: Sticker['picture'],
+  label = caption,
+): Sticker => ({ id, face, caption, label, state, brave: false, ...(picture ? { picture } : {}) });
+
+/** An animal's sticker: not yet, visited (`learning`, "2 ze 3"), a friend (`known`). */
+function animalSticker(animals: AnimalsState, id: (typeof ANIMAL_IDS)[number]): Sticker {
+  const n = Math.min(visitsOf(animals, id), TAME_VISITS);
+  const { name, emoji } = ANIMALS[id];
+  const state: StickerState = n >= TAME_VISITS ? 'known' : n > 0 ? 'learning' : 'new';
+  const caption = state === 'learning' ? `${name} ${n} ze ${TAME_VISITS}` : name;
+  return sticker(`animal:${id}`, emoji, caption, state, { animal: id });
+}
 
 export function nestAlbumPages(
-  feeder: Pick<FeederState, 'visited'>,
+  animals: AnimalsState,
   wishes: Pick<WishState, 'fulfilled'>,
   owned: readonly string[],
 ): AlbumPage[] {
-  const visits = (Object.keys(VISITORS) as VisitorId[]).map((id) =>
-    sticker(`visit:${id}`, VISITORS[id].emoji, VISITORS[id].name, feeder.visited.includes(id)),
-  );
+  const friends = ANIMAL_IDS.map((id) => animalSticker(animals, id));
   const gifts = [
     ...WISHES.map((w) =>
       sticker(
         `wish:${w.id}`,
         w.gift.emoji,
         `${w.who}: ${w.gift.name}`,
-        wishes.fulfilled.includes(w.id),
+        wishes.fulfilled.includes(w.id) ? 'known' : 'new',
+        w.gift.produce ? { produce: w.gift.produce[0] } : undefined,
       ),
     ),
-    ...SETS.map((s) => sticker(`set:${s.id}`, s.emoji, s.name, isComplete(s, owned))),
+    ...SETS.map((s) =>
+      sticker(`set:${s.id}`, s.emoji, s.name, isComplete(s, owned) ? 'known' : 'new'),
+    ),
   ];
   return [
-    page(VISITS_PAGE, 'visits', 'Návštěvy', '🐿️', visits),
+    page(VISITS_PAGE, 'visits', 'Kamarádi', '🦔', friends),
     page(GIFTS_PAGE, 'gifts', 'Dárky a sbírky', '🎁', gifts),
   ];
 }

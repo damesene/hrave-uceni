@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { GIFT_PRICES } from '../economy/numbers.js';
-import { ITEMS } from './catalogue.js';
+import { ANIMAL_IDS } from './animals.js';
 import {
   countGame as countFor,
   FRIEND_WISHES,
-  forOwned,
-  hasFriend,
+  friendsWishes,
   emptyWishes,
   fulfil,
   getWish,
@@ -18,8 +17,8 @@ import {
 /** A December 2026 day, `YYYY-MM-DD`. */
 const day = (d: number) => `2026-12-${String(d).padStart(2, '0')}`;
 
-/** Every catalogue friend owned (the order of wishes as in `WISHES`). */
-const FRIENDS = ITEMS.filter((i) => i.category === 'friends').map((i) => i.id);
+/** Every animal a friend (the order of wishes as in `WISHES`). */
+const FRIENDS: readonly string[] = ANIMAL_IDS;
 const countGame = (s: WishState, on: string) => countFor(s, on, FRIENDS);
 
 /** `n` games finished on the local day `on`. */
@@ -104,9 +103,9 @@ describe('wishes', () => {
     expect(Object.keys(GIFT_PRICES).sort()).toEqual(WISHES.map((w) => w.id).sort());
   });
 
-  it('only friends the child owns wish: every catalogue friend has 1 to 3, nobody else', () => {
+  it('only friends wish: every animal has 1 to 3 wishes, nobody else', () => {
     expect(Object.keys(FRIEND_WISHES).sort()).toEqual([...FRIENDS].sort());
-    for (const [friend, { wishes }] of Object.entries(FRIEND_WISHES)) {
+    for (const [friend, wishes] of Object.entries(FRIEND_WISHES)) {
       expect(wishes.length, friend).toBeGreaterThanOrEqual(1);
       expect(wishes.length, friend).toBeLessThanOrEqual(3);
     }
@@ -115,23 +114,12 @@ describe('wishes', () => {
     let s = emptyWishes();
     for (let i = 0; i < 8; i++) s = countFor(s, day(1), []);
     expect(s.open).toBeNull();
-    expect(hasFriend([])).toBe(false);
-    s = countFor(s, day(1), ['bow', 'hedgehog']);
+    expect(friendsWishes([])).toEqual([]);
+    s = countFor(s, day(1), ['hedgehog']);
     expect(getWish(s.open!.id)?.friend).toBe('hedgehog');
-    // The wisher among owned friends, deterministically in `WISHES` order.
+    // The wisher among the friends, deterministically in `WISHES` order.
     expect(countFor(play(emptyWishes(), 4, day(1)), day(1), ['snail', 'mouse']).open?.id).toBe(
       'snail-lettuce',
     );
-  });
-
-  it('drops an open wish whose friend is not owned (stored before the rule, or a hare)', () => {
-    const s = play(emptyWishes(), 5, day(1));
-    expect(s.open?.id).toBe('ladybird-flower');
-    expect(forOwned(s, ['ladybird'])).toBe(s);
-    expect(forOwned(s, ['snail']).open).toBeNull();
-    expect(normalizeWishes(JSON.parse(JSON.stringify(s)), ['snail']).open).toBeNull();
-    expect(
-      normalizeWishes({ ...s, open: { id: 'hare-carrot', day: day(1) } }, FRIENDS).open,
-    ).toBeNull();
   });
 });

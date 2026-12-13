@@ -24,7 +24,6 @@ import SpeechBubble from '#lib/owl/props/SpeechBubble.svelte';
 import SunHat from '#lib/owl/props/SunHat.svelte';
 import WizardHat from '#lib/owl/props/WizardHat.svelte';
 import Bookshelf from './art/Bookshelf.svelte';
-import Butterfly from './art/Butterfly.svelte';
 import FlowerPot from './art/FlowerPot.svelte';
 import FoodApple from './art/FoodApple.svelte';
 import FoodBerries from './art/FoodBerries.svelte';
@@ -36,16 +35,12 @@ import FoodSeeds from './art/FoodSeeds.svelte';
 import FoodSoup from './art/FoodSoup.svelte';
 import Garland from './art/Garland.svelte';
 import Hammock from './art/Hammock.svelte';
-import Hedgehog from './art/Hedgehog.svelte';
 import HomeCosy from './art/HomeCosy.svelte';
 import HomeHollow from './art/HomeHollow.svelte';
 import HomeNest from './art/HomeNest.svelte';
 import HomeTreehouse from './art/HomeTreehouse.svelte';
-import FriendLadybird from './art/Ladybird.svelte';
 import Lantern from './art/Lantern.svelte';
-import Mouse from './art/Mouse.svelte';
 import MushroomLamp from './art/MushroomLamp.svelte';
-import Owlet from './art/Owlet.svelte';
 import Picture from './art/Picture.svelte';
 import Rug from './art/Rug.svelte';
 import SkyAurora from './art/SkyAurora.svelte';
@@ -53,7 +48,6 @@ import SkyFireflies from './art/SkyFireflies.svelte';
 import SkyLeaves from './art/SkyLeaves.svelte';
 import SkySnow from './art/SkySnow.svelte';
 import SkyStars from './art/SkyStars.svelte';
-import Snail from './art/Snail.svelte';
 import Swing from './art/Swing.svelte';
 import { getItem, type SceneSlot } from './catalogue.js';
 import { hueOf } from './colors.js';
@@ -85,12 +79,6 @@ export const OWL_ART: Record<string, { prop: Drawing; args?: Record<string, unkn
  * Animated ones take `still` (previews); homes take `part` (back, front).
  */
 export const SCENE_ART: Record<string, Drawing> = {
-  ladybird: FriendLadybird,
-  snail: Snail,
-  mouse: Mouse,
-  butterfly: Butterfly,
-  hedgehog: Hedgehog,
-  owlet: Owlet,
   'flower-pot': FlowerPot,
   rug: Rug,
   lantern: Lantern,
@@ -143,7 +131,6 @@ export const SCENE_SPOTS: Record<SceneSlot, { x: number; y: number; layer: 'back
   'floor-left': { x: 45, y: 244, layer: 'back' },
   'floor-right': { x: 322, y: 244, layer: 'back' },
   'floor-corner': { x: 372, y: 246, layer: 'back' },
-  friend: { x: 276, y: 244, layer: 'front' },
   rug: { x: 200, y: 268, layer: 'front' },
 };
 
@@ -167,8 +154,6 @@ export function previewBox(id: string): string {
       return '0 0 400 300';
     case 'food':
       return '-26 -28 52 50';
-    case 'friends':
-      return '-38 -64 76 70';
     case 'bubbles': {
       const glyph = (OWL_ART[id]?.args?.glyph as { w: number } | undefined)?.w ?? 60;
       const half = glyph / 2 + 16;

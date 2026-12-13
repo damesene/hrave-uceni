@@ -1,37 +1,39 @@
 /**
- * `basket-feeder` (free, "Garden v2"): the empty feeder filled with produce
- * from the basket that stands in for a food (`FeederFood.produce`: a carrot
- * for the hare, nuts for the squirrel), no acorns and no unlock (grown at
- * home). Rides with the results batch (`changes.ts`). `{ food: 'carrot' }`.
+ * `basket-feeder` (free, "Garden v2"): an empty feeding place filled with
+ * produce from the basket that stands in for its food (`Food.produce`: a
+ * carrot for the hare, nuts for the squirrel), no acorns and no unlock
+ * (grown at home). Rides with the results batch (`changes.ts`). `{ food: 'carrot' }`.
  */
 import { inBasket, takeFromBasket } from '../../garden/garden.js';
-import { canFill, fill, getFeederFood } from '../../nest/feeder.js';
+import { canFill, fill, getFood } from '../../nest/animals.js';
 import type { PurchaseKind } from '../purchase.js';
 import { withPart } from '../wallet.js';
-import { FEEDER, feederOf, gardenOf, withGarden } from '../yard.js';
+import { ANIMALS_PART, animalsOf, gardenOf, withGarden } from '../yard.js';
 
 export const basketFeederChange: PurchaseKind<{ food: string }> = {
   kind: 'basket-feeder',
   parse(args) {
     const { food, ...rest } = args;
-    if (typeof food !== 'string' || !getFeederFood(food)?.produce || Object.keys(rest).length)
+    if (typeof food !== 'string' || !getFood(food)?.produce || Object.keys(rest).length)
       return null;
     return { food };
   },
   price(wallet, { food }) {
-    if (!canFill(feederOf(wallet))) return { ok: false, reason: 'full' };
-    return inBasket(gardenOf(wallet), getFeederFood(food)!.produce!)
+    const found = getFood(food)!;
+    if (!canFill(animalsOf(wallet), found.place)) return { ok: false, reason: 'full' };
+    return inBasket(gardenOf(wallet), found.produce!)
       ? { ok: true, price: 0 }
       : { ok: false, reason: 'empty' };
   },
   apply(wallet, { food }) {
+    const found = getFood(food)!;
     const garden = gardenOf(wallet);
-    const produce = inBasket(garden, getFeederFood(food)!.produce!);
-    if (!produce || !canFill(feederOf(wallet))) return wallet;
+    const produce = inBasket(garden, found.produce!);
+    if (!produce || !canFill(animalsOf(wallet), found.place)) return wallet;
     return withPart(
       withGarden(wallet, takeFromBasket(garden, produce)),
-      FEEDER,
-      fill(feederOf(wallet), food),
+      ANIMALS_PART,
+      fill(animalsOf(wallet), food),
     );
   },
 };

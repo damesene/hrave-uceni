@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Word } from '#lib/content/types.js';
+  import Produce from '#lib/garden/art/ProducePicture.svelte';
   import { destroySignal } from '#lib/lifecycle.js';
+  import AnimalPicture from '#lib/nest/art/AnimalPicture.svelte';
+  import type { AnimalId } from '#lib/nest/animals.js';
   import type { LegendItem, Sticker } from '#lib/progress/album.js';
   import { reader } from '#lib/speech/reader.svelte.js';
   import { speakWord } from '#lib/speech/tts.js';
@@ -40,16 +43,26 @@
   const sample = $derived(stickers[0]);
 </script>
 
-{#snippet face(s: Pick<Sticker, 'face' | 'state' | 'brave' | 'word'>, small = false)}
-  <span
-    class="face"
-    class:emoji={!!s.word}
-    class:long={s.face.length > 5}
-    class:small
-    aria-hidden="true"
-  >
-    {s.face}
-  </span>
+{#snippet face(s: Pick<Sticker, 'face' | 'state' | 'brave' | 'word' | 'picture'>, small = false)}
+  {#if s.picture}
+    <span class="face picture" class:small aria-hidden="true">
+      {#if 'animal' in s.picture}
+        <AnimalPicture id={s.picture.animal as AnimalId} still />
+      {:else}
+        <Produce id={s.picture.produce} />
+      {/if}
+    </span>
+  {:else}
+    <span
+      class="face"
+      class:emoji={!!s.word}
+      class:long={s.face.length > 5}
+      class:small
+      aria-hidden="true"
+    >
+      {s.face}
+    </span>
+  {/if}
   {#if s.state === 'due'}<span class="badge due" aria-hidden="true">🔁</span>{/if}
   {#if s.brave}<span class="badge brave" aria-hidden="true">🦁</span>{/if}
 {/snippet}
@@ -243,6 +256,19 @@
   .sticker.mini.round {
     width: 32px;
     height: 32px;
+  }
+  .face.picture {
+    display: block;
+    width: 44px;
+    height: 44px;
+  }
+  .new .face.picture {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
+  .face.small.picture {
+    width: 22px;
+    height: 22px;
   }
   .face.small {
     font-size: var(--fs-xs);

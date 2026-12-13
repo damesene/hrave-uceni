@@ -107,13 +107,6 @@ export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock
   cape: { price: 28, unlock: stickers(15) },
   'wizard-hat': { price: 45, unlock: words(30) },
   crown: { price: 55, unlock: stickers(40) },
-  // Kamarádi
-  ladybird: { price: 6, unlock: none },
-  snail: { price: 10, unlock: none },
-  mouse: { price: 15, unlock: facts(10) },
-  butterfly: { price: 20, unlock: none },
-  hedgehog: { price: 28, unlock: stickers(20) },
-  owlet: { price: 50, unlock: games(30) },
   // Výzdoba
   'flower-pot': { price: 5, unlock: none },
   rug: { price: 8, unlock: none },
@@ -165,12 +158,6 @@ export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock
  */
 export const SEED_PRICE = { flower: 2, bush: 5, tree: 10 } as const;
 
-/**
- * Seeds that wait for learning, by seed id (any other: `none`). None since
- * "Garden v2": an area's seeds come with the area (its grade's album opens it).
- */
-export const SEED_UNLOCKS: Readonly<Record<string, Unlock>> = {};
-
 /** What opens a garden area or a column: the album of the area's grade (garden/unlocks.ts). */
 export type AlbumUnlock =
   | { kind: 'none' }
@@ -203,10 +190,14 @@ export const COLUMN_TERMS: Readonly<Record<number, { price: number; unlock: Albu
   6: { price: 25, unlock: albumPages(4) },
 };
 
-/** Each feeder food's price and unlock, by food id (feeder.ts has the rest). */
+/**
+ * Each food's price and unlock at its feeding place, by food id
+ * (`src/lib/nest/animals.ts` has the rest).
+ */
 export const FEEDER_TERMS: Readonly<Record<string, { price: number; unlock: Unlock }>> = {
   acorns: { price: 1, unlock: none },
   seeds: { price: 1, unlock: none },
+  suet: { price: 2, unlock: games(5) },
   apple: { price: 2, unlock: none },
   berries: { price: 2, unlock: none },
   carrot: { price: 2, unlock: facts(20) },
@@ -216,25 +207,36 @@ export const FEEDER_TERMS: Readonly<Record<string, { price: number; unlock: Unlo
 
 /** Each wish's gift price, by wish id (wishes.ts has the rest). */
 export const GIFT_PRICES: Readonly<Record<string, number>> = {
-  'ladybird-flower': 2,
-  'snail-lettuce': 2,
-  'mouse-cheese': 2,
+  'tit-house': 3,
   'hedgehog-leaves': 2,
-  'butterfly-honey': 2,
+  'badger-honey': 2,
+  'snail-lettuce': 2,
+  'butterfly-flower': 2,
+  'ladybird-flower': 2,
+  'mouse-cheese': 2,
   'owlet-book': 3,
-  'owlet-house': 3,
   // Wishes for produce: free from the basket, or bought for these.
+  'sparrow-seeds': 2,
+  'tit-seeds': 2,
+  'jay-berries': 2,
+  'squirrel-nut': 2,
+  'deer-apple': 2,
+  'hare-carrot': 2,
   'hedgehog-apple': 2,
   'snail-carrot': 2,
-  'mouse-nut': 2,
   'butterfly-berries': 2,
   'mouse-seeds': 2,
+  'mouse-nut': 2,
 };
 
 export const GARDEN = {
-  /** Full cans a plant needs to be grown: a flower blooms after 1, a bush 2, a tree 4 (owner). */
-  wateringsToGrow: { flower: 1, bush: 2, tree: 4 },
-  /** Water a can holds: one practice question one drop; a full can grows every plant a step. */
+  /**
+   * Drops a plant needs to be grown (a game's sunshine counts as one): a
+   * flower 2, a bush 4, a tree 8 (the owner's 1, 2 and 4 cans of the first
+   * garden, at a drop per half step).
+   */
+  dropsToGrow: { flower: 2, bush: 4, tree: 8 },
+  /** Water a can holds: a right answer in a watering round one drop, poured by the child. */
   canSize: 5,
   /** The bed of an area: 2 rows, 1 column at the start, at most 6 (owner). */
   rows: 2,
@@ -249,6 +251,13 @@ export const GARDEN = {
   /** At most this many of a kind in the basket; it never spoils (owner). */
   basketMax: 10,
 } as const;
+
+/**
+ * Visits that make an animal a friend (owner: friends are tamed, never
+ * bought). A feeding animal comes once per food, a garden animal at most
+ * once a local day.
+ */
+export const TAME_VISITS = 3;
 
 /** A new wish: at least this many games and local days since the last one (owner). */
 export const WISH_AFTER = { games: 5, days: 2 } as const;

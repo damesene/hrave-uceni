@@ -1,45 +1,28 @@
 <script lang="ts">
-  import WateringCan from '#lib/garden/art/WateringCan.svelte';
   import Weed from '#lib/garden/art/Weed.svelte';
-  import { CAN_SIZE } from '#lib/garden/seeds.js';
-  import { czechPlural } from '#lib/games/world/clock.js';
   import type { GardenEnd } from '#lib/state/garden.js';
 
   /**
-   * The end of a garden round (accounts plan, F6b): what the water did, or
-   * whether the weed came out. Calm either way: a weed left in is "Zkusíme to
-   * příště", never a failure. The page goes back to the garden (`onback`).
+   * The end of a weed's question (accounts plan, F6b): whether the weed came
+   * out. Calm either way: a weed left in is "Zkusíme to příště", never a
+   * failure. The page goes back to the world (`onback`). A watering round has
+   * no end screen: it ends on the world at the bed, the can full.
    */
   let { end, onback }: { end: GardenEnd; onback: () => void } = $props();
 
-  const drops = (n: number) => `${n}\u00a0${czechPlural(n, ['kapka', 'kapky', 'kapek'])}`;
-  const title = $derived.by(() => {
-    if (end.kind === 'weed') return end.pulled ? 'Plevel je pryč! 🌿' : 'Zkusíme to příště 🌱';
-    return end.waterings > 0 ? 'Zalito! 💧' : `Do konvičky ${drops(end.drops)} 💧`;
-  });
-  const line = $derived.by(() => {
-    if (end.kind === 'weed')
-      return end.pulled ? 'Zahrádka ti děkuje.' : 'Plevel počká, kytičkám nevadí.';
-    if (end.waterings > 0) return 'Konvička byla plná a všechno v zahrádce povyrostlo 🌱';
-    return `Ještě ${drops(CAN_SIZE - end.water)} a konvička bude plná.`;
-  });
+  const title = $derived(end.pulled ? 'Plevel je pryč! 🌿' : 'Zkusíme to příště 🌱');
+  const line = $derived(end.pulled ? 'Zahrádka ti děkuje.' : 'Plevel počká, kytičkám nevadí.');
 </script>
 
 <section class="done glass" data-testid="garden-done" data-kind={end.kind}>
   <div class="picture" aria-hidden="true">
-    {#if end.kind === 'weed'}
-      <svg viewBox="-30 -56 60 62">
-        {#if end.pulled}
-          <g transform="rotate(-70 0 -20)"><Weed still /></g>
-        {:else}
-          <Weed still />
-        {/if}
-      </svg>
-    {:else}
-      <svg viewBox="0 0 120 90">
-        <WateringCan level={end.waterings > 0 ? CAN_SIZE : end.water} />
-      </svg>
-    {/if}
+    <svg viewBox="-30 -56 60 62">
+      {#if end.pulled}
+        <g transform="rotate(-70 0 -20)"><Weed still /></g>
+      {:else}
+        <Weed still />
+      {/if}
+    </svg>
   </div>
   <h2 data-testid="garden-done-title">{title}</h2>
   <p data-testid="garden-done-line">{line}</p>

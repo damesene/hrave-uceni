@@ -1,6 +1,6 @@
 /**
  * "Od minule 3× zasvítilo sluníčko", "Přiběhla veverka!" (accounts plan, F6b): what
- * changed in the garden, the feeder and the wishes since this device last
+ * changed in the garden, the animals and the wishes since this device last
  * showed them. The state itself lives in the wallet (synced); this keeps
  * only a few counts of what was last shown (`hrave-uceni:yard-seen`), for
  * these lines and nothing else. Nothing is news before the wallet came from
@@ -8,7 +8,7 @@
  * is: it only notes what it showed (no burst of old sunshine on a new device).
  */
 import { fruitWaiting, type GardenState } from '#lib/garden/garden.js';
-import type { FeederState, VisitorId } from '#lib/nest/feeder.js';
+import { friendsOf, type AnimalId, type AnimalsState } from '#lib/nest/animals.js';
 import { completedSets, type ItemSet } from '#lib/nest/sets.js';
 import { getWish, type Wish, type WishState } from '#lib/nest/wishes.js';
 import { account } from './account.svelte.js';
@@ -26,8 +26,8 @@ interface YardSeen {
   /** Whose it is: another child logging in here starts afresh. */
   login?: string;
   gardens: Record<string, GardenSeen>;
-  /** The feeder's visitors so far, the last visit (`id@day`), wishes made, sets complete. */
-  nest?: { visited: number; visit: string; made: number; sets: number };
+  /** Visits so far (all animals), friends, wishes made, sets complete. */
+  nest?: { visits: number; friends: number; made: number; sets: number };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -72,29 +72,40 @@ export function gardenNews(garden: GardenState): GardenNews | null {
 }
 
 export interface NestNews {
-  arrived: VisitorId | null;
-  firstVisit: boolean;
+  /** The animals that came since (today's, newest last). */
+  arrived: AnimalId[];
+  /** Animals that became friends since. */
+  tamed: AnimalId[];
   opened: Wish | null;
   completed: ItemSet[];
 }
 
-/** What the feeder, the wishes and the sets got since they were last shown here; notes them. */
+const visitCount = (animals: AnimalsState) =>
+  Object.values(animals.visits).reduce((n, v) => n + (v ?? 0), 0);
+
+/** What the animals, the wishes and the sets got since they were last shown here; notes them. */
 export function nestNews(
-  feeder: FeederState,
+  animals: AnimalsState,
   wishes: WishState,
   owned: readonly string[],
 ): NestNews | null {
   if (!account.walletLoaded) return null;
   const seen = read();
   const sets = completedSets(owned);
-  const visit = feeder.visitor ? `${feeder.visitor.id}@${feeder.visitor.day}` : '';
-  const now = { visited: feeder.visited.length, visit, made: wishes.made, sets: sets.length };
+  const friends = friendsOf(animals);
+  const now = {
+    visits: visitCount(animals),
+    friends: friends.length,
+    made: wishes.made,
+    sets: sets.length,
+  };
   write({ ...seen, nest: now });
   const before = seen.nest;
   if (!before) return null;
+  const came = Math.max(0, now.visits - before.visits);
   return {
-    arrived: visit && visit !== before.visit ? feeder.visitor!.id : null,
-    firstVisit: now.visited > before.visited,
+    arrived: came ? (animals.today?.ids ?? []).slice(-came) : [],
+    tamed: now.friends > before.friends ? friends.slice(before.friends) : [],
     opened: now.made > before.made && wishes.open ? (getWish(wishes.open.id) ?? null) : null,
     completed: now.sets > before.sets ? sets.slice(before.sets) : [],
   };

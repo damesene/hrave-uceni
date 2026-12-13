@@ -21,8 +21,7 @@ import { plural } from '../czech.js';
 import { ITEM_TERMS, type Unlock } from '../economy/numbers.js';
 
 /** The shop's tabs, in order. */
-export type CategoryId =
-  'wear' | 'friends' | 'decor' | 'home' | 'sky' | 'tricks' | 'bubbles' | 'food';
+export type CategoryId = 'wear' | 'decor' | 'home' | 'sky' | 'tricks' | 'bubbles' | 'food';
 
 export interface Category {
   id: CategoryId;
@@ -33,7 +32,6 @@ export interface Category {
 
 export const CATEGORIES: readonly Category[] = [
   { id: 'wear', name: 'Na sovu', emoji: '🎩' },
-  { id: 'friends', name: 'Kamarádi', emoji: '🐭' },
   { id: 'decor', name: 'Výzdoba', emoji: '🏮' },
   { id: 'home', name: 'Domeček', emoji: '🏡' },
   { id: 'sky', name: 'Obloha a kouzla', emoji: '🌈' },
@@ -48,7 +46,6 @@ export type WearSlot = 'head' | 'eyes' | 'neck' | 'back' | 'bubble';
 export type SceneSlot =
   | 'home'
   | 'sky'
-  | 'friend'
   | 'top'
   | 'hang-left'
   | 'hang-right'
@@ -62,7 +59,6 @@ export const WEAR_SLOTS: readonly WearSlot[] = ['head', 'eyes', 'neck', 'back', 
 export const SCENE_SLOTS: readonly SceneSlot[] = [
   'home',
   'sky',
-  'friend',
   'top',
   'hang-left',
   'hang-right',
@@ -115,8 +111,7 @@ interface ItemBase {
 export type NestItem =
   | (ItemBase & { category: 'wear'; slot: Exclude<WearSlot, 'bubble'> })
   | (ItemBase & { category: 'bubbles'; slot: 'bubble'; text: string })
-  | (ItemBase & { category: 'friends'; slot: 'friend' })
-  | (ItemBase & { category: 'decor'; slot: Exclude<SceneSlot, 'home' | 'sky' | 'friend'> })
+  | (ItemBase & { category: 'decor'; slot: Exclude<SceneSlot, 'home' | 'sky'> })
   | (ItemBase & { category: 'home'; slot: 'home' })
   | (ItemBase & { category: 'sky'; slot: 'sky' })
   | (ItemBase & { category: 'tricks'; trick: TrickName })
@@ -199,50 +194,6 @@ const RAW: readonly DistributiveOmit<NestItem, 'price' | 'unlock'>[] = [
     slot: 'head',
     name: 'Koruna',
     accusative: 'korunu',
-  },
-
-  // Kamarádi
-  {
-    id: 'ladybird',
-    category: 'friends',
-    slot: 'friend',
-    name: 'Beruška',
-    accusative: 'berušku',
-  },
-  {
-    id: 'snail',
-    category: 'friends',
-    slot: 'friend',
-    name: 'Šnek',
-    accusative: 'šneka',
-  },
-  {
-    id: 'mouse',
-    category: 'friends',
-    slot: 'friend',
-    name: 'Myška',
-    accusative: 'myšku',
-  },
-  {
-    id: 'butterfly',
-    category: 'friends',
-    slot: 'friend',
-    name: 'Motýl',
-    accusative: 'motýla',
-  },
-  {
-    id: 'hedgehog',
-    category: 'friends',
-    slot: 'friend',
-    name: 'Ježek',
-    accusative: 'ježka',
-  },
-  {
-    id: 'owlet',
-    category: 'friends',
-    slot: 'friend',
-    name: 'Sovička',
-    accusative: 'sovičku',
   },
 
   // Výzdoba hnízda

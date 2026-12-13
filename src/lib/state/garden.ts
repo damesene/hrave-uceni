@@ -1,5 +1,5 @@
 /**
- * The garden, the feeder and the wishes in the app (accounts plan, F6b): read
+ * The garden, the animals and the wishes in the app (accounts plan, F6b): read
  * from the wallet shown (`account.wallet`: as stored, with what waits in the
  * queue applied by the API's own code), so they follow a game at once and
  * sync across devices. Buying is `buy()` (one request), a free change
@@ -10,14 +10,8 @@ import { redirect } from '@sveltejs/kit';
 import type { Category, Word } from '#lib/content/types.js';
 import { GRADE_IDS, gradeSubjects } from '#lib/curriculum/index.js';
 import { AREA_TERMS, GARDEN } from '#lib/economy/numbers.js';
-import { feederOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
-import {
-  emptyGarden,
-  openAreas,
-  water,
-  type AreaState,
-  type GardenState,
-} from '#lib/garden/garden.js';
+import { animalsOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
+import { emptyGarden, openAreas, type AreaState, type GardenState } from '#lib/garden/garden.js';
 import { AREAS, areaOfGrade, isAreaId, type Area } from '#lib/garden/seeds.js';
 import {
   albumUnlocked,
@@ -32,13 +26,13 @@ import {
   weedCandidates,
   type WateringItem,
 } from '#lib/garden/practice.js';
-import type { FeederState } from '#lib/nest/feeder.js';
-import { emptyFeeder } from '#lib/nest/feeder.js';
+import { emptyAnimals, type AnimalsState } from '#lib/nest/animals.js';
 import { emptyWishes, type WishState } from '#lib/nest/wishes.js';
 import type { ItemKey } from '#lib/progress/items.js';
 import type { PracticeItem } from '#lib/progress/practice.js';
 import type { ProgressSubject } from '#lib/progress/summary.js';
 import { routes, type Grade } from '#lib/routes.js';
+import { placeOfArea, worldAreas } from '#lib/world/places.js';
 import { account } from './account.svelte.js';
 import { gradeAlbum } from './album.js';
 import { playableIn } from './practice.js';
@@ -136,8 +130,8 @@ export function areaViews(garden: GardenState, album: (grade: string) => GradeAl
 /** Rows of every bed (for the page's grid). */
 export const BED_ROWS = GARDEN.rows;
 
-export const feederShown = (): FeederState =>
-  account.wallet ? feederOf(account.wallet) : emptyFeeder();
+export const animalsShown = (): AnimalsState =>
+  account.wallet ? animalsOf(account.wallet) : emptyAnimals();
 export const wishesShown = (): WishState =>
   account.wallet ? wishesOf(account.wallet) : emptyWishes();
 
@@ -173,7 +167,8 @@ export function weedSubject(item: ItemKey): ProgressSubject | null {
 export interface GardenRun {
   items: PracticeItem[];
   weed: boolean;
-  before: GardenState;
+  /** The can's water at the start (a watering round fills it from there). */
+  water: number;
 }
 
 /**
@@ -185,8 +180,8 @@ export function startWatering(
   words?: readonly Word[],
 ): GardenRun & { items: WateringItem[] } {
   const progress = gradeProgress(grade);
-  const before = gardenShown();
-  if (!progress) return { items: [], weed: false, before };
+  const water = gardenShown().water;
+  if (!progress) return { items: [], weed: false, water };
   const items = chooseMixedWatering(
     progress,
     gradeSubjects(grade).map((s) => s.id),
@@ -194,7 +189,7 @@ export function startWatering(
     Math.random,
     playableIn(grade, words),
   );
-  return { items, weed: false, before };
+  return { items, weed: false, water };
 }
 
 /** One weed's question: its item as the round's only item (tier as known). */
@@ -202,30 +197,31 @@ export function startWeed(grade: Grade, item: ItemKey): GardenRun {
   return {
     items: [{ key: item, play: item, tier: 'known' }],
     weed: true,
-    before: gardenShown(),
+    water: gardenShown().water,
   };
 }
 
-/** The end of a garden round, for its done screen. */
-export type GardenEnd =
-  | { kind: 'water'; drops: number; waterings: number; water: number }
-  | { kind: 'weed'; pulled: boolean };
+/** The end of a weed's question, for its done screen (a watering round ends on the world). */
+export interface GardenEnd {
+  kind: 'weed';
+  pulled: boolean;
+}
+
+/** What a weed's question did: the rule the wallet runs on its ledger line (pulled when right). */
+export const weedEnd = (result: { correct: number; total: number }): GardenEnd => ({
+  kind: 'weed',
+  pulled: result.total > 0 && result.correct === result.total,
+});
 
 /**
- * What a round did, from the garden before it: the same rules the wallet
- * runs on the round's ledger line (`tickYard`: a drop per question
- * answered, a weed pulled when its question was answered right).
+ * Where a watering round ends: the world at the bed of the grade's area if
+ * it is open, else the first open bed (the can stands at every bed).
  */
-export function gardenEnd(run: GardenRun, result: { correct: number; total: number }): GardenEnd {
-  if (run.weed)
-    return { kind: 'weed', pulled: result.total > 0 && result.correct === result.total };
-  const watered = water(run.before, result.total);
-  return {
-    kind: 'water',
-    drops: result.total,
-    waterings: watered.waterings,
-    water: watered.state.water,
-  };
+export function wateringEnd(grade: Grade): ReturnType<typeof routes.garden> {
+  const garden = gardenShown();
+  const own = areaOfGrade(grade);
+  const area = own && garden.areas[own] && placeOfArea(own) ? own : worldAreas(garden)[0];
+  return routes.garden(grade, { place: (area && placeOfArea(area)) || 'flowerbed', filled: true });
 }
 
 /** The garden pages' guard: logged out, the grade. */

@@ -1,7 +1,7 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
-  /** Visitor: a jay with blue wing stripes, standing on (0, 0), breathing slowly (`still` leaves it off). */
+  /** Animal: a jay with blue wing stripes, standing on (0, 0), breathing slowly (`still` leaves it off). */
   let { still = false }: { still?: boolean } = $props();
 </script>
 

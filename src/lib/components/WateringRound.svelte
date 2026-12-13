@@ -10,6 +10,8 @@
   import type { GameResult } from '#lib/results.js';
   import { gameRecorder, questionRecorder, roundEnded } from '#lib/state/recorder.js';
   import { timer } from '#lib/state/timer.svelte.js';
+  import WateringCan from '#lib/garden/art/WateringCan.svelte';
+  import { CAN_SIZE } from '#lib/garden/seeds.js';
   import ClockGame from './ClockGame.svelte';
   import ProblemsGame from './ProblemsGame.svelte';
   import Quiz from './Quiz.svelte';
@@ -24,9 +26,16 @@
    * one game per subject (`english:quiz:garden`, ...), all with the same
    * `round` id, finished together at the end and sent in one batch; their
    * acorns come once, on the last of them (`earnBatch`).
+   *
+   * The can stands over the strip and fills as the child answers: a drop
+   * falls in after a right first try only, a wrong one adds nothing (the
+   * wallet runs the same rule, `water`). The page then goes to the world at
+   * the bed, the can as filled, ready to pour.
    */
   interface Props {
     questions: MixedQuestion[];
+    /** The can's water before the round. */
+    water: number;
     /** The grade's words: the Quiz's answers. */
     words: Word[];
     /** The clock's settings (the grade's Prvouka settings). */
@@ -37,7 +46,7 @@
     onexit: () => void;
   }
 
-  let { questions, words, follows, wording, onfinish, onexit }: Props = $props();
+  let { questions, water, words, follows, wording, onfinish, onexit }: Props = $props();
 
   const GAMES: Record<ProgressSubject, GameId> = {
     english: 'english:quiz',
@@ -56,6 +65,8 @@
   let index = $state(0);
   let results = $state.raw<RoundResult[]>([]);
   const question = $derived(questions[index]);
+  const rights = $derived(results.filter((r) => r === 'right').length);
+  const drops = $derived(Math.min(CAN_SIZE, water + rights));
 
   onMount(() => timer.start());
   onDestroy(() => timer.hide());
@@ -92,6 +103,17 @@
 </script>
 
 <div class="watering" data-testid="watering-round" data-question={index}>
+  <div class="can-row">
+    <div class="can">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><WateringCan level={drops} /></svg>
+      {#key rights}
+        {#if rights > 0 && drops <= CAN_SIZE}<span class="drop" aria-hidden="true"></span>{/if}
+      {/key}
+    </div>
+    <p class="count" data-testid="watering-drops" aria-live="polite">
+      {drops} z {CAN_SIZE} 💧
+    </p>
+  </div>
   {#key index}
     <div class="question" data-subject={question.subject} data-testid="watering-question">
       {#if question.subject === 'english'}
@@ -120,5 +142,50 @@
 <style>
   .watering {
     width: 100%;
+  }
+  .can-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .can {
+    position: relative;
+    width: 84px;
+  }
+  .can svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+  /* A drop falling into the can after a right answer (reduced motion: none to see). */
+  .drop {
+    position: absolute;
+    left: 50%;
+    top: -28px;
+    width: 12px;
+    height: 17px;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background: var(--water-drop);
+    opacity: 0;
+    animation: drop-in 0.5s ease-in;
+  }
+  @keyframes drop-in {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(52px) scale(0.6);
+    }
+  }
+  .count {
+    margin: 0 0 6px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: var(--fs-lg);
+    color: var(--text);
   }
 </style>

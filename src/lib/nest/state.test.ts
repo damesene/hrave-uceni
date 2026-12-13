@@ -105,14 +105,14 @@ describe('nest state', () => {
   });
 
   it('places scene items, not wearables, and wears wearables, not scene items', () => {
-    const state = owning('lantern', 'bow', 'mouse');
+    const state = owning('lantern', 'bow', 'rug');
     expect(wear(state, 'lantern')).toEqual({ ok: false, reason: 'wrong-kind' });
     expect(place(state, 'bow')).toEqual({ ok: false, reason: 'wrong-kind' });
     expect(place(state, 'trick-wave')).toEqual({ ok: false, reason: 'wrong-kind' });
     const r = place(state, 'lantern');
     expect(r.ok && r.state.placed['hang-left']).toBe('lantern');
-    const u = use(state, 'mouse');
-    expect(u.ok && u.state.placed.friend).toBe('mouse');
+    const u = use(state, 'rug');
+    expect(u.ok && u.state.placed.rug).toBe('rug');
     const w = use(state, 'bow');
     expect(w.ok && w.state.worn.neck).toBe('bow');
   });
@@ -221,18 +221,10 @@ describe('nest state', () => {
         ]),
       ).tricks,
     ).toEqual(['trick-spin', 'trick-hoot', 'trick-wink']);
-    // A nest from before active tricks: the owned ones in catalogue order, up to three.
-    expect(normalizeNest(raw()).tricks).toEqual(['trick-wave', 'trick-wink', 'trick-dance']);
-    expect(normalizeNest(raw([])).tricks).toEqual(['trick-wave', 'trick-wink', 'trick-dance']);
+    // None valid: the first owned trick (the wave is a starter, always owned).
+    expect(normalizeNest(raw()).tricks).toEqual(['trick-wave']);
+    expect(normalizeNest(raw([])).tricks).toEqual(['trick-wave']);
     expect(normalizeNest(raw(['trick-hoot'])).tricks).toEqual(['trick-hoot']);
-    // The rainbow is a spell only: a stored rainbow sky is gone without a trace.
-    const old = normalizeNest({
-      version: 1,
-      owned: ['sky-rainbow'],
-      placed: { sky: 'sky-rainbow' },
-    });
-    expect(old.owned).not.toContain('sky-rainbow');
-    expect(old.placed.sky).toBeNull();
   });
 
   it('keeps one spell at most: the latest day, the last written of it', () => {

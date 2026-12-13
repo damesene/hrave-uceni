@@ -276,9 +276,8 @@ export function normalizeNest(raw: unknown): NestState {
 
 /**
  * The active tricks made valid: owned tricks only, once each, at most
- * `MAX_ACTIVE_TRICKS`. Missing (a nest from before active tricks) or left
- * empty while tricks are owned: the owned ones in the catalogue's order, up to
- * the limit.
+ * `MAX_ACTIVE_TRICKS`; none valid: the first owned (the wave, a starter), as
+ * one stays active.
  */
 function normalizeTricks(raw: unknown, ownedIds: readonly string[]): string[] {
   const isOwnedTrick = (id: unknown): id is string =>
@@ -289,7 +288,7 @@ function normalizeTricks(raw: unknown, ownedIds: readonly string[]): string[] {
       if (isOwnedTrick(id) && !out.includes(id) && out.length < MAX_ACTIVE_TRICKS) out.push(id);
   if (out.length > 0) return out;
   return ITEMS.filter((i) => i.category === 'tricks' && ownedIds.includes(i.id))
-    .slice(0, MAX_ACTIVE_TRICKS)
+    .slice(0, 1)
     .map((i) => i.id);
 }
 

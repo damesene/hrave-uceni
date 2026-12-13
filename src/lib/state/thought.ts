@@ -59,10 +59,8 @@ export function hideThought(now = Date.now()): void {
 
 export function thoughtHref(grade: Grade, target: ThoughtTarget): string {
   switch (target.to) {
-    case 'feeder':
-      return routes.feeder(grade);
-    case 'garden':
-      return routes.garden(grade);
+    case 'world':
+      return routes.garden(grade, { place: target.place });
     case 'food':
       return routes.nest(grade, { tab: 'food' });
   }

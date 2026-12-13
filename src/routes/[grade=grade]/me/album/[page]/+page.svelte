@@ -10,7 +10,7 @@
   import { nestAlbumPages } from '#lib/nest/album.js';
   import { albumLegend } from '#lib/progress/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
-  import { feederShown, wishesShown } from '#lib/state/garden.js';
+  import { animalsShown, wishesShown } from '#lib/state/garden.js';
   import { account } from '#lib/state/account.svelte.js';
 
   /**
@@ -26,7 +26,7 @@
 
   /** The nest's pages (F6b): visitors, wishes and sets, from the wallet. */
   function nestAlbum() {
-    return nestAlbumPages(feederShown(), wishesShown(), account.wallet?.nest.owned ?? []);
+    return nestAlbumPages(animalsShown(), wishesShown(), account.wallet?.nest.owned ?? []);
   }
   const words = $derived(
     new Map<string, Word>(data.categories.flatMap((c) => c.words.map((w) => [w.id, w]))),

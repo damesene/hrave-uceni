@@ -1,9 +1,9 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import GardenDone from '#lib/components/GardenDone.svelte';
   import WateringRound from '#lib/components/WateringRound.svelte';
   import { mixedQuestions } from '#lib/games/practice.js';
   import { routes } from '#lib/routes.js';
+  import { wateringEnd } from '#lib/state/garden.js';
   import { wateringSession } from '#lib/state/garden.svelte.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
   import type { PageProps } from './$types';
@@ -16,6 +16,8 @@
   // svelte-ignore state_referenced_locally
   const questions = mixedQuestions(session.run.items, data.words, Math.random);
   const back = () => goto(routes.garden(data.grade));
+  // The round ends on the world at the bed, the can filled (by right answers only).
+  const finish = () => goto(wateringEnd(data.grade));
 </script>
 
 <svelte:head>
@@ -23,18 +25,15 @@
 </svelte:head>
 
 <div class="page" data-testid="garden-watering">
-  {#if session.end}
-    <GardenDone end={session.end} onback={back} />
-  {:else}
-    <WateringRound
-      {questions}
-      words={data.words}
-      follows={settings.get('clock-hour-follows')}
-      wording={settings.get('clock-wording')}
-      onfinish={session.finish}
-      onexit={back}
-    />
-  {/if}
+  <WateringRound
+    {questions}
+    words={data.words}
+    water={session.run.water}
+    follows={settings.get('clock-hour-follows')}
+    wording={settings.get('clock-wording')}
+    onfinish={finish}
+    onexit={back}
+  />
 </div>
 
 <style>

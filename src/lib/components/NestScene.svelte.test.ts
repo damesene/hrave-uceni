@@ -47,13 +47,12 @@ describe('NestScene', () => {
   });
 
   it('places things in their spots, behind or in front of the owl', () => {
-    const el = scene({ state: dressed('lantern', 'mouse', 'rug', 'sky-snow', 'home-cosy') });
+    const el = scene({ state: dressed('lantern', 'rug', 'sky-snow', 'home-cosy') });
     const layers = [...el.querySelectorAll('svg.layer')];
     const where = (id: string) =>
       layers.findIndex((svg) => svg.querySelector(`[data-item="${id}"]`) !== null);
     expect(where('lantern')).toBe(0);
     expect(where('sky-snow')).toBe(0);
-    expect(where('mouse')).toBe(1);
     expect(where('rug')).toBe(1);
     expect(el.getAttribute('data-home')).toBe('home-cosy');
   });

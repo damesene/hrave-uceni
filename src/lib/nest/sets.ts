@@ -29,9 +29,9 @@ export const SETS: readonly ItemSet[] = [
   },
   {
     id: 'forest',
-    name: 'Lesní kamarádi',
+    name: 'Lesní koutek',
     emoji: '🍄',
-    items: ['ladybird', 'snail', 'hedgehog', 'mushroom-lamp'],
+    items: ['mushroom-lamp', 'sky-leaves', 'flower-pot'],
   },
   {
     id: 'reading',

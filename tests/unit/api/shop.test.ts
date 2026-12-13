@@ -15,7 +15,7 @@ import {
   SPELL_GAMES_TODAY,
   SPELL_PRICE,
 } from '../../../src/lib/economy/numbers.js';
-import { feederOf, gardenOf, wishesOf } from '../../../src/lib/economy/yard.js';
+import { animalsOf, gardenOf, wishesOf } from '../../../src/lib/economy/yard.js';
 import { emptyWallet, walletKey, type WalletFile } from '../../../src/lib/economy/wallet.js';
 import type { BatchGame, ResultsBatch } from '../../../src/lib/progress/batch.js';
 import {
@@ -240,9 +240,9 @@ describe('POST /api/shop (F6)', () => {
 
   it('recolours, casts a spell until the child’s midnight, feeds', async () => {
     setWallet({ acorns: 20 });
-    await shop({ kind: 'item', item: 'ladybird' });
-    const red = await answer(await shop({ kind: 'recolor', item: 'ladybird', hue: 2 }));
-    expect(red.wallet.nest.colors).toEqual({ ladybird: 2 });
+    await shop({ kind: 'item', item: 'bow' });
+    const red = await answer(await shop({ kind: 'recolor', item: 'bow', hue: 2 }));
+    expect(red.wallet.nest.colors).toEqual({ bow: 2 });
     // 23:30 UTC is already the 14th in Prague (tz +60).
     const late = Date.parse('2026-12-13T23:30:00.000Z');
     // Only after SPELL_GAMES_TODAY games finished that local day (the ones of the 13th do not count).
@@ -316,7 +316,7 @@ describe('POST /api/shop (F6)', () => {
   });
 });
 
-describe('the garden, the feeder and the wishes on the API (F6b, Garden v2)', () => {
+describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', () => {
   const garden = () => gardenOf(stored());
   const meadow = () => garden().areas.meadow!;
   const cell = (col: number, row: number) => ({ area: 'meadow', col, row });
@@ -378,38 +378,44 @@ describe('the garden, the feeder and the wishes on the API (F6b, Garden v2)', ()
       expect((await shop({ kind: 'column', area: 'meadow', grade })).status).toBe(400);
   });
 
-  it('fills the feeder; its visitor comes with the next game on the game’s local day', async () => {
+  it('pours food at its place; its animal comes with the next game on the game’s local day', async () => {
     setWallet({ acorns: 5 });
     expect((await shop({ kind: 'feeder', food: 'apple' })).status).toBe(200);
-    expect(await answer(await shop({ kind: 'feeder', food: 'seeds' }))).toMatchObject({
+    // The bowl is full until its animal comes.
+    expect(await answer(await shop({ kind: 'feeder', food: 'apple' }))).toMatchObject({
       reason: 'full',
     });
-    expect(feederOf(stored()).food).toBe('apple');
+    expect(animalsOf(stored()).food).toEqual({ bowl: 'apple' });
     await results(batch('batch-f-1', game()));
-    expect(feederOf(stored())).toMatchObject({
-      food: null,
-      visitor: { id: 'hedgehog', day: '2026-12-13' },
+    expect(animalsOf(stored())).toMatchObject({
+      food: {},
+      visits: { hedgehog: 1 },
+      today: { day: '2026-12-13', ids: ['hedgehog'] },
     });
   });
 
-  it('opens a wish after 5 games, only from a friend owned; the gift for it is one request', async () => {
+  it('opens a wish after 5 games, only from a tamed friend; the gift for it is one request', async () => {
+    setWallet({ acorns: 20 });
     for (let i = 0; i < 5; i++) await results(batch(`batch-w-${i}`, game()), NOW + i * 1000);
-    // No friend in the nest: no wish (only owned friends wish).
+    // No friend yet: no wish (only friends wish).
     expect(wishesOf(stored())).toMatchObject({ open: null, games: 5 });
-    setWallet({ ...stored(), acorns: stored().acorns + 6 });
-    await shop({ kind: 'item', item: 'ladybird' }, NOW + 6000);
-    await results(batch('batch-w-5', game()), NOW + 7000);
-    expect(wishesOf(stored()).open?.id).toBe('ladybird-flower');
+    // The hedgehog fed three times: a friend, and the next game opens its wish.
+    for (let i = 0; i < 3; i++) {
+      await shop({ kind: 'feeder', food: 'apple' }, NOW + 6000 + i * 2000);
+      await results(batch(`batch-t-${i}`, game()), NOW + 7000 + i * 2000);
+    }
+    expect(animalsOf(stored()).visits.hedgehog).toBe(3);
+    expect(wishesOf(stored()).open?.id).toBe('hedgehog-apple');
     expect(await answer(await shop({ kind: 'gift', wish: 'snail-lettuce' }))).toMatchObject({
       reason: 'no-wish',
     });
     const acorns = stored().acorns;
-    expect((await shop({ kind: 'gift', wish: 'ladybird-flower' })).status).toBe(200);
-    expect(stored().acorns).toBe(acorns - GIFT_PRICES['ladybird-flower']);
-    expect(wishesOf(stored()).fulfilled).toEqual(['ladybird-flower']);
+    expect((await shop({ kind: 'gift', wish: 'hedgehog-apple' })).status).toBe(200);
+    expect(stored().acorns).toBe(acorns - GIFT_PRICES['hedgehog-apple']);
+    expect(wishesOf(stored()).fulfilled).toEqual(['hedgehog-apple']);
   });
 
-  it('a watering round waters, games bring sunshine; free changes ride with a batch; the rebuild makes areas, columns and the basket again', async () => {
+  it('a watering round fills the can by right answers, games bring sunshine; free changes ride with a batch; the rebuild makes areas, columns and the basket again', async () => {
     setWallet({ acorns: 40 });
     await results(batch('batch-g-0', game()));
     await shop({ kind: 'column', area: 'meadow' });
@@ -417,7 +423,7 @@ describe('the garden, the feeder and the wishes on the API (F6b, Garden v2)', ()
     await shop({ kind: 'seed', seed: 'poppy', ...cell(0, 0) });
     const watering = game({ variant: 'garden', result: { correct: 1, total: 2, mode: 'score' } });
     await results(batch('batch-g-1', watering));
-    expect(garden()).toMatchObject({ water: 2, games: 1 });
+    expect(garden()).toMatchObject({ water: 1, games: 1 });
     for (let i = 0; i < 9; i++) await results(batch(`batch-g-r${i}`, game()), NOW + i * 1000);
     expect(meadow().plants[0]).toMatchObject({ seed: 'hazel', growth: 4, produce: 2 });
     // Changes alone in a batch, in the order made; strictly read.

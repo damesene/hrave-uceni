@@ -28,19 +28,19 @@ describe("the owl's thought (one at a time, by priority)", () => {
     expect(chooseThought(base({ wishes: null, garden: null }))).toBeNull();
   });
 
-  it("a friend's wish first, in the friend's words with the gift, to the feeder", () => {
+  it("a friend's wish first, in the friend's words with the gift, to the friend's place", () => {
     const t = chooseThought(base({ wishes: wishing(), garden: withWeed(), fullness: 'peckish' }));
     expect(t).toEqual({
       kind: 'wish',
-      text: 'Beruška by si moc přála kytičku 🌼',
-      target: { to: 'feeder' },
+      text: 'Vrabec by si zobl semínka 🌻',
+      target: { to: 'world', place: 'nest' },
     });
   });
 
   it('then the garden: a weed before ripe fruit', () => {
     expect(chooseThought(base({ garden: withWeed(), fullness: 'peckish' }))).toMatchObject({
       kind: 'weed',
-      target: { to: 'garden' },
+      target: { to: 'world', place: 'flowerbed' },
     });
     expect(chooseThought(base({ garden: withFruit(), fullness: 'peckish' }))).toMatchObject({
       kind: 'fruit',
@@ -78,7 +78,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
     expect(code).not.toMatch(/catalogue|price|balance|acorn|canBuy/);
     for (const t of thoughts) {
       expect(t.text, t.text).not.toMatch(/\u{1F330}|žalud|\d/u);
-      expect(['feeder', 'garden', 'food']).toContain(t.target.to);
+      expect(['world', 'food']).toContain(t.target.to);
       expect(Object.keys(t).sort()).toEqual(['kind', 'target', 'text']);
     }
   });

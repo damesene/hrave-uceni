@@ -56,10 +56,16 @@ export const routes = {
       math: resolve('/[grade=grade]/math/practice', { grade }),
       world: resolve('/[grade=grade]/world/practice', { grade }),
     })[subject],
-  /** The garden of the grade (accounts plan, F6b). */
-  garden: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/garden', { grade }),
-  /** The feeder, the friends' wishes and the sets (accounts plan, F6b). */
-  feeder: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/feeder', { grade }),
+  /**
+   * The owl's world (the garden, the animals' feeding places, the nest tree):
+   * `place` the place shown first; `filled` after a watering round (the can
+   * at that place's bed with a hint).
+   */
+  garden: (grade: Grade, focus?: { place: string; filled?: boolean }): ResolvedPathname => {
+    if (!focus) return resolve('/[grade=grade]/me/garden', { grade });
+    const q = `place=${encodeURIComponent(focus.place)}${focus.filled ? '&filled=1' : ''}`;
+    return resolve(`/[grade=grade]/me/garden?${q}`, { grade });
+  },
   /**
    * The garden's watering round ("💧 Zalít", "Garden v2"): one round across
    * the grade's subjects, each question in its own game.

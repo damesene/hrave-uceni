@@ -95,7 +95,7 @@ const playOne: DevAction = {
   },
 };
 
-/** One watering round through the API, as "💧 Zalít" sends it: every plant grows a step (a full can). */
+/** One watering round through the API, as "💧 Zalít" sends it, then the can poured: a drop on each growing plant. */
 const grow: DevAction = {
   id: 'grow',
   group: 'Data',

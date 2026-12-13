@@ -1,7 +1,7 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
-  /** Friend (spot friend): a grey mouse, bobbing as it sniffs. */
+  /** Animal: a grey mouse, bobbing as it sniffs. */
   let { still = false }: { still?: boolean } = $props();
 </script>
 

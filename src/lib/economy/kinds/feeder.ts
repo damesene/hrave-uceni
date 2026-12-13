@@ -1,29 +1,29 @@
 /**
- * `feeder`: food in the empty feeder (F6b), its price and unlock from
- * `FEEDER_TERMS`; its visitor comes with the next game finished
- * (`tickYard`). `{ food: 'apple' }`.
+ * `feeder`: food poured at its feeding place (`animals.ts`), its price and
+ * unlock from `FEEDER_TERMS`, only when that place is empty; its animal
+ * comes with the next game finished (`tickYard`). `{ food: 'apple' }`.
  */
+import { canFill, fill, getFood } from '../../nest/animals.js';
 import { unlocked } from '../../nest/catalogue.js';
-import { canFill, fill, getFeederFood } from '../../nest/feeder.js';
 import type { PurchaseKind } from '../purchase.js';
-import { FEEDER, feederOf } from '../yard.js';
 import { withPart } from '../wallet.js';
+import { ANIMALS_PART, animalsOf } from '../yard.js';
 
 export const feederPurchase: PurchaseKind<{ food: string }> = {
   kind: 'feeder',
   stats: true,
   parse(args) {
     const { food, ...rest } = args;
-    if (typeof food !== 'string' || !getFeederFood(food) || Object.keys(rest).length) return null;
+    if (typeof food !== 'string' || !getFood(food) || Object.keys(rest).length) return null;
     return { food };
   },
   price(wallet, { food }, ctx) {
-    const found = getFeederFood(food)!;
+    const found = getFood(food)!;
     if (!unlocked(found.unlock, ctx.stats())) return { ok: false, reason: 'locked' };
-    if (!canFill(feederOf(wallet))) return { ok: false, reason: 'full' };
+    if (!canFill(animalsOf(wallet), found.place)) return { ok: false, reason: 'full' };
     return { ok: true, price: found.price };
   },
   apply(wallet, { food }) {
-    return withPart(wallet, FEEDER, fill(feederOf(wallet), food));
+    return withPart(wallet, ANIMALS_PART, fill(animalsOf(wallet), food));
   },
 };

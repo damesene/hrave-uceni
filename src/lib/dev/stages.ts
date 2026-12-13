@@ -3,7 +3,7 @@
  * `měsíc`, each a list of small steps run in order on a fresh dev user.
  * Every step goes through the real API in the page (`DevServer.request`,
  * with the time of the day it plays), so history, progress, acorns, the
- * garden, the feeder and the wishes come from the same code as real play.
+ * garden, the animals and the wishes come from the same code as real play.
  *
  * Extending: a new feature adds a step to `STEPS` (id, label, `run(ctx,
  * params)`) and a line in the stages that should have it.
@@ -13,7 +13,8 @@ import type { Category } from '#lib/content/types.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
 import { deviceOffset } from '#lib/economy/days.js';
 import { emptyWallet, parseWallet, walletKey } from '#lib/economy/wallet.js';
-import { harvestYield } from '#lib/garden/garden.js';
+import { fullGrowth, harvestYield, plantKind } from '#lib/garden/garden.js';
+import { GARDEN } from '#lib/economy/numbers.js';
 import { GARDEN_VARIANT, WATERING_SIZE } from '#lib/garden/practice.js';
 import { areaOfGrade, areaSeeds, type PlantKind } from '#lib/garden/seeds.js';
 import { gardenOf } from '#lib/economy/yard.js';
@@ -237,9 +238,11 @@ const harvest: StageStep<{ day: number }> = {
 /**
  * One watering round through the API, as the app sends it ("💧 Zalít": one
  * mixed round of `WATERING_SIZE` questions across the grade's subjects, one
- * game per subject with the same `round`, in one batch): every plant grows a
- * step (a full can). English asks the grade's first word, math facts, the
- * clock an analog task.
+ * game per subject with the same `round`, in one batch), every answer right,
+ * so the can fills; then the can poured, a drop on each plant still growing
+ * while water lasts (`pour` free changes in the same batch, applied after
+ * its games). English asks the grade's first word, math facts, the clock an
+ * analog task.
  */
 export async function growOnce(
   server: DevServer,
@@ -290,14 +293,27 @@ export async function growOnce(
       round,
     };
   });
-  await sendBatch(server, { version: 1, id: randomId(), games }, now);
+  const wallet = await readFile(server.store, walletKey(DEV_LOGIN), parseWallet);
+  const garden = gardenOf(wallet?.value ?? emptyWallet(new Date(now).toISOString()));
+  const room = Math.min(GARDEN.canSize, garden.water + answersRight(games));
+  const changes = Object.entries(garden.areas)
+    .flatMap(([area, a]) => (a?.plants ?? []).map((p) => ({ area, p })))
+    .filter(({ p }) => p.growth < fullGrowth({ kind: plantKind(p) }))
+    .slice(0, room)
+    .map(({ area, p }) => ({ kind: 'pour', grade, args: { area, col: p.col, row: p.row } }));
+  await sendBatch(server, { version: 1, id: randomId(), games, changes }, now);
 }
 
+const answersRight = (games: { answers: { right: boolean }[] }[]) =>
+  games.reduce((n, g) => n + g.answers.filter((a) => a.right).length, 0);
+
+/** Food poured at its feeding place: the next game brings its animal. */
 const feeder: StageStep<{ day: number; food: string }> = {
   id: 'feeder',
-  label: 'Krmítko',
+  label: 'Nasypat',
   async run(ctx, { day, food }) {
-    if (await shop(ctx, 'feeder', { food }, afterGames(ctx, day))) ctx.log.push(`krmítko: ${food}`);
+    if (await shop(ctx, 'feeder', { food }, afterGames(ctx, day)))
+      ctx.log.push(`nasypáno: ${food}`);
   },
 };
 
@@ -369,11 +385,14 @@ export const STAGES: Record<StageId, Stage> = {
       { step: 'games', params: { from: 6, to: 3, perDay: 3 } },
       { step: 'garden', params: { day: 3, columns: 1, plants: GARDEN_WEEK } },
       { step: 'nest', params: { day: 3, cheapest: 1 } },
-      // A friend, so a wish can come (only owned friends wish).
-      { step: 'nest', params: { day: 3, cheapest: 1, category: 'friends' } },
-      { step: 'games', params: { from: 2, to: 1, perDay: 3 } },
-      { step: 'feeder', params: { day: 0, food: 'acorns' } },
-      // After the feeder: today's games bring the visitor.
+      // The sparrow fed three times, each brought by the next game: a friend, so a wish comes.
+      { step: 'feeder', params: { day: 3, food: 'seeds' } },
+      { step: 'games', params: { from: 2, to: 2, perDay: 3 } },
+      { step: 'feeder', params: { day: 2, food: 'seeds' } },
+      { step: 'games', params: { from: 1, to: 1, perDay: 3 } },
+      { step: 'feeder', params: { day: 1, food: 'seeds' } },
+      // The squirrel's bowl too: today's games bring both.
+      { step: 'feeder', params: { day: 1, food: 'acorns' } },
       { step: 'games', params: { from: 0, to: 0, perDay: 2 } },
     ],
   },

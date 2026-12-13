@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateCategories } from '#lib/content/validate.js';
 import { gradeContent } from '#lib/curriculum/index.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
-import { feederOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
+import { animalsOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
 import { parseWallet, walletKey } from '#lib/economy/wallet.js';
 import {
   historyIndexKey,
@@ -88,7 +88,7 @@ describe('the dev login', () => {
 });
 
 describe('stages', () => {
-  it('week: known and hard items, acorns, a garden, a visitor and an open wish', async () => {
+  it('week: known and hard items, acorns, a garden, a tamed friend and its wish', async () => {
     await applyStage(app, 'week');
     const progress = await json(progressKey(DEV_LOGIN), parseProgress);
     expect(progress).not.toBeNull();
@@ -106,7 +106,7 @@ describe('stages', () => {
     const garden = gardenOf(wallet!);
     expect(garden.areas.flowerbed).toMatchObject({ columns: 2 });
     expect(garden.areas.flowerbed!.plants).toHaveLength(2);
-    expect(feederOf(wallet!).visited.length).toBeGreaterThan(0);
+    expect(animalsOf(wallet!).visits).toMatchObject({ sparrow: 3, squirrel: 1 });
     expect(wishesOf(wallet!).open).not.toBeNull();
     // An account plays every grade: the current one most, the other too.
     expect(Object.keys(progress!.best).toSorted()).toEqual(['1', '2']);
@@ -172,7 +172,7 @@ describe('actions', () => {
     expect(reloads).toBeGreaterThan(0);
   });
 
-  it('"🌱 Vyrůst" waters the garden once: every plant grows a step', async () => {
+  it('"🌱 Vyrůst" fills the can and pours it: every growing plant a drop', async () => {
     await devLogIn(app);
     const run = (id: string) => ACTIONS.find((a) => a.id === id)!.run(app);
     await run('acorns-50');
@@ -201,7 +201,7 @@ describe('actions', () => {
       gardenOf((await json(walletKey(DEV_LOGIN), parseWallet))!).areas.flowerbed!.plants[0].growth;
     const before = await growth();
     await run('grow');
-    expect(await growth()).toBe(before + 2);
+    expect(await growth()).toBe(before + 1);
   });
 
   it('"Smazat vše" removes only dev keys', async () => {

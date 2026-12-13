@@ -20,10 +20,10 @@ export const hueName = (hue: number): string => (hue === 0 ? 'Původní barva' :
 
 /**
  * The categories whose things can be recoloured: wearables (not the bubbles,
- * which are text), friends, decorations and homes. A drawing in one of them
+ * which are text), decorations and homes. A drawing in one of them
  * is drawn inside the filter's group, so it takes every colour as it is.
  */
-export const RECOLORABLE: ReadonlySet<CategoryId> = new Set(['wear', 'friends', 'decor', 'home']);
+export const RECOLORABLE: ReadonlySet<CategoryId> = new Set(['wear', 'decor', 'home']);
 
 export const recolorable = (item: NestItem | undefined): boolean =>
   !!item && RECOLORABLE.has(item.category);

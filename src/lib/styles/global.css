@@ -185,6 +185,8 @@
   --progress-wrong-stripe: #dc2626;
   /* Dark on the light glass, so the rounds to come show on cream as well as on blue. */
   --progress-future: rgba(15, 23, 42, 0.13);
+  /* A water drop (the watering round, the can pouring in the world). */
+  --water-drop: #38bdf8;
   /* Loading placeholders (PageSkeleton) and the shine passing over them. */
   --skeleton: rgba(15, 23, 42, 0.07);
   --skeleton-shine: rgba(255, 255, 255, 0.75);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getItem } from './catalogue.js';
 import { nestAlbumPages, GIFTS_PAGE, VISITS_PAGE } from './album.js';
-import { emptyFeeder } from './feeder.js';
+import { ANIMAL_IDS, emptyAnimals } from './animals.js';
 import { completedSets, isComplete, ownedOf, SETS } from './sets.js';
 import { emptyWishes, WISHES } from './wishes.js';
 
@@ -32,18 +32,20 @@ describe('sets', () => {
 });
 
 describe('the nest’s album pages', () => {
-  it('"Návštěvy": a sticker per visitor, earned on the first visit; gifts and sets on the second', () => {
-    const [visits, gifts] = nestAlbumPages(
-      { ...emptyFeeder(), visited: ['hedgehog'] },
+  it('"Kamarádi": every animal, not yet, visiting (N ze 3) or a friend; gifts and sets', () => {
+    const [friends, gifts] = nestAlbumPages(
+      { ...emptyAnimals(), visits: { hedgehog: 3, jay: 2 } },
       { ...emptyWishes(), fulfilled: [WISHES[1].id] },
       SETS.find((s) => s.id === 'magic')!.items,
     );
-    expect(visits.id).toBe(VISITS_PAGE);
-    expect(visits.title).toBe('Návštěvy');
-    expect(visits.total).toBe(7);
-    expect(visits.earned).toBe(1);
-    expect(visits.stickers.find((s) => s.id === 'visit:hedgehog')?.state).toBe('known');
-    expect(visits.stickers.find((s) => s.id === 'visit:jay')?.state).toBe('new');
+    expect(friends.id).toBe(VISITS_PAGE);
+    expect(friends.title).toBe('Kamarádi');
+    expect(friends.total).toBe(ANIMAL_IDS.length);
+    expect(friends.earned).toBe(1);
+    const at = (id: string) => friends.stickers.find((s) => s.id === `animal:${id}`)!;
+    expect(at('hedgehog')).toMatchObject({ state: 'known', picture: { animal: 'hedgehog' } });
+    expect(at('jay')).toMatchObject({ state: 'learning', caption: 'Sojka 2 ze 3' });
+    expect(at('deer').state).toBe('new');
     expect(gifts.id).toBe(GIFTS_PAGE);
     expect(gifts.total).toBe(WISHES.length + SETS.length);
     expect(gifts.earned).toBe(2);
