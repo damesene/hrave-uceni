@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite dev",
     "dev:https": "vite dev --host --mode https",
-    "build": "vite build",
+    "build": "vite build && tsx scripts/build-guard.ts",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",

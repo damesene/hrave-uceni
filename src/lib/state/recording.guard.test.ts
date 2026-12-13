@@ -12,7 +12,9 @@ import { GAME_IDS } from '#lib/progress/batch.js';
  *   report `recordPractice(`;
  * - only `account.svelte.ts` (and `parent-api.ts`, the parent view's) talks
  *   to the API (`/api/`, `sendBeacon`), so menus and games never make a
- *   request of their own; both send through `api-transport.ts`.
+ *   request of their own; both send through `api-transport.ts` (the network,
+ *   or in `pnpm dev` only the dev account's in-page API, `src/lib/dev/`,
+ *   which no build contains: `scripts/build-guard.ts`).
  */
 const src = join(import.meta.dirname, '..', '..');
 const components = join(src, 'lib', 'components');
@@ -72,11 +74,33 @@ describe('only the account talks to the API (A2)', () => {
   ];
 
   it.each(files)('%s', (file) => {
-    if (ALLOWED.includes(file)) return;
+    // The dev account (pnpm dev only) answers the API in the page; never in a build.
+    if (ALLOWED.includes(file) || file.startsWith('lib/dev/')) return;
     const code = script(join(src, file));
     expect(code, `${relative(src, join(src, file))} calls the API`).not.toMatch(
       /['"`]\/api\/|sendBeacon|\bAPI\./,
     );
+  });
+});
+
+describe('one transport (A2)', () => {
+  const files = (readdirSync(src, { recursive: true }) as string[])
+    .map((f) => f.split('\\').join('/'))
+    .filter((f) => /\.(svelte|ts)$/.test(f) && !f.endsWith('.test.ts'));
+  const using = (pattern: RegExp) => files.filter((f) => pattern.test(script(join(src, f))));
+
+  it('only the account and the parent view send through it', () => {
+    expect(
+      using(/\bapi(Fetch|Beacon)\b/).filter((f) => f !== 'lib/state/api-transport.ts'),
+    ).toEqual(['lib/state/account.svelte.ts', 'lib/state/parent-api.ts']);
+  });
+
+  it('only the dev account replaces it', () => {
+    const replacing = using(/\bsetApiTransport\b/).filter(
+      (f) => f !== 'lib/state/api-transport.ts',
+    );
+    expect(replacing.length).toBeGreaterThan(0);
+    expect(replacing.every((f) => f.startsWith('lib/dev/'))).toBe(true);
   });
 });
 
