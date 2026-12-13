@@ -7,12 +7,15 @@
  * - games record through `gameRecorder()` (`recorder.ts`) into the results
  *   queue, which sends in batches (`results-queue.ts`);
  * - only games played in the account's grade are recorded (the API stores
- *   them in that grade).
+ *   them in that grade);
+ * - a stored batch is applied to the cached progress here, with the same
+ *   code as the API (`applyToProgress`), so the API answers only batch ids.
  *
  * The session cookie is httpOnly: the app keeps the profile in `appStorage`
  * to know it is logged in, and forgets it when the API says the session
  * ended.
  */
+import { applyToProgress } from '#lib/progress/apply.js';
 import { parseProgress, type ProgressFile } from '#lib/progress/files.js';
 import type { ResultsBatch } from '#lib/progress/batch.js';
 import { persisted } from './persisted.svelte.js';
@@ -53,8 +56,12 @@ const progressCache = persisted<ProgressFile | null>('hrave-uceni:account-progre
   default: null,
 });
 
-/** The grade of the page being played (set by SubjectLayout); recording needs it to be the account's. */
-let playGrade: string | null = null;
+/**
+ * The grade of the page being played (claimed by SubjectLayout); recording
+ * needs it to be the account's. A claim is an object, so a layout's cleanup
+ * clears only its own claim, never the one the next layout made already.
+ */
+let playClaim: { grade: string } | null = null;
 /** What the page shows of the queue: the last send failed, and how much waits. */
 let queueState = $state({ failed: false, waiting: 0 });
 const summary = (s: QueueState) => ({
@@ -71,11 +78,17 @@ async function postBatch(batch: ResultsBatch): Promise<SendResult> {
       credentials: 'same-origin',
     });
     if (res.status === 401) return { status: 'logged-out' };
-    if (!res.ok) return { status: 'failed' };
-    const body = (await res.json()) as { progress?: unknown };
-    const stored = parseProgress(body.progress);
-    if (stored) progressCache.value = stored;
-    return { status: 'ok', applied: stored?.applied };
+    // 429 and 5xx: try again later; another 4xx: this batch will never be taken.
+    if (res.status === 429 || res.status >= 500) return { status: 'failed' };
+    if (!res.ok) return { status: 'rejected' };
+    const body = (await res.json()) as { applied?: unknown };
+    const applied = Array.isArray(body.applied)
+      ? body.applied.filter((id): id is string => typeof id === 'string')
+      : [];
+    const cached = progressCache.value;
+    if (cached && cached.grade === profile.value?.grade)
+      progressCache.value = applyToProgress(cached, batch, new Date().toISOString());
+    return { status: 'ok', applied };
   } catch {
     return { status: 'failed' };
   }
@@ -124,12 +137,19 @@ export const account = {
 /** Games are recorded only logged in and in the account's grade. */
 export function canRecord(): boolean {
   const p = profile.value;
-  return p !== null && playGrade === p.grade;
+  return p !== null && playClaim?.grade === p.grade;
 }
 
-/** The grade of the pages shown (SubjectLayout); null outside a grade. */
-export function setPlayGrade(grade: string | null): void {
-  playGrade = grade;
+/**
+ * The pages shown are of `grade` (SubjectLayout, before its children); the
+ * returned release ends this claim only if no newer one replaced it.
+ */
+export function claimPlayGrade(grade: string): () => void {
+  const claim = { grade };
+  playClaim = claim;
+  return () => {
+    if (playClaim === claim) playClaim = null;
+  };
 }
 
 export type LoginResult = 'ok' | 'wrong' | 'wait' | 'offline';
@@ -149,15 +169,18 @@ export async function logIn(
     if (res.status === 401 || res.status === 400) return 'wrong';
     if (res.status === 429) return 'wait';
     if (!res.ok) return 'offline';
-    const body = (await res.json()) as { profile?: unknown; progress?: unknown };
+    const body = (await res.json()) as { profile?: unknown };
     const p = parseProfile(JSON.stringify(body.profile ?? null));
     if (!p) return 'offline';
     queue.useLogin(p.login);
     profile.value = p;
-    // The login brings the progress: no second request.
-    progressCache.value = parseProgress(body.progress);
+    progressCache.value = null;
     started = true;
     listen();
+    // The login answers only the profile; the progress comes in one request after it.
+    void loadProgress(p).then(() => {
+      if (queue.pending) void queue.send();
+    });
     return 'ok';
   } catch {
     return 'offline';

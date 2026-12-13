@@ -19,7 +19,6 @@ const PROGRESS = {
   updated: '2026-12-13T10:00:00.000Z',
   items: {},
   best: {},
-  months: [],
   applied: [],
 };
 const LOGGED_IN = { ...MINIMAL_SETTINGS, 'hrave-uceni:account': JSON.stringify(PROFILE) };
@@ -44,12 +43,15 @@ async function fakeApi(page: Page, status: Record<string, number> = {}): Promise
       const { password } = request.postDataJSON() as { password: string };
       if (password !== 'tajne-heslo')
         return route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
-      return route.fulfill({ json: { profile: PROFILE, progress: PROGRESS } });
+      return route.fulfill({ json: { profile: PROFILE } });
     }
     if (path === '/api/logout') return route.fulfill({ status: 204, body: '' });
     if (path.startsWith('/api/progress/'))
       return route.fulfill({ json: { profile: PROFILE, progress: PROGRESS } });
-    if (path === '/api/results') return route.fulfill({ json: { progress: PROGRESS } });
+    if (path === '/api/results') {
+      const { id } = JSON.parse(request.postData() ?? '{}') as { id?: string };
+      return route.fulfill({ json: { applied: [id] } });
+    }
     return route.fulfill({ status: 404, body: '' });
   });
   return {
@@ -103,8 +105,10 @@ test.describe('logging in', () => {
     const chip = page.getByTestId('account-chip');
     await expect(chip).toContainText('Anička');
     await expect(chip).toHaveAttribute('href', '/1/me');
-    // The login brings the progress: no second request.
-    expect(api.calls()).toEqual(['POST /api/login', 'POST /api/login']);
+    // The login answers the profile only; the progress follows in one request.
+    await expect
+      .poll(() => api.calls())
+      .toEqual(['POST /api/login', 'POST /api/login', 'GET /api/progress/1']);
     const body = api.requests[1].postDataJSON() as Record<string, unknown>;
     expect(body).toEqual({ login: 'anicka', password: 'tajne-heslo', remember: true });
 
@@ -224,6 +228,44 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('me-saving-later')).toHaveText('Ukládá se později');
     const queue = await page.evaluate(() => localStorage.getItem('hrave-uceni:results-queue'));
     expect(JSON.parse(queue ?? '{}').outbox).toHaveLength(1);
+  });
+
+  test('a batch the API refuses is dropped, not kept', async ({ page }) => {
+    await fakeApi(page, { '/api/results': 422 });
+    await page.goto('/1/english/unit1/quiz');
+    await answerQuiz(page, 3);
+    await expect(page).toHaveURL(/results/);
+    await expect
+      .poll(async () => {
+        const raw = await page.evaluate(() => localStorage.getItem('hrave-uceni:results-queue'));
+        return JSON.parse(raw ?? '{}').outbox?.length;
+      })
+      .toBe(0);
+    await page.goto('/1/me');
+    await expect(page.getByTestId('me')).toBeVisible();
+    await expect(page.getByTestId('me-saving-later')).toHaveCount(0);
+  });
+
+  test('a game is recorded after going from one subject to another', async ({ page }) => {
+    const api = await fakeApi(page);
+    await page.goto('/1/math');
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1']);
+    // A link from Math straight into an English game: the app navigates without a reload.
+    await page.evaluate(() => {
+      const a = document.createElement('a');
+      a.href = '/1/english/unit1/quiz';
+      a.textContent = 'quiz';
+      a.dataset.testid = 'jump';
+      document.querySelector('.menu-grid')!.append(a);
+      (window as unknown as { notReloaded: boolean }).notReloaded = true;
+    });
+    await page.getByTestId('jump').click();
+    await expect(page.getByTestId('quiz-question')).toBeVisible();
+    // A client navigation: no app start in between.
+    expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true);
+    await answerQuiz(page, 3);
+    await expect(page).toHaveURL(/results/);
+    await expect.poll(() => api.calls()).toEqual(['GET /api/progress/1', 'POST /api/results']);
   });
 
   test('page hide sends what waits with sendBeacon', async ({ page }) => {

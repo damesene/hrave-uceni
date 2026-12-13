@@ -12,8 +12,14 @@
  * beacon gets no answer: its batch stays in the outbox, marked, until the
  * API's progress lists its id (`applied`, from the next send or the next app
  * start), and only then is it dropped; a beacon lost offline is sent again. A
- * failed send keeps everything and shows "Ukládá se později"; the game never
+ * failed send (offline, 429, 5xx) keeps everything and shows "Ukládá se
+ * později"; a batch the API refuses as malformed (another 4xx) is dropped
+ * with a console warning, so it never blocks the queue. The game never
  * waits. Pure apart from its injected dependencies, so tests drive the clock.
+ *
+ * Two tabs share the stored queue: every change reads the stored state
+ * again and writes it back at once (synchronously), so neither tab writes
+ * over what the other added; a batch both send is stored once (its id).
  */
 import {
   BATCH_LIMITS,
@@ -32,7 +38,8 @@ export const SEND_EVERY_MS = 2 * 60_000;
 /** A batch is cut before its JSON passes this (the API takes 64 KiB). */
 const BATCH_BYTES = 48 * 1024;
 
-export type SendStatus = 'ok' | 'logged-out' | 'failed';
+/** `failed`: try again later; `rejected`: the API will never take this batch. */
+export type SendStatus = 'ok' | 'logged-out' | 'failed' | 'rejected';
 
 export interface SendResult {
   status: SendStatus;
@@ -103,8 +110,8 @@ function parseState(raw: string | null): QueueState | null {
 export class ResultsQueue {
   #deps: QueueDeps;
   #sending: Promise<void> | null = null;
-  /** The stored state, parsed once. */
-  #cache: QueueState | null = null;
+  /** The stored text last parsed and its state: parsed again only when the text changed (another tab). */
+  #cache: { raw: string | null; state: QueueState } | null = null;
 
   constructor(deps: QueueDeps) {
     this.#deps = deps;
@@ -115,15 +122,22 @@ export class ResultsQueue {
     return structuredClone(this.#current());
   }
 
-  /** The state itself: methods change it and `#save` it. */
+  /**
+   * The stored state, read again (another tab may have written): methods
+   * change it and `#save` it before anything else runs.
+   */
   #current(): QueueState {
-    this.#cache ??= parseState(this.#deps.storage.get(QUEUE_KEY)) ?? emptyState(null);
-    return this.#cache;
+    const raw = this.#deps.storage.get(QUEUE_KEY);
+    if (this.#cache?.raw !== raw || this.#cache === null) {
+      this.#cache = { raw, state: parseState(raw) ?? emptyState(null) };
+    }
+    return this.#cache.state;
   }
 
   #save(state: QueueState): void {
-    this.#cache = state;
-    this.#deps.storage.set(QUEUE_KEY, JSON.stringify(state));
+    const raw = JSON.stringify(state);
+    this.#deps.storage.set(QUEUE_KEY, raw);
+    this.#cache = { raw: this.#deps.storage.get(QUEUE_KEY), state };
     this.#deps.onchange?.(state);
   }
 
@@ -191,21 +205,29 @@ export class ResultsQueue {
     this.#save(s);
   }
 
-  /** The games so far into batches in the outbox. */
+  /** The games so far into batches in the outbox, each inside the API's limits. */
   #seal(s: QueueState): void {
     let games: BatchGame[] = [];
+    let answers = 0;
+    let bytes = 0;
     const flush = () => {
       if (games.length) s.outbox.push({ version: 1, id: randomId(), games });
       games = [];
+      answers = 0;
+      bytes = 0;
     };
     for (const game of s.games) {
-      const next = [...games, game];
+      const size = JSON.stringify(game).length + 1;
       if (
         games.length > 0 &&
-        (next.length > BATCH_LIMITS.games || JSON.stringify(next).length > BATCH_BYTES)
+        (games.length + 1 > BATCH_LIMITS.games ||
+          bytes + size > BATCH_BYTES ||
+          answers + game.answers.length > BATCH_LIMITS.answers)
       )
         flush();
       games.push(game);
+      answers += game.answers.length;
+      bytes += size;
     }
     flush();
     s.games = [];
@@ -236,11 +258,13 @@ export class ResultsQueue {
       const { status, applied } = await this.#deps
         .send(batch)
         .catch((): SendResult => ({ status: 'failed' }));
-      if (status === 'ok') {
+      if (status === 'ok' || status === 'rejected') {
+        if (status === 'rejected')
+          console.warn(`[results] the API refused batch ${batch.id}; it is dropped`, batch);
         const now = this.#current();
         now.outbox = now.outbox.filter((b) => b.id !== batch.id && !applied?.includes(b.id));
-        now.lastSent = this.#deps.now();
-        now.failed = false;
+        if (status === 'ok') now.lastSent = this.#deps.now();
+        if (status === 'ok' || !now.outbox.length) now.failed = false;
         this.#save(now);
         continue;
       }

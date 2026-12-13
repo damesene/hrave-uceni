@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ResultsBatch } from '#lib/progress/batch.js';
-import { parseBatch } from '#lib/progress/batch.js';
+import { BATCH_LIMITS, parseBatch } from '#lib/progress/batch.js';
 import { ResultsQueue, SEND_EVERY_MS, type Run, type SendStatus } from './results-queue.js';
-import { createStorage } from './storage.js';
+import { createStorage, type KeyValueStorage } from './storage.js';
 
 const START = Date.parse('2026-12-13T10:00:00.000Z');
 
@@ -10,7 +10,11 @@ const START = Date.parse('2026-12-13T10:00:00.000Z');
  * A queue against a fake API that stores batch ids as progress.json's
  * `applied`; `beaconArrives` says whether a beacon reaches it.
  */
-function setup(status: SendStatus = 'ok', beaconArrives = true) {
+function setup(
+  status: SendStatus = 'ok',
+  beaconArrives = true,
+  storage: KeyValueStorage = createStorage(() => null),
+) {
   let now = START;
   const sent: ResultsBatch[] = [];
   const beaconed: ResultsBatch[] = [];
@@ -22,7 +26,7 @@ function setup(status: SendStatus = 'ok', beaconArrives = true) {
     return { status, applied: [...applied] };
   });
   const queue = new ResultsQueue({
-    storage: createStorage(() => null),
+    storage,
     now: () => now,
     send,
     beacon: (batch) => {
@@ -167,9 +171,48 @@ describe('ResultsQueue (A2)', () => {
     expect(batches.size).toBeGreaterThan(1);
     for (const batch of batches.values()) {
       expect(JSON.stringify(batch).length).toBeLessThan(64 * 1024);
+      expect(batch.games.reduce((n, g) => n + g.answers.length, 0)).toBeLessThanOrEqual(
+        BATCH_LIMITS.answers,
+      );
       expect(parseBatch(batch, START)).not.toBeNull();
     }
     expect(queue.pending).toBe(false);
+  });
+
+  it('drops a batch the API refuses and sends the rest', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { queue, send, sent, applied, setStatus } = setup('failed');
+    // 20 games of 20 answers: more than one batch (300 answers each at most).
+    for (let i = 0; i < 20; i++) await play(queue, String(i), 20);
+    const ids = queue.state.outbox.map((x) => x.id);
+    expect(ids.length).toBeGreaterThan(1);
+    setStatus('ok');
+    send.mockImplementationOnce(async (batch: ResultsBatch) => {
+      sent.push(batch);
+      return { status: 'rejected' as const };
+    });
+    await queue.send();
+    expect(queue.pending).toBe(false);
+    expect(queue.state.failed).toBe(false);
+    expect(applied).toEqual(ids.slice(1));
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it("two tabs keep each other's games", async () => {
+    const storage = createStorage(() => null);
+    const a = setup('failed', true, storage);
+    const b = setup('failed', true, storage);
+    const ra = run('1');
+    const rb = run('2');
+    a.queue.answer(ra, 'math:1+1', true);
+    b.queue.answer(rb, 'math:2+2', true);
+    a.queue.answer(ra, 'math:3+3', false);
+    b.queue.finish(rb, null, 10);
+    const games = a.queue.state.games;
+    expect(games.map((g) => g.id).sort()).toEqual([ra.id, rb.id]);
+    expect(games.find((g) => g.id === ra.id)!.answers).toHaveLength(2);
+    expect(b.queue.state).toEqual(a.queue.state);
   });
 
   it('sends what waits once the same child logs in again', async () => {

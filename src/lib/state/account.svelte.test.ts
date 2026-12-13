@@ -13,7 +13,6 @@ const EMPTY_PROGRESS = {
   updated: '2026-12-13T10:00:00.000Z',
   items: {},
   best: {},
-  months: [],
   applied: [],
 };
 
@@ -30,11 +29,10 @@ async function load() {
 beforeEach(() => {
   localStorage.clear();
   fetchMock = vi.fn(async (url: string) => {
-    if (url === '/api/login')
-      return new Response(JSON.stringify({ profile: PROFILE, progress: EMPTY_PROGRESS }));
+    if (url === '/api/login') return new Response(JSON.stringify({ profile: PROFILE }));
     if (url.startsWith('/api/progress/'))
       return new Response(JSON.stringify({ profile: PROFILE, progress: EMPTY_PROGRESS }));
-    if (url === '/api/results') return new Response(JSON.stringify({ progress: EMPTY_PROGRESS }));
+    if (url === '/api/results') return new Response(JSON.stringify({ applied: [] }));
     return new Response(null, { status: 204 });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -49,9 +47,9 @@ function playQuiz(gameRecorder: (typeof import('./recorder.js'))['gameRecorder']
 
 describe('logged out (A2, A8)', () => {
   it('makes no request at the start, while playing or at a game end', async () => {
-    const { startAccount, setPlayGrade, gameRecorder, account } = await load();
+    const { startAccount, claimPlayGrade, gameRecorder, account } = await load();
     startAccount();
-    setPlayGrade('2');
+    claimPlayGrade('2');
     playQuiz(gameRecorder);
     document.dispatchEvent(new Event('visibilitychange'));
     await Promise.resolve();
@@ -62,34 +60,52 @@ describe('logged out (A2, A8)', () => {
 });
 
 describe('logged in', () => {
-  it('logs in with one request and plays a game with one more', async () => {
-    const { logIn, setPlayGrade, gameRecorder, account } = await load();
+  it('logs in (then the progress) and plays a game with one more request', async () => {
+    const { logIn, claimPlayGrade, gameRecorder, account } = await load();
     expect(await logIn('anicka', 'tajne-heslo', true)).toBe('ok');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(account.profile?.name).toBe('Anička');
-    setPlayGrade('2');
+    await vi.waitFor(() => expect(account.progress).not.toBeNull());
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/login', '/api/progress/2']);
+    claimPlayGrade('2');
     const record = gameRecorder('english:quiz');
     record.recordAnswer('en:jacket:cs-en', true, 0);
     record.recordAnswer('en:jacket:cs-en', false, 0);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     record.recordGame({ correct: 1, total: 1, mode: 'score' });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    const [url, init] = fetchMock.mock.calls[1];
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const [url, init] = fetchMock.mock.calls[2];
     expect(url).toBe('/api/results');
     const batch = JSON.parse(init.body);
     // First try only.
     expect(batch.games[0].answers).toEqual([
       expect.objectContaining({ item: 'en:jacket:cs-en', right: true }),
     ]);
+    // The cached progress follows the stored batch, with the API's own code.
+    await vi.waitFor(() =>
+      expect(account.progress?.items['en:jacket:cs-en']).toMatchObject({ l: 2, r: 1, w: 0 }),
+    );
+  });
+
+  it('a layout releases only its own grade claim', async () => {
+    const { logIn, claimPlayGrade, canRecord } = await load();
+    await logIn('anicka', 'tajne-heslo', true);
+    // Subject to subject: the next layout claims before the old one is cleaned up.
+    const releaseOld = claimPlayGrade('2');
+    const releaseNew = claimPlayGrade('2');
+    releaseOld();
+    expect(canRecord()).toBe(true);
+    releaseNew();
+    expect(canRecord()).toBe(false);
   });
 
   it("records nothing in another grade than the account's", async () => {
-    const { logIn, setPlayGrade, gameRecorder, queue } = await load();
+    const { logIn, claimPlayGrade, gameRecorder, queue } = await load();
     await logIn('anicka', 'tajne-heslo', true);
-    setPlayGrade('1');
+    claimPlayGrade('1');
     playQuiz(gameRecorder);
     expect(queue.pending).toBe(false);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain('/api/results');
   });
 
   it('loads the progress once per app start', async () => {
@@ -109,16 +125,34 @@ describe('logged in', () => {
     await vi.waitFor(() => expect(account.loggedIn).toBe(false));
   });
 
-  it('shows "Ukládá se později" when a send failed', async () => {
-    const { logIn, setPlayGrade, gameRecorder, account } = await load();
+  it.each([503, 429])('keeps the batch and shows "Ukládá se později" after %i', async (code) => {
+    const { logIn, claimPlayGrade, gameRecorder, account, queue } = await load();
     await logIn('anicka', 'tajne-heslo', true);
-    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 503 }));
-    setPlayGrade('2');
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: code }));
+    claimPlayGrade('2');
     playQuiz(gameRecorder);
     await vi.waitFor(() => {
       flushSync();
       expect(account.savingLater).toBe(true);
     });
+    expect(queue.state.outbox).toHaveLength(1);
+  });
+
+  it('drops a batch the API refuses (422) and warns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { logIn, claimPlayGrade, gameRecorder, account, queue } = await load();
+    await logIn('anicka', 'tajne-heslo', true);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 422 }));
+    claimPlayGrade('2');
+    playQuiz(gameRecorder);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(queue.pending).toBe(false));
+    flushSync();
+    expect(account.savingLater).toBe(false);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('logs out: the cookie is cleared and the account forgotten', async () => {
