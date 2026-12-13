@@ -1,0 +1,63 @@
+/**
+ * Recording a game for a logged-in child (accounts plan, A9). Every game
+ * makes one recorder during init and reports through it:
+ *
+ * - `recordAnswer(item, right, round)` at the first-try judging point; a
+ *   second call for the same round is ignored (first try only);
+ * - `recordPractice(item)` in Learn and Pexeso (mastery unchanged);
+ * - `recordGame(result)` at the end; the results queue may send then.
+ *
+ * Logged out (or in another grade than the account's) every call does
+ * nothing. Nothing here waits for the network: a game never notices.
+ */
+import type { BatchResult, GameId } from '#lib/progress/batch.js';
+import { randomId } from '#lib/progress/batch.js';
+import type { ItemKey } from '#lib/progress/items.js';
+import { canRecord, queue } from './account.svelte.js';
+import type { Run } from './results-queue.js';
+import { timer } from './timer.svelte.js';
+
+export interface GameRecorder {
+  recordAnswer(item: ItemKey, right: boolean, round: number | string): void;
+  recordPractice(item: ItemKey): void;
+  /** The game ended (null: a game without a result, such as Learn). */
+  recordGame(result: BatchResult | null): void;
+}
+
+export function gameRecorder(game: GameId, variant?: string): GameRecorder {
+  let run: Run | null = null;
+  let answered = new Set<number | string>();
+  let practised = new Set<ItemKey>();
+
+  function current(): Run {
+    run ??= {
+      id: randomId(),
+      game,
+      ...(variant === undefined ? {} : { variant }),
+      started: new Date().toISOString(),
+    };
+    return run;
+  }
+
+  return {
+    recordAnswer(item, right, round) {
+      if (!canRecord() || answered.has(round)) return;
+      answered.add(round);
+      queue.answer(current(), item, right);
+    },
+    recordPractice(item) {
+      if (!canRecord() || practised.has(item)) return;
+      practised.add(item);
+      queue.practise(current(), item);
+    },
+    recordGame(result) {
+      if (!canRecord()) return;
+      queue.finish(current(), result, result?.time ?? timer.seconds);
+      // "Play again" is a new game.
+      run = null;
+      answered = new Set();
+      practised = new Set();
+      void queue.gameEnded();
+    },
+  };
+}

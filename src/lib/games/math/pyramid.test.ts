@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SUBJECT_SETTINGS } from '#lib/curriculum/settings.js';
 import { seededRandom } from '../../../../tests/helpers/random.js';
 import {
+  cellFact,
   generatePyramid,
   GIVEN_OPTIONS,
   givenCells,
@@ -263,5 +264,28 @@ describe('solving', () => {
     expect(isSolved(all)).toBe(false);
     expect(isSolved(checkCells(all))).toBe(true);
     expect(firstWrongCell(checkCells(all))).toBeNull();
+  });
+});
+
+describe('cellFact', () => {
+  const apply = (f: { a: number; op: '+' | '-'; b: number }) =>
+    f.op === '+' ? f.a + f.b : f.a - f.b;
+
+  it('every cell is its fact, in every kind of pyramid', () => {
+    const pyramids = [
+      buildPyramid([1, 2, 3, 4], ['+', '+', '+']),
+      buildPyramid([20, 9, 5, 1], ['-', '-', '-']),
+      buildPyramid([5, 2, 9, 1], ['+', '-', '+']),
+      buildPyramid([9, 2, 3, 1], ['-', '+', '-']),
+    ];
+    for (const { values, ops } of pyramids)
+      for (let i = 0; i < 10; i++)
+        expect(apply(cellFact(values, ops, i)), `cell ${i}`).toBe(values[i]);
+  });
+
+  it('a cell above the base is the two below it', () => {
+    const { values, ops } = buildPyramid([1, 2, 3, 4], ['+', '+', '+']);
+    expect(cellFact(values, ops, 3)).toEqual({ a: 1, op: '+', b: 2 });
+    expect(cellFact(values, ops, 0)).toEqual({ a: values[1], op: '+', b: values[2] });
   });
 });

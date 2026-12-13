@@ -188,7 +188,12 @@ export function login(request: Request, env: Env, now = Date.now()): Promise<Res
       { user: entry.folder, version: user.sessionVersion, expires },
       env.SESSION_KEY,
     );
-    return json({ profile: profileOf(user) }, 200, { 'set-cookie': sessionCookie(cookie, keep) });
+    // The progress comes along, so the app needs no second request after logging in.
+    const stored = await readFile(env.DATA, progressKey(entry.folder, user.grade), parseProgress);
+    const progressFile = stored?.value ?? emptyProgress(user.grade, new Date(now).toISOString());
+    return json({ profile: profileOf(user), progress: progressFile }, 200, {
+      'set-cookie': sessionCookie(cookie, keep),
+    });
   });
 }
 

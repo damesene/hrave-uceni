@@ -15,6 +15,8 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
 
   interface Props {
     /** Words in a round (setting `max-game`). */
@@ -47,6 +49,8 @@
   const primaryLang = $derived(primaryLanguage.value);
 
   const destroyed = destroySignal();
+  /** Answers and the result, for a logged-in child (no-op otherwise). */
+  const record = gameRecorder('english:speech');
   /** Reading the card: listening or an answer stops it. */
   const cardReader = reader<'card'>(destroyed);
 
@@ -159,6 +163,7 @@
 
     const isCorrect = alternatives.some((alt) => matchesSpoken(alt, word, lookup));
 
+    record.recordAnswer(englishItem(word.id, 'say'), isCorrect, idx);
     if (isCorrect) {
       if (!scored) {
         results = judged(results, idx, 'right');
@@ -216,6 +221,7 @@
     }
 
     results = judged(results, idx, 'wrong');
+    record.recordAnswer(englishItem(word.id, 'say'), false, idx);
     lastResult = 'bad';
     feedback = '⏭️ Přeskočeno. Správně je:';
     rightWord = `„${word.en}“`;
@@ -242,7 +248,9 @@
 
     if (nextIdx >= queue.length) {
       timer.stop();
-      onfinish({ correct, total: queue.length, mode: 'score' });
+      const result: GameResult = { correct, total: queue.length, mode: 'score' };
+      record.recordGame(result);
+      onfinish(result);
     } else {
       speakCard(queue[nextIdx]);
     }

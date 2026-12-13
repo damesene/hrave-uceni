@@ -7,6 +7,8 @@
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
 
   interface Props {
     words: Word[];
@@ -30,11 +32,15 @@
     timer.hide();
   });
 
+  /** Cards heard (practised), for a logged-in child (no-op otherwise); Learn has no end. */
+  const record = gameRecorder('english:learn');
+
   /** Reading a card (by its index): the primary word, then the target one. */
   const cardReader = reader<number>(destroySignal());
 
   function playCard(idx: number, w: Word) {
     if (cardReader.isReading(idx)) return;
+    record.recordPractice(englishItem(w.id, englishDirection(primaryLang)));
     void cardReader.read(idx, [
       (signal) => speakWord(w, primaryLang, signal),
       (signal) => delay(500, signal),

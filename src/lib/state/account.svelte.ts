@@ -1,0 +1,221 @@
+/**
+ * The optional account (accounts plan, A2 to A8). Logged out, nothing here
+ * makes a request: the app plays exactly as without accounts. Logged in:
+ *
+ * - `startAccount()` (root layout, once per app start) loads the progress in
+ *   one request and listens for page hide;
+ * - games record through `gameRecorder()` (`recorder.ts`) into the results
+ *   queue, which sends in batches (`results-queue.ts`);
+ * - only games played in the account's grade are recorded (the API stores
+ *   them in that grade).
+ *
+ * The session cookie is httpOnly: the app keeps the profile in `appStorage`
+ * to know it is logged in, and forgets it when the API says the session
+ * ended.
+ */
+import { parseProgress, type ProgressFile } from '#lib/progress/files.js';
+import type { ResultsBatch } from '#lib/progress/batch.js';
+import { persisted } from './persisted.svelte.js';
+import { ResultsQueue, type QueueState, type SendStatus } from './results-queue.js';
+import { appStorage } from './storage.js';
+
+/** The API's paths (Pages Functions, not app routes). */
+export const API = {
+  login: '/api/login',
+  logout: '/api/logout',
+  progress: (grade: string) => `/api/progress/${encodeURIComponent(grade)}`,
+  results: '/api/results',
+} as const;
+
+export interface Profile {
+  login: string;
+  name: string;
+  avatar: string;
+  grade: string;
+}
+
+function parseProfile(raw: string): Profile | null | undefined {
+  const value = JSON.parse(raw) as unknown;
+  if (value === null) return null;
+  if (typeof value !== 'object') return undefined;
+  const p = value as Record<string, unknown>;
+  const ok = ['login', 'name', 'avatar', 'grade'].every((k) => typeof p[k] === 'string');
+  return ok ? (value as Profile) : undefined;
+}
+
+const profile = persisted<Profile | null>('hrave-uceni:account', {
+  parse: parseProfile,
+  default: null,
+});
+
+const progressCache = persisted<ProgressFile | null>('hrave-uceni:account-progress', {
+  parse: (raw) => parseProgress(JSON.parse(raw)) ?? undefined,
+  default: null,
+});
+
+/** The grade of the page being played (set by SubjectLayout); recording needs it to be the account's. */
+let playGrade: string | null = null;
+let queueState = $state<Pick<QueueState, 'failed' | 'games' | 'outbox'>>({
+  failed: false,
+  games: [],
+  outbox: [],
+});
+
+async function postBatch(batch: ResultsBatch): Promise<SendStatus> {
+  try {
+    const res = await fetch(API.results, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(batch),
+      credentials: 'same-origin',
+    });
+    if (res.status === 401) return 'logged-out';
+    if (!res.ok) return 'failed';
+    const body = (await res.json()) as { progress?: unknown };
+    const stored = parseProgress(body.progress);
+    if (stored) progressCache.value = stored;
+    return 'ok';
+  } catch {
+    return 'failed';
+  }
+}
+
+function beacon(batch: ResultsBatch): boolean {
+  if (typeof navigator === 'undefined' || !navigator.sendBeacon) return false;
+  const body = new Blob([JSON.stringify(batch)], { type: 'application/json' });
+  return navigator.sendBeacon(API.results, body);
+}
+
+export const queue = new ResultsQueue({
+  storage: appStorage,
+  now: () => Date.now(),
+  send: postBatch,
+  beacon,
+  onchange: (state) => {
+    queueState = { failed: state.failed, games: state.games, outbox: state.outbox };
+    if (state.loggedOut) forget();
+  },
+});
+
+function forget(): void {
+  profile.value = null;
+  progressCache.value = null;
+}
+
+export const account = {
+  get profile(): Profile | null {
+    return profile.value;
+  },
+  get loggedIn(): boolean {
+    return profile.value !== null;
+  },
+  /** The progress loaded at the start (and after each send). */
+  get progress(): ProgressFile | null {
+    return progressCache.value;
+  },
+  /** Results wait and the last send failed: "Ukládá se později". */
+  get savingLater(): boolean {
+    return queueState.failed && (queueState.games.length > 0 || queueState.outbox.length > 0);
+  },
+};
+
+/** Games are recorded only logged in and in the account's grade. */
+export function canRecord(): boolean {
+  const p = profile.value;
+  return p !== null && playGrade === p.grade;
+}
+
+/** The grade of the pages shown (SubjectLayout); null outside a grade. */
+export function setPlayGrade(grade: string | null): void {
+  playGrade = grade;
+}
+
+export type LoginResult = 'ok' | 'wrong' | 'wait' | 'offline';
+
+export async function logIn(
+  login: string,
+  password: string,
+  remember: boolean,
+): Promise<LoginResult> {
+  try {
+    const res = await fetch(API.login, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ login, password, remember }),
+      credentials: 'same-origin',
+    });
+    if (res.status === 401 || res.status === 400) return 'wrong';
+    if (res.status === 429) return 'wait';
+    if (!res.ok) return 'offline';
+    const body = (await res.json()) as { profile?: unknown; progress?: unknown };
+    const p = parseProfile(JSON.stringify(body.profile ?? null));
+    if (!p) return 'offline';
+    queue.useLogin(p.login);
+    profile.value = p;
+    // The login brings the progress: no second request.
+    progressCache.value = parseProgress(body.progress);
+    started = true;
+    listen();
+    return 'ok';
+  } catch {
+    return 'offline';
+  }
+}
+
+/** Sends what waits (one try), then logs out; what could not be sent is dropped with the account. */
+export async function logOut(): Promise<void> {
+  await queue.send();
+  queue.useLogin(null);
+  forget();
+  try {
+    await fetch(API.logout, { method: 'POST', credentials: 'same-origin' });
+  } catch {
+    // The cookie ends by itself; the app is logged out either way.
+  }
+}
+
+let started = false;
+let listening = false;
+
+/** Page hide sends what waits (sendBeacon). */
+function listen(): void {
+  const s = queue.state;
+  queueState = { failed: s.failed, games: s.games, outbox: s.outbox };
+  if (listening) return;
+  listening = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') queue.pageHidden();
+  });
+  window.addEventListener('pagehide', () => queue.pageHidden());
+}
+
+/**
+ * Once per app start (root layout): logged in, loads the progress (one
+ * request) and sends what an earlier visit left; logged out, does nothing.
+ */
+export function startAccount(): void {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  const p = profile.value;
+  if (!p) return;
+  queue.useLogin(p.login);
+  listen();
+  void loadProgress(p).then(() => {
+    if (queue.pending) void queue.send();
+  });
+}
+
+async function loadProgress(p: Profile): Promise<void> {
+  try {
+    const res = await fetch(API.progress(p.grade), { credentials: 'same-origin' });
+    if (res.status === 401) return forget();
+    if (!res.ok) return;
+    const body = (await res.json()) as { profile?: unknown; progress?: unknown };
+    const fresh = parseProfile(JSON.stringify(body.profile ?? null));
+    if (fresh) profile.value = fresh;
+    const stored = parseProgress(body.progress);
+    if (stored) progressCache.value = stored;
+  } catch {
+    // Offline: the cached progress stays.
+  }
+}

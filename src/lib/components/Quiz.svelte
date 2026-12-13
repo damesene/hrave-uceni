@@ -13,6 +13,8 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
 
   interface Props {
     /** Words in a round (setting `max-game`). */
@@ -39,6 +41,8 @@
   const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
 
   const destroyed = destroySignal();
+  /** Answers and the result, for a logged-in child (no-op otherwise). */
+  const record = gameRecorder('english:quiz');
   /** Reading the question or previewing an option: a newer one stops the older. */
   const cardReader = reader<string>(destroyed);
   /** The 10 s preselection reset. */
@@ -120,7 +124,9 @@
 
   function goToResults(c: number, t: number) {
     timer.stop();
-    onfinish({ correct: c, total: t, mode: 'score' });
+    const result: GameResult = { correct: c, total: t, mode: 'score' };
+    record.recordGame(result);
+    onfinish(result);
   }
 
   function advanceToNext() {
@@ -145,6 +151,11 @@
     cardReader.stop();
     selected = answerKey(word);
 
+    record.recordAnswer(
+      englishItem(question.id, englishDirection(primaryLang)),
+      word.id === question.id,
+      idx,
+    );
     if (word.id === question.id) {
       results = judged(results, idx, 'right');
       feedback = { type: 'good', text: '🎉 Správně!' };

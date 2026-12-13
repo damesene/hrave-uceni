@@ -17,6 +17,8 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { mathItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
   import NumPad from './NumPad.svelte';
 
   interface Props {
@@ -58,6 +60,9 @@
   }
 
   const destroyed = destroySignal();
+  /** Facts and the result, for a logged-in child (no-op otherwise). */
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('math:learn', kind);
   /** The pause after an answer; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
 
@@ -71,6 +76,8 @@
     if (phase !== 'playing' || !input) return;
     const correct = parseInt(input, 10) === problem.answer;
     results = judged(results, round, correct ? 'right' : 'wrong');
+    const op = kind === 'addition' ? '+' : '-';
+    record.recordAnswer(mathItem(problem.a, op, problem.b), correct, round);
     phase = correct ? 'correct' : 'wrong';
     void playEffect(correct ? 'correct' : 'wrong', destroyed);
     after(
@@ -80,6 +87,7 @@
         if (round >= count) {
           phase = 'done';
           timer.stop();
+          record.recordGame({ correct: score, total: count, mode: 'score' });
         } else nextProblem();
       },
       feedback.start(),

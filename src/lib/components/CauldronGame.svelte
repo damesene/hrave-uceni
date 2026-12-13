@@ -27,6 +27,8 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { mathItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
 
   interface Props {
     /** Leave the game; the route page navigates to the section menu. */
@@ -72,6 +74,8 @@
   let floatingEmojis = $state<(string | null)[]>([]);
 
   const destroyed = destroySignal();
+  /** Facts and the result, for a logged-in child (no-op otherwise). */
+  const record = gameRecorder('math:cauldron');
   /** The running round animation (intro drops or brewing); a restart stops it. */
   const animation = sequence(destroyed);
 
@@ -142,6 +146,9 @@
       () => {
         setFloating(ui, unknown.emoji);
         kind = brewKind(measuredAmount, cur.correctAnswer);
+        // The fact: the recipe's total less what is in the pot already.
+        const fact = mathItem(cur.total, '-', cur.total - cur.correctAnswer);
+        record.recordAnswer(fact, kind === 'perfect', round);
         phase = 'feedback';
         void playEffect(kind === 'perfect' ? 'correct' : 'wrong', destroyed);
         if (kind === 'perfect') {
@@ -169,6 +176,7 @@
     if (round >= count) {
       phase = 'done';
       timer.stop();
+      record.recordGame({ correct: score, total: count, mode: 'score' });
       return;
     }
     cur = genRound();

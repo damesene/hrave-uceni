@@ -11,6 +11,7 @@
   import { routeSubject } from '#lib/subject-route.js';
   import { slowNavigation } from '#lib/page-motion.svelte.js';
   import { theme } from '#lib/state/theme.svelte.js';
+  import { startAccount } from '#lib/state/account.svelte.js';
   import type { Snippet } from 'svelte';
 
   let { children }: { children: Snippet } = $props();
@@ -33,6 +34,8 @@
 
   // The page as index.html shows it before the app starts (app.html): gone once the app is here.
   onMount(() => document.getElementById('boot')?.remove());
+  // Logged in: the progress, once per app start. Logged out: nothing (no request).
+  onMount(startAccount);
 
   $effect(() => {
     const tod = theme.timeOfDay;

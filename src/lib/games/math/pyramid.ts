@@ -387,3 +387,36 @@ export function checkCells(cells: readonly PyramidCell[]): PyramidCell[] {
 export function isSolved(cells: readonly PyramidCell[]): boolean {
   return cells.every((c) => c.given || c.status === 'correct');
 }
+
+/** A math fact as the child works it out (`a op b`), for recording (accounts plan, A9). */
+export interface CellFact {
+  a: number;
+  op: Op;
+  b: number;
+}
+
+/**
+ * The fact a cell is: a cell above the base is its two cells below with the
+ * row's operation; a base cell is worked out from the cell above it and its
+ * neighbour (the left base cell from the one above it and its right neighbour).
+ */
+export function cellFact(values: readonly number[], ops: readonly Op[], i: number): CellFact {
+  const row = PYRAMID_ROWS.findIndex((r) => r.includes(i));
+  const pos = PYRAMID_ROWS[row].indexOf(i);
+  if (row < PYRAMID_ROWS.length - 1) {
+    const below = PYRAMID_ROWS[row + 1];
+    return { a: values[below[pos]], op: ops[2 - row], b: values[below[pos + 1]] };
+  }
+  const above = PYRAMID_ROWS[row - 1];
+  const op = ops[0];
+  if (pos === 0) {
+    // parent = cell op right
+    const parent = values[above[0]];
+    const right = values[PYRAMID_ROWS[row][1]];
+    return op === '+' ? { a: parent, op: '-', b: right } : { a: parent, op: '+', b: right };
+  }
+  // parent = left op cell
+  const parent = values[above[pos - 1]];
+  const left = values[PYRAMID_ROWS[row][pos - 1]];
+  return op === '+' ? { a: parent, op: '-', b: left } : { a: left, op: '-', b: parent };
+}

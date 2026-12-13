@@ -45,6 +45,8 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { clockItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
   import NumPad from './NumPad.svelte';
 
   interface Props {
@@ -132,6 +134,9 @@
   );
 
   const destroyed = destroySignal();
+  /** Answers and the result, for a logged-in child (no-op otherwise). */
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('world:clock', kind);
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
   /** Reading the time aloud; a new round or another reading stops it. */
@@ -251,6 +256,7 @@
     }
     if (!ready) return;
     const wrong = wrongParts();
+    record.recordAnswer(clockItem(kind, task, time.minutes), !wrong.length, round);
     void playEffect(wrong.length ? 'wrong' : 'correct', destroyed);
     if (!wrong.length) {
       results = judged(results, round, 'right');
@@ -278,6 +284,7 @@
       stopReading();
       phase = 'done';
       timer.stop();
+      record.recordGame({ correct: score, total: count, mode: 'score' });
     } else startRound();
   }
 

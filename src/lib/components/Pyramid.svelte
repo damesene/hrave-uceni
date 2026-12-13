@@ -2,7 +2,10 @@
   import { gameKeys } from '#lib/keys.js';
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
+  import { mathItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
   import {
+    cellFact,
     checkCells,
     firstOpenCell,
     firstWrongCell,
@@ -42,6 +45,11 @@
   const destroyed = destroySignal();
   /** The check's sound; a new pyramid stops it. */
   const effects = sequence(destroyed);
+  /** Each cell as its fact and the result, for a logged-in child (no-op otherwise). */
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('math:pyramids', kind);
+  /** Each open cell's first check: right or not (the result counts first tries). */
+  let firstChecks: (boolean | undefined)[] = [];
 
   /** A new pyramid (at the start and for "Nová pyramida"). */
   function generate() {
@@ -52,6 +60,7 @@
     cells = pyramidCells(result.values, givenCells(difficulty));
     inputVal = '';
     selectedIdx = firstOpenCell(cells);
+    firstChecks = [];
   }
 
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
@@ -114,10 +123,24 @@
   /** Solved: the done screen (it plays the fanfare); else the wrong sound. */
   function checkAll() {
     cells = checkCells(cells);
+    const values = cells.map((c) => c.value);
+    cells.forEach((c, i) => {
+      if (c.given || c.status === 'idle' || firstChecks[i] !== undefined) return;
+      const right = c.status === 'correct';
+      firstChecks[i] = right;
+      const fact = cellFact(values, levelOps, i);
+      record.recordAnswer(mathItem(fact.a, fact.op, fact.b), right, i);
+    });
     if (isSolved(cells)) {
       effects.stop();
       phase = 'done';
       timer.stop();
+      const checked = firstChecks.filter((r) => r !== undefined);
+      record.recordGame({
+        correct: checked.filter(Boolean).length,
+        total: checked.length,
+        mode: 'score',
+      });
       select(null);
       return;
     }

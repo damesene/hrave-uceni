@@ -101,8 +101,9 @@ describe('POST /api/login', () => {
   it('logs in with the right password and sets a signed, httpOnly cookie for 60 days', async () => {
     const res = await login_(' Anicka ', 'tajne-heslo');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
+    expect(await res.json()).toMatchObject({
       profile: { login: 'anicka', name: 'Anička', avatar: '', grade: '2' },
+      progress: { version: 1, grade: '2', items: {} },
     });
     const cookie = res.headers.get('set-cookie')!;
     expect(cookie).toMatch(

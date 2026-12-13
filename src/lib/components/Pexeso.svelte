@@ -11,6 +11,8 @@
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
   import ScoreIcon from './ScoreIcon.svelte';
 
   interface Props {
@@ -41,6 +43,8 @@
   });
 
   const destroyed = destroySignal();
+  /** Pairs found (practised) and the result, for a logged-in child (no-op otherwise). */
+  const record = gameRecorder('english:pexeso');
   /** Reading a card (by its id): another card stops the older reading. */
   const cardReader = reader<number>(destroyed);
 
@@ -86,6 +90,7 @@
       first.matchedEmoji = first.word.emoji;
       second.matchedEmoji = first.word.emoji;
       matched++;
+      record.recordPractice(englishItem(first.word.id, englishDirection(primaryLanguage.value)));
       cardReader.stop();
       // The board stays open while it plays: reading a card does not stop an effect.
       const effect = playEffect('correct', destroyed);
@@ -93,10 +98,12 @@
       if (matched === total) {
         timer.stop();
         const secs = timer.seconds;
+        const result: GameResult = { correct: total, total, time: secs, mode: 'pexeso' };
+        record.recordGame(result);
         // The last pair's effect ends before the results' fanfare starts.
         await effect;
         if ((await delay(400, destroyed)) === 'cancelled') return;
-        onfinish({ correct: total, total, time: secs, mode: 'pexeso' });
+        onfinish(result);
       }
     } else {
       if ((await delay(1000, destroyed)) === 'cancelled') return;
