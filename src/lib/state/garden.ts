@@ -59,6 +59,18 @@ export function completedPages(grade: Grade, categories: readonly Category[]): n
     .length;
 }
 
+/**
+ * Whether the progress was loaded from the API on this device: until then
+ * (an app start's first request) the games are not known, and counting them
+ * would count them later twice or never. The pages sync once it is ready.
+ */
+export const progressReady = (): boolean => account.progress !== null;
+
+/** The grade's garden as stored, with the plots the album opens; nothing counted or saved. */
+export function peekGarden(grade: Grade, categories: readonly Category[]): GardenState {
+  return withPlots(gardenStore(grade).load(), plotCount(completedPages(grade, categories)));
+}
+
 export interface GardenView {
   state: GardenState;
   /** Games counted now (rain), weeds and fruit that came with them. */
@@ -76,7 +88,8 @@ export function openGarden(
 ): GardenView {
   const store = gardenStore(grade);
   const progress = gradeProgress(grade);
-  const opened = withPlots(store.load(), plotCount(completedPages(grade, categories)));
+  const opened = peekGarden(grade, categories);
+  if (!progressReady()) return { state: opened, rain: 0, newWeeds: 0, newFruit: 0 };
   const synced = syncGarden(
     opened,
     gradeGames(grade),
@@ -194,6 +207,19 @@ export function openYard(owned: readonly string[], now: number): NestYard {
   const fs = feederStore();
   const ws = wishesStore();
   const ss = setsStore();
+  if (!progressReady()) {
+    const sets = syncSets(ss.load(), owned);
+    ss.save(sets.state);
+    return {
+      feeder: fs.load(),
+      wishes: ws.load(),
+      sets: sets.state,
+      arrived: null,
+      firstVisit: false,
+      opened: null,
+      completed: sets.completed,
+    };
+  }
   const feeder = syncFeeder(fs.load(), games, now);
   const wishes = syncWishes(ws.load(), games, now);
   const sets = syncSets(ss.load(), owned);

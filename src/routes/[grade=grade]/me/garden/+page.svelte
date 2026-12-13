@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
   import PlotPicture from '#lib/garden/art/PlotPicture.svelte';
@@ -36,7 +37,16 @@
   import { THANKS } from '#lib/nest/food.js';
   import { SUBJECTS } from '#lib/curriculum/games.js';
   import { routes } from '#lib/routes.js';
-  import { learnStats, saveGarden, wateringIn, weedSubject } from '#lib/state/garden.js';
+  import {
+    learnStats,
+    openGarden,
+    peekGarden,
+    progressReady,
+    saveGarden,
+    wateringIn,
+    weedSubject,
+    type GardenView,
+  } from '#lib/state/garden.js';
   import { gradeProgress } from '#lib/state/shown-progress.js';
 
   /**
@@ -50,16 +60,24 @@
   // svelte-ignore state_referenced_locally
   const wallet = data.wallet;
   // svelte-ignore state_referenced_locally
-  let garden = $state<GardenState>(data.view.state);
+  let garden = $state<GardenState>(peekGarden(data.grade, data.categories));
   // svelte-ignore state_referenced_locally
   let balance = $state(data.balance);
-  // svelte-ignore state_referenced_locally
-  const news = data.view;
   // svelte-ignore state_referenced_locally
   const stats = learnStats(gradeProgress(data.grade), Date.now());
   const subjects = $derived(wateringIn(data.grade));
 
-  let message = $state<{ kind: 'right' | 'info'; text: string } | null>(newsText());
+  let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
+  let synced = false;
+  // The games since the last visit, counted once the progress is loaded (at once, or after the
+  // app start's request).
+  $effect(() => {
+    if (synced || !progressReady()) return;
+    synced = true;
+    const view = untrack(() => openGarden(data.grade, data.categories, data.words, Date.now()));
+    garden = view.state;
+    message = newsText(view);
+  });
   /** The plot a dialog is open for, and what it asks. */
   let open = $state<number | null>(null);
   let step = $state<'menu' | 'seed' | 'remove'>('menu');
@@ -75,7 +93,7 @@
     (Object.entries(garden.basket) as [FruitId, number][]).filter(([, n]) => n > 0),
   );
 
-  function newsText(): { kind: 'info'; text: string } | null {
+  function newsText(news: GardenView): { kind: 'info'; text: string } | null {
     const parts: string[] = [];
     if (news.rain > 0) parts.push(`Od minule ${news.rain}× zapršelo 🌧️`);
     if (news.newFruit > 0) parts.push('dozrálo ovoce 🧺');

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { PageProps } from './$types';
   import Feedback from '#lib/components/Feedback.svelte';
   import { VISITOR_ART } from '#lib/garden/art.js';
@@ -15,10 +16,18 @@
     type FeederFood,
     type FeederState,
   } from '#lib/nest/feeder.js';
-  import { ownedOf, SETS } from '#lib/nest/sets.js';
+  import { ownedOf, SETS, type SetsState } from '#lib/nest/sets.js';
   import { getWish, joyToday, type WishState } from '#lib/nest/wishes.js';
   import { routes } from '#lib/routes.js';
-  import { learnStats, saveFeeder, saveWishes } from '#lib/state/garden.js';
+  import {
+    learnStats,
+    openYard,
+    progressReady,
+    saveFeeder,
+    saveWishes,
+    yardAsStored,
+    type NestYard,
+  } from '#lib/state/garden.js';
   import { gradeProgress } from '#lib/state/shown-progress.js';
 
   /**
@@ -31,17 +40,29 @@
 
   // svelte-ignore state_referenced_locally
   const wallet = data.wallet;
-  // svelte-ignore state_referenced_locally
-  const yard = data.yard;
-  let feeder = $state<FeederState>(yard.feeder);
-  let wishes = $state<WishState>(yard.wishes);
+  // Before the games are counted (until the progress is loaded): as stored.
+  const stored = yardAsStored();
+  let feeder = $state<FeederState>(stored.feeder);
+  let wishes = $state<WishState>(stored.wishes);
+  let sets = $state<SetsState>(stored.sets);
   // svelte-ignore state_referenced_locally
   let balance = $state(data.balance);
   // svelte-ignore state_referenced_locally
   const stats = learnStats(gradeProgress(data.grade), Date.now());
   const now = Date.now();
 
-  let message = $state<{ kind: 'right' | 'info'; text: string } | null>(arrivalText());
+  let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
+  let synced = false;
+  // The games since the last visit, counted once the progress is loaded.
+  $effect(() => {
+    if (synced || !progressReady()) return;
+    synced = true;
+    const yard = untrack(() => openYard(data.owned, Date.now()));
+    feeder = yard.feeder;
+    wishes = yard.wishes;
+    sets = yard.sets;
+    message = arrivalText(yard);
+  });
   let confirming = $state<{ kind: 'food'; food: FeederFood } | { kind: 'gift' } | null>(null);
   let dialog = $state<HTMLDialogElement>();
   let busy = $state(false);
@@ -52,7 +73,7 @@
   const wish = $derived(wishes.open ? getWish(wishes.open.id) : undefined);
   const joy = $derived(joyToday(wishes, now));
 
-  function arrivalText(): { kind: 'right' | 'info'; text: string } | null {
+  function arrivalText(yard: NestYard): { kind: 'right' | 'info'; text: string } | null {
     const parts: string[] = [];
     if (yard.arrived) parts.push(VISITORS[yard.arrived].arrived);
     if (yard.firstVisit || yard.completed.length) parts.push('Nová nálepka v albu 📒');
@@ -118,7 +139,7 @@
 <div class="page" data-subject="world" data-testid="feeder">
   <header class="top">
     <a class="btn btn-secondary btn-sm" href={routes.garden(data.grade)} data-testid="feeder-back">
-      ⬅ Zahrádka
+      ⬅ Zpět
     </a>
     <h1>Krmítko</h1>
     <span
@@ -239,11 +260,13 @@
       <ul>
         {#each SETS as set (set.id)}
           {@const n = ownedOf(set, data.owned)}
-          <li data-testid="feeder-set-{set.id}" data-done={yard.sets.completed.includes(set.id)}>
+          <li data-testid="feeder-set-{set.id}" data-done={sets.completed.includes(set.id)}>
             <span class="set-name">{set.emoji} {set.name}</span>
-            <span class="set-count">
-              {yard.sets.completed.includes(set.id) ? 'Hotovo ✓' : `${n} z ${set.items.length}`}
-            </span>
+            {#if sets.completed.includes(set.id) || n > 0}
+              <span class="set-count">
+                {sets.completed.includes(set.id) ? 'Hotovo ✓' : `${n} z ${set.items.length}`}
+              </span>
+            {/if}
             <span class="set-items">{set.items.map((id) => getItem(id)?.name).join(', ')}</span>
           </li>
         {/each}

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { nestAlbumPages } from './album.js';
+import { emptySets } from './sets.js';
+import { emptyWishes } from './wishes.js';
 import {
   emptyFeeder,
   FEEDER_FOODS,
@@ -21,6 +24,13 @@ describe('feeder', () => {
     expect(new Set(FEEDER_FOODS.map((f) => f.visitor))).toEqual(new Set(Object.keys(VISITORS)));
     expect(FEEDER_FOODS.filter((f) => f.unlock.kind !== 'none').length).toBeGreaterThanOrEqual(2);
     for (const f of FEEDER_FOODS) expect(f.price).toBeGreaterThanOrEqual(1);
+  });
+
+  it('every visitor has an album sticker on "Návštěvy"', () => {
+    const [visits] = nestAlbumPages(emptyFeeder(), emptyWishes(), emptySets());
+    expect(visits.stickers.map((s) => s.id)).toEqual(
+      Object.keys(VISITORS).map((id) => `visit:${id}`),
+    );
   });
 
   it('the visitor comes with the next game, decided by the food, and stays that local day', () => {
