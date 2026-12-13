@@ -127,6 +127,19 @@ describe('earning acorns (F6)', () => {
     expect(applyEarnings(w, r.entries, 'batch-0001', ISO)).toBe(w);
   });
 
+  it('puts on the active tricks of an arrangement, only owned ones', () => {
+    const nest = { ...emptyNest(), owned: [...emptyNest().owned, 'trick-hoot'] };
+    const w = applyEarnings(wallet({ nest }), [], 'batch-0002', ISO, {
+      worn: {},
+      placed: {},
+      tricks: ['trick-hoot', 'trick-spin'],
+    });
+    expect(w.nest.tricks).toEqual(['trick-hoot']);
+    // Without tricks (an older page): the active ones stay.
+    const kept = applyEarnings(w, [], 'batch-0003', ISO, { worn: {}, placed: {} });
+    expect(kept.nest.tricks).toEqual(['trick-hoot']);
+  });
+
   it('pays a finished daily challenge 2, once, outside the cap', () => {
     // Three finished games make the "games" challenge whatever the day's three are.
     const games = Array.from({ length: 3 }, (_, i) => quiz({ id: `game-ch-${i}` }, 1, 2));

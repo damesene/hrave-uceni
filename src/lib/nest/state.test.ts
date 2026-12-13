@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { getItem } from './catalogue.js';
 import {
+  activateTrick,
   buy,
   canBuy,
+  deactivateTrick,
   emptyNest,
   inUse,
   normalizeNest,
@@ -165,5 +167,59 @@ describe('nest state', () => {
     const on = use(owning('crown', 'rug', 'sky-snow'), 'rug');
     if (!on.ok) throw new Error();
     expect(normalizeNest(JSON.parse(JSON.stringify(on.state)))).toEqual(on.state);
+  });
+
+  it('starts with the wave as the one active trick', () => {
+    expect(emptyNest().tricks).toEqual(['trick-wave']);
+    expect(inUse(emptyNest(), 'trick-wave')).toBe(true);
+  });
+
+  it('activates owned tricks up to three, then only in place of one', () => {
+    let state = owning('trick-wink', 'trick-hoot', 'trick-spin');
+    for (const id of ['trick-wink', 'trick-hoot']) {
+      const r = use(state, id);
+      if (!r.ok) throw new Error(r.reason);
+      state = r.state;
+    }
+    expect(state.tricks).toEqual(['trick-wave', 'trick-wink', 'trick-hoot']);
+    expect(use(state, 'trick-spin')).toEqual({ ok: false, reason: 'full' });
+    expect(activateTrick(state, 'trick-spin', 'trick-dance')).toEqual({
+      ok: false,
+      reason: 'unknown',
+    });
+    const swapped = activateTrick(state, 'trick-spin', 'trick-wink');
+    if (!swapped.ok) throw new Error();
+    expect(swapped.state.tricks).toEqual(['trick-wave', 'trick-spin', 'trick-hoot']);
+    expect(swapped.state.owned).toContain('trick-wink');
+    expect(activateTrick(state, 'trick-dance')).toEqual({ ok: false, reason: 'not-owned' });
+    expect(activateTrick(state, 'bubble-ahoj')).toEqual({ ok: false, reason: 'wrong-kind' });
+  });
+
+  it('puts a trick aside for free, never the last one', () => {
+    const r = use(owning('trick-wink'), 'trick-wink');
+    if (!r.ok) throw new Error();
+    const aside = deactivateTrick(r.state, 'trick-wave');
+    if (!aside.ok) throw new Error();
+    expect(aside.state.tricks).toEqual(['trick-wink']);
+    expect(aside.state.owned).toContain('trick-wave');
+    expect(deactivateTrick(aside.state, 'trick-wink')).toEqual({ ok: false, reason: 'needed' });
+  });
+
+  it('normalizes the active tricks: owned, once each, at most three', () => {
+    const owned = ['trick-wink', 'trick-dance', 'trick-hoot', 'trick-spin'];
+    const raw = (tricks?: unknown) => ({ version: 1, owned, tricks });
+    expect(
+      normalizeNest(
+        raw(['trick-spin', 'trick-spin', 'bow', 'trick-unknown', 'trick-hoot', 'trick-wink', 'trick-dance']),
+      ).tricks,
+    ).toEqual(['trick-spin', 'trick-hoot', 'trick-wink']);
+    // A nest from before active tricks: the owned ones in catalogue order, up to three.
+    expect(normalizeNest(raw()).tricks).toEqual(['trick-wave', 'trick-wink', 'trick-dance']);
+    expect(normalizeNest(raw([])).tricks).toEqual(['trick-wave', 'trick-wink', 'trick-dance']);
+    expect(normalizeNest(raw(['trick-hoot'])).tricks).toEqual(['trick-hoot']);
+    // The rainbow is a spell only: a stored rainbow sky is gone without a trace.
+    const old = normalizeNest({ version: 1, owned: ['sky-rainbow'], placed: { sky: 'sky-rainbow' } });
+    expect(old.owned).not.toContain('sky-rainbow');
+    expect(old.placed.sky).toBeNull();
   });
 });

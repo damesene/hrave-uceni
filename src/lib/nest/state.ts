@@ -8,6 +8,7 @@ import {
   getItem,
   ITEMS,
   itemPlace,
+  MAX_ACTIVE_TRICKS,
   SCENE_SLOTS,
   STARTERS,
   unlocked,
@@ -38,6 +39,12 @@ export interface NestState {
   colors: Record<string, number>;
   /** Spells cast for the day (F6): spell id to the child's local day (`YYYY-MM-DD`) they last until. */
   spells: Record<string, string>;
+  /**
+   * The active tricks (owner, round 2): owned trick item ids, at most
+   * `MAX_ACTIVE_TRICKS`, played in this order when the owl is tapped; never
+   * empty while a trick is owned. Swapping is free, like wearing.
+   */
+  tricks: string[];
 }
 
 const STARTER_IDS = STARTERS.map((item) => item.id);
@@ -51,6 +58,7 @@ export function emptyNest(): NestState {
     meals: { lastFedAt: null, lastMeal: null, fed: {} },
     colors: {},
     spells: {},
+    tricks: STARTERS.filter((item) => item.category === 'tricks').map((item) => item.id),
   };
   for (const item of STARTERS) {
     if ('slot' in item) setSlot(state, item);
@@ -71,6 +79,7 @@ const clone = (state: NestState): NestState => ({
   meals: { ...state.meals, fed: { ...state.meals.fed } },
   colors: { ...state.colors },
   spells: { ...state.spells },
+  tricks: [...state.tricks],
 });
 
 /** Why something cannot be bought. */
@@ -124,7 +133,7 @@ export function buy(
 
 export type Changed =
   | { ok: true; state: NestState }
-  | { ok: false; reason: 'unknown' | 'not-owned' | 'wrong-kind' | 'needed' };
+  | { ok: false; reason: 'unknown' | 'not-owned' | 'wrong-kind' | 'needed' | 'full' };
 
 function owned(state: NestState, itemId: string) {
   const item = getItem(itemId);
@@ -155,11 +164,44 @@ export function place(state: NestState, itemId: string): Changed {
   return { ok: true, state: next };
 }
 
-/** Wears or places, whichever the item is. */
+/** Wears or places, whichever the item is; a trick is made active while there is room. */
 export function use(state: NestState, itemId: string): Changed {
   const item = getItem(itemId);
   if (!item) return { ok: false, reason: 'unknown' };
+  if (item.category === 'tricks') return activateTrick(state, itemId);
   return itemPlace(item) === 'owl' ? wear(state, itemId) : place(state, itemId);
+}
+
+/**
+ * Makes an owned trick active (free). With `MAX_ACTIVE_TRICKS` active it
+ * needs `replace`, the active one it takes the place of (`full` without);
+ * an active one stays as it is.
+ */
+export function activateTrick(state: NestState, itemId: string, replace?: string): Changed {
+  const found = owned(state, itemId);
+  if (!found.ok) return found;
+  if (found.item.category !== 'tricks') return { ok: false, reason: 'wrong-kind' };
+  if (state.tricks.includes(itemId)) return { ok: true, state };
+  const next = clone(state);
+  if (replace !== undefined) {
+    const at = next.tricks.indexOf(replace);
+    if (at < 0) return { ok: false, reason: 'unknown' };
+    next.tricks[at] = itemId;
+  } else if (next.tricks.length >= MAX_ACTIVE_TRICKS) return { ok: false, reason: 'full' };
+  else next.tricks.push(itemId);
+  return { ok: true, state: next };
+}
+
+/** Puts an active trick aside (free; still owned). The last active one stays: the owl always has a trick. */
+export function deactivateTrick(state: NestState, itemId: string): Changed {
+  const found = owned(state, itemId);
+  if (!found.ok) return found;
+  if (found.item.category !== 'tricks') return { ok: false, reason: 'wrong-kind' };
+  if (!state.tricks.includes(itemId)) return { ok: true, state };
+  if (state.tricks.length <= 1) return { ok: false, reason: 'needed' };
+  const next = clone(state);
+  next.tricks = next.tricks.filter((id) => id !== itemId);
+  return { ok: true, state: next };
 }
 
 /** Takes a worn or placed item off (free; it stays owned). The home cannot be taken away. */
@@ -176,9 +218,13 @@ export function takeOff(state: NestState, itemId: string): Changed {
   return { ok: true, state: next };
 }
 
-/** Whether the item is worn or placed now. */
+/** Whether the item is worn, placed or (a trick) active now. */
 export function inUse(state: NestState, itemId: string): boolean {
-  return Object.values(state.worn).includes(itemId) || Object.values(state.placed).includes(itemId);
+  return (
+    Object.values(state.worn).includes(itemId) ||
+    Object.values(state.placed).includes(itemId) ||
+    state.tricks.includes(itemId)
+  );
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -222,7 +268,27 @@ export function normalizeNest(raw: unknown): NestState {
   if (isRecord(raw.spells))
     for (const [id, day] of Object.entries(raw.spells))
       if (isSpellId(id) && typeof day === 'string' && DAY_PATTERN.test(day)) state.spells[id] = day;
+  state.tricks = normalizeTricks(raw.tricks, state.owned);
   return state;
+}
+
+/**
+ * The active tricks made valid: owned tricks only, once each, at most
+ * `MAX_ACTIVE_TRICKS`. Missing (a nest from before active tricks) or left
+ * empty while tricks are owned: the owned ones in the catalogue's order, up to
+ * the limit.
+ */
+function normalizeTricks(raw: unknown, ownedIds: readonly string[]): string[] {
+  const isOwnedTrick = (id: unknown): id is string =>
+    typeof id === 'string' && ownedIds.includes(id) && getItem(id)?.category === 'tricks';
+  const out: string[] = [];
+  if (Array.isArray(raw))
+    for (const id of raw)
+      if (isOwnedTrick(id) && !out.includes(id) && out.length < MAX_ACTIVE_TRICKS) out.push(id);
+  if (out.length > 0) return out;
+  return ITEMS.filter((i) => i.category === 'tricks' && ownedIds.includes(i.id))
+    .slice(0, MAX_ACTIVE_TRICKS)
+    .map((i) => i.id);
 }
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

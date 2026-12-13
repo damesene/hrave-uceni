@@ -217,12 +217,16 @@ export function applyEarnings(
   return next;
 }
 
-/** The nest with an arrangement put on: only owned things, each in its own slot. */
+/**
+ * The nest with an arrangement put on: only owned things, each in its own
+ * slot; the active tricks as sent (only owned ones, at most three).
+ */
 export function arrange(nest: WalletFile['nest'], arrangement: Arrangement): WalletFile['nest'] {
   return normalizeNest({
     ...nest,
     worn: { ...nest.worn, ...arrangement.worn },
     placed: { ...nest.placed, ...arrangement.placed },
+    tricks: arrangement.tricks ?? nest.tricks,
   });
 }
 

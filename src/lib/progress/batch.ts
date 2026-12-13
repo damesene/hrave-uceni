@@ -6,7 +6,7 @@
  * Each game names the grade it was played in (an account has no grade).
  */
 import { MAX_CHANGES, parseChange, type Change } from '../economy/changes.js';
-import { SCENE_SLOTS, WEAR_SLOTS } from '../nest/catalogue.js';
+import { MAX_ACTIVE_TRICKS, SCENE_SLOTS, WEAR_SLOTS } from '../nest/catalogue.js';
 import { isRecordedGrade } from './grades.js';
 import { isItemKey, type ItemKey } from './items.js';
 
@@ -111,6 +111,8 @@ export interface BatchGame {
 export interface Arrangement {
   worn: Record<string, string | null>;
   placed: Record<string, string | null>;
+  /** The active tricks in their order (round 2); left out by older pages. */
+  tricks?: string[];
 }
 
 export interface ResultsBatch {
@@ -307,10 +309,20 @@ function parseSlots(
 
 /** The nest's arrangement in a batch, or null when it is not one. */
 export function parseArrangement(value: unknown): Arrangement | null {
-  if (!isRecord(value) || !hasOnly(value, ['worn', 'placed'])) return null;
+  if (!isRecord(value) || !hasOnly(value, ['worn', 'placed', 'tricks'])) return null;
   const worn = parseSlots(value.worn, WEAR_SLOTS);
   const placed = parseSlots(value.placed, SCENE_SLOTS);
-  return worn && placed ? { worn, placed } : null;
+  if (!worn || !placed) return null;
+  if (value.tricks === undefined) return { worn, placed };
+  const tricks = parseTricks(value.tricks);
+  return tricks ? { worn, placed, tricks } : null;
+}
+
+/** Active tricks: 1 to `MAX_ACTIVE_TRICKS` item ids, each once. */
+function parseTricks(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_ACTIVE_TRICKS) return null;
+  if (!value.every((id) => isItemRef(id) && id !== null)) return null;
+  return new Set(value).size === value.length ? [...(value as string[])] : null;
 }
 
 /**

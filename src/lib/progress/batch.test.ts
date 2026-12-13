@@ -48,8 +48,19 @@ describe('parseBatch', () => {
       { worn: {}, placed: { home: 3 } },
       { worn: {} },
       { worn: {}, placed: {}, colors: {} },
+      { worn: {}, placed: {}, tricks: [] },
+      { worn: {}, placed: {}, tricks: ['trick-wave', 'trick-wink', 'trick-hoot', 'trick-spin'] },
+      { worn: {}, placed: {}, tricks: ['trick-wave', 'trick-wave'] },
+      { worn: {}, placed: {}, tricks: ['trick-wave', null] },
+      { worn: {}, placed: {}, tricks: 'trick-wave' },
     ])
       expect(parseBatch({ ...batch(), nest }, NOW)).toBeNull();
+  });
+
+  it('takes the active tricks with an arrangement: one to three, each once', () => {
+    const b = batch();
+    b.nest = { worn: {}, placed: {}, tricks: ['trick-spin', 'trick-wave', 'trick-hoot'] };
+    expect(parseBatch(b, NOW)).toEqual(b);
   });
 
   it('takes the round a game is part of (the mixed watering round), an id only', () => {
