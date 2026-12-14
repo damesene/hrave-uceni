@@ -62,3 +62,18 @@ export const MAX_ITEM_LENGTH = 80;
 
 export const isItemKey = (value: unknown): value is ItemKey =>
   typeof value === 'string' && value.length <= MAX_ITEM_LENGTH && ITEM_PATTERN.test(value);
+
+/**
+ * `key.split(':')[n]` without making the array: the loops over every item
+ * of a progress (the API counts them for unlocks) take a key's kind and id.
+ */
+export function keyPart(key: string, n: number): string | undefined {
+  let start = 0;
+  for (let k = 0; k < n; k++) {
+    const colon = key.indexOf(':', start);
+    if (colon < 0) return undefined;
+    start = colon + 1;
+  }
+  const end = key.indexOf(':', start);
+  return end < 0 ? key.slice(start) : key.slice(start, end);
+}

@@ -17,7 +17,7 @@
  */
 import { effectiveLevel, MAX_LEVEL } from './apply.js';
 import type { ItemProgress, ProgressFile } from './files.js';
-import { CLOCK_TASKS, CLOCK_TIME_KINDS, type ItemKey } from './items.js';
+import { CLOCK_TASKS, CLOCK_TIME_KINDS, keyPart, type ItemKey } from './items.js';
 import { unitKnown, type GradeProgress, type ProgressSubject } from './summary.js';
 
 export type StickerState = 'new' | 'learning' | 'known' | 'due';
@@ -142,7 +142,7 @@ function mathBand(id: string): MathBand {
 
 /** The sticker an item belongs to, or null (a fact beyond 100). */
 export function stickerOf(key: ItemKey): string | null {
-  if (key.startsWith('en:')) return `en:${key.split(':')[1]}`;
+  if (key.startsWith('en:')) return `en:${keyPart(key, 1)}`;
   if (key.startsWith('clock:')) return key;
   const m = key.match(MATH_KEY);
   return m ? mathSticker(Number(m[1]), m[2] as '+' | '-', Number(m[3])) : null;
