@@ -225,8 +225,7 @@ export interface ParentAction {
 /**
  * One line of the acorn ledger (F6), kept in the history day it happened
  * (UTC), so `user:rebuild` makes the wallet again:
- * - `game`: a finished game's acorns (`n` may be 0 past the daily cap, so the
- *   games still count), `d` the child's local day, `game` its id, `b` the batch;
+ * - `game`: a finished game's acorns (`n` may be 0: past the soft daily limit without gold, sent too late, a part of a round; the games still count), `d` the child's local day, `game` its id, `b` the batch;
  * - `challenge`: a daily challenge paid, `ch` its id with its grade
  *   (`2:games`, `challengeKey`), `d`, `game` the game that finished it, `b`;
  * - `shop`: a purchase, `n` negative, `p` its id, `kind` and `args` as the app
@@ -244,7 +243,7 @@ export interface ParentAction {
  * weed's round `w` the cell of the weed it pulls (`flowerbed-0-1`); `pt` 1 on a
  * game that is a part of a mixed watering round but not its last: it waters
  * (its `a`), earns nothing and is not counted again for the feeder and wishes.
- * `at` is when the API stored it; `capped` 1 when the cap took some or all.
+ * `at` is when the API stored it; `capped` 1 when the soft daily limit took some or all.
  */
 export interface LedgerEntry {
   at: string;

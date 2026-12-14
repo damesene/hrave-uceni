@@ -3,7 +3,7 @@ import { emptyNest } from '../nest/state.js';
 import type { ItemProgress } from '../progress/files.js';
 import { challengeDone, challengeKey, dailyChallenges, dayGames } from './challenges.js';
 import { applyEarnings, awardsOf, earnBatch } from './earn.js';
-import { DAILY_GAME_CAP, EARN, EARN_WINDOW_DAYS } from './numbers.js';
+import { DAILY_FULL_EARN, EARN, EARN_WINDOW_DAYS, PAST_LIMIT_BY_STARS } from './numbers.js';
 import { batchOf, NOW, ISO, progress, quiz, wallet } from './test-helpers.js';
 
 const earn = (
@@ -78,21 +78,36 @@ describe('earning acorns (F6)', () => {
     expect(gameLines(r)[0].n).toBe(EARN.finished + EARN.good + 2 * EARN.brave);
   });
 
-  it(`stops at ${DAILY_GAME_CAP} from games in the child's local day, and marks the line`, () => {
-    const games = Array.from({ length: 9 }, (_, i) => quiz({ id: `game-cap-${i}` }, 2, 2));
-    const r = earn(games);
-    const lines = gameLines(r);
-    expect(lines.reduce((s, e) => s + e.n, 0)).toBe(DAILY_GAME_CAP);
-    // Every game still has its line (it counts as played), the last ones at 0.
-    expect(lines).toHaveLength(9);
-    expect(lines.at(-1)).toMatchObject({ n: 0, capped: 1 });
-    // The award shown on its done screen says so (a challenge it finished may still pay).
-    expect(awardsOf(r.entries).get('game-cap-8')).toMatchObject({ capped: true });
-    // What the wallet already counted that day counts too.
-    const nearly = earn([quiz({ id: 'game-late' }, 2, 2)], {
-      wallet: wallet({ days: { '2026-12-13': { g: DAILY_GAME_CAP - 1, c: [] } } }),
+  it(`pays in full up to ${DAILY_FULL_EARN} from games in the child's local day, then by the medal`, () => {
+    expect(PAST_LIMIT_BY_STARS).toEqual([0, 0, 1, 2]);
+    // Gold games: 2 each, before the limit and past it alike (the medal's 2).
+    const golds = Array.from({ length: 9 }, (_, i) => quiz({ id: `game-cap-${i}` }, 2, 2));
+    expect(gameLines(earn(golds)).map((e) => e.n)).toEqual([2, 2, 2, 2, 2, 2, 2, 2, 2]);
+    // Past the limit: gold 2, silver 1, bronze nothing; every game still counts.
+    const past = { wallet: wallet({ days: { '2026-12-13': { g: DAILY_FULL_EARN, c: [] } } }) };
+    for (const [right, total, n] of [
+      [3, 3, 2],
+      [2, 3, 1],
+      [0, 2, 0],
+    ] as const) {
+      const r = earn([quiz({ id: `game-past-${right}-${total}` }, right, total)], past);
+      expect(gameLines(r)[0].n).toBe(n);
+      expect(r.progress.recent?.length).toBeGreaterThan(0);
+    }
+    // A silver game past the limit is marked, and its done screen says so.
+    const silver = earn([quiz({ id: 'game-silver' }, 2, 3)], past);
+    expect(gameLines(silver)[0]).toMatchObject({ n: 1, capped: 1 });
+    expect(awardsOf(silver.entries).get('game-silver')).toMatchObject({ capped: true });
+    // Far past the limit the medal still pays.
+    const far = earn([quiz({ id: 'game-far' }, 2, 2)], {
+      wallet: wallet({ days: { '2026-12-13': { g: 4 * DAILY_FULL_EARN, c: [] } } }),
     });
-    expect(gameLines(nearly)[0]).toMatchObject({ n: 1, capped: 1 });
+    expect(gameLines(far)[0].n).toBe(2);
+    // The game that crosses the limit never brings less than its medal would past it.
+    const crossing = earn([quiz({ id: 'game-cross' }, 2, 3)], {
+      wallet: wallet({ days: { '2026-12-13': { g: DAILY_FULL_EARN - 1, c: [] } } }),
+    });
+    expect(gameLines(crossing)[0]).toMatchObject({ n: 1, capped: 1 });
   });
 
   it('counts the day in the child’s zone: 23:30 UTC is tomorrow in Prague', () => {
@@ -100,11 +115,11 @@ describe('earning acorns (F6)', () => {
     const utc = quiz({ started: '2026-12-12T23:30:00.000Z', tz: 0 });
     expect(gameLines(earn([late]))[0].d).toBe('2026-12-13');
     expect(gameLines(earn([utc]))[0].d).toBe('2026-12-12');
-    // A full day yesterday does not cap today.
-    const r = earn([late], {
-      wallet: wallet({ days: { '2026-12-12': { g: DAILY_GAME_CAP, c: [] } } }),
+    // A full day yesterday does not limit today.
+    const r = earn([quiz({ started: '2026-12-12T23:30:00.000Z', tz: 60 }, 2, 2)], {
+      wallet: wallet({ days: { '2026-12-12': { g: DAILY_FULL_EARN, c: [] } } }),
     });
-    expect(gameLines(r)[0].n).toBe(1);
+    expect(gameLines(r)[0]).toMatchObject({ n: EARN.finished + EARN.good });
   });
 
   it(`pays nothing for a game more than ${EARN_WINDOW_DAYS} days old (a long offline queue), but counts it`, () => {
@@ -140,10 +155,10 @@ describe('earning acorns (F6)', () => {
     expect(kept.nest.tricks).toEqual(['trick-hoot']);
   });
 
-  it('pays a finished daily challenge 2, once, outside the cap', () => {
+  it('pays a finished daily challenge 2, once, outside the daily limit', () => {
     // Three finished games make the "games" challenge whatever the day's three are.
     const games = Array.from({ length: 3 }, (_, i) => quiz({ id: `game-ch-${i}` }, 1, 2));
-    const full = wallet({ days: { '2026-12-13': { g: DAILY_GAME_CAP, c: [] } } });
+    const full = wallet({ days: { '2026-12-13': { g: DAILY_FULL_EARN, c: [] } } });
     const r = earn(games, { wallet: full });
     const paid = r.entries.filter((e) => e.why === 'challenge');
     expect(paid.length).toBeGreaterThanOrEqual(1);
@@ -164,19 +179,21 @@ describe('earning acorns (F6)', () => {
     for (const e of paid) expect(e.ch).toMatch(/^2:/);
   });
 
-  it('keeps one cap for all grades and pays each grade’s own challenges', () => {
-    // Games in grade 1 and grade 2 the same day: the cap counts them together,
+  it('keeps one daily limit for all grades and pays each grade’s own challenges', () => {
+    // Games in grade 1 and grade 2 the same day: the limit counts them together,
     // the gardens and challenges are each grade's.
     const games = [
-      ...Array.from({ length: 3 }, (_, i) => quiz({ id: `game-g1-${i}`, grade: '1' }, 1, 2)),
-      ...Array.from({ length: 3 }, (_, i) => quiz({ id: `game-g2-${i}`, grade: '2' }, 1, 2)),
+      ...Array.from({ length: 3 }, (_, i) => quiz({ id: `game-g1-${i}`, grade: '1' }, 2, 3)),
+      ...Array.from({ length: 3 }, (_, i) => quiz({ id: `game-g2-${i}`, grade: '2' }, 2, 3)),
     ];
     const r = earn(games, {
-      wallet: wallet({ days: { '2026-12-13': { g: DAILY_GAME_CAP - 2, c: [] } } }),
+      wallet: wallet({ days: { '2026-12-13': { g: DAILY_FULL_EARN - 2, c: [] } } }),
     });
     const lines = gameLines(r);
     expect(lines.map((e) => e.gr)).toEqual(['1', '1', '1', '2', '2', '2']);
-    expect(lines.reduce((n, e) => n + e.n, 0)).toBe(2);
+    // Silver games (2 of 3): the first fills the limit with its 2, every later one, of
+    // either grade, brings the silver's 1.
+    expect(lines.map((e) => e.n)).toEqual([2, 1, 1, 1, 1, 1]);
     const paid = r.entries.filter((e) => e.why === 'challenge');
     // Each grade's own three, counted from its own games, paid by its last game.
     for (const grade of ['1', '2']) {

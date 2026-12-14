@@ -7,7 +7,7 @@ import { SESSION_COOKIE, signSession } from '../../../server/core/session.js';
 import { WRITE_TRIES } from '../../../server/core/store.js';
 import { rebuildWallet } from '../../../src/lib/economy/ledger.js';
 import {
-  DAILY_GAME_CAP,
+  DAILY_FULL_EARN,
   EARN,
   COLUMN_TERMS,
   SEED_PRICE,
@@ -144,14 +144,17 @@ describe('acorns from POST /api/results (F6)', () => {
     expect(again.wallet.games).toBe(1);
   });
 
-  it(`stops at ${DAILY_GAME_CAP} a local day, the games still stored`, async () => {
+  it(`slows past ${DAILY_FULL_EARN} a local day, the games still stored`, async () => {
     for (let i = 0; i < 10; i++) await results(batch(`batch-cap-${i}`, game()));
     const w = stored();
-    expect(w.days['2026-12-13'].g).toBe(DAILY_GAME_CAP);
+    // In full up to the soft limit, then what each game's medal gives.
+    expect(w.days['2026-12-13'].g).toBeGreaterThanOrEqual(DAILY_FULL_EARN);
+    expect(w.days['2026-12-13'].g).toBeLessThanOrEqual(DAILY_FULL_EARN + 2 * 10);
     expect(w.games).toBe(10);
     const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
     expect(day.games).toHaveLength(10);
-    expect(day.ledger?.some((e) => e.capped === 1)).toBe(true);
+    // Past the limit no game brings more than a gold medal's 2.
+    expect(day.ledger?.filter((e) => e.why === 'game').every((e) => e.n <= 2)).toBe(true);
   });
 
   it('takes an arrangement of the nest with a batch, or alone, keeping only owned things', async () => {

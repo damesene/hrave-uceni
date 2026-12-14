@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../nest/catalogue.js';
 import {
   CHALLENGES_PER_DAY,
-  DAILY_GAME_CAP,
+  DAILY_FULL_EARN,
   EARN,
   ITEM_TERMS,
   SEED_PRICE,
@@ -14,7 +14,10 @@ import {
  * week: games a day, the share of good games, challenges finished a week.
  */
 function week(gamesADay: number, goodShare: number, challenges: number): number {
-  const perDay = Math.min(DAILY_GAME_CAP, gamesADay * (EARN.finished + goodShare * EARN.good));
+  const perGame = EARN.finished + goodShare * EARN.good;
+  // In full up to the soft daily limit, then one a gold game (counted as every good one: an upper bound).
+  const fullGames = Math.min(gamesADay, DAILY_FULL_EARN / perGame);
+  const perDay = fullGames * perGame + (gamesADay - fullGames) * goodShare * 2;
   return Math.round(perDay * 7 + challenges * EARN.challenge);
 }
 
@@ -27,8 +30,11 @@ describe('the economy’s numbers', () => {
     expect(NORMAL).toBeLessThanOrEqual(40);
     expect(ACTIVE).toBeGreaterThanOrEqual(80);
     expect(ACTIVE).toBeLessThanOrEqual(100);
-    // The cap is what a very active day earns from games at most.
-    expect(DAILY_GAME_CAP * 7 + CHALLENGES_PER_DAY * EARN.challenge * 7).toBeGreaterThan(ACTIVE);
+    // A very active day stays under the soft limit; a long day past it (20 games, an hour or
+    // more) still pays the medals, never more than before the limit.
+    expect(week(20, 0.7, 0) / 7).toBeLessThanOrEqual(20 * (EARN.finished + EARN.good));
+    expect(week(20, 0.7, 0) / 7).toBeGreaterThan(DAILY_FULL_EARN);
+    expect(CHALLENGES_PER_DAY * EARN.challenge).toBe(6);
   });
 
   it('puts the first thing after 2 or 3 games, and everything over months, not days', () => {

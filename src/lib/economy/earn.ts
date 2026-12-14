@@ -2,9 +2,10 @@
  * Earning acorns (F6, owner): a finished game or practice round
  * `EARN.finished`; a good game (`GOOD_STARS` or more) or a practice round
  * where something got better `EARN.good` more; each Odvážlivec `EARN.brave`;
- * at most `DAILY_GAME_CAP` from games in the child's local day, all grades
- * together (past it the game still plays and counts, `capped`); a finished
- * daily challenge of the game's grade `EARN.challenge`, outside the cap.
+ * in full up to `DAILY_FULL_EARN` from games in the child's local day, all
+ * grades together, past it what its medal gives (`PAST_LIMIT_BY_STARS`: gold
+ * 2, silver 1; `capped`: a soft limit, owner 2026-12-14); a finished
+ * daily challenge of the game's grade `EARN.challenge`, outside the limit.
  * Never taken away, never for a mistake.
  *
  * The browser (the acorns shown at once, "+2" and the acorn on the done screen) and the
@@ -24,7 +25,8 @@ import { challengeDone, challengeKey, dailyChallenges, dayGames, paidIn } from '
 import { daysFrom, localDayAt } from './days.js';
 import {
   CHALLENGES_PER_DAY,
-  DAILY_GAME_CAP,
+  DAILY_FULL_EARN,
+  PAST_LIMIT_BY_STARS,
   EARN,
   EARN_WINDOW_DAYS,
   GOOD_STARS,
@@ -36,7 +38,7 @@ import { tickYard } from './yard.js';
 export interface GameAward {
   /** Acorns, the challenges it finished included. */
   n: number;
-  /** The daily cap took some or all of the game's own acorns. */
+  /** The soft daily limit took some or all of the game's own acorns (`PAST_LIMIT_BY_STARS` still paid). */
   capped: boolean;
   /** Challenges it finished. */
   challenges: string[];
@@ -113,7 +115,11 @@ export function earnBatch(input: {
     const good = practice ? games.some((g) => improved.has(g)) : stars >= GOOD_STARS;
     const braves = games.reduce((n, g) => n + (brave.get(g) ?? 0), 0);
     const full = late || part ? 0 : EARN.finished + (good ? EARN.good : 0) + braves * EARN.brave;
-    const n = Math.min(full, Math.max(0, DAILY_GAME_CAP - usedOn(d)));
+    // In full up to the day's limit; past it what the medal gives (never less for the game
+    // that crosses it).
+    const room = Math.max(0, DAILY_FULL_EARN - usedOn(d));
+    const past = PAST_LIMIT_BY_STARS[stars] ?? 0;
+    const n = full === 0 ? 0 : Math.min(full, Math.max(Math.min(full, room), past));
     used.set(d, usedOn(d) + n);
     const entry: LedgerEntry = {
       at,

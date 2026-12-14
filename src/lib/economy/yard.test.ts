@@ -316,7 +316,7 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     expect(gardenOf(w).weeds).toEqual([one]);
   });
 
-  it('a garden round earns like a practice round and counts for the cap and the games', () => {
+  it('a garden round earns like a practice round and counts for the daily limit and the games', () => {
     const r = play(wallet(), progress(), batch([round('garden', 5, 5)]));
     const line = r.entries.find((e) => e.why === 'game')!;
     // Nothing got better (fresh items): the finished acorn only, as practice.
