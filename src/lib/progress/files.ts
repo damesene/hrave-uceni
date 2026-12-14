@@ -391,7 +391,10 @@ export function parseProgress(value: unknown): ProgressFile | null {
       if (game.rd !== undefined && !isString(game.rd)) return null;
     }
   }
-  for (const item of Object.values(value.items)) {
+  // Keys, then each value: much faster than `Object.values` over thousands of items.
+  const items = value.items;
+  for (const key of Object.keys(items)) {
+    const item = items[key];
     if (!isRecord(item) || !isCount(item.l) || (item.l as number) > 4) return null;
     if (!isCount(item.r) || !isCount(item.w)) return null;
     if (item.p !== undefined && !isCount(item.p)) return null;
@@ -462,23 +465,25 @@ function isFlat(value: object): boolean {
  * only plain values on one line as compact JSON (an item
  * `"math:7+8": {"l":2,"r":1,"w":0}`, an answer), so thousands of items stay a
  * line each. Native `JSON.stringify` writes those lines: this runs on every
- * results request (CPU, plan F1).
+ * results request (CPU, plan F1); the lines are joined as they are written
+ * (a line is never empty: it starts with its indent).
  */
 export function formatFile(value: unknown): string {
   const write = (v: unknown, indent: string): string => {
     if (typeof v !== 'object' || v === null) return JSON.stringify(v);
     if (indent !== '' && isFlat(v)) return JSON.stringify(v);
     const inner = `${indent}  `;
-    const lines: string[] = [];
+    let lines = '';
     if (Array.isArray(v)) {
-      for (const x of v) lines.push(inner + write(x, inner));
-      return lines.length ? `[\n${lines.join(',\n')}\n${indent}]` : '[]';
+      for (const x of v) lines += `${lines ? ',\n' : ''}${inner}${write(x, inner)}`;
+      return lines ? `[\n${lines}\n${indent}]` : '[]';
     }
     for (const key in v) {
       const x = (v as Record<string, unknown>)[key];
-      if (x !== undefined) lines.push(`${inner}${JSON.stringify(key)}: ${write(x, inner)}`);
+      if (x !== undefined)
+        lines += `${lines ? ',\n' : ''}${inner}${JSON.stringify(key)}: ${write(x, inner)}`;
     }
-    return lines.length ? `{\n${lines.join(',\n')}\n${indent}}` : '{}';
+    return lines ? `{\n${lines}\n${indent}}` : '{}';
   };
   return `${write(value, '')}\n`;
 }

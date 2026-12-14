@@ -12,7 +12,7 @@
 import { effectiveLevel, MAX_LEVEL } from './apply.js';
 import type { GameId } from './batch.js';
 import type { GradeBest, ProgressFile, RecentGame } from './files.js';
-import { ENGLISH_DIRECTIONS, type ItemKey } from './items.js';
+import { ENGLISH_DIRECTIONS, keyPart, type ItemKey } from './items.js';
 
 /** The account's progress as a grade's pages see it. */
 export interface GradeProgress {
@@ -123,11 +123,13 @@ export function subjectCounts(
     PROGRESS_SUBJECTS.map((s) => [s, { known: 0, learning: 0, struggling: 0 }]),
   ) as Record<ProgressSubject, MasteryCounts>;
   const words = new Set<string>();
-  for (const [key, item] of Object.entries(progress.items)) {
+  // Keys, then each value: much faster than `Object.entries` over thousands of items.
+  for (const key of Object.keys(progress.items)) {
+    const item = progress.items[key];
     if (include && !include(key)) continue;
-    const [kind, id] = key.split(':');
+    const kind = keyPart(key, 0);
     if (kind === 'en') {
-      words.add(id);
+      words.add(keyPart(key, 1)!);
       continue;
     }
     const subject: ProgressSubject | null =

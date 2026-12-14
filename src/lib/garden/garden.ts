@@ -498,6 +498,17 @@ function arrange(a: AreaState, i: number, toCol: number, toRow: number): PlantMo
   };
   const at = a.plants.map((p) => p.col * GARDEN.rows + p.row);
   at[i] = toCol * GARDEN.rows + toRow;
+  // Each plant's places, nearest first (then left to right, top to bottom), with their cells.
+  const options = a.plants.map((p, j) =>
+    places[kinds[j]]
+      .map(([c, r]) => ({
+        c,
+        r,
+        d: Math.abs(c - p.col) + Math.abs(r - p.row),
+        m: blockMask(kinds[j], c, r),
+      }))
+      .sort((x, y) => x.d - y.d || x.c - y.c || x.r - y.r),
+  );
 
   /** The best packing of `movers` around `taken`, or null. */
   function pack(movers: number[], taken: number): Found | null {
@@ -515,17 +526,13 @@ function arrange(a: AreaState, i: number, toCol: number, toRow: number): PlantMo
         return;
       }
       const j = order[k];
-      const p = a.plants[j];
       const kind = kinds[j];
       left[kind]--;
-      const options = places[kind]
-        .map(([c, r]) => ({ c, r, d: Math.abs(c - p.col) + Math.abs(r - p.row) }))
-        .sort((x, y) => x.d - y.d || x.c - y.c || x.r - y.r);
-      for (const o of options) {
+      for (const o of options[j]) {
         if (best && distance + o.d > best.distance) break;
         // A plant that may stay is counted as staying, never as moved back.
         if (o.d === 0 && !(masks[j] & target)) continue;
-        const m = blockMask(kind, o.c, o.r);
+        const m = o.m;
         if (m & used) continue;
         if (!canPack(used | m, a.columns, left.tree, left.bush, left.flower)) continue;
         placed[j] = o.c * GARDEN.rows + o.r;
@@ -639,8 +646,24 @@ export function moveTarget(
   if (p.col === toCol && p.row === toRow) return { ok: false, reason: 'here' };
   if (toCol < 0 || toRow < 0 || toCol + cols > a.columns || toRow + rows > GARDEN.rows)
     return { ok: false, reason: 'outside' };
-  const moves = swap(a, i, toCol, toRow) ?? arrange(a, i, toCol, toRow);
+  const moves = swap(a, i, toCol, toRow) ?? arranged(a, i, toCol, toRow);
   return moves ? { ok: true, moves } : { ok: false, reason: 'room' };
+}
+
+/** `arrange`'s last answer: the bed (its columns, each plant's seed and place) and the move as its key. */
+let lastArranged: { key: string; moves: PlantMove[] | null } | null = null;
+
+/**
+ * `arrange`, remembering its last answer: a move's price and its apply ask
+ * the same question in turn (`kinds/move-plant.ts`), and the search is the
+ * slowest part of a results request. The answer depends only on what makes
+ * the key; each caller gets its own copy.
+ */
+function arranged(a: AreaState, i: number, toCol: number, toRow: number): PlantMove[] | null {
+  let key = `${a.columns}:${i}:${toCol}:${toRow}`;
+  for (const p of a.plants) key += `|${p.seed}:${p.col}:${p.row}`;
+  if (lastArranged?.key !== key) lastArranged = { key, moves: arrange(a, i, toCol, toRow) };
+  return lastArranged.moves && lastArranged.moves.map((m) => ({ ...m }));
 }
 
 /** Moves the plant covering a cell to the block at (toCol, toRow), the others as `moveTarget` says; free. */
@@ -749,11 +772,18 @@ function parseArea(id: AreaId, raw: unknown): AreaState | null {
   if (!isRecord(raw) || !isCount(raw.columns)) return null;
   const columns = Math.min(GARDEN.maxColumns, Math.max(GARDEN.startColumns, raw.columns));
   const area: AreaState = { columns, plants: [] };
-  const probe = (): GardenState => ({ ...emptyGarden(), areas: { [id]: area } });
+  // The cells taken so far: a plant fits (as `fits` says) inside the bed on free cells only.
+  let taken = 0;
   for (const raw2 of Array.isArray(raw.plants) ? raw.plants : []) {
     const p = parsePlant(raw2);
-    if (p && getSeed(p.seed)!.area === id && fits(probe(), id, p.seed, p.col, p.row))
-      area.plants.push(p);
+    const seed = p && getSeed(p.seed)!;
+    if (!p || !seed || seed.area !== id) continue;
+    const { cols, rows } = FOOTPRINT[seed.kind];
+    if (p.col + cols > columns || p.row + rows > GARDEN.rows) continue;
+    const cells = blockMask(seed.kind, p.col, p.row);
+    if (cells & taken) continue;
+    taken |= cells;
+    area.plants.push(p);
   }
   return area;
 }

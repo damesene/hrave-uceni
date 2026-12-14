@@ -20,7 +20,9 @@ import type { WalletFile } from './wallet.js';
  */
 export function stickersReached(progress: Pick<ProgressFile, 'items'>): number {
   const reached = new Set<string>();
-  for (const [key, item] of Object.entries(progress.items)) {
+  // Keys, then each value: much faster than `Object.entries` over thousands of items.
+  for (const key of Object.keys(progress.items)) {
+    const item = progress.items[key];
     const yes = item.s === 2 || item.s === 3 || item.l === MAX_LEVEL;
     const sticker = yes ? stickerOf(key) : null;
     if (sticker) reached.add(sticker);
@@ -57,11 +59,13 @@ export function purchaseContext(
   wallet: WalletFile,
   album?: (grade: string) => GradeAlbum,
 ): PurchaseContext {
+  // Counted once: a kind's `price` and `apply` may both ask, over the same files.
+  let stats: NestStats | null = null;
   const ctx: PurchaseContext = {
     now,
     day: localDayAt(now, tz),
     grade,
-    stats: () => nestStats(progress, wallet, now),
+    stats: () => (stats ??= nestStats(progress, wallet, now)),
   };
   if (album) ctx.album = album;
   return ctx;

@@ -5,6 +5,7 @@ import {
   englishDirection,
   englishItem,
   isItemKey,
+  keyPart,
   mathItem,
 } from './items.js';
 
@@ -50,5 +51,21 @@ describe('item keys (A9)', () => {
       null,
     ])
       expect(isItemKey(bad)).toBe(false);
+  });
+});
+
+describe('keyPart', () => {
+  it('is split(":")[n], for any text', () => {
+    const keys = [
+      'en:jacket:cs-en',
+      'math:7+8',
+      'clock:analog:to-words:quarter',
+      'en',
+      '',
+      ':',
+      'a::b:',
+    ];
+    for (const key of keys)
+      for (let n = 0; n < 5; n++) expect(keyPart(key, n)).toBe(key.split(':')[n]);
   });
 });
