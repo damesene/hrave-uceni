@@ -530,7 +530,7 @@
               data-item={home.id}
               data-hue={home.hue || undefined}
             >
-              <Home part="back" />
+              <Home part="back" outside />
             </g>
           {/if}
           <g
@@ -574,7 +574,7 @@
               filter={hueFilter(`${uid}-home-front`, home.hue)}
               data-testid="world-home-front"
             >
-              <Home part="front" />
+              <Home part="front" outside />
             </g>
           </svg>
         {/if}
