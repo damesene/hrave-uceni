@@ -423,9 +423,15 @@ test.describe('logged in', () => {
     await expect(home).toHaveAttribute('data-item', 'home-cosy');
     await expect(home).toHaveAttribute('data-hue', '2');
     await expect(page.getByTestId('world-home-front')).toHaveCount(1);
-    const [h, n] = [await home.boundingBox(), await page.getByTestId('world-nest').boundingBox()];
-    expect(h!.x < n!.x + n!.width && n!.x < h!.x + h!.width).toBe(true);
-    expect(h!.y < n!.y + n!.height && n!.y < h!.y + h!.height).toBe(true);
+    // Polled: under load the world may still be settling its scale between two measurements.
+    const around = async () => {
+      const [h, n] = [await home.boundingBox(), await page.getByTestId('world-nest').boundingBox()];
+      if (!h || !n) return false;
+      return (
+        h.x < n.x + n.width && n.x < h.x + h.width && h.y < n.y + n.height && n.y < h.y + h.height
+      );
+    };
+    await expect.poll(around).toBe(true);
     // The spell over each column's sky, above the hills' things, over the night's tint, taking no taps.
     const spells = page.getByTestId('world-spells');
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
