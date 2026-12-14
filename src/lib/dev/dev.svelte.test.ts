@@ -170,11 +170,14 @@ describe('actions', () => {
     for (const a of ACTIONS) expect(DEV_GROUPS).toContain(a.group);
   });
 
-  it('acorns, a game and the next day', async () => {
+  it('acorns, a game and the next day, each loaded in place without a page reload', async () => {
     await devLogIn(app);
+    await vi.waitFor(() => expect(account.walletLoaded).toBe(true));
     const run = (id: string) => ACTIONS.find((a) => a.id === id)!.run(app);
     await run('acorns-10');
     expect(await devAcorns(app.server)).toBe(10);
+    // The account's cache took the new wallet: what the page shows follows at once.
+    expect(account.wallet?.acorns).toBe(10);
     await run('play-one');
     expect((await json(progressKey(DEV_LOGIN), parseProgress))!.recent).toHaveLength(1);
     // "+1 hra" plays in the page's grade, not one from user.json (it has none).
@@ -182,11 +185,26 @@ describe('actions', () => {
     await run('play-one');
     const recent = (await json(progressKey(DEV_LOGIN), parseProgress))!.recent!;
     expect(recent.map((g) => g.gr)).toEqual(['1', '2']);
+    expect(account.stats?.games).toBe(2);
     const before = app.clock.now();
     await run('next-day');
     expect(app.clock.days).toBe(1);
     expect(app.clock.now() - before).toBeGreaterThanOrEqual(86_400_000);
-    expect(reloads).toBeGreaterThan(0);
+    expect(reloads).toBe(0);
+  });
+
+  it('the stages and "🌱 Vyrůst" load the account in place; only "Smazat vše" reloads', async () => {
+    await devLogIn(app);
+    await vi.waitFor(() => expect(account.walletLoaded).toBe(true));
+    const run = (id: string) => ACTIONS.find((a) => a.id === id)!.run(app);
+    await run('stage-week');
+    expect(account.wallet?.acorns).toBe(await devAcorns(app.server));
+    expect(Object.keys(account.wallet!.parts ?? {})).toContain('garden');
+    await run('grow');
+    expect(reloads).toBe(0);
+    expect(homes).toBe(0);
+    await run('clear');
+    expect(reloads).toBe(1);
   });
 
   it('"🌱 Vyrůst" fills the can and pours it: every growing plant a drop', async () => {

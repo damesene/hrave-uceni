@@ -2,8 +2,9 @@
  * The dev panel's actions (`pnpm dev` only), one entry each: id, group,
  * label and `run(app)`. The panel lists them by group; a new feature adds
  * its action here (or a stage step in `stages.ts`). `run` may return a line
- * for the panel's status; an action that changed the data reloads the app,
- * which then loads the account once as at every start.
+ * for the panel's status. An action that changed the data loads the
+ * account again in place (`app.refresh()`, the one request of an app start),
+ * so the page stays where it is; only "Smazat vše" reloads the page.
  */
 import { randomId } from '#lib/progress/batch.js';
 import { account } from '#lib/state/account.svelte.js';
@@ -23,9 +24,9 @@ export interface DevAction {
   run(app: DevApp): Promise<string | void>;
 }
 
-/** Logged in already: the app reloads to load the new data; else the dev login, then home. */
+/** Logged in already: the account loads the new data in place; else the dev login, then home. */
 async function showData(app: DevApp): Promise<void> {
-  if (account.loggedIn && app.server.hasSession) return app.reload();
+  if (account.loggedIn && app.server.hasSession) return app.refresh();
   if ((await devLogIn(app)) === 'ok') app.home();
 }
 
@@ -66,8 +67,11 @@ const nextDay: DevAction = {
   group: 'Čas',
   label: 'Další den',
   async run(app) {
+    // `Date` reads the days live: the account loads again at the new time and
+    // what derives from it follows; anything else that read the date once
+    // catches up on the next navigation.
     app.clock.setDays(app.clock.days + 1);
-    app.reload();
+    if (account.loggedIn && app.server.hasSession) await app.refresh();
   },
 };
 

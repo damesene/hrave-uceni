@@ -319,7 +319,14 @@ export async function growOnce(
     .filter(({ p }) => p.growth < fullGrowth({ kind: plantKind(p) }))
     .slice(0, room)
     .map(({ area, p }) => ({ kind: 'pour', grade, args: { area, col: p.col, row: p.row } }));
-  await sendBatch(server, { version: 1, id: randomId(), games, changes }, now);
+  // No plant still growing: no changes (the batch format takes no empty list).
+  const batch = {
+    version: 1 as const,
+    id: randomId(),
+    games,
+    ...(changes.length ? { changes } : {}),
+  };
+  await sendBatch(server, batch, now);
 }
 
 const answersRight = (games: { answers: { right: boolean }[] }[]) =>

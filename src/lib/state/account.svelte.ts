@@ -457,6 +457,16 @@ export function startAccount(): void {
   });
 }
 
+/**
+ * Loads the progress and the wallet again in place, the same one request as
+ * at an app start (`startAccount`), so everything read from them follows
+ * without a page reload; logged out, nothing. Used only by the dev account
+ * (`pnpm dev`, `src/lib/dev/`) after it changed the data.
+ */
+export function reloadAccount(): Promise<void> {
+  return profile.value ? startProgressLoad() : Promise.resolve();
+}
+
 async function loadProgress(): Promise<void> {
   try {
     const res = await apiFetch(API.progress, { credentials: 'same-origin' });

@@ -1,14 +1,15 @@
 /**
  * The dev account's pieces put together (`pnpm dev` only): its storage
  * (`hrave-uceni-dev:` keys), the store and the API in the page, the clock,
- * and what the actions need of the page (reload, go home). Made by
+ * and what the actions need of the page (load the account again, reload,
+ * go home). Made by
  * `installDev` in the browser and by the tests with their own storage.
  */
 import type { Store } from '../../../server/core/store.js';
 import type { Category } from '#lib/content/types.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
 import { GRADE_IDS, gradeSubjects, isGradeId } from '#lib/curriculum/index.js';
-import { logIn, type LoginResult } from '#lib/state/account.svelte.js';
+import { logIn, reloadAccount, type LoginResult } from '#lib/state/account.svelte.js';
 import { mathReach } from '#lib/state/album.js';
 import { storedGrade } from '#lib/state/grade.svelte.js';
 import type { KeyValueStorage } from '#lib/state/storage.js';
@@ -26,7 +27,12 @@ export interface DevApp {
   clock: DevClock;
   /** A grade's English units (empty without English). */
   words(grade: GradeId): Promise<Category[]>;
-  /** Shows the app again from its start (the data changed under it). */
+  /**
+   * Loads the account's data again in place (`reloadAccount`: the one
+   * request of an app start), so the page shows the changed data where it is.
+   */
+  refresh(): Promise<void>;
+  /** Shows the app again from its start ("Smazat vše" only). */
   reload(): void;
   /** Goes to the start page (after logging in). */
   home(): void;
@@ -40,6 +46,8 @@ export interface DevAppOptions {
   words: DevApp['words'];
   reload: () => void;
   home: () => void;
+  /** Loads the account again in place; default `reloadAccount`. */
+  refresh?: () => Promise<void>;
   /** Shift the page's `Date` by the dev clock (the browser only). */
   installClock?: boolean;
   /** The grade of the page shown; default none (the stored grade then). */
@@ -57,6 +65,7 @@ export function createDevApp(options: DevAppOptions): DevApp {
     server,
     clock,
     words: options.words,
+    refresh: options.refresh ?? reloadAccount,
     reload: options.reload,
     home: options.home,
     pageGrade: options.pageGrade ?? (() => null),

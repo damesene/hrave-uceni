@@ -24,9 +24,10 @@
     group,
     actions: ACTIONS.filter((a) => a.group === group),
   })).filter((g) => g.actions.length);
-  const day = $derived(
-    app.clock.days ? `+${app.clock.days} d (${new Date().toLocaleDateString('cs-CZ')})` : 'dnes',
-  );
+  // The clock is plain data: read again after every action ("Další den" reloads nothing).
+  // svelte-ignore state_referenced_locally
+  let days = $state(app.clock.days);
+  const day = $derived(days ? `+${days} d (${new Date().toLocaleDateString('cs-CZ')})` : 'dnes');
 
   async function run(action: DevAction) {
     if (busy) return;
@@ -38,6 +39,7 @@
       console.error('[dev]', e);
       status = `${action.label}: chyba (konzole)`;
     } finally {
+      days = app.clock.days;
       busy = false;
     }
   }
