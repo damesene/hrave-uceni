@@ -123,7 +123,9 @@ export function subjectCounts(
     PROGRESS_SUBJECTS.map((s) => [s, { known: 0, learning: 0, struggling: 0 }]),
   ) as Record<ProgressSubject, MasteryCounts>;
   const words = new Set<string>();
-  for (const [key, item] of Object.entries(progress.items)) {
+  // Keys, then each value: much faster than `Object.entries` over thousands of items.
+  for (const key of Object.keys(progress.items)) {
+    const item = progress.items[key];
     if (include && !include(key)) continue;
     const kind = keyPart(key, 0);
     if (kind === 'en') {

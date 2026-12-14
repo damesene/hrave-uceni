@@ -391,7 +391,10 @@ export function parseProgress(value: unknown): ProgressFile | null {
       if (game.rd !== undefined && !isString(game.rd)) return null;
     }
   }
-  for (const item of Object.values(value.items)) {
+  // Keys, then each value: much faster than `Object.values` over thousands of items.
+  const items = value.items;
+  for (const key of Object.keys(items)) {
+    const item = items[key];
     if (!isRecord(item) || !isCount(item.l) || (item.l as number) > 4) return null;
     if (!isCount(item.r) || !isCount(item.w)) return null;
     if (item.p !== undefined && !isCount(item.p)) return null;
