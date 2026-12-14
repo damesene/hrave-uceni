@@ -78,6 +78,7 @@
     WORLD_ROWS,
     type PlaceId,
   } from './places.js';
+  import BedFence from './BedFence.svelte';
   import WorldBed from './WorldBed.svelte';
 
   /**
@@ -166,10 +167,8 @@
     onwish: () => void;
     /** The place shown changed (the page keeps it in the URL). */
     onplace?: (place: PlaceId) => void;
-    /** Areas with a place that are not open yet: their sign stands where the bed will be. */
+    /** Areas with a place that are not open yet: a fence with a lock stands where the bed will be. */
     closed?: AreaView[];
-    /** Before any game: the area the first game opens. */
-    first?: AreaId | null;
     onarea?: (view: AreaView) => void;
   }
 
@@ -204,7 +203,6 @@
     onwish,
     onplace,
     closed = [],
-    first = null,
     onarea = () => {},
     home = null,
     spells = [],
@@ -997,38 +995,22 @@
           {#if place && view.offer}
             {@const box = bedBox(place, 1, false)}
             {@const area = AREAS[view.id as AreaId]}
-            <button
-              type="button"
-              class="opening"
-              style="left: {box.x + box.width / 2}px; top: {box.y + 40}px"
-              aria-label={view.offer.kind === 'buy'
+            <BedFence
+              sign={view.offer.kind === 'buy' ? '➕' : '🔒'}
+              label={view.offer.kind === 'buy'
                 ? acornPlain(acornText`${area.name}: otevřít za ${acorns(view.offer.price)}`)
                 : `${area.name}: ${view.offer.text}`}
-              data-testid={view.offer.kind === 'buy'
+              testid={view.offer.kind === 'buy'
                 ? `garden-area-buy-${view.id}`
                 : `garden-area-lock-${view.id}`}
+              state={view.offer.kind === 'buy' ? 'buy' : 'locked'}
+              pieces={3}
+              style="left: {box.x + (box.width - 144) / 2}px; top: {box.y +
+                box.row * 0.35}px; width: 144px; height: {box.height - box.row * 0.35}px"
               onclick={() => onarea(view)}
-            >
-              <span class="lock" aria-hidden="true">
-                {view.offer.kind === 'buy' ? '🌱' : '🔒'}
-              </span>
-              {area.name}
-            </button>
+            />
           {/if}
         {/each}
-        {#if first}
-          {@const place = placeOfArea(first)}
-          {#if place}
-            {@const box = bedBox(place, 1, false)}
-            <p
-              class="opening note"
-              style="left: {box.x + box.width / 2}px; top: {box.y + 40}px"
-              data-testid="garden-first"
-            >
-              Zahraj si první hru a otevře se ti {AREAS[first].name}.
-            </p>
-          {/if}
-        {/if}
 
         <svg class="night-tint" viewBox="{-BLEED} 0 {W + 2 * BLEED} {H}" aria-hidden="true">
           <defs>
@@ -1307,29 +1289,6 @@
   }
   .bed {
     position: absolute;
-  }
-  .opening {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: 300px;
-    min-height: 56px;
-    margin: 0;
-    padding: 8px 16px;
-    border-radius: 14px;
-    background: #fef3c7;
-    color: #422006;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 20px;
-    box-shadow: 0 4px 0 #a16207;
-  }
-  p.opening {
-    position: absolute;
-    font-size: 17px;
-    text-align: center;
   }
   .basket {
     width: 92px;

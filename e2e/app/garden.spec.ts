@@ -600,10 +600,18 @@ test.describe('logged in', () => {
     await expect(owl).toHaveAttribute('data-shows', '1');
   });
 
-  test('the first area is free with the first game: the Záhonek, 1 column', async ({ page }) => {
+  test('the first area is free with the first game: the Záhonek, 1 column; before it a fence with a lock', async ({
+    page,
+  }) => {
     const api = await open(page, purse(emptyGarden()));
     await page.goto('/1/me/garden');
-    await expect(page.getByTestId('garden-first')).toContainText('Záhonek');
+    // Before it, every bed is a fence with a lock where it will be; a tap says why.
+    await expect(page.getByTestId('garden-area-lock-meadow')).toBeVisible();
+    await page.getByTestId(`garden-area-lock-${BED}`).click();
+    await expect(page.getByTestId('garden-dialog')).toContainText(
+      'Zahraj si první hru a otevře se ti Záhonek.',
+    );
+    await page.getByTestId('garden-cancel').click();
     await playGame(page, api);
     await page.goto('/1/me/garden');
     await expect(page.getByTestId(`garden-bed-${BED}`)).toBeVisible();

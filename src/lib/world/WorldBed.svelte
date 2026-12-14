@@ -17,6 +17,7 @@
   } from '#lib/garden/garden.js';
   import { cellsText, FOOTPRINT, getSeed } from '#lib/garden/seeds.js';
   import type { ColumnOffer } from '#lib/state/garden.js';
+  import BedFence from './BedFence.svelte';
 
   /**
    * One area's bed in the owl's world: 2 rows of soil and its columns, a
@@ -359,31 +360,20 @@
 
   {#if column.kind !== 'max'}
     {@const buyable = column.kind === 'buy' && balance >= column.price}
-    <button
-      type="button"
-      class="fence"
-      class:locked={column.kind === 'locked'}
-      style="left: {bed.columns * cell}px; width: {Math.max(48, cell * 0.7)}px"
-      aria-label={column.kind === 'buy'
+    <BedFence
+      sign={column.kind === 'buy' ? '➕' : '🔒'}
+      label={column.kind === 'buy'
         ? `Rozšířit záhon za ${plural(column.price, ACORN_FORMS)}`
         : 'Zamčený sloupeček'}
-      data-testid="garden-column-{area}"
-      data-state={column.kind === 'locked' ? 'locked' : buyable ? 'buy' : 'short'}
-      data-column={column.number}
+      testid="garden-column-{area}"
+      state={column.kind === 'locked' ? 'locked' : buyable ? 'buy' : 'short'}
+      column={column.number}
+      style="left: {bed.columns * cell}px; width: {Math.max(
+        48,
+        cell * 0.7,
+      )}px; top: calc(var(--row) * 0.35); bottom: 0"
       onclick={oncolumn}
-    >
-      <svg viewBox="0 0 50 160" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          d="M6 160V24l6-10 6 10v136M32 160V24l6-10 6 10v136"
-          fill="#e7c9a0"
-          stroke="#a16207"
-          stroke-width="2"
-        />
-        <rect x="0" y="52" width="50" height="9" fill="#c08a4b" />
-        <rect x="0" y="118" width="50" height="9" fill="#c08a4b" />
-      </svg>
-      <span class="sign" aria-hidden="true">{column.kind === 'buy' ? '➕' : '🔒'}</span>
-    </button>
+    />
   {/if}
 </div>
 
@@ -623,30 +613,6 @@
     width: 100%;
     height: 100%;
     overflow: visible;
-  }
-  .fence {
-    top: calc(var(--row) * 0.35);
-    bottom: 0;
-  }
-  .fence svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .sign {
-    position: absolute;
-    top: 34%;
-    left: 50%;
-    transform: translateX(-50%);
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: #fef3c7;
-    border: 3px solid #a16207;
-    font-size: 20px;
   }
   button:focus-visible,
   a:focus-visible {

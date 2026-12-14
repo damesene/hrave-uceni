@@ -218,14 +218,25 @@
 <!-- the garden fence, bottom right, with its gate open toward the forest -->
 <g class="fence">
   <path
-    d="M700 676H860M904 676H{1080 + bleed}M700 706H860M904 706H{1080 + bleed}"
+    d="M700 676H812M908 676H{1080 + bleed}M700 706H812M908 706H{1080 + bleed}"
     class="rail"
     stroke-width="7"
   />
-  {#each Array.from({ length: 16 + Math.ceil(bleed / 24) }, (_, i) => 706 + i * 24).filter((x) => x < 852 || x > 904) as x (x)}
+  {#each Array.from({ length: 16 + Math.ceil(bleed / 24) }, (_, i) => 706 + i * 24).filter((x) => x < 800 || x > 914) as x (x)}
     <path d="M{x} 728V658L{x + 7} 648L{x + 14} 658V728Z" class="picket" />
   {/each}
-  <path d="M904 728V658L896 650" class="post" stroke-width="8" />
+  <!-- the gate: two square posts, its leaf of pickets swung open on the left one's hinges -->
+  {#each [856, 908] as x (x)}
+    <rect x={x - 7} y="642" width="14" height="88" class="gate-post" />
+    <rect x={x - 10} y="636" width="20" height="8" rx="2" class="gate-post" />
+  {/each}
+  <g class="gate">
+    <path d="M847 729V663L843 655L839 666V732Z" class="picket" />
+    <path d="M834 734V668L830 660L826 672V738Z" class="picket" />
+    <path d="M821 740V674L817 665L813 677V743Z" class="picket" />
+    <path d="M850 676L810 692M850 712L810 728" class="rail" stroke-width="6" />
+    <path d="M850 712L810 692" class="rail" stroke-width="5" />
+  </g>
 </g>
 
 {#each TUFTS as [x, y] (x)}
@@ -322,10 +333,10 @@
     stroke: #a16207;
     stroke-width: 2;
   }
-  .post {
-    stroke: #a16207;
-    fill: none;
-    stroke-linecap: round;
+  .gate-post {
+    fill: #a16207;
+    stroke: #7c4a0a;
+    stroke-width: 2;
   }
   .tuft {
     fill: #5f9e45;

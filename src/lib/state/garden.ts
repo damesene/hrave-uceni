@@ -86,8 +86,8 @@ export interface AreaView {
 /**
  * The garden page's areas, in data order: every open area with its next
  * column, then the areas of the grades the app has that are not open yet
- * (grades 3 and 4 have no content yet: their areas wait as data). Before any
- * area is open (no game yet), none: the first opens with the first game.
+ * (grades 3 and 4 have no content yet: their areas wait as data), also
+ * before the first game (the page says that game opens its grade's area).
  */
 export function areaViews(garden: GardenState, album: (grade: string) => GradeAlbum): AreaView[] {
   const open = openAreas(garden);
@@ -109,7 +109,6 @@ export function areaViews(garden: GardenState, album: (grade: string) => GradeAl
     }
     return { id, area, open: state, column, offer: null };
   });
-  if (open.length === 0) return views;
   for (const grade of GRADE_IDS) {
     const id = areaOfGrade(grade);
     if (!id || open.includes(id)) continue;

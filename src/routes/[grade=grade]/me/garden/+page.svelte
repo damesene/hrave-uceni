@@ -111,6 +111,26 @@
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
   const album = $derived(albumsOf(data.byGrade));
   const views = $derived(areaViews(garden, album));
+  /**
+   * Areas not open, a fence with a lock where each bed will be; before any
+   * game the page's grade's area says the first game opens it.
+   */
+  const closed = $derived.by((): AreaView[] => {
+    const none = !views.some((v) => v.open);
+    return views
+      .filter((v) => !v.open && v.area && placeOfArea(v.id))
+      .map((v) =>
+        none && v.id === firstArea
+          ? {
+              ...v,
+              offer: {
+                kind: 'locked',
+                text: `Zahraj si první hru a otevře se ti ${AREAS[v.id as AreaId].name}.`,
+              },
+            }
+          : v,
+      );
+  });
   const canWater = $derived(wateringIn(data.grade, data.words).length > 0);
   // The day moves on (today's spell ends at midnight): a look each half minute.
   let now = $state(Date.now());
@@ -645,8 +665,7 @@
     onfeeding={(place) => open({ kind: 'feeding', place })}
     {onanimal}
     onwish={() => open({ kind: 'wish' })}
-    closed={views.length ? views.filter((v) => !v.open && v.area && placeOfArea(v.id)) : []}
-    first={views.length === 0 && firstArea ? firstArea : null}
+    {closed}
     {onarea}
   />
 
