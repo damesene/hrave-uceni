@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Word } from '#lib/content/types.js';
 import { emptyAnimals } from '#lib/nest/animals.js';
-import { nestAlbumPages } from '#lib/nest/album.js';
+import { friendsBook } from '#lib/nest/friends-book.js';
 import { emptyWishes } from '#lib/nest/wishes.js';
 import { ALBUM_LEGENDS, albumLegend, type LegendItem, type Sticker } from '#lib/progress/album.js';
 import AlbumStickers from './AlbumStickers.svelte';
@@ -81,7 +81,7 @@ describe('AlbumStickers', () => {
   it('the friends page: not yet, visiting (N of 3), a friend; the gifts reached or not', () => {
     const animals = { ...emptyAnimals(), visits: { hare: 1, jay: 3 } };
     const wishes = { ...emptyWishes(), fulfilled: ['snail-lettuce'] };
-    const [friends, gifts] = nestAlbumPages(animals, wishes, []);
+    const [friends, gifts] = friendsBook(animals, wishes, []);
     expect(albumLegend(friends).map((l) => l.state)).toEqual(['new', 'learning', 'known']);
     expect(albumLegend(gifts).map((l) => l.state)).toEqual(['new', 'known']);
     for (const page of [friends, gifts]) {

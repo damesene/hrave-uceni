@@ -45,10 +45,19 @@ export const routes = {
   me: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me', { grade }),
   /** The parent view of a logged-in child (accounts plan, A19). */
   parent: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/parent', { grade }),
-  /** "Moje album" (accounts plan, A14): its pages, and one page (`english-unit1`, `math-add-10`). */
-  album: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/album', { grade }),
+  /**
+   * "Moje album" (accounts plan, A14): its pages, one subject's at a time
+   * (`subject`: its tab, else the one played last), and one page
+   * (`english-unit1`, `math-add-10`).
+   */
+  album: (grade: Grade, subject?: SubjectId): ResolvedPathname =>
+    subject
+      ? resolve(`/[grade=grade]/me/album?subject=${subject}`, { grade })
+      : resolve('/[grade=grade]/me/album', { grade }),
   albumPage: (grade: Grade, page: string): ResolvedPathname =>
     resolve('/[grade=grade]/me/album/[page]', { grade, page }),
+  /** "Kamarádi": the animals and the gifts and sets, the book by the owl's tree in her world. */
+  friends: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/friends', { grade }),
   /** "Procvičit, co mi nejde" of a subject (accounts plan, A13): inside the subject, with its header. */
   practice: (grade: Grade, subject: SubjectId): ResolvedPathname =>
     ({

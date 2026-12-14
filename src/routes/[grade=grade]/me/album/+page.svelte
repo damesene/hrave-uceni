@@ -1,36 +1,51 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import type { PageProps } from './$types';
-  import Icon from '#lib/components/Icon.svelte';
   import LandingScene from '#lib/components/LandingScene.svelte';
   import MenuCard from '#lib/components/MenuCard.svelte';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import Tabs from '#lib/components/Tabs.svelte';
   import { dressedOwl } from '#lib/state/owl-outfit.js';
   import { gradeSubjects } from '#lib/curriculum/index.js';
+  import type { SubjectId } from '#lib/curriculum/types.js';
   import type { IconId } from '#lib/icons/icons.js';
   import { albumSummary } from '#lib/progress/album.js';
+  import { lastSubject } from '#lib/progress/summary.js';
   import { routes } from '#lib/routes.js';
-  import { nestAlbumPages } from '#lib/nest/album.js';
   import { gradeAlbum, stickerCount } from '#lib/state/album.js';
-  import { animalsShown, wishesShown } from '#lib/state/garden.js';
-  import { account } from '#lib/state/account.svelte.js';
+  import { gradeProgress } from '#lib/state/shown-progress.js';
 
   /**
-   * "Moje album" (accounts plan, A14, F5): the pages, per subject, each with
-   * its stickers reached ("8 z 10"). From the progress shown: no request.
+   * "Moje album" (accounts plan, A14, F5): learning only, one subject at a
+   * time. A tab per subject of the grade; its pages, each with its stickers
+   * reached ("8 z 10"). The tab is in the URL (`?subject=math`, so back from
+   * a page returns to it), else the subject played last, else the grade's
+   * first. From the progress shown: no request.
    */
   let { data }: PageProps = $props();
 
   const album = $derived(gradeAlbum(data.grade, data.categories) ?? []);
   const summary = $derived(albumSummary(album));
-  /** The nest's pages (F6b): forest visitors, wishes and sets, from the wallet. */
-  const nest = $derived(
-    nestAlbumPages(animalsShown(), wishesShown(), account.wallet?.nest.owned ?? []),
-  );
   const subjects = $derived(
     gradeSubjects(data.grade)
-      .map((s) => ({ ...s, pages: album.filter((p) => p.subject === s.id) }))
+      .map((s) => ({ ...s, subject: s.id, pages: album.filter((p) => p.subject === s.id) }))
       .filter((s) => s.pages.length > 0),
   );
+  const selected = $derived.by(() => {
+    const progress = gradeProgress(data.grade);
+    const last = progress && lastSubject(progress);
+    // A tab chosen here is a shallow navigation: its URL is the shallow one.
+    const asked = (page.shallow?.url ?? page.url).searchParams.get('subject');
+    return (
+      subjects.find((s) => s.id === asked) ?? subjects.find((s) => s.id === last) ?? subjects[0]
+    );
+  });
+
+  /** The tab into the URL, in place (no new history entry, no load, the scroll kept). */
+  function select(id: SubjectId) {
+    void goto(routes.album(data.grade, id), { shallow: true, replace: true });
+  }
 </script>
 
 <svelte:head>
@@ -53,42 +68,40 @@
       </p>
     </header>
 
-    {#each subjects as subject (subject.id)}
-      <section class="subject" data-subject={subject.id} data-testid="album-{subject.id}">
-        <h3><Icon id={subject.icon} size={34} />{subject.name}</h3>
+    {#if selected}
+      <Tabs
+        tabs={subjects}
+        selected={selected.id}
+        onselect={select}
+        label="Předměty"
+        prefix="album"
+        panel="album-pages"
+      />
+      <div
+        id="album-pages"
+        class="subject"
+        role="tabpanel"
+        aria-labelledby="album-tab-{selected.id}"
+        tabindex="0"
+        data-subject={selected.id}
+        data-testid="album-{selected.id}"
+      >
         <div class="menu-grid">
-          {#each subject.pages as page (page.id)}
+          {#each selected.pages as albumPage (albumPage.id)}
             <MenuCard
-              href={routes.albumPage(data.grade, page.id)}
-              name={page.title}
-              icon={page.icon as IconId | undefined}
-              emoji={page.emoji}
-              description={page.earned > 0
-                ? `${page.earned} z ${page.total}`
-                : stickerCount(page.total)}
-              testid="album-page-{page.id}"
+              href={routes.albumPage(data.grade, albumPage.id)}
+              name={albumPage.title}
+              icon={albumPage.icon as IconId | undefined}
+              emoji={albumPage.emoji}
+              description={albumPage.earned > 0
+                ? `${albumPage.earned} z ${albumPage.total}`
+                : stickerCount(albumPage.total)}
+              testid="album-page-{albumPage.id}"
             />
           {/each}
         </div>
-      </section>
-    {/each}
-
-    <section class="subject" data-subject="world" data-testid="album-nest">
-      <h3>🦉 U hnízda</h3>
-      <div class="menu-grid">
-        {#each nest as page (page.id)}
-          <MenuCard
-            href={routes.albumPage(data.grade, page.id)}
-            name={page.title}
-            emoji={page.emoji}
-            description={page.earned > 0
-              ? `${page.earned} z ${page.total}`
-              : stickerCount(page.total)}
-            testid="album-page-{page.id}"
-          />
-        {/each}
       </div>
-    </section>
+    {/if}
   </div>
 </LandingScene>
 
@@ -131,15 +144,5 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-  }
-
-  h3 {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-family: var(--font-display);
-    font-size: var(--fs-lg);
-    line-height: 1.2;
   }
 </style>

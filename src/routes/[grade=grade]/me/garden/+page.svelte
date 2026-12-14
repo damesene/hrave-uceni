@@ -505,6 +505,7 @@
     {moving}
     {target}
     nestHref={routes.nest(data.grade)}
+    friendsHref={routes.friends(data.grade)}
     {onplant}
     {oncell}
     {onfruit}

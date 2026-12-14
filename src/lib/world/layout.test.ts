@@ -9,7 +9,9 @@ import {
   bedTools,
   CAN_BOX,
   FEEDING_SPOTS,
+  FRIENDS_BOOK,
   originOf,
+  NEST_HIT,
   OWL,
   signBand,
   SPELL_SKY,
@@ -131,6 +133,39 @@ describe('the world', () => {
         expect(overlaps(box, band), `${id} at ${p}`).toBe(false);
       }
     }
+  });
+
+  it("the friends' book stands in the nest's place, clear of everything there, 48px at the smallest scale", () => {
+    const { hit } = FRIENDS_BOOK;
+    expect(inPlace('nest', hit)).toBe(true);
+    expect(Math.min(hit.width, hit.height) * 0.7).toBeGreaterThanOrEqual(48);
+    // Its drawing (about 64 × 58 over its foot) inside its tap area.
+    expect(FRIENDS_BOOK.x - 32 * FRIENDS_BOOK.k).toBeGreaterThanOrEqual(hit.x);
+    expect(FRIENDS_BOOK.x + 32 * FRIENDS_BOOK.k).toBeLessThanOrEqual(hit.x + hit.width);
+    expect(FRIENDS_BOOK.y - 58 * FRIENDS_BOOK.k).toBeGreaterThanOrEqual(hit.y);
+    expect(FRIENDS_BOOK.y).toBeLessThanOrEqual(hit.y + hit.height);
+    const garden = emptyGarden();
+    const animals = ANIMAL_IDS.map((id) => animalSpot(id, placeOfAnimal(id, garden)));
+    const things: [string, Box][] = [
+      ...Object.entries(FEEDING_SPOTS).map(([id, f]): [string, Box] => [id, f.hit]),
+      ['owl', { x: OWL.x, y: OWL.y - 30, width: OWL.width, height: 120 }],
+      ['nest', NEST_HIT],
+      ['signs', { x: 0, y: signBand('nest'), width: WORLD.col, height: SIGN }],
+      ...animals.map((spot, i): [string, Box] => [
+        ANIMAL_IDS[i]!,
+        {
+          x: spot.x - 34 * spot.k,
+          y: spot.y - 56 * spot.k,
+          width: 68 * spot.k,
+          height: 56 * spot.k,
+        },
+      ]),
+      ...animals.map((spot, i): [string, Box] => [
+        `${ANIMAL_IDS[i]} wish`,
+        { ...wishSpot(spot), ...WISH_BOX },
+      ]),
+    ];
+    for (const [name, box] of things) expect(overlaps(hit, box), name).toBe(false);
   });
 
   it('weeds stand on free cells first, then between plants, inside the bed', () => {

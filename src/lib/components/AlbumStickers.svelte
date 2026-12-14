@@ -13,7 +13,7 @@
    * them, the page kind's (`ALBUM_LEGENDS`): a learning page grey: not played
    * yet; outlined in the subject's colour: learning; full colour with a
    * shine: known; 🔁 known once, worth repeating now; 🦁 Odvážlivec. The
-   * nest's pages only grey (not yet) and full colour (reached). Stickers
+   * friends' book only grey (not yet) and full colour (reached). Stickers
    * never disappear. An English sticker reads its word
    * aloud on tap (the shared reader and speaking look); the others are not
    * buttons, as they do nothing.

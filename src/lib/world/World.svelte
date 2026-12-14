@@ -21,6 +21,7 @@
   import type { OwlProp } from '#lib/owl/owl.js';
   import type { AreaView } from '#lib/state/garden.js';
   import Bowl from './art/Bowl.svelte';
+  import FriendsBook from './art/FriendsBook.svelte';
   import HangingFeeder from './art/HangingFeeder.svelte';
   import Krmelec from './art/Krmelec.svelte';
   import Scenery from './art/Scenery.svelte';
@@ -40,6 +41,8 @@
     CAN_BOX,
     FEEDING_SCALE,
     FEEDING_SPOTS,
+    FRIENDS_BOOK,
+    NEST_HIT,
     OWL,
     TREE,
     weedCells,
@@ -72,7 +75,8 @@
    * opens its menu, whose Zalít sends the can over to it (`visit`); after
    * pouring or letting go the can always flies back home. Weeds, fruit, the
    * feeding places, the animals and their wishes are drawn where they are and
-   * can be tapped. The owl in her tree is the way into the nest, in the home
+   * can be tapped. The book by the tree opens the friends' book ("Kamarádi").
+   * The owl in her tree is the way into the nest, in the home
    * got there (`home`, its back part behind her, its front part over her
    * feet, as in the nest); today's spell plays over the sky. Everything acts
    * through callbacks; the page decides and keeps the requests (free changes
@@ -101,6 +105,8 @@
       row: number,
     ) => null | { ok: true } | { ok: false; text: string };
     nestHref: ResolvedPathname;
+    /** The friends' book by the tree ("Kamarádi"). */
+    friendsHref: ResolvedPathname;
     still?: boolean;
     /** The home got in the nest, drawn around the owl in the tree (none: the tree's plain nest). */
     home?: { id: string; hue: number } | null;
@@ -140,6 +146,7 @@
     moving = null,
     target = () => null,
     nestHref,
+    friendsHref,
     still = false,
     onplant,
     oncell,
@@ -532,6 +539,9 @@
           >
             <Bowl food={foodAt('nut-bowl')} wood />
           </g>
+          <g transform="translate({FRIENDS_BOOK.x} {FRIENDS_BOOK.y}) scale({FRIENDS_BOOK.k})">
+            <FriendsBook />
+          </g>
           <g
             transform="translate({FEEDING_SPOTS['bird-feeder'].x} {FEEDING_SPOTS['bird-feeder']
               .y}) scale({FEEDING_SCALE['bird-feeder']})"
@@ -571,9 +581,17 @@
         <a
           class="hit"
           href={nestHref}
-          style="left: {TREE.x - 60}px; top: {OWL.y + 2}px; width: 120px; height: 110px"
+          style="left: {NEST_HIT.x}px; top: {NEST_HIT.y}px; width: {NEST_HIT.width}px; height: {NEST_HIT.height}px"
           aria-label="Hnízdo se sovou"
           data-testid="world-nest"
+        ></a>
+        <a
+          class="hit"
+          href={friendsHref}
+          style="left: {FRIENDS_BOOK.hit.x}px; top: {FRIENDS_BOOK.hit.y}px; width: {FRIENDS_BOOK.hit
+            .width}px; height: {FRIENDS_BOOK.hit.height}px"
+          aria-label="Kamarádi"
+          data-testid="world-friends"
         ></a>
 
         {#each FEEDING_PLACE_IDS as id (id)}

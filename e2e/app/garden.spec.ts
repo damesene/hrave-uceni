@@ -233,6 +233,7 @@ test.describe('logged out', () => {
     for (const url of [
       '/1/me/garden',
       '/1/me/garden/water',
+      '/1/me/friends',
       '/1/math/garden',
       '/1/english/garden',
     ]) {
@@ -263,6 +264,12 @@ test.describe('logged in', () => {
     await header('Hnízdo', '/1/me/garden?place=nest', true);
     await page.getByTestId('header-back').click();
     await expect(page.getByTestId('world')).toHaveAttribute('data-place', 'nest');
+    // The friends' book by the tree: its own page, back to the tree.
+    await page.getByTestId('world-friends').click();
+    await expect(page).toHaveURL('/1/me/friends');
+    await header('Kamarádi', '/1/me/garden?place=nest', false);
+    await page.getByTestId('header-back').click();
+    await expect(page.getByTestId('world')).toHaveAttribute('data-place', 'nest');
   });
 
   test('just looking asks nothing: only the app start', async ({ page }) => {
@@ -280,11 +287,14 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-food-hay')).toContainText('Srnka: 1 z 3');
     await expect(page.getByTestId('garden-dialog')).not.toContainText(/Koupit|[Oo]bchod/);
     await page.getByTestId('garden-cancel').last().click();
-    // The friends' album: not yet, N of 3, friend.
-    await page.goto('/1/me/album/nest-visits');
-    const legend = page.getByTestId('album-legend').getByRole('listitem');
+    // The friends' book by the tree: not yet, N of 3, friend; then the gifts and sets.
+    await page.getByTestId('world-friends').click();
+    const friends = page.getByTestId('friends-friends');
+    const legend = friends.getByTestId('album-legend').getByRole('listitem');
     await expect(legend).toContainText(['Ještě nepřišel', 'Chodí na návštěvu', 'Kamarád']);
-    await expect(page.getByTestId('album-page-count')).toHaveText(/^1 z \d+$/);
+    await expect(page.getByTestId('friends-friends-count')).toHaveText(/^1 z \d+$/);
+    await expect(page.getByTestId('friends-gifts')).toContainText('Dárky a sbírky');
+    await expect(page.getByTestId('friends-gifts-count')).toHaveText(/^\d+\snálep/);
     expect(beyondStart(api)).toEqual([]);
   });
 
@@ -322,6 +332,26 @@ test.describe('logged in', () => {
     },
   );
 
+  test(
+    "a phone at the tree: the friends' book is in view, a big enough tap, clear of the nest and the feeder",
+    { tag: '@touch' },
+    async ({ page }) => {
+      await open(page, purse());
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto('/1/me/garden?place=nest');
+      await expect(page.getByTestId('world')).toHaveAttribute('data-place', 'nest');
+      const book = page.getByTestId('world-friends');
+      await expect(book).toBeInViewport({ ratio: 0.99 });
+      await expect(book).toHaveAccessibleName('Kamarádi');
+      const box = (await book.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+      for (const other of ['world-nest', 'world-feeding-bird-feeder', 'world-feeding-nut-bowl'])
+        await apart(page.getByTestId(other), book);
+      await book.click();
+      await expect(page).toHaveURL('/1/me/friends');
+    },
+  );
+
   test('a wide screen shows the whole world: every place, no signs', async ({ page }) => {
     await open(page, purse(bed([daisy], 2)));
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -332,6 +362,7 @@ test.describe('logged in', () => {
     ).toHaveCount(0);
     for (const id of [
       'world-nest',
+      'world-friends',
       'world-feeding-krmelec',
       'world-feeding-bowl',
       `garden-bed-${BED}`,
@@ -680,7 +711,7 @@ test.describe('logged in', () => {
     );
     await expect(page.getByTestId('garden-message')).toContainText('Ježek je tvůj kamarád!');
     expect(animalsOf(api.wallet()).visits).toMatchObject({ hedgehog: TAME_VISITS });
-    await page.goto('/1/me/album/nest-visits');
+    await page.goto('/1/me/friends');
     await expect(
       page.locator('[data-testid="album-sticker"][data-id="animal:hedgehog"]'),
     ).toHaveAttribute('data-state', 'known');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getItem } from './catalogue.js';
-import { nestAlbumPages, GIFTS_PAGE, VISITS_PAGE } from './album.js';
+import { friendsBook, GIFTS_SECTION, FRIENDS_SECTION } from './friends-book.js';
 import { ANIMAL_IDS, emptyAnimals } from './animals.js';
 import { completedSets, isComplete, ownedOf, SETS } from './sets.js';
 import { emptyWishes, WISHES } from './wishes.js';
@@ -31,14 +31,14 @@ describe('sets', () => {
   });
 });
 
-describe('the nest’s album pages', () => {
+describe('the friends’ book', () => {
   it('"Kamarádi": every animal, not yet, visiting (N ze 3) or a friend; gifts and sets', () => {
-    const [friends, gifts] = nestAlbumPages(
+    const [friends, gifts] = friendsBook(
       { ...emptyAnimals(), visits: { hedgehog: 3, jay: 2 } },
       { ...emptyWishes(), fulfilled: [WISHES[1].id] },
       SETS.find((s) => s.id === 'magic')!.items,
     );
-    expect(friends.id).toBe(VISITS_PAGE);
+    expect(friends.id).toBe(FRIENDS_SECTION);
     expect(friends.title).toBe('Kamarádi');
     expect(friends.total).toBe(ANIMAL_IDS.length);
     expect(friends.earned).toBe(1);
@@ -46,7 +46,7 @@ describe('the nest’s album pages', () => {
     expect(at('hedgehog')).toMatchObject({ state: 'known', picture: { animal: 'hedgehog' } });
     expect(at('jay')).toMatchObject({ state: 'learning', caption: 'Sojka 2 ze 3' });
     expect(at('deer').state).toBe('new');
-    expect(gifts.id).toBe(GIFTS_PAGE);
+    expect(gifts.id).toBe(GIFTS_SECTION);
     expect(gifts.total).toBe(WISHES.length + SETS.length);
     expect(gifts.earned).toBe(2);
   });

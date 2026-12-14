@@ -67,14 +67,31 @@ test.describe('logged in', () => {
     await page.getByTestId('me-album').click();
     await expect(page).toHaveURL('/1/me/album');
     await expect(page.getByTestId('album-summary')).toHaveText('4 nálepky, 1 🦁');
+    // Learning only, a subject at a time: nothing played yet, the grade's first subject.
+    await expect(page.getByRole('tab')).toHaveText(['Angličtina', 'Matematika']);
+    await expect(page.getByTestId('album-tab-english')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('album-page-math-add-10')).toHaveCount(0);
+    await expect(page.getByTestId('album')).not.toContainText(/Kamarádi|Dárky|U hnízda/);
     await expect(page.getByTestId('album-page-english-unit1')).toContainText('3 z 10');
     // A page with nothing reached shows how many stickers it has, never "0 z".
     await expect(page.getByTestId('album-page-english-unit2')).toContainText('11 nálepek');
+    await expect(page.getByTestId('album')).not.toContainText(/\b0 z\b/);
+    // The math tab: its URL keeps it.
+    await page.getByTestId('album-tab-math').click();
+    await expect(page).toHaveURL('/1/me/album?subject=math');
+    await expect(page.getByTestId('album-tab-math')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('album-page-english-unit1')).toHaveCount(0);
     await expect(page.getByTestId('album-page-math-add-10')).toContainText('1 z 26');
     await expect(page.getByTestId('album-page-math-sub-20')).toContainText('10 nálepek');
     // Grade 1 counts to 20: no page to 100.
     await expect(page.getByTestId('album-page-math-add-100')).toHaveCount(0);
     await expect(page.getByTestId('album')).not.toContainText(/\b0 z\b/);
+    // Arrow keys move between the tabs.
+    await page.getByTestId('album-tab-math').focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('album-tab-english')).toBeFocused();
+    await expect(page).toHaveURL('/1/me/album?subject=english');
+    await expect(page.getByTestId('album-page-english-unit1')).toBeVisible();
 
     await page.getByTestId('album-page-english-unit1').click();
     await expect(page).toHaveURL('/1/me/album/english-unit1');
@@ -95,7 +112,10 @@ test.describe('logged in', () => {
     );
     await expect(page.getByTestId('album-legend')).toContainText('Odvážlivec');
 
+    // Back to the album at the page's tab.
     await page.getByTestId('header-back').click();
+    await expect(page).toHaveURL('/1/me/album?subject=english');
+    await page.getByTestId('album-tab-math').click();
     await page.getByTestId('album-page-math-add-10').click();
     await expect(page).toHaveURL('/1/me/album/math-add-10');
     // 3 + 4 shows as its pair, "4 + 3"; a math sticker is not a button.
@@ -103,6 +123,8 @@ test.describe('logged in', () => {
     await expect(sticker(page, 'math:4+3')).toContainText('4 + 3');
     await expect(page.getByTestId('album-stickers').getByRole('button')).toHaveCount(0);
     await page.getByTestId('header-back').click();
+    await expect(page).toHaveURL('/1/me/album?subject=math');
+    await expect(page.getByTestId('album-tab-math')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('album-page-math-sub-20').click();
     await expect(sticker(page, 'math:15-')).toHaveAttribute('data-state', 'learning');
 
@@ -177,6 +199,8 @@ test.describe('logged in', () => {
     await expect(page).toHaveURL('/1/me');
     await expect(page.getByTestId('me-album-what')).toHaveText('1 nálepka, 1 🦁');
     await page.getByTestId('me-album').click();
+    // The subject played last opens.
+    await expect(page.getByTestId('album-tab-math')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('album-page-math-add-10').click();
     await expect(sticker(page, 'math:4+3')).toHaveAttribute('data-state', 'known');
     await expect(sticker(page, 'math:4+3')).toHaveAttribute('data-brave', 'true');
@@ -273,8 +297,17 @@ test.describe('logged in', () => {
           expect(await across()).toBe(0);
 
           await page.getByTestId('me-album').click();
+          // A tab per subject of the grade, each at least 48px, side by side.
+          await expect(page.getByRole('tab')).toHaveText(['Angličtina', 'Matematika', 'Prvouka']);
+          for (const tab of await page.getByRole('tab').all()) {
+            expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+            await expect(tab).toBeInViewport({ ratio: 1 });
+          }
           // Grade 2 counts to 100: its pages are there; a clock page per clock.
+          await page.getByTestId('album-tab-math').click();
           await expect(page.getByTestId('album-page-math-add-100')).toContainText('1 z 8');
+          expect(await across()).toBe(0);
+          await page.getByTestId('album-tab-world').click();
           await expect(page.getByTestId('album-page-world-analog')).toContainText('1 z 8');
           expect(await across()).toBe(0);
           await page.getByTestId('album-page-world-analog').click();

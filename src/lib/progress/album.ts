@@ -24,9 +24,10 @@ export type StickerState = 'new' | 'learning' | 'known' | 'due';
 
 /**
  * What a page collects, which decides its states and its legend: `learning`
- * (words, facts, clocks: all four states and Odvážlivec), `visits` (the
- * animals: not yet, visiting, a friend) and `gifts` (wishes and sets) with
- * only two, reached (`known`) or not yet (`new`).
+ * (words, facts, clocks: all four states and Odvážlivec; the album), and the
+ * friends' book's sections (never in the album): `visits` (the animals: not
+ * yet, visiting, a friend) and `gifts` (wishes and sets) with only two,
+ * reached (`known`) or not yet (`new`).
  */
 export type AlbumKind = 'learning' | 'visits' | 'gifts';
 

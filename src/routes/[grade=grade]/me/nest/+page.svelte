@@ -4,6 +4,7 @@
   import AcornText from '#lib/components/AcornText.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
   import NestScene from '#lib/components/NestScene.svelte';
+  import Tabs from '#lib/components/Tabs.svelte';
   import OwlThought from '#lib/components/OwlThought.svelte';
   import { page } from '$app/state';
   import { tick } from 'svelte';
@@ -346,16 +347,6 @@
     if (itemPlace(item) === 'owl') return 'Nasadit';
     return 'Dát do hnízda';
   }
-
-  /** Arrow keys move between the tabs (the tabs pattern). */
-  function tabKey(e: KeyboardEvent) {
-    const i = CATEGORIES.findIndex((c) => c.id === tab);
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    tab = CATEGORIES[(i + step + CATEGORIES.length) % CATEGORIES.length].id;
-    document.getElementById(`nest-tab-${tab}`)?.focus();
-  }
 </script>
 
 <svelte:head>
@@ -446,25 +437,14 @@
             Zavřít
           </button>
         </div>
-        <div class="tabs" role="tablist" aria-label="Druhy věcí" tabindex="-1" onkeydown={tabKey}>
-          {#each CATEGORIES as category (category.id)}
-            <button
-              id="nest-tab-{category.id}"
-              class="tab"
-              class:active={tab === category.id}
-              role="tab"
-              type="button"
-              aria-selected={tab === category.id}
-              aria-controls="nest-items"
-              tabindex={tab === category.id ? 0 : -1}
-              onclick={() => (tab = category.id)}
-              data-testid="nest-tab-{category.id}"
-            >
-              <span class="tab-icon" aria-hidden="true">{category.emoji}</span>
-              <span class="tab-name">{category.name}</span>
-            </button>
-          {/each}
-        </div>
+        <Tabs
+          tabs={CATEGORIES}
+          selected={tab}
+          onselect={(id) => (tab = id)}
+          label="Druhy věcí"
+          prefix="nest"
+          panel="nest-items"
+        />
 
         <div id="nest-items" role="tabpanel" aria-labelledby="nest-tab-{tab}" tabindex="0">
           {#if tab === 'tricks'}
@@ -874,41 +854,6 @@
     justify-content: center;
     gap: 8px;
     margin-top: 6px;
-  }
-
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .tab {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-height: 64px;
-    padding: 4px 2px;
-    border-radius: var(--radius-md);
-    border: 2px solid var(--border);
-    background: var(--card-solid);
-    color: var(--text);
-    font: inherit;
-    cursor: pointer;
-  }
-  .tab.active {
-    border-color: var(--subject-accent);
-    box-shadow: inset 0 -4px 0 var(--subject-accent);
-  }
-  .tab-icon {
-    font-size: 1.6rem;
-    line-height: 1;
-  }
-  .tab-name {
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    line-height: 1.15;
-    text-align: center;
   }
 
   .items {

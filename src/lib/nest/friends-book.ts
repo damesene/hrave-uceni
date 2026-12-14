@@ -1,13 +1,14 @@
 /**
- * The album pages of the owl's world (accounts plan, F6b): "Kamarádi", a
- * sticker per animal (not yet: grey; visited: outlined with "2 ze 3"; a
- * friend: full colour), and "Dárky a sbírky", a sticker per wish fulfilled
- * and per set completed. Built from the animals and the wishes in the wallet
- * and what the nest owns (not from progress.json), in the same `AlbumPage`
- * shape as the learning pages, so the album's pages and `AlbumStickers` show
- * them as they are. A sticker never goes back. Their kinds (`visits`,
- * `gifts`) give them their own legend (`ALBUM_LEGENDS`), never the learning
- * one. Pure; relative imports only.
+ * The friends' book of the owl's world (accounts plan, F6b; its own page
+ * "Kamarádi", by the owl's tree, never in the learning album): two sections,
+ * "Kamarádi", a sticker per animal (not yet: grey; visited: outlined with
+ * "2 ze 3"; a friend: full colour), and "Dárky a sbírky", a sticker per wish
+ * fulfilled and per set completed. Built from the animals and the wishes in
+ * the wallet and what the nest owns (not from progress.json), in the same
+ * `AlbumPage` shape as the album's pages, so `AlbumSheet` and
+ * `AlbumStickers` show them as they are. A sticker never goes back. Their
+ * kinds (`visits`, `gifts`) give them their own legend (`ALBUM_LEGENDS`),
+ * never the learning one. Pure; relative imports only.
  */
 import { TAME_VISITS } from '../economy/numbers.js';
 import type { AlbumKind, AlbumPage, Sticker, StickerState } from '../progress/album.js';
@@ -15,10 +16,8 @@ import { ANIMAL_IDS, ANIMALS, visitsOf, type AnimalsState } from './animals.js';
 import { isComplete, SETS } from './sets.js';
 import { WISHES, type WishState } from './wishes.js';
 
-/** The friends' page (its id kept from the first visitors' page). */
-export const VISITS_PAGE = 'nest-visits';
-export const GIFTS_PAGE = 'nest-gifts';
-export const NEST_PAGES: readonly string[] = [VISITS_PAGE, GIFTS_PAGE];
+export const FRIENDS_SECTION = 'friends';
+export const GIFTS_SECTION = 'gifts';
 
 function page(
   id: string,
@@ -30,7 +29,7 @@ function page(
   return {
     id,
     kind,
-    // The nest's pages take Prvouka's green: forest animals and the garden.
+    // The friends' book takes Prvouka's green: forest animals and the garden.
     subject: 'world',
     title,
     emoji,
@@ -58,7 +57,8 @@ function animalSticker(animals: AnimalsState, id: (typeof ANIMAL_IDS)[number]): 
   return sticker(`animal:${id}`, emoji, caption, state, { animal: id });
 }
 
-export function nestAlbumPages(
+/** The book's two sections: the animals, then the gifts and sets. */
+export function friendsBook(
   animals: AnimalsState,
   wishes: Pick<WishState, 'fulfilled'>,
   owned: readonly string[],
@@ -79,7 +79,7 @@ export function nestAlbumPages(
     ),
   ];
   return [
-    page(VISITS_PAGE, 'visits', 'Kamarádi', '🦔', friends),
-    page(GIFTS_PAGE, 'gifts', 'Dárky a sbírky', '🎁', gifts),
+    page(FRIENDS_SECTION, 'visits', 'Kamarádi', '🦔', friends),
+    page(GIFTS_SECTION, 'gifts', 'Dárky a sbírky', '🎁', gifts),
   ];
 }

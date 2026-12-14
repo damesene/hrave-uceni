@@ -74,6 +74,21 @@ export function originOf(place: PlaceId): { x: number; y: number } {
 export const TREE = { x: 160, y: 926, k: 0.9 } as const;
 /** The owl in the nest (a box in world units). */
 export const OWL = { x: TREE.x - 62, y: 588, width: 124 } as const;
+/** The nest's tap area in the tree, around the owl: the way into the nest. */
+export const NEST_HIT = { x: TREE.x - 60, y: OWL.y + 2, width: 120, height: 110 } as const;
+
+/**
+ * The friends' book ("Kamarádi") on the grass right of the tree, under the
+ * bird feeder: its foot (x, y), its scale, and its tap area (at least 48px
+ * at the world's smallest scale, 0.7). It covers no feeding place, animal,
+ * wish bubble, the owl or the signs (`layout.test.ts`).
+ */
+export const FRIENDS_BOOK = {
+  x: 294,
+  y: 900,
+  k: 1,
+  hit: { x: 254, y: 836, width: 80, height: 74 },
+} as const;
 
 /**
  * Today's spell over the sky: the nest's spell drawing (`Spells.svelte`, the
