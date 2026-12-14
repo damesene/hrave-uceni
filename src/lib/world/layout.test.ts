@@ -12,6 +12,8 @@ import {
   originOf,
   OWL,
   signBand,
+  SPELL_SKY,
+  spellSkies,
   WISH_BOX,
   wishSpot,
   weedCells,
@@ -143,5 +145,18 @@ describe('the world', () => {
       expect(c.col).toBeLessThan(2);
       expect(c.row).toBeLessThan(GARDEN.rows);
     }
+  });
+
+  it("today's spell stands over each column's sky: inside its column, its rainbow's feet over the horizon", () => {
+    const skies = spellSkies();
+    expect(skies).toHaveLength(WORLD.width / WORLD.col);
+    const { scene } = SPELL_SKY;
+    skies.forEach((sky, col) => {
+      expect(sky.x).toBeGreaterThanOrEqual(col * WORLD.col);
+      expect(sky.x + scene.width * sky.k).toBeLessThanOrEqual((col + 1) * WORLD.col);
+      expect(sky.y).toBeGreaterThanOrEqual(0);
+      // The rainbow's feet (scene y 210) on the far hills, above the horizon.
+      expect(sky.y + 210 * sky.k).toBeLessThanOrEqual(WORLD.horizon);
+    });
   });
 });

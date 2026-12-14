@@ -75,6 +75,23 @@ export const TREE = { x: 160, y: 926, k: 0.9 } as const;
 /** The owl in the nest (a box in world units). */
 export const OWL = { x: TREE.x - 62, y: 588, width: 124 } as const;
 
+/**
+ * Today's spell over the sky: the nest's spell drawing (`Spells.svelte`, the
+ * scene's 400 × 300 units) once over each column of places, scaled by `k`
+ * and centred in it. Its rainbow's feet (scene y 210) stand on the far hills,
+ * just above the horizon; only the lowest bubbles rise from below it.
+ */
+export const SPELL_SKY = { k: 0.75, scene: { width: 400, height: 300 } } as const;
+/** Where the spell drawing stands over each column of places (top left and scale, world units). */
+export function spellSkies(): { x: number; y: number; k: number }[] {
+  const { k, scene } = SPELL_SKY;
+  return Array.from({ length: WORLD.width / WORLD.col }, (_, col) => ({
+    x: col * WORLD.col + (WORLD.col - scene.width * k) / 2,
+    y: 0,
+    k,
+  }));
+}
+
 /** A feeding place: where its drawing stands (x, y) and its tap area. */
 export interface FeedingSpot {
   x: number;

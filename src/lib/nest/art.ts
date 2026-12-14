@@ -120,6 +120,13 @@ export const TRICK_EMOJI: Record<string, string> = {
   spin: '🌀',
 };
 
+/**
+ * The owl's box in the nest scene (scene units, 400 × 300): the owl (viewBox
+ * 240 × 222) at 0.72 scene units per owl unit, her feet (owl y 189) on the
+ * nest's floor (scene y 214). The world puts a home around her by it.
+ */
+export const SCENE_OWL = { x: 113.6, y: 78, width: 172.8 } as const;
+
 /** Where each scene spot is, and whether it is drawn behind the owl or in front. */
 export const SCENE_SPOTS: Record<SceneSlot, { x: number; y: number; layer: 'back' | 'front' }> = {
   home: { x: 0, y: 0, layer: 'back' },

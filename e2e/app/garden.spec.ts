@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { emptyGarden, type GardenState, type Plant } from '../../src/lib/garden/garden';
+import { emptyNest } from '../../src/lib/nest/state';
 import { DONE_TEXT } from '../../src/lib/nest/verbs';
 import { emptyWishes } from '../../src/lib/nest/wishes';
 import { animalsOf, gardenOf, WISHES } from '../../src/lib/economy/yard';
@@ -336,6 +337,65 @@ test.describe('logged in', () => {
       `garden-bed-${BED}`,
     ])
       await expect(page.getByTestId(id)).toBeInViewport();
+    // The starter nest is the tree's own; no spell cast today.
+    await expect(page.getByTestId('world-home')).toHaveCount(0);
+    await expect(page.getByTestId('world-spells')).toHaveCount(0);
+  });
+
+  test("the home got in the nest stands at the tree, today's spell plays over the sky, at night too", async ({
+    page,
+  }) => {
+    const nest = emptyNest();
+    const w = purse(bed([daisy]));
+    const api = await open(page, {
+      ...w,
+      nest: {
+        ...nest,
+        owned: [...nest.owned, 'home-cosy'],
+        placed: { ...nest.placed, home: 'home-cosy' },
+        colors: { 'home-cosy': 2 },
+        spells: { fireworks: '2026-12-09' },
+      },
+    });
+    await page.addInitScript(() => localStorage.setItem('hrave-uceni:theme', 'night'));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/1/me/garden');
+    await expect(page.getByTestId('world')).toHaveAttribute('data-fits', 'true');
+    // The home in its colour, its front part over the owl's feet, around the way into the nest.
+    const home = page.getByTestId('world-home');
+    await expect(home).toHaveAttribute('data-item', 'home-cosy');
+    await expect(home).toHaveAttribute('data-hue', '2');
+    await expect(page.getByTestId('world-home-front')).toHaveCount(1);
+    const [h, n] = [await home.boundingBox(), await page.getByTestId('world-nest').boundingBox()];
+    expect(h!.x < n!.x + n!.width && n!.x < h!.x + h!.width).toBe(true);
+    expect(h!.y < n!.y + n!.height && n!.y < h!.y + h!.height).toBe(true);
+    // The spell over each column's sky, above the hills' things, over the night's tint, taking no taps.
+    const spells = page.getByTestId('world-spells');
+    await expect(spells).toHaveAttribute('data-spells', 'fireworks');
+    const drawn = spells.locator('[data-spell="fireworks"]');
+    await expect(drawn).toHaveCount(3);
+    const krmelec = (await page.getByTestId('world-feeding-krmelec').boundingBox())!;
+    for (const box of await Promise.all((await drawn.all()).map((d) => d.boundingBox())))
+      expect(box!.y + box!.height).toBeLessThan(krmelec.y);
+    const style = (sel: string) =>
+      page.locator(sel).evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { z: Number(s.zIndex), display: s.display, events: s.pointerEvents };
+      });
+    const [over, tint] = [await style('[data-testid="world-spells"]'), await style('.night-tint')];
+    expect(tint.display).toBe('block');
+    expect(over.z).toBeGreaterThan(tint.z);
+    expect(over.events).toBe('none');
+    // A place per screen: the spell over the far place shown.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/1/me/garden?place=meadow');
+    await expect(page.getByTestId('world')).toHaveAttribute('data-place', 'meadow');
+    await expect(drawn.nth(1)).toBeInViewport();
+    // The way into the nest still works.
+    await page.goto('/1/me/garden?place=nest');
+    await page.getByTestId('world-nest').click();
+    await expect(page).toHaveURL('/1/me/nest');
+    expect(beyondStart(api)).toEqual([]);
   });
 
   test('the first area is free with the first game: the Záhonek, 1 column', async ({ page }) => {
@@ -412,7 +472,7 @@ test.describe('logged in', () => {
     },
   );
 
-  test('carry the can, tap or Enter on a plant: a drop each, the can flies home, free', async ({
+  test("carry the can, or Zalít in a plant's menu (tap or Enter): a drop each, the can flies home, free", async ({
     page,
   }) => {
     const api = await open(page, purse(bed([daisy, plant('tulip', 0, 1)], 1, { water: 3 })));
@@ -426,16 +486,29 @@ test.describe('logged in', () => {
     await expect(d).toHaveAttribute('data-growth', '1');
     await expect(can).toHaveAttribute('data-water', '2');
     await expect(can).toHaveAttribute('data-home', 'home');
-    // A tap on a plant pours too; the can visits it and flies back.
+    // A tap on a plant opens its menu and pours nothing; its Zalít pours, the can visits and flies back.
     await t.click();
+    await expect(page.getByTestId('garden-dialog')).toBeVisible();
+    await expect(t).toHaveAttribute('data-growth', '0');
+    await expect(can).toHaveAttribute('data-water', '2');
+    await page.getByTestId('garden-pour').click();
     await expect(t).toHaveAttribute('data-growth', '1');
     await expect(can).toHaveAttribute('data-water', '1');
     await expect(can).toHaveAttribute('data-home', 'home');
-    // Keyboard: Enter on a focused plant.
+    // Keyboard: Enter on a focused plant opens the same menu.
     await d.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('garden-dialog')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('garden-pour')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(d).toHaveAttribute('data-stage', 'grown');
     await expect(can).toHaveAttribute('data-water', '0');
+    // Grown, or the can empty: no Zalít in the menu.
+    await d.click();
+    await expect(page.getByTestId('garden-move')).toBeVisible();
+    await expect(page.getByTestId('garden-pour')).toHaveCount(0);
+    await page.getByTestId('garden-cancel').last().click();
     expect(beyondStart(api)).toEqual([]);
     // They ride with the next batch; the API pours the same.
     await playGame(page, api);

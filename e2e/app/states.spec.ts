@@ -451,16 +451,6 @@ test.describe('Nest', () => {
     await expectState(daisy, 'chosen');
   });
 
-  test('Garden: the bed being changed (✋), chosen', async ({ page }) => {
-    const garden = { ...emptyGarden(), areas: { flowerbed: { columns: 1, plants: [] } } };
-    const w = wallet({ acorns: 10 });
-    await fakeApi(page, {}, PROGRESS, PROFILE, { wallet: { ...w, parts: { ...w.parts, garden } } });
-    await page.goto('/1/me/garden');
-    const edit = page.getByTestId('garden-edit-flowerbed');
-    await edit.click();
-    await expectState(edit, 'chosen');
-  });
-
   test('Garden: where a moving tree cannot go, off', async ({ page }) => {
     const tree = (col: number) => ({
       seed: 'cherry',

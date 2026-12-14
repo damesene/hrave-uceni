@@ -26,6 +26,11 @@
   import Scenery from './art/Scenery.svelte';
   import Signpost from './art/Signpost.svelte';
   import WorldTree from './art/WorldTree.svelte';
+  import { SCENE_ART, SCENE_OWL } from '#lib/nest/art.js';
+  import HueFilters from '#lib/nest/art/HueFilters.svelte';
+  import Spells from '#lib/nest/art/Spells.svelte';
+  import { hueFilter } from '#lib/nest/colors.js';
+  import type { SpellId } from '#lib/nest/spells.js';
   import {
     animalSpot,
     wishSpot as wishBubbleAt,
@@ -41,6 +46,7 @@
     CONIFER,
     CONIFERS,
     landPath,
+    spellSkies,
     WORLD,
   } from './layout.js';
   import {
@@ -62,12 +68,15 @@
    * smoothly, at once with reduced motion) and the place shown named at the
    * top. Each bed has a can and a basket (the water and the basket are the
    * account's, shared): a drag that starts on a can carries it and pours on
-   * the plant under its spout (a drag to an edge pans), a tap on a plant
-   * pours too (the can flies over to it); after pouring or letting go the can
-   * always flies back home. Weeds, fruit, the feeding places, the animals
-   * and their wishes are drawn where they are and can be tapped. The owl in
-   * her tree is the way into the nest. Everything acts through callbacks;
-   * the page decides and keeps the requests (free changes ride with a batch).
+   * the plant under its spout (a drag to an edge pans); a tap on a plant
+   * opens its menu, whose Zalít sends the can over to it (`visit`); after
+   * pouring or letting go the can always flies back home. Weeds, fruit, the
+   * feeding places, the animals and their wishes are drawn where they are and
+   * can be tapped. The owl in her tree is the way into the nest, in the home
+   * got there (`home`, its back part behind her, its front part over her
+   * feet, as in the nest); today's spell plays over the sky. Everything acts
+   * through callbacks; the page decides and keeps the requests (free changes
+   * ride with a batch).
    */
   interface Props {
     garden: GardenState;
@@ -86,8 +95,6 @@
     /** Per area, the short reactions of its plants (`col:row` → `pour`). */
     fx: Record<string, Record<string, string>>;
     moving?: { area: string; plant: Plant } | null;
-    /** The area whose beds are being changed (✋). */
-    editing?: string | null;
     target?: (
       area: string,
       col: number,
@@ -95,12 +102,15 @@
     ) => null | { ok: true } | { ok: false; text: string };
     nestHref: ResolvedPathname;
     still?: boolean;
-    /** A tapped or dragged-over plant: `poured` when the page poured on it. */
+    /** The home got in the nest, drawn around the owl in the tree (none: the tree's plain nest). */
+    home?: { id: string; hue: number } | null;
+    /** Today's spell, over the sky. */
+    spells?: readonly SpellId[];
+    /** A tapped plant (its menu) or one the carried can is over: `poured` when the page poured on it. */
     onplant: (area: string, plant: Plant, how: 'tap' | 'drag') => 'poured' | 'other';
     oncell: (area: string, col: number, row: number) => void;
     onfruit: (area: string, plant: Plant) => void;
     oncolumn: (view: AreaView) => void;
-    onedit: (area: string) => void;
     onbasket: () => void;
     oncan: () => void;
     onfeeding: (id: FeedingPlaceId) => void;
@@ -128,7 +138,6 @@
     callout = null,
     fx,
     moving = null,
-    editing = null,
     target = () => null,
     nestHref,
     still = false,
@@ -136,7 +145,6 @@
     oncell,
     onfruit,
     oncolumn,
-    onedit,
     onbasket,
     oncan,
     onfeeding,
@@ -146,10 +154,17 @@
     closed = [],
     first = null,
     onarea = () => {},
+    home = null,
+    spells = [],
   }: Props = $props();
 
   const { width: W, height: H, col: COL, row: ROW, bleed: BLEED } = WORLD;
   const uid = $props.id();
+
+  /** The home's drawing, and the nest scene put on the world so the owl stands in it as there. */
+  const Home = $derived(home ? SCENE_ART[home.id] : null);
+  const HOME_K = OWL.width / SCENE_OWL.width;
+  const HOME_AT = `translate(${OWL.x - SCENE_OWL.x * HOME_K} ${OWL.y - SCENE_OWL.y * HOME_K}) scale(${HOME_K})`;
 
   // ---- the window and the scale ----
   let frameW = $state(360);
@@ -400,10 +415,11 @@
     }
     oncan();
   }
-  /** A tapped plant: the page pours, and the can flies over to it, then home. */
+  /** The can flies over to a plant the page poured on (its menu's Zalít), then home. */
   let visitTimer = 0;
-  function tapPlant(area: string, plant: Plant, box: ReturnType<typeof bedBox>) {
-    if (onplant(area, plant, 'tap') !== 'poured') return;
+  export function visit(area: string, plant: Plant) {
+    const box = placed.find((p) => p.view.id === area)?.box;
+    if (!box) return;
     used = true;
     clearTimeout(visitTimer);
     visiting = {
@@ -495,7 +511,21 @@
           <g transform="translate({FEEDING_SPOTS.bowl.x} {FEEDING_SPOTS.bowl.y})">
             <Bowl food={foodAt('bowl')} />
           </g>
-          <g transform="translate({TREE.x} {TREE.y}) scale({TREE.k})"><WorldTree {still} /></g>
+          <g transform="translate({TREE.x} {TREE.y}) scale({TREE.k})">
+            <WorldTree {still} nest={!Home} />
+          </g>
+          {#if Home && home}
+            <HueFilters uid="{uid}-home-back" />
+            <g
+              transform={HOME_AT}
+              filter={hueFilter(`${uid}-home-back`, home.hue)}
+              data-testid="world-home"
+              data-item={home.id}
+              data-hue={home.hue || undefined}
+            >
+              <Home part="back" />
+            </g>
+          {/if}
           <g
             transform="translate({FEEDING_SPOTS['nut-bowl'].x} {FEEDING_SPOTS['nut-bowl']
               .y}) scale({FEEDING_SCALE['nut-bowl']})"
@@ -526,6 +556,18 @@
         <div class="owl" style="left: {OWL.x}px; top: {OWL.y}px; width: {OWL.width}px">
           <OwlGuide {worn} />
         </div>
+        {#if Home && home}
+          <svg class="layer" viewBox="0 0 {W} {H}" aria-hidden="true">
+            <HueFilters uid="{uid}-home-front" />
+            <g
+              transform={HOME_AT}
+              filter={hueFilter(`${uid}-home-front`, home.hue)}
+              data-testid="world-home-front"
+            >
+              <Home part="front" />
+            </g>
+          </svg>
+        {/if}
         <a
           class="hit"
           href={nestHref}
@@ -620,7 +662,7 @@
               target={(c, r) => (moving?.area === view.id ? target(view.id, c, r) : null)}
               chosen={moving?.area === view.id ? moving.plant : null}
               {still}
-              onplant={(p) => tapPlant(view.id, p, box)}
+              onplant={(p) => onplant(view.id, p, 'tap')}
               oncell={(c, r) => oncell(view.id, c, r)}
               onfruit={(p) => onfruit(view.id, p)}
               oncolumn={() => oncolumn(view)}
@@ -642,18 +684,6 @@
 
           <button
             type="button"
-            class="edit"
-            class:is-chosen={editing === view.id || moving?.area === view.id}
-            style="left: {tools.can.x + 120}px; top: {tools.can.y + 8}px"
-            aria-label="Přesadit nebo vytrhnout"
-            data-testid="garden-edit-{view.id}"
-            onclick={() => onedit(view.id)}
-          >
-            <span aria-hidden="true">✋</span>
-          </button>
-
-          <button
-            type="button"
             class="can"
             class:lifted={carried?.area === view.id}
             class:visiting={visiting?.area === view.id}
@@ -662,7 +692,7 @@
             style="left: {pos.x}px; top: {pos.y}px; width: {CAN_BOX.width}px; height: {CAN_BOX.height}px"
             aria-label={empty
               ? 'Konvička je prázdná: naplň ji správnými odpověďmi'
-              : `Konvička: ${garden.water} z ${CAN_SIZE} kapek. Přetáhni ji na kytičku, nebo na kytičku ťukni.`}
+              : `Konvička: ${garden.water} z ${CAN_SIZE} kapek. Přetáhni ji na kytičku, nebo ťukni na kytičku a vyber Zalít.`}
             data-testid="garden-can-{view.id}"
             data-water={garden.water}
             data-home={carried?.area === view.id || visiting?.area === view.id ? 'away' : 'home'}
@@ -788,6 +818,22 @@
             />
           {/each}
         </svg>
+        {#if spells.length}
+          <!-- Over the night's tint and sky (a spell glows at night too), under the signs. -->
+          <svg
+            class="layer spells"
+            viewBox="0 0 {W} {H}"
+            aria-hidden="true"
+            data-testid="world-spells"
+            data-spells={spells.join(' ')}
+          >
+            {#each spellSkies() as sky, i (i)}
+              <g transform="translate({sky.x} {sky.y}) scale({sky.k})">
+                <Spells {spells} {still} />
+              </g>
+            {/each}
+          </svg>
+        {/if}
       </div>
     </div>
   </div>
@@ -905,6 +951,18 @@
     position: absolute;
     pointer-events: none;
   }
+  /* A drawing over the world in its own units: the home's front part, the spell. */
+  .layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .spells {
+    z-index: 9;
+  }
   button,
   a.hit {
     position: absolute;
@@ -1007,16 +1065,6 @@
     font-size: 18px;
     line-height: 30px;
     box-shadow: 0 2px 0 #8a5326;
-  }
-  .edit {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: rgb(255 255 255 / 0.7);
-    font-size: 30px;
-  }
-  .edit.is-chosen {
-    background: #fff;
   }
   .can {
     z-index: 6;

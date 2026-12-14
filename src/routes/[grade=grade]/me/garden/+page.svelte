@@ -51,7 +51,10 @@
     type Food,
   } from '#lib/nest/animals.js';
   import AnimalPicture from '#lib/nest/art/AnimalPicture.svelte';
-  import { unlocked, unlockText } from '#lib/nest/catalogue.js';
+  import { getItem, unlocked, unlockText } from '#lib/nest/catalogue.js';
+  import { hueOf } from '#lib/nest/colors.js';
+  import { activeSpells } from '#lib/nest/spells.js';
+  import { emptyNest } from '#lib/nest/state.js';
   import { THANKS } from '#lib/nest/food.js';
   import { askText, DONE_TEXT, VERBS, type VerbKind } from '#lib/nest/verbs.js';
   import { getWish } from '#lib/nest/wishes.js';
@@ -101,7 +104,20 @@
   const album = $derived(albumsOf(data.byGrade));
   const views = $derived(areaViews(garden, album));
   const canWater = $derived(wateringIn(data.grade, data.words).length > 0);
-  const today = localDayAt(Date.now(), deviceOffset());
+  // The day moves on (today's spell ends at midnight): a look each half minute.
+  let now = $state(Date.now());
+  $effect(() => {
+    const tick = setInterval(() => (now = Date.now()), 30_000);
+    return () => clearInterval(tick);
+  });
+  const today = $derived(localDayAt(now, deviceOffset(new Date(now))));
+  const nest = $derived(account.wallet?.nest ?? emptyNest());
+  /** The home got in the nest, around the owl in her tree; the starter is the tree's own nest. */
+  const home = $derived.by(() => {
+    const id = nest.placed.home;
+    return id && !getItem(id)?.starter ? { id, hue: hueOf(nest, id) } : null;
+  });
+  let world = $state<ReturnType<typeof World>>();
   const wish = $derived(wishes.open ? (getWish(wishes.open.id) ?? null) : null);
 
   const query = page.url.searchParams;
@@ -183,8 +199,7 @@
   let sheet = $state<Sheet | null>(null);
   let dialog = $state<HTMLDialogElement>();
   let busy = $state(false);
-  /** Moving or pulling out: the area whose taps open a plant's menu, and the plant being moved. */
-  let editing = $state<string | null>(null);
+  /** The plant being moved (its menu's Přesadit), until a place is tapped. */
   let moving = $state<{ area: string; plant: Plant } | null>(null);
 
   const plantOf = (area: string, col: number, row: number): Plant | undefined => {
@@ -253,18 +268,29 @@
       } else moveTo(area, plant.col, plant.row);
       return 'other';
     }
-    if (how === 'tap' && editing === area) {
+    // A tap (or Enter) always opens the plant's menu; only the carried can pours by itself.
+    if (how === 'tap') {
       open({ kind: 'plant', area, col: plant.col, row: plant.row, remove: false });
       return 'other';
     }
-    if (canPour(garden, area, plant.col, plant.row).ok) {
-      changeGarden(data.grade, 'pour', { area, col: plant.col, row: plant.row });
-      react(area, plant, 'pour');
-      message = null;
-      return 'poured';
-    }
-    if (how === 'tap') open({ kind: 'plant', area, col: plant.col, row: plant.row, remove: false });
-    return 'other';
+    return pour(area, plant) ? 'poured' : 'other';
+  }
+
+  /** One drop from the can on the plant (free, with the next batch), if it can take one. */
+  function pour(area: string, plant: Plant): boolean {
+    if (!canPour(garden, area, plant.col, plant.row).ok) return false;
+    changeGarden(data.grade, 'pour', { area, col: plant.col, row: plant.row });
+    react(area, plant, 'pour');
+    message = null;
+    return true;
+  }
+  /** The menu's Zalít: a drop, and the can flies over to the plant and home. */
+  function pourFromMenu() {
+    const s = sheet;
+    const p = sheetPlant;
+    close();
+    if (s?.kind !== 'plant' || !p) return;
+    if (pour(s.area, p)) world?.visit(s.area, p);
   }
 
   function oncell(area: string, col: number, row: number) {
@@ -315,14 +341,6 @@
     confirm('area', AREAS[view.id as AreaId].accusative, price, () =>
       buy(data.grade, 'area', { area: view.id }, album),
     );
-  }
-
-  function onedit(area: string) {
-    moving = null;
-    editing = editing === area ? null : area;
-    message = editing
-      ? { kind: 'info', text: 'Ťukni na rostlinku: přesadit nebo vytrhnout. ✋ znovu: hotovo.' }
-      : null;
   }
 
   /** While moving: where a tap would put the plant, or why not. */
@@ -403,7 +421,10 @@
       else message = { kind: 'info', text: 'Až si zahraješ, bude čím zalévat 🌱' };
       return;
     }
-    message = { kind: 'info', text: 'Přetáhni konvičku na kytičku, nebo na kytičku ťukni 💧' };
+    message = {
+      kind: 'info',
+      text: 'Přetáhni konvičku na kytičku, nebo ťukni na kytičku a vyber Zalít 💧',
+    };
   }
 
   // ---- the basket, the feeding places, the animals, the wish ----
@@ -467,6 +488,9 @@
   </div>
 
   <World
+    bind:this={world}
+    {home}
+    spells={activeSpells(nest, today)}
     {garden}
     {animals}
     {shown}
@@ -479,14 +503,12 @@
     {callout}
     {fx}
     {moving}
-    {editing}
     {target}
     nestHref={routes.nest(data.grade)}
     {onplant}
     {oncell}
     {onfruit}
     {oncolumn}
-    {onedit}
     onbasket={() => open({ kind: 'basket', produce: null })}
     {oncan}
     onfeeding={(place) => open({ kind: 'feeding', place })}
@@ -613,7 +635,16 @@
       <h2 id="garden-dialog-title">{seed.name}</h2>
       <p class="stage" data-testid="garden-stage">{stageText(sheetPlant)}</p>
       <div class="menu">
-        {#if stage(sheetPlant) !== 'grown' && garden.water <= 0}
+        {#if canPour(garden, s.area, sheetPlant.col, sheetPlant.row).ok}
+          <button
+            class="btn btn-primary btn-block"
+            type="button"
+            onclick={pourFromMenu}
+            data-testid="garden-pour"
+          >
+            💧 Zalít
+          </button>
+        {:else if stage(sheetPlant) !== 'grown' && garden.water <= 0}
           {#if canWater}
             <a
               class="btn btn-primary btn-block"

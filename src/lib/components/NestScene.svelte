@@ -1,6 +1,6 @@
 <script lang="ts">
   import OwlGuide from '#lib/components/OwlGuide.svelte';
-  import { FOOD_ART, SCENE_ART, SCENE_SPOTS, wornProps } from '#lib/nest/art.js';
+  import { FOOD_ART, SCENE_ART, SCENE_OWL, SCENE_SPOTS, wornProps } from '#lib/nest/art.js';
   import Backdrop from '#lib/nest/art/Backdrop.svelte';
   import HueFilters from '#lib/nest/art/HueFilters.svelte';
   import Spells from '#lib/nest/art/Spells.svelte';
@@ -121,6 +121,7 @@
     class="owl"
     type="button"
     onclick={onowl}
+    style="left: {SCENE_OWL.x / 4}%; top: {SCENE_OWL.y / 3}%; width: {SCENE_OWL.width / 4}%"
     aria-label="Sova: ťukni a předvede trik"
     data-testid="nest-owl"
   >
@@ -165,12 +166,9 @@
     pointer-events: none;
   }
 
-  /* The owl (viewBox 240 × 222) at 0.72 scene units per owl unit: her feet (owl y 189) at the nest's floor (y 214). */
+  /* The owl in her box (`SCENE_OWL`, set inline). */
   .owl {
     position: absolute;
-    left: 28.4%;
-    top: 26%;
-    width: 43.2%;
     padding: 0;
     border: 0;
     background: none;

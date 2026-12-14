@@ -3,11 +3,12 @@
 <script lang="ts">
   /**
    * the owl's big tree, whole, standing on (0, 0) at its trunk: about
-   * 330 wide and 560 high. The nest sits in the fork at (0, -262) (the owl is
-   * drawn over it by the page); the long branch reaches right to (176, -262),
-   * where the bird feeder hangs. The crown sways a little on `.move`.
+   * 330 wide and 560 high. The plain nest sits in the fork at (0, -262) (the
+   * owl is drawn over it by the page; `nest` false leaves it out for a home
+   * got in the nest, which the world draws around her); the long branch
+   * reaches right to (176, -262), where the bird feeder hangs. The crown sways a little on `.move`.
    */
-  let { still = false }: { still?: boolean } = $props();
+  let { still = false, nest = true }: { still?: boolean; nest?: boolean } = $props();
 </script>
 
 <g class="crown" class:move={!still}>
@@ -34,9 +35,11 @@
 <!-- a short branch to the left -->
 <path d="M-24 -210Q-80 -240 -120 -236" class="bark-line" stroke-width="12" />
 <ellipse cx="-124" cy="-240" rx="16" ry="8" class="leaf-1" transform="rotate(10 -124 -240)" />
-<!-- the nest in the fork -->
-<path d="M-74 -270Q0 -212 74 -270Q60 -232 0 -228Q-60 -232 -74 -270Z" class="nest" />
-<path d="M-66 -262Q0 -238 66 -262M-56 -250Q0 -232 56 -250" class="nest-line" stroke-width="3" />
+{#if nest}
+  <!-- the plain nest in the fork -->
+  <path d="M-74 -270Q0 -212 74 -270Q60 -232 0 -228Q-60 -232 -74 -270Z" class="nest" />
+  <path d="M-66 -262Q0 -238 66 -262M-56 -250Q0 -232 56 -250" class="nest-line" stroke-width="3" />
+{/if}
 
 <style>
   .crown {
