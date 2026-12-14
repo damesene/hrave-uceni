@@ -498,6 +498,17 @@ function arrange(a: AreaState, i: number, toCol: number, toRow: number): PlantMo
   };
   const at = a.plants.map((p) => p.col * GARDEN.rows + p.row);
   at[i] = toCol * GARDEN.rows + toRow;
+  // Each plant's places, nearest first (then left to right, top to bottom), with their cells.
+  const options = a.plants.map((p, j) =>
+    places[kinds[j]]
+      .map(([c, r]) => ({
+        c,
+        r,
+        d: Math.abs(c - p.col) + Math.abs(r - p.row),
+        m: blockMask(kinds[j], c, r),
+      }))
+      .sort((x, y) => x.d - y.d || x.c - y.c || x.r - y.r),
+  );
 
   /** The best packing of `movers` around `taken`, or null. */
   function pack(movers: number[], taken: number): Found | null {
@@ -515,17 +526,13 @@ function arrange(a: AreaState, i: number, toCol: number, toRow: number): PlantMo
         return;
       }
       const j = order[k];
-      const p = a.plants[j];
       const kind = kinds[j];
       left[kind]--;
-      const options = places[kind]
-        .map(([c, r]) => ({ c, r, d: Math.abs(c - p.col) + Math.abs(r - p.row) }))
-        .sort((x, y) => x.d - y.d || x.c - y.c || x.r - y.r);
-      for (const o of options) {
+      for (const o of options[j]) {
         if (best && distance + o.d > best.distance) break;
         // A plant that may stay is counted as staying, never as moved back.
         if (o.d === 0 && !(masks[j] & target)) continue;
-        const m = blockMask(kind, o.c, o.r);
+        const m = o.m;
         if (m & used) continue;
         if (!canPack(used | m, a.columns, left.tree, left.bush, left.flower)) continue;
         placed[j] = o.c * GARDEN.rows + o.r;
