@@ -855,7 +855,7 @@ test.describe('logged in', () => {
       const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
       const to = { x: t.x + t.width / 2, y: t.y + t.height / 4 };
       const cdp = await page.context().newCDPSession(page);
-      const touch = (type: string, p?: { x: number; y: number }) =>
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) =>
         cdp.send('Input.dispatchTouchEvent', {
           type,
           touchPoints: p ? [{ x: Math.round(p.x), y: Math.round(p.y) }] : [],
