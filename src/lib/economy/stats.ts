@@ -57,11 +57,13 @@ export function purchaseContext(
   wallet: WalletFile,
   album?: (grade: string) => GradeAlbum,
 ): PurchaseContext {
+  // Counted once: a kind's `price` and `apply` may both ask, over the same files.
+  let stats: NestStats | null = null;
   const ctx: PurchaseContext = {
     now,
     day: localDayAt(now, tz),
     grade,
-    stats: () => nestStats(progress, wallet, now),
+    stats: () => (stats ??= nestStats(progress, wallet, now)),
   };
   if (album) ctx.album = album;
   return ctx;
