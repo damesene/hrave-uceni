@@ -81,7 +81,7 @@
     WORLD_ROWS,
     type PlaceId,
   } from './places.js';
-  import BedFence from './BedFence.svelte';
+  import BuildSign from './BuildSign.svelte';
   import AreaGrounds from './art/AreaGrounds.svelte';
   import WorldBed from './WorldBed.svelte';
 
@@ -1044,8 +1044,7 @@
           {#if place && view.offer}
             {@const box = bedBox(place, 1, false)}
             {@const area = AREAS[view.id as AreaId]}
-            <BedFence
-              sign={view.offer.kind === 'buy' ? '➕' : '🔒'}
+            <BuildSign
               label={view.offer.kind === 'buy'
                 ? acornPlain(acornText`${area.name}: otevřít za ${acorns(view.offer.price)}`)
                 : `${area.name}: ${view.offer.text}`}
@@ -1053,9 +1052,8 @@
                 ? `garden-area-buy-${view.id}`
                 : `garden-area-lock-${view.id}`}
               state={view.offer.kind === 'buy' ? 'buy' : 'locked'}
-              pieces={3}
-              style="left: {box.x + (box.width - 144) / 2}px; top: {box.y +
-                box.row * 0.35}px; width: 144px; height: {box.height - box.row * 0.35}px"
+              x={box.x + box.width / 2}
+              y={box.y + box.height / 2}
               onclick={() => onarea(view)}
             />
           {/if}
@@ -1063,13 +1061,12 @@
 
         {#each unbuilt as t (t.id)}
           {@const box = THING_SPOTS[t.id]}
-          <BedFence
-            sign={t.offer.kind === 'locked' ? '🔒' : '➕'}
+          <BuildSign
             label={thingLabel(t)}
             testid="world-thing-{t.id}"
             state={thingState(t)}
-            pieces={box.width >= 100 ? 2 : 1}
-            style="left: {box.x}px; top: {box.y}px; width: {box.width}px; height: {box.height}px"
+            x={box.x + box.width / 2}
+            y={box.y + box.height / 2}
             onclick={() => onthing(t)}
           />
         {/each}

@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * The fence piece beside a bed (owner, 2026-12-14: one look for what is not
-   * open yet): the next column of an open bed, or a whole area not open, where
-   * its bed will be. ➕ when it can be got, 🔒 when not yet; a tap says more.
+   * The fence piece beside a bed: its next column (owner, 2026-12-14: the
+   * fence is for a bed's columns only; areas and things to build are a
+   * `BuildSign`). ➕ when it can be got, 🔒 when not yet; a tap says more.
    * The parent places it (`style`: left, top, width, height).
    */
   interface Props {
@@ -12,12 +12,10 @@
     /** `locked`, `buy` or `short` (e2e). */
     state: string;
     column?: number;
-    /** Fence pieces side by side (a whole area not open: 3), the sign on the middle. */
-    pieces?: number;
     style: string;
     onclick: () => void;
   }
-  let { sign, label, testid, state, column, pieces = 1, style, onclick }: Props = $props();
+  let { sign, label, testid, state, column, style, onclick }: Props = $props();
 </script>
 
 <button
@@ -30,18 +28,16 @@
   data-column={column}
   {onclick}
 >
-  <svg viewBox="0 0 {50 * pieces} 160" preserveAspectRatio="none" aria-hidden="true">
+  <svg viewBox="0 0 50 160" preserveAspectRatio="none" aria-hidden="true">
     <!-- the rails behind the pickets, so each picket reads whole on any ground -->
-    <rect x="0" y="52" width={50 * pieces} height="9" fill="#c08a4b" />
-    <rect x="0" y="118" width={50 * pieces} height="9" fill="#c08a4b" />
-    {#each Array.from({ length: pieces }, (_, i) => i * 50) as x (x)}
-      <path
-        d="M{x + 6} 160V24l6-10 6 10v136M{x + 32} 160V24l6-10 6 10v136"
-        fill="#e7c9a0"
-        stroke="#a16207"
-        stroke-width="2"
-      />
-    {/each}
+    <rect x="0" y="52" width="50" height="9" fill="#c08a4b" />
+    <rect x="0" y="118" width="50" height="9" fill="#c08a4b" />
+    <path
+      d="M6 160V24l6-10 6 10v136M32 160V24l6-10 6 10v136"
+      fill="#e7c9a0"
+      stroke="#a16207"
+      stroke-width="2"
+    />
   </svg>
   <span class="sign" aria-hidden="true">{sign}</span>
 </button>
