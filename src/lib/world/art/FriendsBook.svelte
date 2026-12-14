@@ -2,7 +2,7 @@
 
 <script lang="ts">
   /**
-   * The friends' book ("Kamarádi") standing on the grass by the owl's tree,
+   * The friends' book ("Kamarádi") resting on the owl's tree by her nest,
    * its foot on (0, 0), about 64 × 58: a green cover with a paw print and a
    * heart, the pages' edge on its right. Flat fills, no motion.
    */
