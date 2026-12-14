@@ -11,7 +11,9 @@
   let { end, onback }: { end: GardenEnd; onback: () => void } = $props();
 
   const title = $derived(end.pulled ? 'Plevel je pryč! 🌿' : 'Zkusíme to příště 🌱');
-  const line = $derived(end.pulled ? 'Zahrádka ti děkuje.' : 'Plevel počká, kytičkám nevadí.');
+  const line = $derived(
+    end.pulled ? 'Zahrádka ti děkuje.' : 'Plevel počká, rostlinky počkají taky.',
+  );
 </script>
 
 <section class="done glass" data-testid="garden-done" data-kind={end.kind}>

@@ -10,7 +10,7 @@
   let { data }: PageProps = $props();
   // One round per page: the grade and its words do not change under it.
   // svelte-ignore state_referenced_locally
-  const session = weedSession(data.grade, data.weed);
+  const session = weedSession(data.weed);
   const rounds = $derived(
     quizRounds(
       session.run.items.map((i) => i.play),

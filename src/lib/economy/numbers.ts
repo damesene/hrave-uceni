@@ -222,8 +222,10 @@ export const GARDEN = {
   fruitEvery: 5,
   /** With the beehive built, its area's plants bear every 3rd game instead (the bees pollinate). */
   pollinatedFruitEvery: 3,
-  /** The beehive puts a honey in the basket every 4th game (up to `basketMax`). */
+  /** The beehive's bees make a honey every 4th game (owner, 2026-12-14: stored in the hive). */
   honeyEvery: 4,
+  /** Honey the beehive holds until it is collected into the basket. */
+  hiveHoney: 5,
   maxFruit: 3,
   /** At most this many of a kind in the basket; it never spoils (owner). */
   basketMax: 10,

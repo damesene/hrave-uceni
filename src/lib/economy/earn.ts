@@ -12,7 +12,7 @@
  * so they agree; the API's ledger lines are the record (`LedgerEntry`). Pure,
  * relative imports only.
  */
-import { GARDEN_ROUNDS } from '../garden/practice.js';
+import { gardenRound } from '../garden/practice.js';
 import { applyToProgress, resultStars, type AppliedAnswer } from '../progress/apply.js';
 import type { Arrangement, ResultsBatch } from '../progress/batch.js';
 import type { LedgerEntry, ProgressFile } from '../progress/files.js';
@@ -93,7 +93,7 @@ export function earnBatch(input: {
    */
   const roundGames = new Map<string, number[]>();
   batch.games.forEach((game, i) => {
-    if (game.finished && game.round !== undefined && GARDEN_ROUNDS[game.variant ?? ''])
+    if (game.finished && game.round !== undefined && gardenRound(game.variant))
       roundGames.set(game.round, [...(roundGames.get(game.round) ?? []), i]);
   });
 
@@ -103,7 +103,7 @@ export function earnBatch(input: {
     const d = localDayAt(game.started, tz);
     const late = daysFrom(d, localDayAt(now, tz)) > EARN_WINDOW_DAYS;
     // The garden's rounds earn like a practice round (F6b).
-    const round = game.variant !== undefined ? GARDEN_ROUNDS[game.variant] : undefined;
+    const round = gardenRound(game.variant);
     const practice = game.variant === PRACTICE_VARIANT || round !== undefined;
     const together = game.round !== undefined ? roundGames.get(game.round) : undefined;
     const part = together !== undefined && together.at(-1) !== i;
@@ -126,7 +126,8 @@ export function earnBatch(input: {
     if (n < full) entry.capped = 1;
     if (part) entry.pt = 1;
     if (round) {
-      entry.gd = round;
+      entry.gd = round.kind;
+      if (round.kind === 'weed') entry.w = round.weed;
       entry.a = game.result?.total ?? 0;
       entry.r = game.result?.correct ?? 0;
     }

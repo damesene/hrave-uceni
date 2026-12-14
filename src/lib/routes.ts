@@ -82,8 +82,8 @@ export const routes = {
   gardenWater: (grade: Grade): ResolvedPathname =>
     resolve('/[grade=grade]/me/garden/water', { grade }),
   /** One weed's question (F6b): inside the item's subject, with its header, like practice. */
-  weed: (grade: Grade, subject: SubjectId, weed: string): ResolvedPathname => {
-    const w = encodeURIComponent(weed);
+  weed: (grade: Grade, subject: SubjectId, weed: number): ResolvedPathname => {
+    const w = String(weed);
     if (subject === 'english') return resolve(`/[grade=grade]/english/garden?weed=${w}`, { grade });
     if (subject === 'math') return resolve(`/[grade=grade]/math/garden?weed=${w}`, { grade });
     return resolve(`/[grade=grade]/world/garden?weed=${w}`, { grade });

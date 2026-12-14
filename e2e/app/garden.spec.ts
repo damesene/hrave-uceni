@@ -734,17 +734,23 @@ test.describe('logged in', () => {
     await page.getByTestId(cell(0, 1)).click();
     await page.getByTestId('garden-pick-strawberry').click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
-      'Zasadit sedmikrásku za 2 žaludy?',
+      'Zasadit jahody za 2 žaludy?',
     );
     await page.getByTestId('garden-yes').click();
     await expect(page.getByTestId('header-balance')).toHaveText('98 žaludů');
     await expect(page.getByTestId(at0(0, 1))).toHaveAttribute('data-stage', 'seed');
     expect(beyondStart(api)).toEqual(['POST /api/shop']);
 
-    // The can is empty: a tap on it starts the round.
+    // The can is empty (its drops all empty, no label over it): a tap says how it fills, then the round.
     const can = page.getByTestId(`garden-can-${BED}`);
     await expect(can).toHaveAttribute('data-water', '0');
+    await expect(can).not.toContainText('Naplnit');
     await can.click();
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
+      'Konvičku naplníš správnými odpověďmi.',
+    );
+    await expect(page.getByTestId('garden-yes')).toHaveText('💧 Jít plnit');
+    await page.getByTestId('garden-yes').click();
     await expect(page).toHaveURL('/1/me/garden/water');
     const subjects = await water(page, 5, { wrong: [2] });
     expect(new Set(subjects)).toEqual(new Set(['english', 'math']));
@@ -766,6 +772,7 @@ test.describe('logged in', () => {
     const api = await open(page, purse(bed([strawberry])));
     await page.goto('/1/me/garden');
     await page.getByTestId(`garden-can-${BED}`).click();
+    await page.getByTestId('garden-yes').click();
     await water(page, 5, { wrong: [1, 2, 3, 4, 5] });
     await expect(page).toHaveURL('/1/me/garden?place=flowerbed&filled=1');
     await expect(page.getByTestId(`garden-can-${BED}`)).toHaveAttribute('data-water', '0');
@@ -781,6 +788,7 @@ test.describe('logged in', () => {
       const api = await open(page, purse(bed([strawberry])));
       await page.goto('/1/me/garden');
       await page.getByTestId(`garden-can-${BED}`).click();
+      await page.getByTestId('garden-yes').click();
       await water(page, 5, { touch: true });
       await expect(page).toHaveURL(/\/1\/me\/garden\?place=flowerbed&filled=1/);
       await expect(page.getByTestId(`garden-can-${BED}`)).toHaveAttribute('data-water', '5');
@@ -865,6 +873,7 @@ test.describe('logged in', () => {
     );
     await page.getByTestId('garden-close').click();
     await page.getByTestId(`garden-can-${BED}`).click();
+    await page.getByTestId('garden-yes').click();
     await water(page, 1);
     await expect(column).toHaveAttribute('data-state', 'buy');
     await column.click();
@@ -897,8 +906,14 @@ test.describe('logged in', () => {
     expect(stored(api).areas[BED]!.plants).toEqual([plant('apple', 0, 0)]);
   });
 
-  test('weeds are tufts in the soil: right pulls one, wrong leaves it', async ({ page }) => {
-    const api = await open(page, purse(bed([], 2, { weeds: 2 })), MATH_KNOWN);
+  test('weeds are tufts in the soil: a tap says what pulls it, right pulls it, wrong leaves it', async ({
+    page,
+  }) => {
+    const weedsUp = [
+      { area: BED, col: 0, row: 0 },
+      { area: BED, col: 1, row: 1 },
+    ];
+    const api = await open(page, purse(bed([], 2, { weeds: weedsUp })), MATH_KNOWN);
     await page.goto('/1/me/garden');
     const weeds = page.locator('[data-testid^="garden-weed-"]');
     await expect(weeds).toHaveCount(2);
@@ -906,19 +921,78 @@ test.describe('logged in', () => {
     const inBed = (await page.getByTestId(`garden-bed-${BED}`).boundingBox())!;
     const w = (await weeds.first().boundingBox())!;
     expect(w.y + w.height).toBeLessThanOrEqual(inBed.y + inBed.height + 1);
-    const first = (await weeds.first().getAttribute('data-item'))!;
-    await weeds.first().click();
-    await expect(page).toHaveURL(`/1/math/garden?weed=${encodeURIComponent(first)}`);
+    // A tap asks first (owner, 2026-12-14), then the question names its weed.
+    await page.getByTestId('garden-weed-0').click();
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText('Plevel!');
+    await expect(page.getByTestId('garden-weed-text')).toHaveText(
+      'Vytrhneš ho, když odpovíš správně.',
+    );
+    await expect(page.getByTestId('garden-yes')).toHaveText('Jít na otázku');
+    await page.getByTestId('garden-yes').click();
+    await expect(page).toHaveURL('/1/math/garden?weed=0');
     await solve(page);
     await expect(page.getByTestId('garden-done-title')).toHaveText('Plevel je pryč! 🌿');
     await page.getByTestId('garden-done-back').click();
     await expect(weeds).toHaveCount(1);
-    await weeds.first().click();
+    // The other weed stays where it was; its cell cannot be sown until it goes.
+    await expect(page.getByTestId('garden-weed-0')).toBeVisible();
+    await page.getByTestId(cell(1, 1)).click({ force: true });
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText('Plevel!');
+    await page.getByTestId('garden-yes').click();
     await solve(page, { wrongFirst: true });
     await expect(page.getByTestId('garden-done-title')).toHaveText('Zkusíme to příště 🌱');
     await page.getByTestId('garden-done-back').click();
     await expect(weeds).toHaveCount(1);
-    expect(sentGames(api)[0]).toMatchObject({ game: 'math:problems', variant: 'garden-weed' });
+    expect(sentGames(api)[0]).toMatchObject({ game: 'math:problems', variant: 'garden-weed-0' });
+    expect(stored(api).weeds).toEqual([{ area: BED, col: 1, row: 1 }]);
+  });
+
+  test('a weeded plant takes no water and gives no harvest until the weed is pulled', async ({
+    page,
+  }) => {
+    const currant = plant('currant', 0, 0, { growth: 2, produce: 0 });
+    const carrot = plant('carrot', 1, 0, { growth: 2 });
+    const weedsUp = [
+      { area: BED, col: 0, row: 1 },
+      { area: BED, col: 1, row: 0 },
+    ];
+    const api = await open(
+      page,
+      purse(bed([currant, carrot], 2, { water: 3, weeds: weedsUp })),
+      MATH_KNOWN,
+    );
+    await page.goto('/1/me/garden');
+    // The weeds stand at the plants' feet.
+    await expect(page.locator('[data-testid^="garden-weed-"]')).toHaveCount(2);
+    for (const [col, row] of [
+      [0, 0],
+      [1, 0],
+    ] as const) {
+      await page.getByTestId(at0(col, row)).click();
+      const dialog = page.getByTestId('garden-dialog');
+      await expect(dialog.getByTestId('garden-weeded')).toHaveText('Nejdřív vytrhni plevel 🌿');
+      await expect(dialog.getByTestId('garden-pour')).toHaveCount(0);
+      await expect(dialog.getByTestId('garden-harvest')).toHaveCount(0);
+      await expect(dialog.getByTestId('garden-harvest-note')).toHaveCount(0);
+      await page.getByTestId('garden-close').click();
+    }
+    // The ripe carrot's fruit says the same.
+    await page.getByTestId(`garden-fruit-${BED}-1-0-0`).click();
+    await expect(page.getByTestId('garden-message')).toHaveText('Nejdřív vytrhni plevel 🌿');
+    // Dragged over a weeded plant, the can pours nothing.
+    const can = page.getByTestId(`garden-can-${BED}`);
+    const from = (await can.boundingBox())!;
+    const to = (await page.getByTestId(at0(0, 0)).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++)
+      await page.mouse.move(
+        from.x + ((to.x + to.width / 2 - from.x) * i) / 8,
+        from.y + ((to.y + to.height / 2 - from.y) * i) / 8,
+      );
+    await page.mouse.up();
+    await expect(can).toHaveAttribute('data-water', '3');
+    expect(beyondStart(api)).toEqual([]);
   });
 
   test('moving and pulling out ask nothing: they ride with the next batch', async ({ page }) => {
@@ -1387,7 +1461,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-food-hay')).toBeVisible();
   });
 
-  test('the beehive opens once Louka is open; its honey comes to the basket with the games', async ({
+  test('the beehive opens once Louka is open; its honey waits in the hive until collected', async ({
     page,
   }) => {
     const louka = {
@@ -1409,14 +1483,39 @@ test.describe('logged in', () => {
     await page.getByTestId('garden-yes').click();
     await expect(page.getByTestId('world-beehive')).toBeVisible();
     await expect(hive).toHaveAttribute('data-state', 'open');
+    // Empty: the bees are at work, nothing to collect.
+    await expect(hive).toHaveAttribute('data-honey', '0');
     await hive.click();
-    await expect(page.getByTestId('garden-message')).toContainText('med');
+    await expect(page.getByTestId('garden-hive-honey')).toHaveText(
+      'Včelky zatím nosí med, přijď po další hře',
+    );
+    await expect(page.getByTestId('garden-yes')).toHaveCount(0);
+    await page.getByTestId('garden-close').click();
     expect(shops(api)).toBe(1);
     await playGame(page, api);
-    expect(stored(api).basket).toEqual({ honey: 1 });
+    // Owner, 2026-12-14: the honey waits in the hive (up to 5), not in the basket.
+    expect(stored(api).basket).toEqual({});
     await page.goto('/1/me/garden');
+    await expect(hive).toHaveAttribute('data-honey', '1');
+    await expect(hive).toContainText('1');
+    await hive.click();
+    await expect(page.getByTestId('garden-hive-honey')).toHaveText('V úlu je med: 1 z 5');
+    await expect(page.getByTestId('garden-yes')).toHaveText('🍯 Sebrat med (1)');
+    await page.getByTestId('garden-yes').click();
+    await expect(page.getByTestId('garden-message')).toHaveText('Do košíku: 1× med 🍯');
+    await expect(hive).toHaveAttribute('data-honey', '0');
     await page.getByTestId(`garden-basket-${BED}`).click();
     await expect(page.getByTestId('garden-produce-honey')).toBeVisible();
+    // Collecting asks nothing: it rides with the next batch.
+    expect(shops(api)).toBe(1);
+    await page.getByTestId('garden-close').click();
+    await playGame(page, api);
+    expect(
+      sent(api)
+        .flatMap((b) => b.changes ?? [])
+        .map((c) => c.kind),
+    ).toEqual(['collect-honey']);
+    expect(stored(api).basket).toEqual({ honey: 1 });
   });
 
   test('no friend yet: no wish, however many games', async ({ page }) => {
@@ -1438,7 +1537,10 @@ test.describe('logged in', () => {
       { tag: '@touch' },
       async ({ page }) => {
         const full = bed([strawberry, plant('currant', 1, 0), plant('apple', 2, 0)], 4, {
-          weeds: 2,
+          weeds: [
+            { area: BED, col: 0, row: 1 },
+            { area: BED, col: 1, row: 0 },
+          ],
           basket: { carrot: 3 },
         });
         await open(page, purse(full, animals({ hedgehog: TAME_VISITS })));

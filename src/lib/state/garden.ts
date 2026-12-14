@@ -11,7 +11,13 @@ import type { Category, Word } from '#lib/content/types.js';
 import { GRADE_IDS, gradeSubjects } from '#lib/curriculum/index.js';
 import { AREA_TERMS, GARDEN } from '#lib/economy/numbers.js';
 import { animalsOf, gardenOf, thingsOf, wishesOf } from '#lib/economy/yard.js';
-import { emptyGarden, openAreas, type AreaState, type GardenState } from '#lib/garden/garden.js';
+import {
+  emptyGarden,
+  openAreas,
+  type AreaState,
+  type GardenState,
+  type WeedSpot,
+} from '#lib/garden/garden.js';
 import {
   AREAS,
   FIRST_AREA,
@@ -219,15 +225,27 @@ export const animalsShown = (): AnimalsState =>
 export const wishesShown = (): WishState =>
   account.wallet ? wishesOf(account.wallet) : emptyWishes();
 
+/** A weed up as the page shows it: its cell, its index in the garden's `weeds` and the item it asks about. */
+export interface WeedShown extends WeedSpot {
+  index: number;
+  item: ItemKey;
+}
+
 /**
- * The items the weeds up ask about, one each: the known items due again
- * first (`weedCandidates`), as many as there are weeds and known items.
+ * The weeds up, each with the item its question asks about: the known items
+ * due again first (`weedCandidates`), weed `i` the `i`th (round the list when
+ * there are fewer items than weeds). None without an item to ask.
  */
-export function weedsShown(grade: Grade, words?: readonly Word[]): ItemKey[] {
+export function weedsShown(grade: Grade, words?: readonly Word[]): WeedShown[] {
   const progress = gradeProgress(grade);
   if (!progress) return [];
-  const weeds = gardenShown().weeds;
-  return weedCandidates(progress, Date.now(), playableIn(grade, words)).slice(0, weeds);
+  const items = weedCandidates(progress, Date.now(), playableIn(grade, words));
+  if (!items.length) return [];
+  return gardenShown().weeds.map((w, index) => ({
+    ...w,
+    index,
+    item: items[index % items.length]!,
+  }));
 }
 
 /** The subjects of the grade a watering round can be played in. */
@@ -277,7 +295,7 @@ export function startWatering(
 }
 
 /** One weed's question: its item as the round's only item (tier as known). */
-export function startWeed(grade: Grade, item: ItemKey): GardenRun {
+export function startWeed(item: ItemKey): GardenRun {
   return {
     items: [{ key: item, play: item, tier: 'known' }],
     weed: true,
@@ -328,9 +346,10 @@ export function requireWeed(
   subject: ProgressSubject,
   weed: string | null,
   words?: readonly Word[],
-): asserts weed is string {
+): WeedShown {
   requireGarden(grade);
   if (weed === null) redirect(307, routes.gardenWater(grade));
-  const up = weedsShown(grade, words).includes(weed as ItemKey);
-  if (!up || weedSubject(weed as ItemKey) !== subject) redirect(307, routes.garden(grade));
+  const up = /^\d$/.test(weed) ? weedsShown(grade, words)[Number(weed)] : undefined;
+  if (!up || weedSubject(up.item) !== subject) redirect(307, routes.garden(grade));
+  return up;
 }

@@ -1,7 +1,7 @@
 /**
  * Free changes (F6b, "Garden v2", the owl's world): pouring a drop from the
  * can, moving or pulling out a plant, picking produce, giving it to the owl,
- * to a friend's wish or to a feeding place. Each is a `PurchaseKind` with price 0 (one file each in
+ * to a friend's wish or to a feeding place, collecting the beehive's honey. Each is a `PurchaseKind` with price 0 (one file each in
  * kinds/, strict `parse`, the same `apply` everywhere), registered here
  * instead of in `PURCHASES`: a free change never makes a request of its own.
  * It rides with the next results batch (`ResultsBatch.changes`, in the order
@@ -14,6 +14,7 @@ import type { LedgerEntry } from '../progress/files.js';
 import { isRecordedGrade } from '../progress/grades.js';
 import { basketFeederChange } from './kinds/basket-feeder.js';
 import { basketGiftChange } from './kinds/basket-gift.js';
+import { collectHoneyChange } from './kinds/collect-honey.js';
 import { giveFruitChange } from './kinds/give-fruit.js';
 import { harvestChange } from './kinds/harvest.js';
 import { movePlantChange } from './kinds/move-plant.js';
@@ -30,6 +31,7 @@ export const FREE_CHANGES: Readonly<Record<string, PurchaseKind<unknown>>> = {
   [giveFruitChange.kind]: giveFruitChange,
   [basketGiftChange.kind]: basketGiftChange,
   [basketFeederChange.kind]: basketFeederChange,
+  [collectHoneyChange.kind]: collectHoneyChange,
 };
 
 /**

@@ -11,7 +11,11 @@ const base = (over: Partial<ThoughtInput> = {}): ThoughtInput => ({
   ...over,
 });
 const wishing = () => ({ ...emptyWishes(), open: { id: WISHES[0].id, day: '2026-12-13' } });
-const withWeed = (): GardenState => ({ ...emptyGarden(), weeds: 1 });
+const withWeed = (): GardenState => ({
+  ...emptyGarden(),
+  areas: { flowerbed: { columns: 1, plants: [] } },
+  weeds: [{ area: 'flowerbed', col: 0, row: 0 }],
+});
 const withFruit = (): GardenState => ({
   ...emptyGarden(),
   areas: {

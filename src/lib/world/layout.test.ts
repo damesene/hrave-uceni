@@ -20,7 +20,7 @@ import {
   signBand,
   WISH_BOX,
   wishSpot,
-  weedCells,
+  weedPlace,
   WORLD,
 } from './layout.js';
 import { PLACES, placeOfAnimal, placeOfFeeding, type PlaceId } from './places.js';
@@ -240,19 +240,19 @@ describe('the world', () => {
     for (const [name, box] of things) expect(overlaps(hit, box), name).toBe(false);
   });
 
-  it('weeds stand on free cells first, then at the foot of a plant, inside the bed', () => {
+  it('a weed stands in its free cell, or at the foot of its plant, inside the bed', () => {
     const area = {
       columns: 2,
       plants: [{ seed: 'strawberry', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
     };
-    const cells = weedCells(area, 4);
-    expect(cells).toHaveLength(4);
-    expect(cells.slice(0, 3).map(({ col, row }) => `${col}:${row}`)).toEqual(['1:0', '0:1', '1:1']);
-    expect(cells[3]).toEqual({ col: 0, row: 0, span: 1 });
-    for (const c of cells) {
-      expect(c.col).toBeLessThan(2);
-      expect(c.row).toBeLessThan(GARDEN.rows);
-    }
+    expect(weedPlace(area, { col: 1, row: 1 })).toEqual({ col: 1, row: 1, span: 1 });
+    expect(weedPlace(area, { col: 0, row: 0 })).toEqual({ col: 0, row: 0, span: 1 });
+    for (let col = 0; col < 2; col++)
+      for (let row = 0; row < GARDEN.rows; row++) {
+        const c = weedPlace(area, { col, row });
+        expect(c.col).toBeLessThan(2);
+        expect(c.row).toBeLessThan(GARDEN.rows);
+      }
   });
 
   it('the garden animals stand apart: no two animals of a place overlap, none in a bed', () => {
@@ -291,6 +291,10 @@ describe('the world', () => {
 
   it("a tree's weed stands at its foot, in the middle of its block, bigger", () => {
     const tree = { seed: 'apple', col: 0, row: 0, growth: 9, produce: 0, cared: false };
-    expect(weedCells({ columns: 2, plants: [tree] }, 1)).toEqual([{ col: 0.5, row: 1, span: 2 }]);
+    expect(weedPlace({ columns: 2, plants: [tree] }, { col: 0, row: 0 })).toEqual({
+      col: 0.5,
+      row: 1,
+      span: 2,
+    });
   });
 });

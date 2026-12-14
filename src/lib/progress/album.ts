@@ -346,7 +346,9 @@ export type Suggestion =
  * (F6b) are recorded as their game with these variants; they do not count
  * as played.
  */
-const NOT_PLAYED: ReadonlySet<string> = new Set(['practice', 'garden', 'garden-weed']);
+const NOT_PLAYED: ReadonlySet<string> = new Set(['practice', 'garden']);
+const notPlayed = (variant: string | undefined) =>
+  variant !== undefined && (NOT_PLAYED.has(variant) || variant.startsWith('garden-weed-'));
 
 /**
  * The games played in the grade: a best result (not practice), English Learn
@@ -356,7 +358,7 @@ function playedGames(progress: GradeProgress, units: NewOffer['units']): Set<str
   const out = new Set<string>();
   for (const key of Object.keys(progress.best)) {
     const [subject, game, variant] = key.split(':');
-    if (!NOT_PLAYED.has(variant)) out.add(`${subject}:${game}`);
+    if (!notPlayed(variant)) out.add(`${subject}:${game}`);
   }
   // Learn has no result: its words are practised (as in Pexeso), or it is among the last games.
   const words = new Set(units.flatMap((u) => u.words));

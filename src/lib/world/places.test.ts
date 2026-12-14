@@ -9,7 +9,7 @@ import {
   placeOfArea,
   placeOfFeeding,
   PLACES,
-  weedAreas,
+  placeWithWeed,
   WORLD_COLS,
   WORLD_ROWS,
   worldAreas,
@@ -55,11 +55,11 @@ describe('the world (places registry)', () => {
     expect(animalsAt('forest', a, [], emptyGarden(), '2026-12-14')).toEqual([]);
   });
 
-  it('weeds stand round robin in the open beds shown', () => {
+  it('the first weed up names its place', () => {
     let g = openArea(openArea(emptyGarden(), 'flowerbed'), 'meadow');
     expect(worldAreas(g)).toEqual(['flowerbed', 'meadow']);
-    g = { ...g, weeds: 3 };
-    expect(weedAreas(g)).toEqual(['flowerbed', 'meadow', 'flowerbed']);
-    expect(weedAreas({ ...emptyGarden(), weeds: 2 })).toEqual([]);
+    expect(placeWithWeed(g)).toBeNull();
+    g = { ...g, weeds: [{ area: 'meadow', col: 0, row: 0 }] };
+    expect(placeWithWeed(g)).toBe('meadow');
   });
 });

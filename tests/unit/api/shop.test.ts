@@ -472,8 +472,21 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     const watering = game({ variant: 'garden', result: { correct: 1, total: 2, mode: 'score' } });
     await results(batch('batch-g-1', watering));
     expect(garden()).toMatchObject({ water: 1, games: 1 });
-    for (let i = 0; i < 9; i++) await results(batch(`batch-g-r${i}`, game()), NOW + i * 1000);
+    for (let i = 0; i < 3; i++) await results(batch(`batch-g-r${i}`, game()), NOW + i * 1000);
+    // The 4th game's weed at the oats (plants first, by column: owner, 2026-12-14), pulled
+    // by its question answered right (`garden-weed-0`, a game that is no sunshine).
+    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 0 }]);
+    const weed = game({
+      variant: 'garden-weed-0',
+      result: { correct: 1, total: 1, mode: 'score' },
+    });
+    await results(batch('batch-g-w', weed), NOW + 4000);
+    expect(garden()).toMatchObject({ weeds: [], games: 4 });
+    for (let i = 3; i < 9; i++)
+      await results(batch(`batch-g-r${i}`, game()), NOW + i * 1000 + 2000);
     expect(meadow().plants[0]).toMatchObject({ seed: 'hazel', growth: 4, produce: 2 });
+    // The 8th game's weed at the oats again: it moves with them.
+    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 0 }]);
     // Changes alone in a batch, in the order made; strictly read.
     const changed = await results(
       {
@@ -491,6 +504,8 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     expect(changed.status).toBe(200);
     expect(meadow().plants.map((p) => p.seed)).toEqual(['hazel']);
     expect(garden().basket).toEqual({ hazelnut: 2 });
+    // The oats pulled out: their weed stays in the cell.
+    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 1 }]);
     const bad = await results({
       version: 1,
       id: 'batch-g-4',

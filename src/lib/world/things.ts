@@ -10,14 +10,16 @@
  *   skips it).
  * - The beehive stands by Louka and is built once Louka is open (`needs`).
  *   Built, its bees pollinate Louka (its plants bear every
- *   `GARDEN.pollinatedFruitEvery` games instead of every `fruitEvery`) and it
- *   puts a honey in the basket every `GARDEN.honeyEvery` games (`sunshine`).
+ *   `GARDEN.pollinatedFruitEvery` games instead of every `fruitEvery`) and
+ *   its bees make a honey every `GARDEN.honeyEvery` games (`tickYard`),
+ *   stored in the hive up to `GARDEN.hiveHoney` (owner, 2026-12-14) until
+ *   the child collects it into the basket (the free change `collect-honey`).
  *
  * The state is one wallet part (`things`, `src/lib/economy/yard.ts`), parsed
  * strictly, so `user:rebuild` makes it again from the ledger. Pure, relative
  * imports only (the API runs it).
  */
-import { THING_TERMS, type Unlock } from '../economy/numbers.js';
+import { GARDEN, THING_TERMS, type Unlock } from '../economy/numbers.js';
 import type { AreaId, ProduceId } from '../garden/seeds.js';
 import type { FeedingPlaceId } from '../nest/animals.js';
 
@@ -65,17 +67,19 @@ export const FREE_FEEDING: readonly FeedingPlaceId[] = ['bird-feeder'];
 
 /** The beehive's area: its bees pollinate it. */
 export const HIVE_AREA: AreaId = 'meadow';
-/** What the beehive gives (into the basket). */
+/** What the beehive gives (collected into the basket). */
 export const HIVE_PRODUCE: ProduceId = 'honey';
 
 export interface ThingsState {
   version: 1;
   /** The things built, in `THING_IDS` order. */
   built: ThingId[];
+  /** Honey waiting in the beehive (0 to `GARDEN.hiveHoney`). */
+  honey: number;
 }
 
 export function emptyThings(): ThingsState {
-  return { version: 1, built: [] };
+  return { version: 1, built: [], honey: 0 };
 }
 
 export const isBuilt = (state: ThingsState, id: ThingId): boolean => state.built.includes(id);
@@ -83,7 +87,22 @@ export const isBuilt = (state: ThingsState, id: ThingId): boolean => state.built
 /** A thing built (nothing changes when it stands). */
 export function build(state: ThingsState, id: ThingId): ThingsState {
   if (isBuilt(state, id)) return state;
-  return { version: 1, built: THING_IDS.filter((t) => t === id || state.built.includes(t)) };
+  return {
+    ...state,
+    built: THING_IDS.filter((t) => t === id || state.built.includes(t)),
+  };
+}
+
+/** One honey more in a hive that stands, up to its cap. */
+export function makeHoney(state: ThingsState): ThingsState {
+  if (!hiveBuilt(state) || state.honey >= GARDEN.hiveHoney) return state;
+  return { ...state, honey: state.honey + 1 };
+}
+
+/** The hive with `n` honey taken out. */
+export function takeHoney(state: ThingsState, n: number): ThingsState {
+  const taken = Math.min(Math.max(0, n), state.honey);
+  return taken ? { ...state, honey: state.honey - taken } : state;
 }
 
 /** Whether a feeding place stands: free from the start, or built. */
@@ -102,5 +121,9 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 export function normalizeThings(raw: unknown): ThingsState {
   if (!isRecord(raw) || raw.version !== 1 || !Array.isArray(raw.built)) return emptyThings();
   const built = raw.built as unknown[];
-  return { version: 1, built: THING_IDS.filter((id) => built.includes(id)) };
+  const honey =
+    typeof raw.honey === 'number' && Number.isInteger(raw.honey) && raw.honey > 0
+      ? Math.min(raw.honey, GARDEN.hiveHoney)
+      : 0;
+  return { version: 1, built: THING_IDS.filter((id) => built.includes(id)), honey };
 }

@@ -17,11 +17,18 @@
  *   time (`pour`, a free change), and every game played elsewhere is one
  *   drop's growth on every plant ("sunshine"). The can fills only with right
  *   answers of a watering round (`water`). Nothing wilts, dies or shrinks.
- * - Every 4th game a weed comes up (at most 3); which known item it asks
+ * - Every 4th game a weed comes up (at most 3) in a cell (owner,
+ *   2026-12-14): at a plant first, the area with the fewest weeds first and
+ *   in it the first plant without one (by column, then row), on a free cell
+ *   only when every plant has one (`nextWeedSpot`). A weeded plant takes no
+ *   drop, does not grow in the sun, bears nothing and cannot be picked; a
+ *   weeded free cell cannot be sown. A weed moves with its plant and stays
+ *   in its cell when the plant is pulled out or picked. Pulling it (its
+ *   question answered right, `pullWeed`) frees the place. Which item it asks
  *   about is chosen when it is shown (`weedCandidates`).
  * - Every plant bears produce (only useful plants, owner 2026-12-14). A
  *   grown tree or bush bears it every 5th game (at most 3 waiting; every 3rd
- *   in the area of a beehive built, whose honey comes every 4th) and stays;
+ *   in the area of a beehive built) and stays;
  *   a tree watered since its last harvest gives one more. A one-cell plant
  *   is ripe as soon as it is grown and is picked whole: its produce goes to
  *   the basket and its cell is free to sow again. Picked produce goes to the
@@ -73,16 +80,23 @@ export interface GardenState {
   water: number;
   /** Games counted as sunshine (weeds and produce follow this count). */
   games: number;
-  /** Weeds up (0 to `maxWeeds`). */
-  weeds: number;
+  /** Weeds up (at most `maxWeeds`), in the order they came, each in its cell. */
+  weeds: WeedSpot[];
   /** Produce picked, by produce id. */
   basket: Record<string, number>;
+}
+
+/** A weed's cell (at a plant: one of the plant's cells, its top left when it came). */
+export interface WeedSpot {
+  area: string;
+  col: number;
+  row: number;
 }
 
 export type Stage = 'seed' | 'sprout' | 'young' | 'grown';
 
 export function emptyGarden(): GardenState {
-  return { version: 2, areas: {}, water: 0, games: 0, weeds: 0, basket: {} };
+  return { version: 2, areas: {}, water: 0, games: 0, weeds: [], basket: {} };
 }
 
 /** A plant's kind (a seed the data does not know never gets into a garden). */
@@ -132,17 +146,67 @@ const cloneArea = (a: AreaState): AreaState => ({
 const clone = (s: GardenState): GardenState => ({
   ...s,
   areas: Object.fromEntries(Object.entries(s.areas).map(([id, a]) => [id, cloneArea(a)])),
+  weeds: s.weeds.map((w) => ({ ...w })),
   basket: { ...s.basket },
 });
 
 const allPlants = (s: GardenState): Plant[] => Object.values(s.areas).flatMap((a) => a.plants);
 
-/** Every plant `drops` on, never past grown. */
-function grow(state: GardenState, drops: number): void {
-  for (const plant of allPlants(state)) {
-    const full = fullGrowth({ kind: plantKind(plant) });
-    if (plant.growth < full) plant.growth = Math.min(full, plant.growth + drops);
+/** The weed in a cell (its index in `weeds`), or -1. */
+export function weedAt(state: GardenState, area: string, col: number, row: number): number {
+  return state.weeds.findIndex((w) => w.area === area && w.col === col && w.row === row);
+}
+
+/** Whether a weed stands in one of a plant's cells: it blocks the plant. */
+export function weeded(
+  state: GardenState,
+  area: string,
+  plant: Pick<Plant, 'seed' | 'col' | 'row'>,
+): boolean {
+  return cellsOf(plant).some(([c, r]) => weedAt(state, area, c, r) >= 0);
+}
+
+/** The plant a weed stands at (its index in its area), or -1 (a free cell). */
+export const weedPlant = (state: GardenState, weed: WeedSpot): number => {
+  const a = state.areas[weed.area];
+  return a ? plantAt(a, weed.col, weed.row) : -1;
+};
+
+/**
+ * Where the next weed comes up (owner, 2026-12-14), deterministic: at a
+ * plant without a weed first, in the open area with the fewest weeds
+ * (ties in data order), its first such plant by column, then row (the weed
+ * in its top left cell); only when every plant has one, a free cell without
+ * a weed, chosen alike. Null when there is no such place.
+ */
+export function nextWeedSpot(state: GardenState): WeedSpot | null {
+  const count = (area: string) => state.weeds.filter((w) => w.area === area).length;
+  const areas = openAreas(state).sort((a, b) => count(a) - count(b));
+  const byPlace = (a: { col: number; row: number }, b: { col: number; row: number }) =>
+    a.col - b.col || a.row - b.row;
+  for (const area of areas) {
+    const plants = [...state.areas[area].plants].sort(byPlace);
+    const p = plants.find((x) => !weeded(state, area, x));
+    if (p) return { area, col: p.col, row: p.row };
   }
+  for (const area of areas) {
+    const a = state.areas[area];
+    for (let col = 0; col < a.columns; col++)
+      for (let row = 0; row < GARDEN.rows; row++)
+        if (plantAt(a, col, row) < 0 && weedAt(state, area, col, row) < 0)
+          return { area, col, row };
+  }
+  return null;
+}
+
+/** Every plant without a weed `drops` on, never past grown. */
+function grow(state: GardenState, drops: number): void {
+  for (const [id, area] of Object.entries(state.areas))
+    for (const plant of area.plants) {
+      const full = fullGrowth({ kind: plantKind(plant) });
+      if (plant.growth < full && !weeded(state, id, plant))
+        plant.growth = Math.min(full, plant.growth + drops);
+    }
 }
 
 /** An area opened with its first column (nothing changes when it is open). */
@@ -172,10 +236,9 @@ export function addColumn(state: GardenState, area: string): GardenState {
   return next;
 }
 
-/** A beehive standing in the world (`src/lib/world/things.ts`): the area its bees pollinate, and its produce. */
+/** A beehive standing in the world (`src/lib/world/things.ts`): the area its bees pollinate. */
 export interface Hive {
   area: string;
-  produce: string;
 }
 
 /** Whether a plant is picked whole once grown (a one-cell plant), not every few games. */
@@ -198,22 +261,29 @@ export function gamesToFruit(state: GardenState, area: string, hive: Hive | null
  * One game played elsewhere: the sun shines and every plant grows a drop's worth; every 4th
  * game a weed comes up (at most 3), every 5th produce on every grown tree and
  * bush (at most 3 waiting). With a beehive (`hive`), its area's
- * plants bear every 3rd game instead (`pollinatedFruitEvery`), and every 4th
- * game it puts its honey in the basket (`honeyEvery`, as room allows).
+ * plants bear every 3rd game instead (`pollinatedFruitEvery`); its honey is
+ * the hive's own (`tickYard`, `makeHoney`).
  */
 export function sunshine(state: GardenState, hive: Hive | null = null): GardenState {
   const next = clone(state);
   next.games++;
   grow(next, 1);
-  if (next.games % GARDEN.weedEvery === 0 && next.weeds < GARDEN.maxWeeds) next.weeds++;
   for (const [id, area] of Object.entries(next.areas)) {
     if (next.games % fruitEvery(id, hive) !== 0) continue;
     for (const plant of area.plants)
-      if (!pickedWhole(plant) && stage(plant) === 'grown' && plant.produce < GARDEN.maxFruit)
+      if (
+        !pickedWhole(plant) &&
+        stage(plant) === 'grown' &&
+        plant.produce < GARDEN.maxFruit &&
+        !weeded(next, id, plant)
+      )
         plant.produce++;
   }
-  if (hive && next.games % GARDEN.honeyEvery === 0 && basketRoom(next, hive.produce) > 0)
-    next.basket[hive.produce] = (next.basket[hive.produce] ?? 0) + 1;
+  // The weed comes after the sun: it blocks from the next game on.
+  if (next.games % GARDEN.weedEvery === 0 && next.weeds.length < GARDEN.maxWeeds) {
+    const spot = nextWeedSpot(next);
+    if (spot) next.weeds.push(spot);
+  }
   return next;
 }
 
@@ -244,7 +314,7 @@ export function water(state: GardenState, right: number): GardenState {
 }
 
 /** Why a drop cannot be poured on a place (`canPour`). */
-export type PourRefusal = 'empty' | 'none' | 'grown';
+export type PourRefusal = 'empty' | 'none' | 'grown' | 'weed';
 
 /** Whether a drop can go on the plant covering (col, row): the can has water and the plant still grows. */
 export function canPour(
@@ -256,6 +326,7 @@ export function canPour(
   const a = state.areas[area];
   const i = a ? plantAt(a, col, row) : -1;
   if (!a || i < 0) return { ok: false, reason: 'none' };
+  if (weeded(state, area, a.plants[i])) return { ok: false, reason: 'weed' };
   if (state.water <= 0) return { ok: false, reason: 'empty' };
   if (stage(a.plants[i]) === 'grown') return { ok: false, reason: 'grown' };
   return { ok: true };
@@ -283,9 +354,10 @@ export const growStep = (state: GardenState): GardenState => {
   return next;
 };
 
-/** A weed's question answered right: one weed fewer. */
-export function pullWeed(state: GardenState): GardenState {
-  return state.weeds > 0 ? { ...clone(state), weeds: state.weeds - 1 } : state;
+/** A weed's question answered right: that weed (its index in `weeds`) pulled, its place free. */
+export function pullWeed(state: GardenState, index: number): GardenState {
+  if (!Number.isInteger(index) || index < 0 || index >= state.weeds.length) return state;
+  return { ...clone(state), weeds: state.weeds.filter((_, i) => i !== index) };
 }
 
 /** Room in the basket for a produce (at most `basketMax` of a kind). */
@@ -302,6 +374,7 @@ export function harvest(state: GardenState, area: string, col: number, row: numb
   const i = a ? plantAt(a, col, row) : -1;
   if (i < 0) return state;
   const plant = a.plants[i];
+  if (weeded(state, area, plant)) return state;
   const seed = getSeed(plant.seed);
   const ripe = harvestYield(plant);
   const picked = seed ? Math.min(ripe, basketRoom(state, seed.produce)) : 0;
@@ -335,7 +408,11 @@ export function takeFromBasket(state: GardenState, produce: string): GardenState
 export const inBasket = (state: GardenState, wanted: readonly string[]): string | null =>
   wanted.find((p) => (state.basket[p] ?? 0) > 0) ?? null;
 
-/** Whether `seed` fits with its top left cell at (col, row) of an open area (`ignore`: a plant being moved). */
+/**
+ * Whether `seed` fits with its top left cell at (col, row) of an open area
+ * (`ignore`: a plant being moved). Weeds do not count here (a plant moved
+ * onto a weed's cell takes the weed); sowing checks them (`canSow`).
+ */
 export function fits(
   state: GardenState,
   area: string,
@@ -360,7 +437,8 @@ export function fits(
 /**
  * Where a seed goes when the child taps a cell: the top left cell of a free
  * place of its size covering that cell (a bush the column, a tree the 2 × 2
- * to the right, else to the left), or null when it does not fit there.
+ * to the right, else to the left) with no weed in it (`canSow`), or null
+ * when it does not fit there.
  */
 export function placeAt(
   state: GardenState,
@@ -368,8 +446,6 @@ export function placeAt(
   seedId: string,
   col: number,
   row: number,
-  /** A plant being moved: its own cells count as free. */
-  ignore = -1,
 ): { col: number; row: number } | null {
   const seed = getSeed(seedId);
   if (!seed) return null;
@@ -378,7 +454,7 @@ export function placeAt(
     for (let dr = 0; dr < rows; dr++) {
       const c = col - dc;
       const r = row - dr;
-      if (fits(state, area, seedId, c, r, ignore)) return { col: c, row: r };
+      if (canSow(state, area, seedId, c, r)) return { col: c, row: r };
     }
   return null;
 }
@@ -392,13 +468,25 @@ export function kindsAt(state: GardenState, area: string, col: number, row: numb
   });
 }
 
-/** Whether a seed fits anywhere in the area. */
+/** Whether a seed can be sown anywhere in the area. */
 export function fitsAnywhere(state: GardenState, area: string, seedId: string): boolean {
   const a = state.areas[area];
   if (!a) return false;
   for (let c = 0; c < a.columns; c++)
-    for (let r = 0; r < GARDEN.rows; r++) if (fits(state, area, seedId, c, r)) return true;
+    for (let r = 0; r < GARDEN.rows; r++) if (canSow(state, area, seedId, c, r)) return true;
   return false;
+}
+
+/** Whether a seed can be sown there: it fits and no weed stands in its cells (owner, 2026-12-14). */
+export function canSow(
+  state: GardenState,
+  area: string,
+  seedId: string,
+  col: number,
+  row: number,
+): boolean {
+  if (!fits(state, area, seedId, col, row)) return false;
+  return !weeded(state, area, { seed: seedId, col, row });
 }
 
 /** A seed planted with its top left cell at (col, row) (paying is the purchase's, `kinds/seed.ts`). */
@@ -409,7 +497,7 @@ export function plant(
   col: number,
   row: number,
 ): GardenState {
-  if (!fits(state, area, seedId, col, row)) return state;
+  if (!canSow(state, area, seedId, col, row)) return state;
   const next = clone(state);
   next.areas[area].plants.push({ seed: seedId, col, row, growth: 0, produce: 0, cared: false });
   return next;
@@ -718,10 +806,20 @@ export function movePlant(
   const done = moveTarget(state, area, col, row, toCol, toRow);
   if (!done.ok) return state;
   const next = clone(state);
+  const before = state.areas[area].plants;
   for (const m of done.moves) {
     const p = next.areas[area].plants[m.index];
     p.col = m.col;
     p.row = m.row;
+    // A weed at a moved plant moves with it, in the same cell of the plant.
+    state.weeds.forEach((w, i) => {
+      if (w.area !== area || plantAt(state.areas[area], w.col, w.row) !== m.index) return;
+      next.weeds[i] = {
+        area,
+        col: w.col - before[m.index].col + m.col,
+        row: w.row - before[m.index].row + m.row,
+      };
+    });
   }
   return next;
 }
@@ -840,7 +938,15 @@ export function normalizeGarden(raw: unknown): GardenState {
     }
   if (isCount(raw.water)) state.water = Math.min(raw.water, GARDEN.canSize);
   if (isCount(raw.games)) state.games = raw.games;
-  if (isCount(raw.weeds)) state.weeds = Math.min(raw.weeds, GARDEN.maxWeeds);
+  if (Array.isArray(raw.weeds))
+    for (const w of raw.weeds) {
+      if (state.weeds.length >= GARDEN.maxWeeds) break;
+      if (!isRecord(w) || typeof w.area !== 'string' || !isCount(w.col) || !isCount(w.row))
+        continue;
+      const a = state.areas[w.area];
+      if (!a || w.col >= a.columns || w.row >= GARDEN.rows) continue;
+      state.weeds.push({ area: w.area, col: w.col, row: w.row });
+    }
   if (isRecord(raw.basket))
     for (const [id, n] of Object.entries(raw.basket))
       if (isProduce(id) && isCount(n) && n > 0) state.basket[id] = Math.min(n, GARDEN.basketMax);

@@ -38,11 +38,12 @@ import {
   emptyThings,
   feedingOpen,
   HIVE_AREA,
-  HIVE_PRODUCE,
   hiveBuilt,
+  makeHoney,
   normalizeThings,
   type ThingsState,
 } from '../world/things.js';
+import { GARDEN as NUMBERS } from './numbers.js';
 import { walletPart, withPart, type WalletFile, type WalletPart } from './wallet.js';
 
 /** The account's garden (version 2). */
@@ -91,9 +92,10 @@ export type GardenRound = 'water' | 'weed';
  * - the garden: the first game, of any grade (`gr`), opens the first area
  *   (Záhonek) free when none is open yet; a watering round adds a drop per right
  *   answer (`r`; a wrong one adds none), a weed's round all right (`r` =
- *   `a`) pulls a weed, any other game is sunshine on every area (a drop's
+ *   `a`) pulls its weed (`w`), any other game is sunshine on every area (a drop's
  *   growth, every 4th a weed, every 5th produce; with the beehive built
- *   Louka's every 3rd, and honey every 4th);
+ *   Louka's every 3rd, and a honey in the hive every 4th, kept there up to
+ *   `hiveHoney` until collected: owner, 2026-12-14);
  * - the animals: food at a feeding place that stands (`things`) brings its animal, the garden one
  *   garden animal, on the game's local day (`d`);
  * - the wishes: counted, a new wish from a friend when due.
@@ -106,8 +108,9 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
   let garden = gardenOf(wallet);
   let animals = animalsOf(wallet);
   let wishes = wishesOf(wallet);
-  const things = thingsOf(wallet);
-  const hive = hiveBuilt(things) ? { area: HIVE_AREA, produce: HIVE_PRODUCE } : null;
+  const built = thingsOf(wallet);
+  let things = built;
+  const hive = hiveBuilt(built) ? { area: HIVE_AREA } : null;
   const open = (place: Parameters<typeof feedingOpen>[1]) => feedingOpen(things, place);
   for (const e of games) {
     const day = e.d ?? e.at.slice(0, 10);
@@ -118,14 +121,20 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
           ? water(garden, e.r ?? 0)
           : e.gd === 'weed'
             ? (e.a ?? 0) > 0 && e.r === e.a
-              ? pullWeed(garden)
+              ? pullWeed(garden, e.w ?? -1)
               : garden
             : sunshine(garden, hive);
+      if (!e.gd && hive && garden.games % NUMBERS.honeyEvery === 0) things = makeHoney(things);
     }
     // A part of a mixed watering round counts once, with its last game.
     if (e.pt) continue;
     animals = visit(animals, day, garden, open);
     wishes = countGame(wishes, day, friendsOf(animals));
   }
-  return withPart(withPart(withGarden(wallet, garden), ANIMALS_PART, animals), WISHES, wishes);
+  const yard = withPart(
+    withPart(withGarden(wallet, garden), ANIMALS_PART, animals),
+    WISHES,
+    wishes,
+  );
+  return things === built ? yard : withPart(yard, THINGS_PART, things);
 }

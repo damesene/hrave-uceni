@@ -84,8 +84,7 @@ const batch = (games: BatchGame[], changes?: ResultsBatch['changes']): ResultsBa
   ...(changes ? { changes } : {}),
 });
 /** A finished garden round: a watering of `total` questions, or a weed's question. */
-const round = (variant: 'garden' | 'garden-weed', right: number, total: number) =>
-  quiz({ variant }, right, total);
+const round = (variant: string, right: number, total: number) => quiz({ variant }, right, total);
 
 /** A wallet with the meadow (grade 2's area) open with `columns` columns. */
 const withMeadow = (w: WalletFile, columns = 1): WalletFile => {
@@ -108,7 +107,7 @@ const friends = (w: WalletFile, ...ids: AnimalId[]): WalletFile => {
 
 /** The wallet with these things of the world built (every one by default). */
 const built = (w: WalletFile, ...ids: ThingId[]): WalletFile =>
-  withPart(w, THINGS_PART, { version: 1, built: ids.length ? ids : [...THING_IDS] });
+  withPart(w, THINGS_PART, { version: 1, built: ids.length ? ids : [...THING_IDS], honey: 0 });
 
 describe('garden purchases (Garden v2)', () => {
   it('sows a seed of the area in an open place that fits, at its price by kind', () => {
@@ -285,21 +284,34 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     w = bought(w, 'seed', { seed: 'lettuce', area: 'flowerbed', col: 0, row: 0 });
     ({ wallet: w, progress: p } = play(w, p, batch([quiz(), quiz()])));
     expect(stage(gardenOf(w).areas.flowerbed!.plants[0])).toBe('grown');
-    expect(gardenOf(w)).toMatchObject({ games: 4, weeds: 1 });
+    // The 4th game's weed comes up at the lettuce (owner, 2026-12-14: at plants first).
+    expect(gardenOf(w)).toMatchObject({
+      games: 4,
+      weeds: [{ area: 'flowerbed', col: 0, row: 0 }],
+    });
     // The same batch again changes nothing; a game not finished brings no sunshine.
     const last = batch([quiz({ finished: false, result: undefined })]);
     expect(play(w, p, last).wallet.parts).toEqual(w.parts);
   });
 
-  it('a watering round fills the can (a drop per right answer), a weed’s round pulls one; neither is sunshine', () => {
-    let w = withGarden(wallet(), { ...emptyGarden(), weeds: 2 });
+  it('a watering round fills the can (a drop per right answer), a weed’s round pulls its weed; neither is sunshine', () => {
+    const one = { area: 'flowerbed', col: 0, row: 0 };
+    const two = { area: 'flowerbed', col: 0, row: 1 };
+    let w = withGarden(wallet(), {
+      ...openArea(emptyGarden(), 'flowerbed'),
+      weeds: [one, two],
+    });
     let p = progress();
     ({ wallet: w, progress: p } = play(w, p, batch([round('garden', 2, 3)])));
-    expect(gardenOf(w)).toMatchObject({ water: 2, games: 0, weeds: 2 });
-    ({ wallet: w, progress: p } = play(w, p, batch([round('garden-weed', 0, 1)])));
-    expect(gardenOf(w).weeds).toBe(2);
-    w = play(w, p, batch([round('garden-weed', 1, 1)])).wallet;
-    expect(gardenOf(w)).toMatchObject({ water: 2, games: 0, weeds: 1 });
+    expect(gardenOf(w)).toMatchObject({ water: 2, games: 0, weeds: [one, two] });
+    ({ wallet: w, progress: p } = play(w, p, batch([round('garden-weed-1', 0, 1)])));
+    expect(gardenOf(w).weeds).toEqual([one, two]);
+    const pulled = play(w, p, batch([round('garden-weed-1', 1, 1)]));
+    expect(pulled.entries[0]).toMatchObject({ gd: 'weed', w: 1, a: 1, r: 1 });
+    expect(gardenOf(pulled.wallet)).toMatchObject({ water: 2, games: 0, weeds: [one] });
+    // A weed that is not up: nothing.
+    w = play(pulled.wallet, pulled.progress, batch([round('garden-weed-2', 1, 1)])).wallet;
+    expect(gardenOf(w).weeds).toEqual([one]);
   });
 
   it('a garden round earns like a practice round and counts for the cap and the games', () => {
@@ -572,8 +584,13 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     };
     const at = (area: string, col: number, row: number) => ({ area, col, row });
     const change = (kind: string, args: Record<string, unknown>) => ({ kind, grade: '2', args });
+    /** Every weed up pulled, a weed's question each (owner, 2026-12-14: weeds block). */
+    const weedOut = (started = '2026-12-13T09:50:00.000Z') => {
+      while (gardenOf(w).weeds.length) apply([quiz({ variant: 'garden-weed-0', started }, 1, 1)]);
+    };
     // The first game opens Záhonek (grade 2's games, owner 2026-12-14).
     for (let i = 0; i < 10; i++) apply([quiz({}, 2, 2)]);
+    weedOut();
     shop('column', { area: 'flowerbed' });
     shop('seed', { seed: 'currant', ...at('flowerbed', 1, 0) });
     shop('seed', { seed: 'carrot', ...at('flowerbed', 0, 0) });
@@ -595,14 +612,21 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     shop('seed', { seed: 'lettuce', ...at('flowerbed', 0, 0) });
     // The next day: more games, the meadow bought, the carrot picked, the currant out.
     t += 86_400_000;
-    for (let i = 0; i < 12; i++) apply([quiz({ started: '2026-12-14T09:50:00.000Z' }, 2, 2)]);
+    for (let i = 0; i < 12; i++) {
+      apply([quiz({ started: '2026-12-14T09:50:00.000Z' }, 2, 2)]);
+      weedOut('2026-12-14T09:50:00.000Z');
+    }
     shop('area', { area: 'meadow' });
     t += 86_400_000;
-    for (let i = 0; i < 4; i++) apply([quiz({ started: '2026-12-15T09:50:00.000Z' }, 2, 2)]);
+    for (let i = 0; i < 4; i++) {
+      apply([quiz({ started: '2026-12-15T09:50:00.000Z' }, 2, 2)]);
+      weedOut('2026-12-15T09:50:00.000Z');
+    }
     // The jay tamed with the currant's berries from the basket (three feeds), so a wish can
     // come (only friends wish); food is only grown (owner, 2026-12-14).
     const currant = at('flowerbed', 1, 0);
     for (let i = 0; i < TAME_VISITS; i++) {
+      weedOut('2026-12-15T10:40:00.000Z');
       apply([], [change('harvest', currant), change('basket-feeder', { food: 'berries' })]);
       apply([quiz({ started: '2026-12-15T10:50:00.000Z' }, 2, 2)]);
     }
@@ -610,6 +634,7 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     // The snail (a garden animal, a friend by now) wished first: the lettuce from the basket.
     expect(wishesOf(w).open?.id).toBe('snail-lettuce');
     const lettuce = at('flowerbed', 0, 0);
+    weedOut('2026-12-16T10:50:00.000Z');
     apply([], [change('harvest', lettuce), change('basket-gift', { wish: 'snail-lettuce' })]);
     // Two more days of games, then the beehive by the meadow: its honey comes with the games after.
     for (const day of ['2026-12-17', '2026-12-18']) {
@@ -618,7 +643,12 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     }
     shop('build', { thing: 'beehive' });
     for (let i = 0; i < 4; i++) apply([quiz({ started: '2026-12-18T10:50:00.000Z' }, 2, 2)]);
+    apply([], [change('collect-honey', {})]);
+    expect(thingsOf(w).honey).toBe(0);
+    weedOut('2026-12-18T10:50:00.000Z');
     apply([], [change('harvest', at('flowerbed', 0, 1))]);
+    // The last games bring a weed again.
+    for (let i = 0; i < 4; i++) apply([quiz({ started: '2026-12-18T11:50:00.000Z' }, 2, 2)]);
     apply([], [change('remove-plant', at('flowerbed', 1, 0))]);
 
     const rebuilt = rebuildWallet([h], w.updated);
@@ -631,7 +661,7 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     expect(rebuiltBed.plants).toEqual([]);
     expect(gardenOf(rebuilt).areas.meadow).toEqual({ columns: 1, plants: [] });
     expect(gardenOf(rebuilt).basket.carrot).toBeGreaterThan(0);
-    expect(gardenOf(rebuilt).weeds).toBeGreaterThan(0);
+    expect(gardenOf(rebuilt).weeds.length).toBeGreaterThan(0);
     expect(animalsOf(rebuilt).visits.jay).toBe(TAME_VISITS);
     expect(wishesOf(rebuilt).fulfilled).toHaveLength(1);
     expect(thingsOf(rebuilt).built).toEqual(['beehive']);
@@ -658,33 +688,65 @@ describe('the things of the world (owner, 2026-12-14: built for acorns)', () => 
     ]);
   });
 
-  it('with the beehive, Louka bears every 3rd game, Záhonek every 5th, and honey comes every 4th', () => {
+  it('with the beehive, Louka bears every 3rd game, Záhonek every 5th; its honey waits in the hive', () => {
     const tree = (seed: string) => ({ seed, col: 0, row: 0, growth: 8, produce: 0, cared: false });
     const plain = withMeadow(withGarden(wallet(), openArea(emptyGarden(), 'flowerbed')), 2);
     const g = gardenOf(plain);
     g.areas.meadow!.plants.push(tree('hazel'));
     g.areas.flowerbed!.plants.push({ ...tree('currant'), growth: 4 });
     const start = withGarden(plain, g);
-    const games = (w: WalletFile, count: number) => {
-      let p = progress();
-      for (let i = 0; i < count; i++) ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
+    // Weeds pulled at once (they would block a plant: owner, 2026-12-14).
+    const games = (w: WalletFile, count: number, from = progress()) => {
+      let p = from;
+      for (let i = 0; i < count; i++) {
+        ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
+        w = withGarden(w, { ...gardenOf(w), weeds: [] });
+      }
       return w;
     };
-    const without = gardenOf(games(start, 6));
-    expect(without.areas.meadow!.plants[0].produce).toBe(1);
-    expect(without.areas.flowerbed!.plants[0].produce).toBe(1);
-    expect(without.basket).toEqual({});
-    const hive = gardenOf(games(built(start, 'beehive'), 6));
+    const without = games(start, 6);
+    expect(gardenOf(without).areas.meadow!.plants[0].produce).toBe(1);
+    expect(gardenOf(without).areas.flowerbed!.plants[0].produce).toBe(1);
+    expect(gardenOf(without).basket).toEqual({});
+    expect(thingsOf(without).honey).toBe(0);
+    const withHive = games(built(start, 'beehive'), 6);
+    const hive = gardenOf(withHive);
     expect(GARDEN.pollinatedFruitEvery).toBeLessThan(GARDEN.fruitEvery);
     expect(hive.areas.meadow!.plants[0].produce).toBe(2);
     expect(hive.areas.flowerbed!.plants[0].produce).toBe(1);
-    expect(hive.basket).toEqual({ honey: 1 });
-    // Never past the basket's limit.
-    const full = withGarden(built(start, 'beehive'), {
-      ...gardenOf(start),
-      basket: { honey: GARDEN.basketMax },
-    });
-    expect(gardenOf(games(full, 8)).basket.honey).toBe(GARDEN.basketMax);
+    // Owner, 2026-12-14: the honey stays in the hive (every 4th game) until collected.
+    expect(hive.basket).toEqual({});
+    expect(thingsOf(withHive).honey).toBe(1);
+    // Never past the hive's cap.
+    const full = games(built(start, 'beehive'), 4 * GARDEN.hiveHoney + 8);
+    expect(thingsOf(full).honey).toBe(GARDEN.hiveHoney);
+    expect(GARDEN.hiveHoney).toBe(5);
+  });
+
+  it('collects the honey into the basket (a free change), as much as there is room for', () => {
+    const collect = { kind: 'collect-honey', grade: '2', args: {} };
+    const hive = (honey: number, basket: Record<string, number> = {}) =>
+      withPart(withGarden(built(wallet(), 'beehive'), { ...emptyGarden(), basket }), THINGS_PART, {
+        ...thingsOf(built(wallet(), 'beehive')),
+        honey,
+      });
+    let r = play(hive(3), progress(), batch([], [collect]));
+    expect(gardenOf(r.wallet).basket).toEqual({ honey: 3 });
+    expect(thingsOf(r.wallet).honey).toBe(0);
+    expect(r.entries.map((e) => [e.why, e.n])).toEqual([['change', 0]]);
+    // The basket's limit: the rest stays in the hive.
+    r = play(hive(4, { honey: GARDEN.basketMax - 1 }), progress(), batch([], [collect]));
+    expect(gardenOf(r.wallet).basket.honey).toBe(GARDEN.basketMax);
+    expect(thingsOf(r.wallet).honey).toBe(3);
+    // Nothing in the hive: nothing happens; arguments are refused.
+    const empty = hive(0);
+    expect(play(empty, progress(), batch([], [collect])).wallet.parts).toEqual(empty.parts);
+    expect(
+      parseBatch(
+        { version: 1, id: 'batch-h0001', games: [], changes: [{ ...collect, args: { n: 2 } }] },
+        NOW,
+      ),
+    ).toBeNull();
   });
 
   it('stores what is built strictly: unknown ids and repeats dropped, in order', () => {
@@ -692,10 +754,20 @@ describe('the things of the world (owner, 2026-12-14: built for acorns)', () => 
       ...wallet(),
       parts: { things: { version: 1, built: ['krmelec', 'x', 'nut-bowl', 'krmelec'] } },
     };
-    expect(thingsOf(w)).toEqual({ version: 1, built: ['nut-bowl', 'krmelec'] });
+    expect(thingsOf(w)).toEqual({ version: 1, built: ['nut-bowl', 'krmelec'], honey: 0 });
     expect(thingsOf({ parts: { things: { version: 2, built: ['krmelec'] } } })).toEqual({
       version: 1,
       built: [],
+      honey: 0,
     });
+    // Honey: a whole count up to the hive's cap.
+    for (const [honey, read] of [
+      [3, 3],
+      [99, GARDEN.hiveHoney],
+      [-1, 0],
+      [1.5, 0],
+      ['2', 0],
+    ] as const)
+      expect(thingsOf({ parts: { things: { version: 1, built: [], honey } } }).honey).toBe(read);
   });
 });

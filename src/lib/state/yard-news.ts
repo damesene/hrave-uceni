@@ -61,7 +61,11 @@ export function gardenNews(garden: GardenState): GardenNews | null {
   if (!account.walletLoaded) return null;
   const seen = read();
   const before = seen.gardens[GARDEN_SEEN];
-  const now: GardenSeen = { games: garden.games, weeds: garden.weeds, fruit: fruitWaiting(garden) };
+  const now: GardenSeen = {
+    games: garden.games,
+    weeds: garden.weeds.length,
+    fruit: fruitWaiting(garden),
+  };
   write({ ...seen, gardens: { ...seen.gardens, [GARDEN_SEEN]: now } });
   if (!before) return null;
   return {

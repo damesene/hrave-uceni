@@ -10,7 +10,7 @@
   let { data }: PageProps = $props();
   // One round per page ({#key grade} in SubjectLayout).
   // svelte-ignore state_referenced_locally
-  const session = weedSession(data.grade, data.weed);
+  const session = weedSession(data.weed);
   const rounds = problemRoundsOf(session.run.items.map((i) => i.play));
   const back = () => goto(routes.garden(data.grade));
 </script>

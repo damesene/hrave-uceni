@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { ResolvedPathname } from '$app/types';
   import { ACORN_FORMS } from '#lib/acorns.js';
   import { plural } from '#lib/czech.js';
   import Plant from '#lib/garden/art/Plant.svelte';
@@ -28,7 +27,8 @@
    * target for the carried can (`data-plant`) and can be pressed and dragged
    * to move it (`onplantdown`, the world runs the drag); its drops so far
    * show as pips while it grows. Fruit hangs on it (a tap picks it), weeds
-   * stand in the soil (a link to the weed's question). The plant whose menu
+   * stand in a free cell's soil or at their plant's foot (a tap asks first,
+   * then the weed's question). The plant whose menu
    * is open (`selected`) or that is being moved (`chosen`) has a bright frame
    * and its cells in words over it. While moving, every cell is a button
    * (`garden-spot-...`): where it can go is tinted green, and the `preview`
@@ -47,7 +47,6 @@
     fx: Record<string, string>;
     weeds: {
       item: string;
-      href: ResolvedPathname;
       col: number;
       row: number;
       span: number;
@@ -69,6 +68,8 @@
     onplantdown?: (e: PointerEvent, plant: PlantState) => void;
     oncell: (col: number, row: number) => void;
     onfruit: (plant: PlantState) => void;
+    /** A weed tapped (its index in the garden's `weeds`). */
+    onweed: (index: number) => void;
     oncolumn: () => void;
   }
 
@@ -91,6 +92,7 @@
     onplantdown = () => {},
     oncell,
     onfruit,
+    onweed,
     oncolumn,
   }: Props = $props();
 
@@ -351,18 +353,19 @@
   {/if}
 
   {#each weeds as w (w.index)}
-    <a
+    <button
+      type="button"
       class="weed"
-      href={w.href}
       aria-label="Plevel: vytrhnout"
       data-testid="garden-weed-{w.index}"
       data-item={w.item}
       style="left: {w.col * cell + cell * 0.5}px; top: {(w.row + 0.86) * row}px; --span: {w.span}"
+      onclick={() => onweed(w.index)}
     >
       <svg viewBox="-30 -50 60 54" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <Weed {still} />
       </svg>
-    </a>
+    </button>
   {/each}
 
   {#if column.kind !== 'max'}
@@ -422,8 +425,7 @@
     border-radius: 6px;
     border-top: 4px solid #8a5326;
   }
-  button,
-  a {
+  button {
     position: absolute;
     padding: 0;
     border: 0;
@@ -621,8 +623,7 @@
     height: 100%;
     overflow: visible;
   }
-  button:focus-visible,
-  a:focus-visible {
+  button:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
   }

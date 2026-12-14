@@ -56,20 +56,24 @@ describe('watering round', () => {
 });
 
 describe('weed questions', () => {
-  it('known items due again first, then known ones least recently seen; never unknown ones', () => {
+  it('known items due again first, then known ones least recently seen, then any other played one', () => {
     const items = {
       'math:1+1': item(4, recent),
       'math:2+2': item(4, old),
       'math:3+3': item(3, recent, 3),
       'math:4+4': item(2),
       'en:cat:say': item(4, '2026-12-08T10:00:00Z'),
-      'math:5+5': item(1),
+      'math:5+5': item(1, old),
+      'math:6+6': { l: 0, r: 0, w: 0 },
     };
+    // Owner, 2026-12-14: a weed blocks a plant, so it always has a question.
     expect(weedCandidates({ items }, NOW)).toEqual([
       'math:2+2',
       'math:3+3',
       'en:cat:cs-en',
       'math:1+1',
+      'math:5+5',
+      'math:4+4',
     ]);
     expect(weedCandidates({ items }, NOW, (k) => k.startsWith('en:'))).toEqual(['en:cat:cs-en']);
   });

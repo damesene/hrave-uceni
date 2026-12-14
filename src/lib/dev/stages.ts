@@ -15,7 +15,7 @@ import { deviceOffset } from '#lib/economy/days.js';
 import { emptyWallet, parseWallet, walletKey } from '#lib/economy/wallet.js';
 import { fullGrowth, harvestYield, inBasket, openAreas, plantKind } from '#lib/garden/garden.js';
 import { GARDEN } from '#lib/economy/numbers.js';
-import { GARDEN_VARIANT, WATERING_SIZE } from '#lib/garden/practice.js';
+import { GARDEN_VARIANT, WATERING_SIZE, weedVariant } from '#lib/garden/practice.js';
 import {
   areaOfGrade,
   areaSeeds,
@@ -340,6 +340,49 @@ export async function growOnce(
 const answersRight = (games: { answers: { right: boolean }[] }[]) =>
   games.reduce((n, g) => n + g.answers.filter((a) => a.right).length, 0);
 
+/**
+ * Every weed up pulled (owner, 2026-12-14: a weed blocks its plant or cell):
+ * one weed's question each, answered right, in one batch (`garden-weed-0`
+ * each, as the next weed is the first then).
+ */
+const weeding: StageStep<{ day: number }> = {
+  id: 'weeding',
+  label: 'Plevel',
+  async run(ctx, { day }) {
+    const at = afterGames(ctx, day);
+    const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
+    const weeds = wallet ? gardenOf(wallet.value).weeds.length : 0;
+    if (!weeds) return;
+    const grade = ctx.grades[0].grade;
+    const word = ctx.grades[0].categories[0]?.words[0];
+    const math = gradeSubjects(grade).some((x) => x.id === 'math');
+    const games = Array.from({ length: weeds }, (_, i) => {
+      const started = at - (weeds - i) * 30_000;
+      return {
+        id: randomId(),
+        game: math || !word ? ('math:problems' as const) : ('english:quiz' as const),
+        grade,
+        variant: weedVariant(0),
+        started: new Date(started).toISOString(),
+        finished: true,
+        seconds: 20,
+        answers: [
+          {
+            item: math || !word ? mathItem(2, '+', 3) : englishItem(word.id, 'cs-en'),
+            right: true,
+            at: new Date(started + 10_000).toISOString(),
+          },
+        ],
+        practised: [],
+        result: { correct: 1, total: 1, mode: 'score' as const },
+        tz: deviceOffset(new Date(started)),
+      };
+    });
+    await sendBatch(ctx.server, { version: 1, id: randomId(), games }, at);
+    ctx.log.push(`plevel: ${weeds}×`);
+  },
+};
+
 /** Sows one seed at cells of an area, opening the area and widening it first as needed. */
 const crop: StageStep<{ day: number; area: AreaId; seed: string; cells: [number, number][] }> = {
   id: 'crop',
@@ -419,7 +462,7 @@ const nest: StageStep<{ day: number; cheapest: number; category?: string }> = {
 };
 
 /** Every step a stage can use, by id. */
-export const STEPS = { games, acorns, garden, crop, harvest, feeder, nest } as const;
+export const STEPS = { games, acorns, weeding, garden, crop, harvest, feeder, nest } as const;
 
 export type StepCall = {
   [K in keyof typeof STEPS]: {
@@ -461,6 +504,7 @@ export const STAGES: Record<StageId, Stage> = {
     steps: [
       { step: 'games', params: { from: 6, to: 4, perDay: 3 } },
       { step: 'acorns', params: { count: 40 } },
+      { step: 'weeding', params: { day: 4 } },
       { step: 'garden', params: { day: 4, columns: 1, plants: GARDEN_WEEK } },
       { step: 'nest', params: { day: 4, cheapest: 1 } },
       // Louka's oats: their grain (food is only grown) feeds the sparrow.
@@ -478,6 +522,7 @@ export const STAGES: Record<StageId, Stage> = {
         },
       },
       { step: 'games', params: { from: 3, to: 3, perDay: 3 } },
+      { step: 'weeding', params: { day: 3 } },
       { step: 'harvest', params: { day: 3 } },
       // The sparrow fed three times, each brought by the next game: a friend, so a wish comes.
       { step: 'feeder', params: { day: 3, food: 'grain' } },
@@ -492,10 +537,12 @@ export const STAGES: Record<StageId, Stage> = {
     label: 'měsíc',
     steps: [
       { step: 'games', params: { from: 29, to: 15, perDay: 3 } },
+      { step: 'weeding', params: { day: 15 } },
       { step: 'garden', params: { day: 15, columns: 3, plants: GARDEN_MONTH, area: true } },
       { step: 'nest', params: { day: 15, cheapest: 3 } },
       { step: 'games', params: { from: 14, to: 1, perDay: 4 } },
       { step: 'nest', params: { day: 1, cheapest: 5 } },
+      { step: 'weeding', params: { day: 1 } },
       { step: 'harvest', params: { day: 1 } },
       { step: 'feeder', params: { day: 0, food: 'berries' } },
       { step: 'games', params: { from: 0, to: 0, perDay: 3 } },

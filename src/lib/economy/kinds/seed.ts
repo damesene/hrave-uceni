@@ -4,7 +4,7 @@
  * tree 2 × 2), its price by kind (`SEED_PRICE`). `{ seed: 'apple', area:
  * 'flowerbed', col: 0, row: 0 }` (the plant's top left cell).
  */
-import { fits, hasArea, plant } from '../../garden/garden.js';
+import { canSow, fits, hasArea, plant } from '../../garden/garden.js';
 import { getSeed, SEED_PRICE } from '../../garden/seeds.js';
 import type { PurchaseKind } from '../purchase.js';
 import { gardenOf, withGarden } from '../yard.js';
@@ -25,6 +25,7 @@ export const seedPurchase: PurchaseKind<{ seed: string; area: string; col: numbe
       if (!hasArea(garden, area)) return { ok: false, reason: 'locked' };
       if (found.area !== area) return { ok: false, reason: 'area' };
       if (!fits(garden, area, seed, col, row)) return { ok: false, reason: 'plot' };
+      if (!canSow(garden, area, seed, col, row)) return { ok: false, reason: 'weed' };
       return { ok: true, price: SEED_PRICE[found.kind] };
     },
     apply(wallet, { seed, area, col, row }) {

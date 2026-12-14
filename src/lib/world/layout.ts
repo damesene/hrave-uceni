@@ -7,7 +7,7 @@
  */
 import { GARDEN } from '../economy/numbers.js';
 import type { AreaState } from '../garden/garden.js';
-import { cellsOf } from '../garden/garden.js';
+import { cellsOf, plantAt } from '../garden/garden.js';
 import type { AnimalId, FeedingPlaceId } from '../nest/animals.js';
 import { getPlace, type PlaceId } from './places.js';
 import type { ThingId } from './things.js';
@@ -317,30 +317,20 @@ export function bedTools(place: PlaceId): {
 export const CAN_BOX = { width: 100, height: 75 } as const;
 
 /**
- * Where the weeds of an area stand (owner, 2026-12-14): on free cells first
- * (left to right, the far row first), in the cell's soil; then at the foot of
- * a plant, one plant after another, centred under its block and as wide as it
- * (`span`, its columns: a tree's weed is bigger), never up in its crown.
- * `col` may be a half column (the middle of a two-column block).
+ * Where a weed is drawn (owner, 2026-12-14; its cell is the garden's,
+ * `nextWeedSpot`): at a plant, at its foot, centred under its block and as
+ * wide as it (`span`, its columns: a tree's weed is bigger), never up in its
+ * crown; on a free cell, in the cell's soil. `col` may be a half column (the
+ * middle of a two-column block).
  */
-export function weedCells(
+export function weedPlace(
   area: AreaState,
-  count: number,
-): { col: number; row: number; span: number }[] {
-  const taken = new Set(area.plants.flatMap((p) => cellsOf(p).map(([c, r]) => `${c}:${r}`)));
-  const free: { col: number; row: number; span: number }[] = [];
-  for (let row = 0; row < GARDEN.rows; row++)
-    for (let col = 0; col < area.columns; col++)
-      if (!taken.has(`${col}:${row}`)) free.push({ col, row, span: 1 });
-  const feet = [...area.plants]
-    .sort((a, b) => a.col - b.col || a.row - b.row)
-    .map((p) => {
-      const cells = cellsOf(p);
-      const cols = new Set(cells.map(([c]) => c)).size;
-      const bottom = Math.max(...cells.map(([, r]) => r));
-      return { col: p.col + (cols - 1) / 2, row: bottom, span: cols };
-    });
-  const order = [...free, ...feet];
-  if (!order.length) return [];
-  return Array.from({ length: count }, (_, i) => order[i % order.length]!);
+  weed: { col: number; row: number },
+): { col: number; row: number; span: number } {
+  const i = plantAt(area, weed.col, weed.row);
+  if (i < 0) return { col: weed.col, row: weed.row, span: 1 };
+  const cells = cellsOf(area.plants[i]!);
+  const cols = new Set(cells.map(([c]) => c)).size;
+  const bottom = Math.max(...cells.map(([, r]) => r));
+  return { col: area.plants[i]!.col + (cols - 1) / 2, row: bottom, span: cols };
 }

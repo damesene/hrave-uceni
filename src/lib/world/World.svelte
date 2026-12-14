@@ -66,7 +66,7 @@
     NEST_HIT,
     OWL,
     TREE,
-    weedCells,
+    weedPlace,
     CONIFER,
     CONIFERS,
     landPath,
@@ -118,8 +118,16 @@
     wish: Wish | null;
     views: AreaView[];
     balance: number;
+    /** Honey waiting in the beehive (shown on it; owner, 2026-12-14). */
+    honey?: number;
     worn?: OwlProp[];
-    weeds: { item: string; href: ResolvedPathname; area: string; index: number }[];
+    weeds: {
+      item: string;
+      area: string;
+      col: number;
+      row: number;
+      index: number;
+    }[];
     start: PlaceId;
     /** A short line by the can at the start place (after a watering round). */
     callout?: string | null;
@@ -169,6 +177,8 @@
     onfeeding: (id: FeedingPlaceId) => void;
     onanimal: (id: AnimalId) => void;
     onwish: () => void;
+    /** A weed tapped (its index in the garden's `weeds`). */
+    onweed: (index: number) => void;
     /** The place shown changed (the page keeps it in the URL). */
     onplace?: (place: PlaceId) => void;
     /** Areas with a place that are not open yet: a fence with a lock stands where the bed will be. */
@@ -190,6 +200,7 @@
     wish,
     views,
     balance,
+    honey = 0,
     worn,
     weeds,
     start,
@@ -212,6 +223,7 @@
     onfeeding,
     onanimal,
     onwish,
+    onweed,
     onplace,
     closed = [],
     onarea = () => {},
@@ -689,9 +701,7 @@
   );
   const basketCount = $derived(Object.values(garden.basket).reduce((a, n) => a + (n ?? 0), 0));
   const weedsOf = (area: string, bed: NonNullable<AreaView['open']>) => {
-    const mine = weeds.filter((w) => w.area === area);
-    const cells = weedCells(bed, mine.length);
-    return mine.map((w, i) => ({ ...w, ...cells[i]! }));
+    return weeds.filter((w) => w.area === area).map((w) => ({ ...w, ...weedPlace(bed, w) }));
   };
   const foodAt = (id: FeedingPlaceId) => animals.food[id] ?? null;
   const thingView = (id: ThingId) => things.find((t) => t.id === id);
@@ -971,6 +981,7 @@
               onplantdown={(e, p) => plantDown(e, view.id, p)}
               oncell={(c, r) => oncell(view.id, c, r)}
               onfruit={(p) => onfruit(view.id, p)}
+              {onweed}
               oncolumn={() => oncolumn(view)}
             />
           </div>
@@ -998,7 +1009,7 @@
             style="left: {pos.x}px; top: {pos.y}px; width: {CAN_BOX.width}px; height: {CAN_BOX.height}px"
             aria-label={empty
               ? 'Konvička je prázdná: naplň ji správnými odpověďmi'
-              : `Konvička: ${garden.water} z ${CAN_SIZE} kapek. Přetáhni ji na kytičku, nebo ťukni na kytičku a vyber Zalít.`}
+              : `Konvička: ${garden.water} z ${CAN_SIZE} kapek. Přetáhni ji na rostlinku, nebo ťukni na rostlinku a vyber Zalít.`}
             data-testid="garden-can-{view.id}"
             data-water={garden.water}
             data-home={carried?.area === view.id || visiting?.area === view.id ? 'away' : 'home'}
@@ -1016,9 +1027,7 @@
                 {#each [0, 1, 2, 3] as i (i)}<i style="--i: {i}"></i>{/each}
               </span>
             {/if}
-            {#if empty}
-              <span class="fill">💧 Naplnit</span>
-            {:else if carried?.area !== view.id}
+            {#if carried?.area !== view.id}
               <span class="drops" aria-hidden="true">
                 {#each Array.from({ length: CAN_SIZE }, (_, i) => i) as i (i)}
                   <svg viewBox="-6 -9 12 16" class:full={i < garden.water}>
@@ -1076,11 +1085,14 @@
             type="button"
             class="hit"
             style="left: {box.x}px; top: {box.y}px; width: {box.width}px; height: {box.height}px"
-            aria-label="Úl"
+            aria-label="Úl: {honey} medu"
             data-testid="world-thing-beehive"
             data-state="open"
+            data-honey={honey}
             onclick={() => onthing(thingView('beehive')!)}
-          ></button>
+          >
+            <span class="count honey" aria-hidden="true">🍯 {honey}</span>
+          </button>
         {/if}
 
         <svg class="night-tint" viewBox="{-BLEED} 0 {W + 2 * BLEED} {H}" aria-hidden="true">
@@ -1366,6 +1378,11 @@
     line-height: 30px;
     box-shadow: 0 2px 0 #8a5326;
   }
+  .count.honey {
+    top: -8px;
+    right: -12px;
+    white-space: nowrap;
+  }
   .can {
     z-index: 6;
     cursor: grab;
@@ -1443,21 +1460,6 @@
   }
   .drops svg.full {
     fill: var(--water-drop);
-  }
-  .fill {
-    position: absolute;
-    left: 50%;
-    top: -14px;
-    transform: translateX(-50%);
-    white-space: nowrap;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: #0369a1;
-    color: #fff;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 16px;
-    box-shadow: 0 3px 0 #075985;
   }
   .callout {
     position: absolute;

@@ -19,7 +19,7 @@ import {
   type FeedingPlaceId,
 } from '../nest/animals.js';
 import { harvestYield, openAreas, type GardenState } from '../garden/garden.js';
-import type { AreaId } from '../garden/seeds.js';
+import { isAreaId, type AreaId } from '../garden/seeds.js';
 
 export type PlaceId = 'pond' | 'meadow' | 'forest' | 'nest' | 'flowerbed' | 'fence';
 
@@ -124,9 +124,8 @@ export function placeWithFruit(garden: GardenState): PlaceId | null {
   return area ? placeOfArea(area) : null;
 }
 
-/** Which open area each weed stands in (round robin over the areas shown), in order. */
-export function weedAreas(garden: GardenState): AreaId[] {
-  const areas = worldAreas(garden);
-  if (!areas.length) return [];
-  return Array.from({ length: garden.weeds }, (_, i) => areas[i % areas.length]!);
+/** The place of the first weed up (the garden's own order), or null. */
+export function placeWithWeed(garden: GardenState): PlaceId | null {
+  const weed = garden.weeds.find((w) => isAreaId(w.area) && placeOfArea(w.area));
+  return weed ? placeOfArea(weed.area as AreaId) : null;
 }

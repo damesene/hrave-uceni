@@ -116,25 +116,31 @@ export function wateringSubjects(
 /**
  * The items a weed may ask about, best first: known items due again (past
  * the review interval, or reached "umím" and dropped since), then known
- * items, the least recently seen first. Each as played (`say` asked as
- * `cs-en`), each once. Deterministic: the same progress gives the same list.
+ * items, the least recently seen first, then (owner, 2026-12-14: a weed
+ * blocks a plant, so it always has a question) any other item played, the
+ * least recently seen first. Each as played (`say` asked as `cs-en`), each
+ * once. Deterministic: the same progress gives the same list.
  */
 export function weedCandidates(
   progress: Pick<ProgressFile, 'items'>,
   now: number,
   playable: Playable = () => true,
 ): ItemKey[] {
-  const ranked: { play: ItemKey; due: boolean; t: string }[] = [];
+  const ranked: { play: ItemKey; reached: boolean; due: boolean; t: string }[] = [];
   for (const [key, item] of Object.entries(progress.items)) {
     const reached = item.l >= MAX_LEVEL || item.s === 2 || item.s === 3;
-    if (!reached || item.l === 0) continue;
+    if (item.l === 0) continue;
     const play = playedItem(key);
     if (!playable(play)) continue;
-    ranked.push({ play, due: effectiveLevel(item, now) < MAX_LEVEL, t: item.t ?? '' });
+    const due = reached && effectiveLevel(item, now) < MAX_LEVEL;
+    ranked.push({ play, reached, due, t: item.t ?? '' });
   }
   ranked.sort(
     (a, b) =>
-      Number(b.due) - Number(a.due) || a.t.localeCompare(b.t) || a.play.localeCompare(b.play),
+      Number(b.reached) - Number(a.reached) ||
+      Number(b.due) - Number(a.due) ||
+      a.t.localeCompare(b.t) ||
+      a.play.localeCompare(b.play),
   );
   return [...new Set(ranked.map((r) => r.play))];
 }
@@ -147,10 +153,16 @@ export function weedCandidates(
  * water the garden or pull a weed instead of the sunshine (`tickYard`).
  */
 export const GARDEN_VARIANT = 'garden';
-export const WEED_VARIANT = 'garden-weed';
+/** A weed's question names its weed (its index in the garden's `weeds`): `garden-weed-0`. */
+export const weedVariant = (index: number): string => `garden-weed-${index}`;
 
-/** The garden's round a variant is, if any. */
-export const GARDEN_ROUNDS: Readonly<Record<string, 'water' | 'weed'>> = {
-  [GARDEN_VARIANT]: 'water',
-  [WEED_VARIANT]: 'weed',
-};
+const WEED = /^garden-weed-(\d)$/;
+
+/** The garden's round a variant is, if any: a watering, or the weed it pulls. */
+export function gardenRound(
+  variant: string | undefined,
+): { kind: 'water' } | { kind: 'weed'; weed: number } | undefined {
+  if (variant === GARDEN_VARIANT) return { kind: 'water' };
+  const weed = variant !== undefined ? WEED.exec(variant) : null;
+  return weed ? { kind: 'weed', weed: Number(weed[1]) } : undefined;
+}

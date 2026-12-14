@@ -180,6 +180,8 @@ function randomArgs(kind: string, rng: Rng): Record<string, unknown> {
       return { wish: rng.pick(WISHES).id };
     case 'basket-feeder':
       return { food: rng.pick(FOODS).id };
+    case 'collect-honey':
+      return rng.chance(0.9) ? {} : { n: 1 };
     case 'item':
       return { item: rng.pick(ITEMS).id };
     case 'recolor':

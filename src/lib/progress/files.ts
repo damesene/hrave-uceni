@@ -240,7 +240,8 @@ export interface ParentAction {
  *   `note` the parent's note if any (never shown to the child).
  * A game line also carries `gr`, the grade it was played in (its garden
  * gets the sunshine), and for the garden's own rounds `gd` (`water` or `weed`),
- * `a` the questions answered and `r` those right (F6b, `tickYard`); `pt` 1 on a
+ * `a` the questions answered and `r` those right (F6b, `tickYard`), on a
+ * weed's round `w` the weed it pulls (its index in the garden's `weeds`); `pt` 1 on a
  * game that is a part of a mixed watering round but not its last: it waters
  * (its `a`), earns nothing and is not counted again for the feeder and wishes.
  * `at` is when the API stored it; `capped` 1 when the cap took some or all.
@@ -262,6 +263,7 @@ export interface LedgerEntry {
   a?: number;
   r?: number;
   i?: number;
+  w?: number;
   pt?: 1;
   note?: string;
 }
@@ -282,7 +284,7 @@ export function isLedgerEntry(value: unknown): value is LedgerEntry {
     if (value[key] !== undefined && !isString(value[key])) return false;
   if (value.gr !== undefined && !(isString(value.gr) && GRADE_PATTERN.test(value.gr))) return false;
   if (value.gd !== undefined && value.gd !== 'water' && value.gd !== 'weed') return false;
-  for (const key of ['a', 'r', 'i'] as const)
+  for (const key of ['a', 'r', 'i', 'w'] as const)
     if (value[key] !== undefined && !isCount(value[key])) return false;
   if (value.d !== undefined && !(isString(value.d) && DAY.test(value.d))) return false;
   if (value.args !== undefined && !isRecord(value.args)) return false;

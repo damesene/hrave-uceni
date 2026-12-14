@@ -12,7 +12,7 @@
   const settings = $derived(subjectSettings(data.grade, 'world'));
   // One round per page ({#key grade} in SubjectLayout).
   // svelte-ignore state_referenced_locally
-  const session = weedSession(data.grade, data.weed);
+  const session = weedSession(data.weed);
   // A time of each kind, drawn once.
   const rounds = clockRoundsOf(
     session.run.items.map((i) => i.play),

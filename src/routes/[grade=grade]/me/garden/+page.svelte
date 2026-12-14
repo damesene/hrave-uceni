@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { PageProps } from './$types';
   import { acornText, acorns, type AcornText as Text } from '#lib/acorns.js';
@@ -30,9 +29,13 @@
     plantAt,
     plantKind,
     stage,
+    weedAt,
+    weeded,
     type Plant,
     type PlantMove,
   } from '#lib/garden/garden.js';
+  import Weed from '#lib/garden/art/Weed.svelte';
+  import WateringCan from '#lib/garden/art/WateringCan.svelte';
   import {
     AREAS,
     areaSeeds,
@@ -91,15 +94,9 @@
   } from '#lib/state/garden.js';
   import { dressedOwl } from '#lib/state/owl-outfit.js';
   import { gardenNews, nestNews } from '#lib/state/yard-news.js';
-  import {
-    animalsAt,
-    isPlaceId,
-    placeOfArea,
-    PLACES,
-    weedAreas,
-    type PlaceId,
-  } from '#lib/world/places.js';
+  import { animalsAt, isPlaceId, placeOfArea, PLACES, type PlaceId } from '#lib/world/places.js';
   import { feedingOpen, HIVE_AREA, HIVE_PRODUCE, hiveBuilt } from '#lib/world/things.js';
+  import Beehive from '#lib/world/art/Beehive.svelte';
   import World from '#lib/world/World.svelte';
 
   /**
@@ -156,9 +153,9 @@
   // svelte-ignore state_referenced_locally
   const callout = query.get('filled')
     ? garden.water >= CAN_SIZE
-      ? 'Konvička je plná 💧 Přetáhni ji na kytičku.'
+      ? 'Konvička je plná 💧 Přetáhni ji na rostlinku.'
       : garden.water > 0
-        ? `V konvičce ${drops(garden.water)} 💧 Přetáhni ji na kytičku.`
+        ? `V konvičce ${drops(garden.water)} 💧 Přetáhni ji na rostlinku.`
         : 'Tentokrát žádná kapka. Zkusíme to příště 🌱'
     : null;
 
@@ -171,17 +168,12 @@
       })),
     ),
   );
-  const weeds = $derived.by(() => {
-    const items = weedsShown(data.grade, data.words);
-    const areas = weedAreas(garden);
-    return items.flatMap((item, index) => {
-      const subject = weedSubject(item);
-      const area = areas[index];
-      return subject && area
-        ? [{ item, href: routes.weed(data.grade, subject, item), area, index }]
-        : [];
-    });
-  });
+  const weeds = $derived.by(() =>
+    weedsShown(data.grade, data.words).flatMap((w) => {
+      const subject = weedSubject(w.item);
+      return subject ? [{ ...w, href: routes.weed(data.grade, subject, w.index) }] : [];
+    }),
+  );
 
   let message = $state<{ kind: 'right' | 'info'; text: string } | null>(null);
   let noted = false;
@@ -221,6 +213,9 @@
     | { kind: 'basket' }
     | { kind: 'feeding'; place: FeedingPlaceId }
     | { kind: 'wish' }
+    | { kind: 'hive' }
+    | { kind: 'weed'; index: number }
+    | { kind: 'water' }
     | { kind: 'locked'; text: string };
   let sheet = $state<Sheet | null>(null);
   let dialog = $state<Dialog>();
@@ -272,7 +267,7 @@
    */
   function harvestNote(area: string, plant: Plant): string {
     if (pickedWhole(plant) || stage(plant) !== 'grown') return 'Až vyroste, půjde sklidit';
-    const hive = hiveBuilt(built) ? { area: HIVE_AREA, produce: HIVE_PRODUCE } : null;
+    const hive = hiveBuilt(built) ? { area: HIVE_AREA } : null;
     const n = gamesToFruit(garden, area, hive);
     return `Úroda dozraje za ${n}\u00a0${czechPlural(n, ['hru', 'hry', 'her'])}`;
   }
@@ -342,12 +337,27 @@
 
   function oncell(area: string, col: number, row: number) {
     if (moving) return moveTo(area, col, row);
+    // A weed in the cell: it must go first (owner, 2026-12-14).
+    const weed = weedAt(garden, area, col, row);
+    if (weed >= 0) return onweed(weed);
     open({ kind: 'sow', area, col, row, seed: null });
   }
+
+  /** A weed tapped: what pulls it, then its question (owner, 2026-12-14: never at once). */
+  function onweed(index: number) {
+    const weed = weeds.find((w) => w.index === index);
+    if (weed) open({ kind: 'weed', index });
+    else message = { kind: 'info', text: 'Až si zahraješ, půjde plevel vytrhnout 🌿' };
+  }
+  const weedHref = (index: number) => weeds.find((w) => w.index === index)?.href;
 
   function onfruit(area: string, plant: Plant) {
     const seed = getSeed(plant.seed);
     if (!seed?.produce) return;
+    if (weeded(garden, area, plant)) {
+      message = { kind: 'info', text: WEEDED };
+      return;
+    }
     const n = Math.min(harvestYield(plant), basketRoom(garden, seed.produce));
     if (n <= 0) {
       message = {
@@ -548,15 +558,18 @@
   }
 
   // ---- the can ----
+  /** What a weeded plant says instead of its water and harvest (owner, 2026-12-14). */
+  const WEEDED = 'Nejdřív vytrhni plevel 🌿';
+
   function oncan() {
     if (garden.water <= 0) {
-      if (canWater) void goto(routes.gardenWater(data.grade));
+      if (canWater) open({ kind: 'water' });
       else message = { kind: 'info', text: 'Až si zahraješ, bude čím zalévat 🌱' };
       return;
     }
     message = {
       kind: 'info',
-      text: 'Přetáhni konvičku na kytičku, nebo ťukni na kytičku a vyber Zalít 💧',
+      text: 'Přetáhni konvičku na rostlinku, nebo ťukni na rostlinku a vyber Zalít 💧',
     };
   }
 
@@ -594,8 +607,7 @@
   function onthing(view: ThingView) {
     const { thing, offer } = view;
     if (offer.kind === 'open') {
-      if (view.id === 'beehive')
-        message = { kind: 'info', text: 'Včelky opylují louku a nosí med do košíku 🍯' };
+      if (view.id === 'beehive') open({ kind: 'hive' });
       return;
     }
     if (offer.kind === 'locked') return open({ kind: 'locked', text: offer.text });
@@ -606,6 +618,21 @@
         text: `${thing.name} za ${price} žaludů. Ještě nasbírej ${price - balance}.`,
       });
     confirm('build', thing.accusative, price, () => buy(data.grade, 'build', { thing: view.id }));
+  }
+
+  /** The hive's honey into the basket (a free change, no request). */
+  function collectHoney() {
+    const n = Math.min(built.honey, basketRoom(garden, HIVE_PRODUCE));
+    close();
+    if (n <= 0) {
+      message = {
+        kind: 'info',
+        text: `V košíku je ${GARDEN.basketMax}× med, víc se nevejde.`,
+      };
+      return;
+    }
+    changeGarden(data.grade, 'collect-honey', {});
+    message = { kind: 'right', text: `Do košíku: ${n}× med 🍯` };
   }
 
   function onanimal(id: AnimalId) {
@@ -663,6 +690,7 @@
     {wish}
     views={views.filter((v) => v.open)}
     {balance}
+    honey={built.honey}
     worn={dressedOwl()}
     {weeds}
     {start}
@@ -684,6 +712,7 @@
     onfeeding={(place) => open({ kind: 'feeding', place })}
     {onanimal}
     onwish={() => open({ kind: 'wish' })}
+    {onweed}
     {closed}
     {onarea}
     {things}
@@ -701,6 +730,18 @@
       >
         {VERBS[sheet.verb]}
       </button>
+    {:else if sheet?.kind === 'weed'}
+      <a class="btn btn-primary" href={weedHref(sheet.index)} data-testid="garden-yes">
+        Jít na otázku
+      </a>
+    {:else if sheet?.kind === 'water'}
+      <a class="btn btn-primary" href={routes.gardenWater(data.grade)} data-testid="garden-yes">
+        💧 Jít plnit
+      </a>
+    {:else if sheet?.kind === 'hive'}
+      <button class="btn btn-primary" type="button" onclick={collectHoney} data-testid="garden-yes">
+        🍯 Sebrat med ({built.honey})
+      </button>
     {:else}
       <button class="btn btn-primary" type="button" onclick={pullOut} data-testid="garden-yes">
         Vytrhnout
@@ -714,7 +755,11 @@
     testid="garden-dialog"
     closeTestid="garden-close"
     onclose={() => (sheet = null)}
-    actions={sheet?.kind === 'confirm' || (sheet?.kind === 'plant' && sheet.remove)
+    actions={sheet?.kind === 'confirm' ||
+    (sheet?.kind === 'plant' && sheet.remove) ||
+    (sheet?.kind === 'hive' && built.honey > 0) ||
+    (sheet?.kind === 'weed' && !!weedHref(sheet.index)) ||
+    sheet?.kind === 'water'
       ? yesButton
       : undefined}
   >
@@ -786,7 +831,9 @@
         <span>Zabírá <b>{shapeText(plantKind(sheetPlant))}</b></span>
       </p>
       <div class="menu">
-        {#if canPour(garden, s.area, sheetPlant.col, sheetPlant.row).ok}
+        {#if weeded(garden, s.area, sheetPlant)}
+          <p class="note weeded" data-testid="garden-weeded">{WEEDED}</p>
+        {:else if canPour(garden, s.area, sheetPlant.col, sheetPlant.row).ok}
           <button
             class="btn btn-primary btn-block"
             type="button"
@@ -797,18 +844,21 @@
           </button>
         {:else if stage(sheetPlant) !== 'grown' && garden.water <= 0}
           {#if canWater}
-            <a
+            <button
               class="btn btn-primary btn-block"
-              href={routes.gardenWater(data.grade)}
+              type="button"
+              onclick={() => open({ kind: 'water' })}
               data-testid="garden-water"
             >
               💧 Naplnit konvičku
-            </a>
+            </button>
           {:else}
             <p class="note">Až si zahraješ, bude čím zalévat 🌱</p>
           {/if}
         {/if}
-        {#if harvestYield(sheetPlant) > 0}
+        {#if weeded(garden, s.area, sheetPlant)}
+          <!-- The weed first: no harvest line (said above). -->
+        {:else if harvestYield(sheetPlant) > 0}
           {@const n = harvestYield(sheetPlant)}
           <button
             class="btn btn-primary btn-block"
@@ -941,6 +991,24 @@
           <p class="note" data-testid="garden-wish-grow">{growText(wish.gift.produce)}</p>
         {/if}
       </div>
+    {:else if sheet?.kind === 'weed'}
+      <svg class="big" viewBox="-30 -50 60 54" aria-hidden="true"><Weed still /></svg>
+      <h2 id="garden-dialog-title">Plevel!</h2>
+      <p class="stage" data-testid="garden-weed-text">Vytrhneš ho, když odpovíš správně.</p>
+    {:else if sheet?.kind === 'water'}
+      <svg class="big" viewBox="0 0 120 90" aria-hidden="true"><WateringCan level={0} /></svg>
+      <h2 id="garden-dialog-title">Konvičku naplníš správnými odpověďmi.</h2>
+    {:else if sheet?.kind === 'hive'}
+      <svg class="big" viewBox="-34 -68 68 72" aria-hidden="true"><Beehive still /></svg>
+      <h2 id="garden-dialog-title">Úl</h2>
+      <p class="stage">Včelky opylují louku a nosí med 🍯</p>
+      <p class="note" data-testid="garden-hive-honey">
+        {#if built.honey > 0}
+          V úlu je med: {built.honey} z {GARDEN.hiveHoney}
+        {:else}
+          Včelky zatím nosí med, přijď po další hře
+        {/if}
+      </p>
     {/if}
   </Dialog>
 </div>

@@ -55,7 +55,7 @@ test.describe('on Můj pokrok', () => {
       await expect(page.getByTestId('owl-thought')).toHaveCount(0);
       const news = page.getByTestId('me-news');
       await expect(news).toHaveAttribute('data-kind', 'wish');
-      await expect(news).toHaveText('Beruška by si moc přála kytičku 🌼');
+      await expect(news).toHaveText('Beruška by si moc přála jahůdku 🍓');
       const tile = page.getByTestId('me-tile-world');
       await expect(page.getByTestId('me-tile-world-badge')).toHaveText('🐞 přání');
       await tile.click();

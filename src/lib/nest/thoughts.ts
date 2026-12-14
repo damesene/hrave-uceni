@@ -2,7 +2,7 @@
  * The owl's thought bubble on "Můj pokrok" and in the nest: one thought at a
  * time, chosen by priority from what the wallet already holds (no request):
  *
- * 1. a friend's open wish ("Beruška by si moc přála kytičku 🌼") → the
+ * 1. a friend's open wish ("Beruška by si moc přála jahůdku 🍓") → the
  *    friend's place in the world;
  * 2. garden news: a weed grown, then fruit ripe → its bed in the world;
  * 3. gentle hunger, only when the owl is "trochu hladová" → the garden
@@ -18,7 +18,7 @@ import { openAreas, type GardenState } from '../garden/garden.js';
 import {
   placeOfAnimal,
   placeWithFruit,
-  weedAreas,
+  placeWithWeed,
   placeOfArea,
   type PlaceId,
 } from '../world/places.js';
@@ -56,8 +56,7 @@ export function chooseThought(input: ThoughtInput): Thought | null {
         place: garden ? placeOfAnimal(wish.friend, garden) : 'nest',
       },
     };
-  const weedIn = garden ? weedAreas(garden)[0] : undefined;
-  const weedPlace = garden?.weeds ? ((weedIn && placeOfArea(weedIn)) ?? 'flowerbed') : null;
+  const weedPlace = garden?.weeds.length ? (placeWithWeed(garden) ?? 'flowerbed') : null;
   if (weedPlace)
     return {
       kind: 'weed',
