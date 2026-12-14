@@ -10,6 +10,7 @@ import type { AreaState } from '../garden/garden.js';
 import { cellsOf } from '../garden/garden.js';
 import type { AnimalId, FeedingPlaceId } from '../nest/animals.js';
 import { getPlace, type PlaceId } from './places.js';
+import type { ThingId } from './things.js';
 
 export const WORLD = {
   width: 1080,
@@ -256,7 +257,7 @@ export function wishSpot(spot: AnimalSpot): { x: number; y: number } {
     b.x >= col * WORLD.col &&
     b.x + w <= (col + 1) * WORLD.col &&
     b.y >= row * WORLD.row &&
-    Object.values(FEEDING_SPOTS).every(
+    [...Object.values(FEEDING_SPOTS), { hit: THING_SPOTS.beehive }].every(
       ({ hit }) =>
         b.x + w <= hit.x ||
         b.x >= hit.x + hit.width ||
@@ -283,8 +284,27 @@ export const GARDEN_YARD = {
 } as const;
 /** Louka's mown patch in the tall grass around its bed (an ellipse, world units). */
 export const MEADOW_PATCH = { cx: 540, cy: 306, rx: 178, ry: 122 } as const;
-/** The beehive by the meadow, between the tall grass and the krmelec (its foot). */
-export const BEEHIVE = { x: 756, y: 426 } as const;
+/**
+ * The beehive at the forest edge by the meadow, on the hedge's line left of
+ * the krmelec (its foot), clear of the deer and its wish bubble.
+ */
+export const BEEHIVE = { x: 760, y: 300 } as const;
+
+/**
+ * Where each thing of the world (`src/lib/world/things.ts`) takes its taps,
+ * world units: a feeding place inside its own tap area, the beehive around
+ * its drawing. A thing not built yet stands as the shared fence with a sign
+ * (`BedFence`) in this box. At least 48px at the smallest scale (0.7), clear
+ * of the signs, the other things and the animals of other places, and the
+ * hive of every wish bubble (`layout.test.ts`).
+ */
+export const THING_SPOTS: Record<ThingId, { x: number; y: number; width: number; height: number }> =
+  {
+    'nut-bowl': { x: 14, y: 910, width: 84, height: 82 },
+    bowl: { x: 838, y: 724, width: 84, height: 80 },
+    krmelec: { x: 846, y: 344, width: 108, height: 112 },
+    beehive: { x: 725, y: 204, width: 70, height: 96 },
+  };
 
 /** A bed cell's width in world units (narrower for a wide bed, so it stays in its place). */
 export function cellWidth(columns: number, fence: boolean): number {

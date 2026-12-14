@@ -3,7 +3,8 @@ import { emptyGarden, type GardenState, type Plant } from '../../src/lib/garden/
 import { emptyNest } from '../../src/lib/nest/state';
 import { DONE_TEXT } from '../../src/lib/nest/verbs';
 import { emptyWishes } from '../../src/lib/nest/wishes';
-import { animalsOf, gardenOf, WISHES } from '../../src/lib/economy/yard';
+import { animalsOf, gardenOf, THINGS_PART, thingsOf, WISHES } from '../../src/lib/economy/yard';
+import { THING_IDS, THINGS } from '../../src/lib/world/things';
 import { TAME_VISITS } from '../../src/lib/economy/numbers';
 import type { WalletFile } from '../../src/lib/economy/wallet';
 import { fakeApi, LOGGED_IN, PROFILE, PROGRESS, wallet, type FakeApi } from '../accounts-fake';
@@ -76,10 +77,17 @@ const bed = (plants: Plant[] = [], columns = 1, more: Partial<GardenState> = {})
   areas: { [BED]: { columns, plants } },
   ...more,
 });
-/** A wallet of 100 acorns with this garden (and anything else in its parts). */
+/** The things of the world built (`things` part): every one unless said. */
+const things = (built: readonly string[] = THING_IDS): Record<string, unknown> => ({
+  [THINGS_PART.key]: { version: 1, built },
+});
+/**
+ * A wallet of 100 acorns with this garden and every thing of the world built
+ * (and anything else in its parts, which may say otherwise).
+ */
 function purse(garden: GardenState = bed(), parts: Record<string, unknown> = {}): WalletFile {
   const w = wallet({ acorns: 100 });
-  return { ...w, parts: { ...w.parts, garden, ...parts } };
+  return { ...w, parts: { ...w.parts, garden, ...things(), ...parts } };
 }
 /** The animals part: these visits so far (3 make a friend), food at places. */
 const animals = (
@@ -1192,6 +1200,94 @@ test.describe('logged in', () => {
     await expect(bubble).toHaveCount(0);
     expect(shops(api)).toBe(1);
     expect(api.wallet().parts?.[WISHES.key]).toMatchObject({ fulfilled: ['hedgehog-apple'] });
+  });
+
+  test('a feeding place not built is a fence: locked says why, short says how many more; the bird feeder stands', async ({
+    page,
+  }) => {
+    const api = await open(page, { ...purse(bed(), things([])), acorns: 5, games: 0 });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/1/me/garden');
+    await expect(page.getByTestId('world-feeding-bird-feeder')).toBeVisible();
+    for (const id of ['krmelec', 'bowl', 'nut-bowl'])
+      await expect(page.getByTestId(`world-feeding-${id}`)).toHaveCount(0);
+    await expect(page.getByTestId('world-thing-bowl')).toHaveAttribute('data-state', 'locked');
+    const krmelec = page.getByTestId('world-thing-krmelec');
+    await expect(krmelec).toHaveAttribute('data-state', 'locked');
+    await krmelec.click();
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
+      '🔒 Krmelec: Odemkne se, až dohraješ 10 her.',
+    );
+    await page.getByTestId('garden-cancel').click();
+    // The beehive waits for Louka.
+    await page.getByTestId('world-thing-beehive').click();
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
+      '🔒 Úl půjde postavit, až otevřeš louku.',
+    );
+    await page.getByTestId('garden-cancel').click();
+    // The nut bowl: 6 acorns, 5 in the purse.
+    const bowl = page.getByTestId('world-thing-nut-bowl');
+    await expect(bowl).toHaveAttribute('data-state', 'short');
+    await bowl.click();
+    await expect(page.getByTestId('garden-message')).toHaveText(
+      `${THINGS['nut-bowl'].name} za ${THINGS['nut-bowl'].price} žaludů. Ještě nasbírej 1.`,
+    );
+    expect(beyondStart(api)).toEqual([]);
+  });
+
+  test('the krmelec built for acorns after 10 games (one request); then its food', async ({
+    page,
+  }) => {
+    const api = await open(page, { ...purse(bed(), things([])), games: 10 });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/1/me/garden');
+    const fence = page.getByTestId('world-thing-krmelec');
+    await expect(fence).toHaveAttribute('data-state', 'buy');
+    await expect(fence).toHaveAccessibleName(/^Krmelec: postavit za 15/);
+    await fence.click();
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
+      'Postavit krmelec za 15 žaludů?',
+    );
+    await page.getByTestId('garden-yes').click();
+    await expect(page.getByTestId('garden-message')).toHaveText(DONE_TEXT.build);
+    await expect(fence).toHaveCount(0);
+    expect(shops(api)).toBe(1);
+    expect(thingsOf(api.wallet()).built).toEqual(['krmelec']);
+    expect(api.wallet().acorns).toBe(100 - THINGS.krmelec.price);
+    await page.getByTestId('world-feeding-krmelec').click();
+    await expect(page.getByTestId('garden-food-hay')).toBeVisible();
+  });
+
+  test('the beehive opens once Louka is open; its honey comes to the basket with the games', async ({
+    page,
+  }) => {
+    const louka = {
+      ...emptyGarden(),
+      areas: { [BED]: { columns: 1, plants: [] }, meadow: { columns: 1, plants: [] } },
+      // The next game is the 4th: honey.
+      games: 3,
+    };
+    const api = await open(page, purse(louka, things([])));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/1/me/garden');
+    await expect(page.getByTestId('world-beehive')).toHaveCount(0);
+    const hive = page.getByTestId('world-thing-beehive');
+    await expect(hive).toHaveAttribute('data-state', 'buy');
+    await hive.click();
+    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
+      'Postavit úl za 20 žaludů?',
+    );
+    await page.getByTestId('garden-yes').click();
+    await expect(page.getByTestId('world-beehive')).toBeVisible();
+    await expect(hive).toHaveAttribute('data-state', 'open');
+    await hive.click();
+    await expect(page.getByTestId('garden-message')).toContainText('med');
+    expect(shops(api)).toBe(1);
+    await playGame(page, api);
+    expect(stored(api).basket).toEqual({ honey: 1 });
+    await page.goto('/1/me/garden');
+    await page.getByTestId(`garden-basket-${BED}`).click();
+    await expect(page.getByTestId('garden-produce-honey')).toBeVisible();
   });
 
   test('no friend yet: no wish, however many games', async ({ page }) => {

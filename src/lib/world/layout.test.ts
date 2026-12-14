@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GARDEN } from '../economy/numbers.js';
 import { emptyGarden } from '../garden/garden.js';
-import { ANIMAL_IDS } from '../nest/animals.js';
+import { ANIMAL_IDS, ANIMALS } from '../nest/animals.js';
 import {
   GARDEN_YARD,
   animalSpot,
@@ -11,6 +11,8 @@ import {
   CAN_BOX,
   FEEDING_SPOTS,
   FRIENDS_BOOK,
+  BEEHIVE,
+  THING_SPOTS,
   originOf,
   NEST_HIT,
   OWL,
@@ -24,7 +26,8 @@ import {
   weedCells,
   WORLD,
 } from './layout.js';
-import { PLACES, placeOfAnimal, type PlaceId } from './places.js';
+import { PLACES, placeOfAnimal, placeOfFeeding, type PlaceId } from './places.js';
+import { THING_IDS, THINGS } from './things.js';
 
 interface Box {
   x: number;
@@ -101,6 +104,7 @@ describe('the world', () => {
     const things = [
       ...beds,
       ...Object.values(FEEDING_SPOTS).map((f) => f.hit),
+      ...Object.values(THING_SPOTS),
       { x: OWL.x, y: OWL.y - 30, width: OWL.width, height: 120 },
     ];
     for (const p of PLACES) {
@@ -129,7 +133,62 @@ describe('the world', () => {
       expect(bubble.x + bubble.width, `${id} wish`).toBeLessThanOrEqual((col + 1) * WORLD.col);
       for (const { hit } of Object.values(FEEDING_SPOTS))
         expect(overlaps(bubble, hit), `${id} wish`).toBe(false);
+      expect(overlaps(bubble, THING_SPOTS.beehive), `${id} wish`).toBe(false);
     }
+  });
+
+  it('every thing of the world stands in its place, 48px at the smallest scale, clear of what is around', () => {
+    const garden = emptyGarden();
+    const animalBox = (id: (typeof ANIMAL_IDS)[number]) => {
+      const spot = animalSpot(id, placeOfAnimal(id, garden));
+      return {
+        x: spot.x - 34 * spot.k,
+        y: spot.y - 56 * spot.k,
+        width: 68 * spot.k,
+        height: 56 * spot.k,
+      };
+    };
+    const ids = Object.keys(THING_SPOTS).sort();
+    expect(ids).toEqual([...THING_IDS].sort());
+    for (const id of THING_IDS) {
+      const box = THING_SPOTS[id];
+      const feeding = THINGS[id].feeding;
+      expect(Math.min(box.width, box.height) * 0.7, id).toBeGreaterThanOrEqual(48);
+      // A feeding place's fence inside its own tap area's place; the beehive at the forest edge by Louka.
+      const place = feeding ? placeOfFeeding(feeding) : 'forest';
+      expect(inPlace(place, box), id).toBe(true);
+      const others: [string, Box][] = [
+        ...Object.entries(FEEDING_SPOTS)
+          .filter(([f]) => f !== feeding)
+          .map(([f, s]): [string, Box] => [f, s.hit]),
+        ...THING_IDS.filter((t) => t !== id).map((t): [string, Box] => [t, THING_SPOTS[t]]),
+        ['nest', NEST_HIT],
+        ['friends', FRIENDS_BOOK.hit],
+        ['owl', { x: OWL.x, y: OWL.y - 30, width: OWL.width, height: 120 }],
+        // The animals that come elsewhere (its own come only once it is built), and their wishes.
+        ...ANIMAL_IDS.filter((a) => {
+          const comes = ANIMALS[a].comes;
+          return comes.by !== 'food' || comes.place !== feeding;
+        }).flatMap((a): [string, Box][] => {
+          const spot = animalSpot(a, placeOfAnimal(a, garden));
+          return [
+            [a, animalBox(a)],
+            [`${a} wish`, { ...wishSpot(spot), ...WISH_BOX }],
+          ];
+        }),
+      ];
+      for (const [name, b] of others) expect(overlaps(box, b), `${id} and ${name}`).toBe(false);
+      for (const p of BED_PLACES)
+        expect(overlaps(box, bedBox(p, GARDEN.maxColumns, true)), `${id} and the bed at ${p}`).toBe(
+          false,
+        );
+    }
+    // The hive's drawing (about 44 × 62 over its foot) inside its tap area.
+    const hive = THING_SPOTS.beehive;
+    expect(BEEHIVE.x - 22).toBeGreaterThanOrEqual(hive.x);
+    expect(BEEHIVE.x + 22).toBeLessThanOrEqual(hive.x + hive.width);
+    expect(BEEHIVE.y - 62).toBeGreaterThanOrEqual(hive.y);
+    expect(BEEHIVE.y).toBeLessThanOrEqual(hive.y + hive.height);
   });
 
   it('no animal stands under the signs of its place', () => {
@@ -221,6 +280,7 @@ describe('the world', () => {
       NEST_HIT,
       FRIENDS_BOOK.hit,
       ...Object.values(FEEDING_SPOTS).map((f) => f.hit),
+      ...Object.values(THING_SPOTS),
       ...PLACES.flatMap((p) => {
         if (BED_TOP[p.id] === undefined) return [];
         const tools = bedTools(p.id);

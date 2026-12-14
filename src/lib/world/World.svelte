@@ -28,7 +28,8 @@
   } from '#lib/nest/animals.js';
   import type { Wish } from '#lib/nest/wishes.js';
   import type { OwlProp } from '#lib/owl/owl.js';
-  import type { AreaView } from '#lib/state/garden.js';
+  import type { AreaView, ThingView } from '#lib/state/garden.js';
+  import Beehive from './art/Beehive.svelte';
   import Bowl from './art/Bowl.svelte';
   import FriendsBook from './art/FriendsBook.svelte';
   import HangingFeeder from './art/HangingFeeder.svelte';
@@ -46,8 +47,11 @@
   import { after, delay } from '#lib/utils.js';
   import { hueFilter } from '#lib/nest/colors.js';
   import type { SpellId } from '#lib/nest/spells.js';
+  import { FREE_FEEDING, type ThingId } from './things.js';
   import {
     animalSpot,
+    BEEHIVE,
+    THING_SPOTS,
     wishSpot as wishBubbleAt,
     bedBox,
     signBand,
@@ -171,6 +175,13 @@
     /** Areas with a place that are not open yet: a fence with a lock stands where the bed will be. */
     closed?: AreaView[];
     onarea?: (view: AreaView) => void;
+    /**
+     * The things of the world (feeding places but the bird feeder, the
+     * beehive): built ones drawn, the others the shared fence with a sign
+     * where they will stand (none given: all built).
+     */
+    things?: ThingView[];
+    onthing?: (view: ThingView) => void;
   }
 
   let {
@@ -205,6 +216,8 @@
     onplace,
     closed = [],
     onarea = () => {},
+    things = [],
+    onthing = () => {},
     home = null,
     spells = [],
     sky = null,
@@ -677,6 +690,25 @@
     return mine.map((w, i) => ({ ...w, ...cells[i]! }));
   };
   const foodAt = (id: FeedingPlaceId) => animals.food[id] ?? null;
+  const thingView = (id: ThingId) => things.find((t) => t.id === id);
+  /** A thing stands: built, or not listed (nothing given: everything stands). */
+  const stands = (id: ThingId) => (thingView(id)?.offer.kind ?? 'open') === 'open';
+  /** A feeding place stands: the bird feeder from the start, the others once built. */
+  const feedingStands = (id: FeedingPlaceId) => FREE_FEEDING.includes(id) || stands(id as ThingId);
+  /** The things not built yet, each a fence with a sign at its spot. */
+  const unbuilt = $derived(things.filter((t) => t.offer.kind !== 'open'));
+  const thingState = (t: ThingView) =>
+    t.offer.kind === 'locked'
+      ? 'locked'
+      : t.offer.kind === 'buy' && balance < t.offer.price
+        ? 'short'
+        : 'buy';
+  const thingLabel = (t: ThingView) =>
+    t.offer.kind === 'buy'
+      ? acornPlain(acornText`${t.thing.name}: postavit za ${acorns(t.offer.price)}`)
+      : t.offer.kind === 'locked'
+        ? t.offer.text
+        : t.thing.name;
   const birdHere = $derived(shown.filter((a) => a.id !== 'owlet'));
   const wishSpot = $derived.by(() => {
     if (!wish) return null;
@@ -726,15 +758,24 @@
         <svg class="art" viewBox="{-BLEED} 0 {W + 2 * BLEED} {H}" aria-hidden="true">
           <Scenery bleed={BLEED} {still} />
           <AreaGrounds open={Object.keys(garden.areas)} />
-          <g
-            transform="translate({FEEDING_SPOTS.krmelec.x} {FEEDING_SPOTS.krmelec
-              .y}) scale({FEEDING_SCALE.krmelec})"
-          >
-            <Krmelec food={foodAt('krmelec')} {still} />
-          </g>
-          <g transform="translate({FEEDING_SPOTS.bowl.x} {FEEDING_SPOTS.bowl.y})">
-            <Bowl food={foodAt('bowl')} />
-          </g>
+          {#if stands('beehive')}
+            <g transform="translate({BEEHIVE.x} {BEEHIVE.y})" data-testid="world-beehive">
+              <Beehive {still} />
+            </g>
+          {/if}
+          {#if feedingStands('krmelec')}
+            <g
+              transform="translate({FEEDING_SPOTS.krmelec.x} {FEEDING_SPOTS.krmelec
+                .y}) scale({FEEDING_SCALE.krmelec})"
+            >
+              <Krmelec food={foodAt('krmelec')} {still} />
+            </g>
+          {/if}
+          {#if feedingStands('bowl')}
+            <g transform="translate({FEEDING_SPOTS.bowl.x} {FEEDING_SPOTS.bowl.y})">
+              <Bowl food={foodAt('bowl')} />
+            </g>
+          {/if}
           <g transform="translate({TREE.x} {TREE.y}) scale({TREE.k})">
             <WorldTree {still} nest={!Home} />
           </g>
@@ -750,12 +791,14 @@
               <Home part="back" outside />
             </g>
           {/if}
-          <g
-            transform="translate({FEEDING_SPOTS['nut-bowl'].x} {FEEDING_SPOTS['nut-bowl']
-              .y}) scale({FEEDING_SCALE['nut-bowl']})"
-          >
-            <Bowl food={foodAt('nut-bowl')} wood />
-          </g>
+          {#if feedingStands('nut-bowl')}
+            <g
+              transform="translate({FEEDING_SPOTS['nut-bowl'].x} {FEEDING_SPOTS['nut-bowl']
+                .y}) scale({FEEDING_SCALE['nut-bowl']})"
+            >
+              <Bowl food={foodAt('nut-bowl')} wood />
+            </g>
+          {/if}
           <g transform="translate({FRIENDS_BOOK.x} {FRIENDS_BOOK.y}) scale({FRIENDS_BOOK.k})">
             <FriendsBook />
           </g>
@@ -831,7 +874,7 @@
           data-testid="world-friends"
         ></a>
 
-        {#each FEEDING_PLACE_IDS as id (id)}
+        {#each FEEDING_PLACE_IDS.filter(feedingStands) as id (id)}
           {@const hit = FEEDING_SPOTS[id].hit}
           <button
             type="button"
@@ -1013,6 +1056,31 @@
             />
           {/if}
         {/each}
+
+        {#each unbuilt as t (t.id)}
+          {@const box = THING_SPOTS[t.id]}
+          <BedFence
+            sign={t.offer.kind === 'locked' ? '🔒' : '➕'}
+            label={thingLabel(t)}
+            testid="world-thing-{t.id}"
+            state={thingState(t)}
+            pieces={box.width >= 100 ? 2 : 1}
+            style="left: {box.x}px; top: {box.y}px; width: {box.width}px; height: {box.height}px"
+            onclick={() => onthing(t)}
+          />
+        {/each}
+        {#if thingView('beehive')?.offer.kind === 'open'}
+          {@const box = THING_SPOTS.beehive}
+          <button
+            type="button"
+            class="hit"
+            style="left: {box.x}px; top: {box.y}px; width: {box.width}px; height: {box.height}px"
+            aria-label="Úl"
+            data-testid="world-thing-beehive"
+            data-state="open"
+            onclick={() => onthing(thingView('beehive')!)}
+          ></button>
+        {/if}
 
         <svg class="night-tint" viewBox="{-BLEED} 0 {W + 2 * BLEED} {H}" aria-hidden="true">
           <defs>

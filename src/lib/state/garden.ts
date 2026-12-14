@@ -10,7 +10,7 @@ import { redirect } from '@sveltejs/kit';
 import type { Category, Word } from '#lib/content/types.js';
 import { GRADE_IDS, gradeSubjects } from '#lib/curriculum/index.js';
 import { AREA_TERMS, GARDEN } from '#lib/economy/numbers.js';
-import { animalsOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
+import { animalsOf, gardenOf, thingsOf, wishesOf } from '#lib/economy/yard.js';
 import { emptyGarden, openAreas, type AreaState, type GardenState } from '#lib/garden/garden.js';
 import {
   AREAS,
@@ -35,12 +35,22 @@ import {
   type WateringItem,
 } from '#lib/garden/practice.js';
 import { emptyAnimals, type AnimalsState } from '#lib/nest/animals.js';
+import { unlocked, unlockText, type NestStats } from '#lib/nest/catalogue.js';
 import { emptyWishes, type WishState } from '#lib/nest/wishes.js';
 import type { ItemKey } from '#lib/progress/items.js';
 import type { PracticeItem } from '#lib/progress/practice.js';
 import type { ProgressSubject } from '#lib/progress/summary.js';
 import { routes, type Grade } from '#lib/routes.js';
 import { placeOfArea, worldAreas } from '#lib/world/places.js';
+import {
+  emptyThings,
+  isBuilt,
+  THING_IDS,
+  THINGS,
+  type Thing,
+  type ThingId,
+  type ThingsState,
+} from '#lib/world/things.js';
 import { account } from './account.svelte.js';
 import { gradeAlbum } from './album.js';
 import { playableIn } from './practice.js';
@@ -153,6 +163,52 @@ export function homeArea(garden: GardenState, grade: string): AreaId {
   const own = areaOfGrade(grade);
   if (own && garden.areas[own] && placeOfArea(own)) return own;
   return worldAreas(garden)[0] ?? FIRST_AREA;
+}
+
+/** What is built in the world as shown (the bird feeder stands besides, free). */
+export function thingsShown(): ThingsState {
+  const wallet = account.wallet;
+  return wallet ? thingsOf(wallet) : emptyThings();
+}
+
+/** A thing of the world as the page shows it: built, locked (why, in child words) or to build. */
+export interface ThingView {
+  id: ThingId;
+  thing: Thing;
+  offer: { kind: 'open' } | { kind: 'locked'; text: string } | { kind: 'buy'; price: number };
+}
+
+/**
+ * Every thing of the world with how it stands (owner, 2026-12-14): built;
+ * locked by an area not open yet (the beehive: Louka) or by its unlock; or
+ * to build for its price. Whether the balance reaches the price is the
+ * page's (`short`).
+ */
+export function thingViews(
+  things: ThingsState,
+  garden: GardenState,
+  stats: NestStats,
+): ThingView[] {
+  return THING_IDS.map((id) => {
+    const thing = THINGS[id];
+    if (isBuilt(things, id)) return { id, thing, offer: { kind: 'open' } };
+    if (thing.needs && !garden.areas[thing.needs])
+      return {
+        id,
+        thing,
+        offer: {
+          kind: 'locked',
+          text: `${thing.name} půjde postavit, až otevřeš ${AREAS[thing.needs].accusative}.`,
+        },
+      };
+    if (!unlocked(thing.unlock, stats))
+      return {
+        id,
+        thing,
+        offer: { kind: 'locked', text: `${thing.name}: ${unlockText(thing.unlock)}.` },
+      };
+    return { id, thing, offer: { kind: 'buy', price: thing.price } };
+  });
 }
 
 /** Rows of every bed (for the page's grid). */

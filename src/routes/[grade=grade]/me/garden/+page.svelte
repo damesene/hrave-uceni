@@ -74,6 +74,9 @@
     areaViews,
     gardenShown,
     homeArea,
+    thingsShown,
+    thingViews,
+    type ThingView,
     wateringIn,
     weedsShown,
     weedSubject,
@@ -90,6 +93,7 @@
     weedAreas,
     type PlaceId,
   } from '#lib/world/places.js';
+  import { feedingOpen } from '#lib/world/things.js';
   import World from '#lib/world/World.svelte';
 
   /**
@@ -111,6 +115,8 @@
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
   const album = $derived(albumsOf(data.byGrade));
   const views = $derived(areaViews(garden, album, data.grade));
+  const built = $derived(thingsShown());
+  const things = $derived(thingViews(built, garden, stats));
   /**
    * Areas not open, a fence with a lock where each bed will be (the first,
    * Záhonek, says the first game opens it, on any grade).
@@ -537,7 +543,7 @@
   function basketUses(produce: string) {
     const w = wish?.gift.produce?.includes(produce as never) ? wish : null;
     const foods = Object.keys(FEEDING_PLACES).flatMap((place) =>
-      canFill(animals, place as FeedingPlaceId)
+      feedingOpen(built, place as FeedingPlaceId) && canFill(animals, place as FeedingPlaceId)
         ? foodsAt(place as FeedingPlaceId).filter((f) => f.produce?.includes(produce as never))
         : [],
     );
@@ -567,6 +573,24 @@
   function pourFood(f: Food) {
     confirm('feeder', f.accusative, f.price, () => buy(data.grade, 'feeder', { food: f.id }));
   }
+  /** A thing of the world: built (the hive says what it does), locked (why), or to build. */
+  function onthing(view: ThingView) {
+    const { thing, offer } = view;
+    if (offer.kind === 'open') {
+      if (view.id === 'beehive')
+        message = { kind: 'info', text: 'Včelky opylují louku a nosí med do košíku 🍯' };
+      return;
+    }
+    if (offer.kind === 'locked') return open({ kind: 'locked', text: offer.text });
+    const price = offer.price;
+    if (balance < price)
+      return (message = {
+        kind: 'info',
+        text: `${thing.name} za ${price} žaludů. Ještě nasbírej ${price - balance}.`,
+      });
+    confirm('build', thing.accusative, price, () => buy(data.grade, 'build', { thing: view.id }));
+  }
+
   function onanimal(id: AnimalId) {
     const a = ANIMALS[id];
     const n = visitsOf(animals, id);
@@ -651,6 +675,8 @@
     onwish={() => open({ kind: 'wish' })}
     {closed}
     {onarea}
+    {things}
+    {onthing}
   />
 
   <dialog

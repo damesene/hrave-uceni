@@ -1,13 +1,13 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
-  import { BEEHIVE, GARDEN_YARD as Y, MEADOW_PATCH as M } from '../layout.js';
+  import { GARDEN_YARD as Y, MEADOW_PATCH as M } from '../layout.js';
 
   /**
    * The ground of the areas in the world (owner, 2026-12-14): the Záhonek a
    * fenced yard of soil with furrows (its gate where the path comes in, its
    * right side the fence U plotu), Louka a mown patch in tall grass with wild
-   * flowers and a beehive. An area not open yet is overgrown with tall grass
+   * flowers (the beehive by it is a thing of the world, `Beehive.svelte`). An area not open yet is overgrown with tall grass
    * where its bed will be (its fence with a lock stands over it). Under the
    * beds; takes no taps.
    */
@@ -47,7 +47,7 @@
   const back = Y.y + 44;
 </script>
 
-<!-- Louka: the mown patch (or the overgrown place), the tall grass around it, wild flowers, the hive -->
+<!-- Louka: the mown patch (or the overgrown place), the tall grass around it, wild flowers -->
 <ellipse cx={M.cx} cy={M.cy} rx={M.rx} ry={M.ry} class="mown-edge" />
 <ellipse cx={M.cx} cy={M.cy} rx={M.rx - 18} ry={M.ry - 16} class="mown" />
 {#if !meadowOpen}
@@ -70,13 +70,6 @@
     <circle cx="0" cy="-17" r="3" fill="#f59e0b" />
   </g>
 {/each}
-<g transform="translate({BEEHIVE.x} {BEEHIVE.y - 26})">
-  <rect x="-16" y="4" width="4" height="22" class="wood" />
-  <rect x="12" y="4" width="4" height="22" class="wood" />
-  <path d="M-22 6Q-24 -30 0 -36Q24 -30 22 6Z" class="hive" stroke-width="2" />
-  <path d="M-21 -6H21M-19 -18H19M-12 -28H12" class="hive-band" stroke-width="2" />
-  <ellipse cx="0" cy="0" rx="4" ry="3" fill="#5b3a12" />
-</g>
 
 <!-- Záhonek: the yard's soil with furrows (or overgrown), then its fence -->
 <rect x={Y.x} y={Y.y} width={Y.width} height={Y.height} rx="34" class="soil-edge" />
@@ -148,17 +141,6 @@
   }
   .stem {
     stroke: #3f6212;
-  }
-  .wood {
-    fill: #8a5326;
-  }
-  .hive {
-    fill: #f2b84b;
-    stroke: #a16207;
-  }
-  .hive-band {
-    stroke: #c98a1c;
-    fill: none;
   }
   .soil-edge {
     fill: #c8955c;
