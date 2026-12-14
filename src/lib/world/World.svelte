@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import type { ResolvedPathname } from '$app/types';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
   import Basket from '#lib/garden/art/Basket.svelte';
   import ProducePicture from '#lib/garden/art/ProducePicture.svelte';
   import WateringCan from '#lib/garden/art/WateringCan.svelte';
-  import type { GardenState, Plant } from '#lib/garden/garden.js';
+  import type { GardenState, Plant, PlantMove } from '#lib/garden/garden.js';
   import { AREAS, CAN_SIZE, type AreaId } from '#lib/garden/seeds.js';
   import { acornPlain, acornText, acorns } from '#lib/acorns.js';
   import { ANIMAL_ART } from '#lib/nest/animal-art.js';
@@ -73,7 +73,9 @@
    * account's, shared): a drag that starts on a can carries it and pours on
    * the plant under its spout (a drag to an edge pans); a tap on a plant
    * opens its menu, whose Zalít sends the can over to it (`visit`); after
-   * pouring or letting go the can always flies back home. Weeds, fruit, the
+   * pouring or letting go the can always flies back home. A plant pressed
+   * and dragged (a mouse moved, a finger held still first) is carried to
+   * another place in its bed (`onplantdrag`), panning at the edges too. Weeds, fruit, the
    * feeding places, the animals and their wishes are drawn where they are and
    * can be tapped. The book by the tree opens the friends' book ("Kamarádi").
    * The owl in her tree is the way into the nest, in the home
@@ -99,6 +101,10 @@
     /** Per area, the short reactions of its plants (`col:row` → `pour`). */
     fx: Record<string, Record<string, string>>;
     moving?: { area: string; plant: Plant } | null;
+    /** The plant whose menu is open (framed in its bed). */
+    selected?: { area: string; plant: Plant } | null;
+    /** Where the moved plant would go and who makes room. */
+    preview?: { col: number; row: number; moves: PlantMove[] } | null;
     target?: (
       area: string,
       col: number,
@@ -115,6 +121,18 @@
     /** A tapped plant (its menu) or one the carried can is over: `poured` when the page poured on it. */
     onplant: (area: string, plant: Plant, how: 'tap' | 'drag') => 'poured' | 'other';
     oncell: (area: string, col: number, row: number) => void;
+    /**
+     * A plant pressed and dragged (a mouse moved 8px, a finger held still a
+     * moment): it is lifted (`start`), the cell under the pointer reported
+     * as it moves (`over`, null off the bed), and where it was let go
+     * (`drop`, null: off the bed or cancelled).
+     */
+    onplantdrag?: (
+      area: string,
+      plant: Plant,
+      step: 'start' | 'over' | 'drop',
+      cell: { col: number; row: number } | null,
+    ) => void;
     onfruit: (area: string, plant: Plant) => void;
     oncolumn: (view: AreaView) => void;
     onbasket: () => void;
@@ -144,12 +162,15 @@
     callout = null,
     fx,
     moving = null,
+    selected = null,
+    preview = null,
     target = () => null,
     nestHref,
     friendsHref,
     still = false,
     onplant,
     oncell,
+    onplantdrag = () => {},
     onfruit,
     oncolumn,
     onbasket,
@@ -350,9 +371,9 @@
       if (plant && onplant(area!, plant, 'drag') === 'poured') lastPour = now;
     }
   }
-  /** While the can is held near an edge of the window, the world pans under it. */
+  /** While the can or a plant is held near an edge of the window, the world pans under it. */
   function edgePan() {
-    if (!carried || !vp) return;
+    if ((!carried && !plantDrag) || !vp) return;
     const r = vp.getBoundingClientRect();
     const EDGE = 48;
     const into = {
@@ -370,7 +391,8 @@
     const dy = step('bottom') - step('top');
     if (dx || dy) {
       vp.scrollBy(dx, dy);
-      place();
+      if (carried) place();
+      else plantOver();
     }
     raf = requestAnimationFrame(edgePan);
   }
@@ -422,6 +444,118 @@
     }
     oncan();
   }
+  // ---- a plant pressed and dragged to another place in its bed ----
+  /**
+   * How a press on a plant becomes a drag. The world pans natively by touch,
+   * so a finger must hold still this long first (a quicker move pans, a
+   * quick tap opens the menu); then the plant is lifted and the page stops
+   * panning (`holdTouch`). A mouse does not pan the world: a drag starts
+   * after it moves 8px.
+   */
+  const HOLD_MS = 350;
+  let press: {
+    area: string;
+    plant: Plant;
+    id: number;
+    x: number;
+    y: number;
+    touch: boolean;
+    timer: number;
+  } | null = null;
+  let plantDrag = $state<{ area: string; plant: Plant } | null>(null);
+  let overCell: string | null = null;
+  /** A drag ends with the button's click: it opens no menu. */
+  let swallow = false;
+
+  function plantDown(e: PointerEvent, area: string, plant: Plant) {
+    if (moving || press || carried || e.button !== 0) return;
+    const touch = e.pointerType !== 'mouse';
+    press = { area, plant, id: e.pointerId, x: e.clientX, y: e.clientY, touch, timer: 0 };
+    pointer = { x: e.clientX, y: e.clientY };
+    if (touch) press.timer = window.setTimeout(lift, HOLD_MS);
+    window.addEventListener('pointermove', plantMove);
+    window.addEventListener('pointerup', plantUp);
+    window.addEventListener('pointercancel', plantCancel);
+    window.addEventListener('touchmove', holdTouch, { passive: false });
+  }
+  /** Once a plant is lifted, a finger's moves drag it instead of panning the world. */
+  function holdTouch(e: TouchEvent) {
+    if (plantDrag && e.cancelable) e.preventDefault();
+  }
+  function lift() {
+    if (!press || plantDrag) return;
+    plantDrag = { area: press.area, plant: press.plant };
+    overCell = null;
+    armed = { left: false, right: false, top: false, bottom: false };
+    onplantdrag(press.area, press.plant, 'start', null);
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(edgePan);
+    plantOver();
+  }
+  /** The bed's cell under the pointer, or null. */
+  function cellUnder(area: string): { col: number; row: number } | null {
+    const at = placed.find((p) => p.view.id === area);
+    if (!at || !sizer) return null;
+    const w = toWorld(pointer.x, pointer.y);
+    const col = Math.floor((w.x - at.box.x) / at.box.cell);
+    const row = Math.floor((w.y - at.box.y) / at.box.row);
+    return col >= 0 && col < at.view.open.columns && row >= 0 && row < 2 ? { col, row } : null;
+  }
+  function plantOver() {
+    if (!plantDrag) return;
+    const cell = cellUnder(plantDrag.area);
+    const key = cell ? `${cell.col}:${cell.row}` : null;
+    if (key === overCell) return;
+    overCell = key;
+    onplantdrag(plantDrag.area, plantDrag.plant, 'over', cell);
+  }
+  function plantMove(e: PointerEvent) {
+    if (!press || e.pointerId !== press.id) return;
+    pointer = { x: e.clientX, y: e.clientY };
+    if (plantDrag) return plantOver();
+    if (Math.hypot(pointer.x - press.x, pointer.y - press.y) < 8) return;
+    // A finger that moves before the hold pans the world; a mouse lifts the plant.
+    if (press.touch) endPress();
+    else lift();
+  }
+  function plantUp(e: PointerEvent) {
+    if (!press || e.pointerId !== press.id) return;
+    pointer = { x: e.clientX, y: e.clientY };
+    if (plantDrag) {
+      const { area, plant } = plantDrag;
+      onplantdrag(area, plant, 'drop', cellUnder(area));
+      swallow = true;
+      setTimeout(() => (swallow = false), 0);
+    }
+    endPress();
+  }
+  function plantCancel(e: PointerEvent) {
+    if (!press || e.pointerId !== press.id) return;
+    if (plantDrag) onplantdrag(plantDrag.area, plantDrag.plant, 'drop', null);
+    endPress();
+  }
+  function endPress() {
+    if (press) clearTimeout(press.timer);
+    press = null;
+    window.removeEventListener('pointermove', plantMove);
+    window.removeEventListener('pointerup', plantUp);
+    window.removeEventListener('pointercancel', plantCancel);
+    window.removeEventListener('touchmove', holdTouch);
+    if (!plantDrag) return;
+    plantDrag = null;
+    overCell = null;
+    cancelAnimationFrame(raf);
+    if (!fits) {
+      measure();
+      go(here);
+    }
+  }
+  onDestroy(endPress);
+  function tapPlant(area: string, plant: Plant) {
+    if (swallow) return;
+    onplant(area, plant, 'tap');
+  }
+
   /** The can flies over to a plant the page poured on (its menu's Zalít), then home. */
   let visitTimer = 0;
   export function visit(area: string, plant: Plant) {
@@ -476,7 +610,7 @@
 <div
   class="frame"
   class:fits
-  class:dragging={!!carried}
+  class:dragging={!!carried || !!plantDrag}
   bind:clientWidth={frameW}
   bind:clientHeight={frameH}
   style="--s: {s}; --horizon: {WORLD.horizon * s}px; height: {fits
@@ -679,8 +813,12 @@
               weeds={weedsOf(view.id, view.open)}
               target={(c, r) => (moving?.area === view.id ? target(view.id, c, r) : null)}
               chosen={moving?.area === view.id ? moving.plant : null}
+              selected={selected?.area === view.id ? selected.plant : null}
+              preview={moving?.area === view.id ? preview : null}
+              dragging={plantDrag?.area === view.id}
               {still}
-              onplant={(p) => onplant(view.id, p, 'tap')}
+              onplant={(p) => tapPlant(view.id, p)}
+              onplantdown={(e, p) => plantDown(e, view.id, p)}
               oncell={(c, r) => oncell(view.id, c, r)}
               onfruit={(p) => onfruit(view.id, p)}
               oncolumn={() => oncolumn(view)}
@@ -930,7 +1068,7 @@
     overflow: hidden;
     scroll-snap-type: none;
   }
-  /* While a can is carried the world pans freely; snapping comes back after. */
+  /* While a can or a plant is carried the world pans freely; snapping comes back after. */
   .dragging .viewport {
     scroll-snap-type: none;
   }
