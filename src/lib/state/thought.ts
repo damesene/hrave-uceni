@@ -5,7 +5,7 @@
  * the child's local day on this device (`hrave-uceni:thought-hidden`, with
  * the login). Logged in, with the wallet from the API, only. "Můj pokrok"
  * says the same news in the owl's speech bubble (`worldNews`: a wish, a weed,
- * fruit; never hunger, the nest is reached through the world) with a badge on
+ * fruit, honey in the hive; never hunger, the nest is reached through the world) with a badge on
  * the world's tile.
  */
 import { deviceOffset, localDayAt } from '#lib/economy/days.js';
@@ -15,7 +15,7 @@ import { chooseThought, type Thought, type ThoughtTarget } from '#lib/nest/thoug
 import { getWish } from '#lib/nest/wishes.js';
 import { routes, type Grade } from '#lib/routes.js';
 import { account } from './account.svelte.js';
-import { gardenShown, wishesShown } from './garden.js';
+import { gardenShown, thingsShown, wishesShown } from './garden.js';
 import { persisted } from './persisted.svelte.js';
 
 export const THOUGHT_HIDDEN_KEY = 'hrave-uceni:thought-hidden';
@@ -53,6 +53,7 @@ export function owlThought(now = Date.now()): Thought | null {
     wishes: wishesShown(),
     garden: gardenShown(),
     fullness: fullness(wallet.nest, now),
+    honey: thingsShown().honey,
   });
 }
 
@@ -72,12 +73,17 @@ export interface WorldNews {
   badge: string;
 }
 
-/** What waits in the world now (a wish, weeds, ripe fruit), or null; never hidden by the ✕. */
+/** What waits in the world now (a wish, weeds, ripe fruit, honey), or null; never hidden by the ✕. */
 export function worldNews(): WorldNews | null {
   const wallet = account.wallet;
   if (!account.profile || !wallet || !account.walletLoaded) return null;
   const wishes = wishesShown();
-  const thought = chooseThought({ wishes, garden: gardenShown(), fullness: 'full' });
+  const thought = chooseThought({
+    wishes,
+    garden: gardenShown(),
+    fullness: 'full',
+    honey: thingsShown().honey,
+  });
   if (!thought) return null;
   switch (thought.kind) {
     case 'wish': {
@@ -88,6 +94,8 @@ export function worldNews(): WorldNews | null {
       return { thought, badge: '🌿 plevel' };
     case 'fruit':
       return { thought, badge: '🧺 úroda' };
+    case 'honey':
+      return { thought, badge: '🍯 med' };
     default:
       return null;
   }

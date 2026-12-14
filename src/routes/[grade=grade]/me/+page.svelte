@@ -204,7 +204,7 @@
       <div class="tiles">
         <a class="tile world glass" href={worldHref} data-testid="me-tile-world">
           <span class="pic world-pic">
-            <WorldPreview {garden} place={homePlace} weedHref={worldHref} />
+            <WorldPreview {garden} place={homePlace} />
           </span>
           {#if news}
             <span class="badge" data-testid="me-tile-world-badge" data-kind={news.thought.kind}>

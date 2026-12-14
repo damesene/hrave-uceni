@@ -1,11 +1,5 @@
 <script lang="ts">
-  import {
-    OWL_ART,
-    previewBox,
-    SCENE_ART,
-    SCENE_SKY,
-    TRICK_EMOJI,
-  } from '#lib/nest/art.js';
+  import { OWL_ART, previewBox, SCENE_ART, SCENE_SKY, TRICK_EMOJI } from '#lib/nest/art.js';
   import { isSkyItem } from '#lib/sky/behaviours.js';
   import SkyEffect from '#lib/sky/SkyEffect.svelte';
   import { getItem } from '#lib/nest/catalogue.js';

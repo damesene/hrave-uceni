@@ -52,6 +52,16 @@ describe("the owl's thought (one at a time, by priority)", () => {
     });
   });
 
+  it('then honey waiting in the hive, before hunger and after fruit', () => {
+    expect(chooseThought(base({ honey: 2, fullness: 'peckish' }))).toEqual({
+      kind: 'honey',
+      text: 'Včelky nanosily med 🍯',
+      target: { to: 'world', place: 'meadow' },
+    });
+    expect(chooseThought(base({ garden: withFruit(), honey: 2 }))?.kind).toBe('fruit');
+    expect(chooseThought(base({ honey: 0 }))).toBeNull();
+  });
+
   it('then gentle hunger, only when the owl is peckish', () => {
     expect(chooseThought(base({ fullness: 'peckish' }))).toEqual({
       kind: 'hunger',

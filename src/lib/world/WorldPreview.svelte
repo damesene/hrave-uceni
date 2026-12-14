@@ -1,13 +1,12 @@
 <script lang="ts">
-  import type { ResolvedPathname } from '$app/types';
   import Basket from '#lib/garden/art/Basket.svelte';
   import WateringCan from '#lib/garden/art/WateringCan.svelte';
   import { openAreas, type GardenState } from '#lib/garden/garden.js';
   import AreaGrounds from './art/AreaGrounds.svelte';
   import Scenery from './art/Scenery.svelte';
   import WorldTree from './art/WorldTree.svelte';
-  import { bedBox, bedTools, CAN_BOX, TREE, weedCells, WORLD } from './layout.js';
-  import { placeOfArea, weedAreas, type PlaceId } from './places.js';
+  import { bedBox, bedTools, CAN_BOX, TREE, weedPlace, WORLD } from './layout.js';
+  import { placeOfArea, type PlaceId } from './places.js';
   import WorldBed from './WorldBed.svelte';
 
   /**
@@ -22,13 +21,11 @@
   interface Props {
     garden: GardenState;
     place: PlaceId;
-    /** Where the weeds' links would go (they cannot be followed here). */
-    weedHref: ResolvedPathname;
     /** How many world units of width the picture shows (default: the whole world's width). */
     span?: number;
   }
 
-  let { garden, place, weedHref, span = WORLD.width }: Props = $props();
+  let { garden, place, span = WORLD.width }: Props = $props();
 
   let width = $state(0);
   let height = $state(0);
@@ -42,13 +39,11 @@
       return p && bed ? [{ id, place: p, bed, box: bedBox(p, bed.columns, false) }] : [];
     }),
   );
-  /** The weeds in the beds that have them, as the world spreads them (`weedAreas`). */
-  const weedAt = $derived(weedAreas(garden));
-  const weedsIn = (area: string, bed: (typeof beds)[number]['bed']) => {
-    const mine = weedAt.flatMap((a, index) => (a === area ? [index] : []));
-    const cells = weedCells(bed, mine.length);
-    return mine.map((index, i) => ({ ...cells[i]!, item: `weed-${index}`, href: weedHref, index }));
-  };
+  /** The weeds of a bed where the world draws them (`weedPlace`: at a plant's foot or in its cell). */
+  const weedsIn = (area: string, bed: (typeof beds)[number]['bed']) =>
+    garden.weeds.flatMap((w, index) =>
+      w.area === area ? [{ ...weedPlace(bed, w), item: `weed-${index}`, index }] : [],
+    );
 
   /** The middle of what is shown: the bed of `place`, else the place's middle. */
   const focus = $derived.by(() => {
@@ -100,6 +95,7 @@
             onplant={() => {}}
             oncell={() => {}}
             onfruit={() => {}}
+            onweed={() => {}}
             oncolumn={() => {}}
           />
         </div>

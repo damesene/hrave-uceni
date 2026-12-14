@@ -4,7 +4,8 @@
  *
  * 1. a friend's open wish ("Beruška by si moc přála jahůdku 🍓") → the
  *    friend's place in the world;
- * 2. garden news: a weed grown, then fruit ripe → its bed in the world;
+ * 2. garden news: a weed grown, then fruit ripe → its bed in the world,
+ *    then honey waiting in the hive → the meadow (owner, 2026-12-14);
  * 3. gentle hunger, only when the owl is "trochu hladová" → the garden
  *    with its basket (owner, 2026-12-14: food is only grown, never bought);
  * 4. else nothing.
@@ -22,10 +23,11 @@ import {
   placeOfArea,
   type PlaceId,
 } from '../world/places.js';
+import { HIVE_AREA } from '../world/things.js';
 import type { Fullness } from './food.js';
 import { getWish, type WishState } from './wishes.js';
 
-export type ThoughtKind = 'wish' | 'weed' | 'fruit' | 'hunger';
+export type ThoughtKind = 'wish' | 'weed' | 'fruit' | 'honey' | 'hunger';
 
 /** Where tapping the thought goes. */
 export type ThoughtTarget = { to: 'world'; place: PlaceId };
@@ -41,6 +43,8 @@ export interface ThoughtInput {
   wishes: WishState | null;
   garden: GardenState | null;
   fullness: Fullness;
+  /** Honey waiting in the beehive (`ThingsState.honey`); left out, none. */
+  honey?: number;
 }
 
 /** The one thought to show now, or null. */
@@ -69,6 +73,12 @@ export function chooseThought(input: ThoughtInput): Thought | null {
       kind: 'fruit',
       text: 'Na zahrádce dozrála úroda 🧺',
       target: { to: 'world', place: fruit },
+    };
+  if ((input.honey ?? 0) > 0)
+    return {
+      kind: 'honey',
+      text: 'Včelky nanosily med 🍯',
+      target: { to: 'world', place: placeOfArea(HIVE_AREA) ?? 'meadow' },
     };
   if (input.fullness === 'peckish') {
     // The first bed's basket: what the owl eats is grown there.
