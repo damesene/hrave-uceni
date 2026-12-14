@@ -1027,15 +1027,6 @@
                 {#each [0, 1, 2, 3] as i (i)}<i style="--i: {i}"></i>{/each}
               </span>
             {/if}
-            {#if carried?.area !== view.id}
-              <span class="drops" aria-hidden="true">
-                {#each Array.from({ length: CAN_SIZE }, (_, i) => i) as i (i)}
-                  <svg viewBox="-6 -9 12 16" class:full={i < garden.water}>
-                    <path d="M0 -8Q6 0 5 3A5 5 0 0 1 -5 3Q-6 0 0 -8Z" />
-                  </svg>
-                {/each}
-              </span>
-            {/if}
           </button>
           {#if hint && place === start && !carried}
             <div
@@ -1439,27 +1430,6 @@
       transform: translateY(60px);
       opacity: 0;
     }
-  }
-  .drops {
-    position: absolute;
-    left: 50%;
-    bottom: -18px;
-    transform: translateX(-50%);
-    display: flex;
-    gap: 3px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.9);
-  }
-  .drops svg {
-    width: 12px;
-    height: 16px;
-    fill: none;
-    stroke: #0284c7;
-    stroke-width: 1.6;
-  }
-  .drops svg.full {
-    fill: var(--water-drop);
   }
   .callout {
     position: absolute;

@@ -6,26 +6,23 @@
   import Scenery from './art/Scenery.svelte';
   import WorldTree from './art/WorldTree.svelte';
   import { bedBox, bedTools, CAN_BOX, TREE, weedPlace, WORLD } from './layout.js';
-  import { placeOfArea, type PlaceId } from './places.js';
+  import { placeOfArea } from './places.js';
   import WorldBed from './WorldBed.svelte';
 
   /**
-   * A small live picture of the owl's world around one place ("Můj pokrok",
-   * the tile "U sovy"; owner, 2026-12-14): the world's own drawings (the
-   * scenery, the areas' ground, the tree, every open bed with its plants,
-   * weeds and fruit, the can and the basket), shown across the world's
-   * whole width (owner, 2026-12-14: more of the map), the rows around `place`
-   * as the box's height allows, scaled to the box it is given. Nothing in it can be tapped or focused (`inert`):
-   * the tile around it is the link. Still: no idle motion, no request.
+   * A small live picture of the owl's world ("Můj pokrok", the tile "U sovy";
+   * owner, 2026-12-14): the world's own drawings (the scenery, the areas'
+   * ground, the tree, every open bed with its plants, weeds and fruit, the can
+   * and the basket), the whole world fitted into the box it is given and
+   * centred, the scenery going on at its sides as it does round the big map.
+   * Nothing in it can be tapped or focused (`inert`): the tile around it is the
+   * link. Still: no idle motion, no request.
    */
   interface Props {
     garden: GardenState;
-    place: PlaceId;
-    /** How many world units of width the picture shows (default: the whole world's width). */
-    span?: number;
   }
 
-  let { garden, place, span = WORLD.width }: Props = $props();
+  let { garden }: Props = $props();
 
   let width = $state(0);
   let height = $state(0);
@@ -45,17 +42,10 @@
       w.area === area ? [{ ...weedPlace(bed, w), item: 'weed', key: cellKey(w) }] : [],
     );
 
-  /** The middle of what is shown: the bed of `place`, else the place's middle. */
-  const focus = $derived.by(() => {
-    const b = beds.find((x) => x.place === place);
-    if (b) return { x: b.box.x + b.box.width / 2, y: b.box.y + b.box.row };
-    const t = bedTools(place);
-    return { x: t.can.x + 130, y: t.can.y - 120 };
-  });
-  const k = $derived(width > 0 ? width / span : 0);
-  /** The crop's top left, kept inside the world. */
-  const left = $derived(Math.max(0, Math.min(W - span, focus.x - span / 2)));
-  const top = $derived(k > 0 ? Math.max(0, Math.min(H - height / k, focus.y - height / k / 2)) : 0);
+  /** The whole world fits: the smaller of the two scales, centred. */
+  const k = $derived(width > 0 && height > 0 ? Math.min(width / W, height / H) : 0);
+  const left = $derived(k > 0 ? (width / k - W) / 2 : 0);
+  const top = $derived(k > 0 ? (height / k - H) / 2 : 0);
   const basket = $derived(
     Object.entries(garden.basket).flatMap(([id, n]) => Array.from({ length: n ?? 0 }, () => id)),
   );
@@ -68,10 +58,10 @@
   inert
   aria-hidden="true"
   data-testid="world-preview"
-  data-place={place}
+  style="--horizon: {(top + WORLD.horizon) * k}px"
 >
   {#if k > 0}
-    <div class="world" style="transform: scale({k}) translate({-left}px, {-top}px)">
+    <div class="world" style="transform: scale({k}) translate({left}px, {top}px)">
       <svg class="art" viewBox="0 0 {W} {H}">
         <Scenery still />
         <AreaGrounds open={Object.keys(garden.areas)} />
@@ -116,14 +106,17 @@
         </svg>
       {/each}
       <svg class="night" viewBox="0 0 {W} {H}">
-        <rect width={W} height={H} fill="#6c74b4" />
+        <rect x={-W} width={3 * W} height={H} fill="#6c74b4" />
       </svg>
     </div>
   {/if}
 </div>
 
 <style>
+  /* The big map's ground and sky (World.svelte's frame), so the world's sides
+     go on in grass and sky. */
   .preview {
+    background: linear-gradient(#a5dcf7, #e6f6ff var(--horizon), #b7df95 var(--horizon), #86c46a);
     position: relative;
     width: 100%;
     height: 100%;
@@ -145,6 +138,8 @@
     inset: 0;
     width: 100%;
     height: 100%;
+    /* The scenery goes on past the world's sides, as round the big map. */
+    overflow: visible;
   }
   .bed,
   .tool {
@@ -158,5 +153,8 @@
   }
   :global(body:is(.evening, .night)) .night {
     display: block;
+  }
+  :global(body:is(.evening, .night)) .preview {
+    background: linear-gradient(#171542, #3b3480 var(--horizon), #3d5a52 var(--horizon), #34504a);
   }
 </style>

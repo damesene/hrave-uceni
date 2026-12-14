@@ -15,13 +15,12 @@
   import { account } from '#lib/state/account.svelte.js';
   import { albumCounts, newThing } from '#lib/state/album.js';
   import { todayChallenges } from '#lib/state/challenges.js';
-  import { gardenShown, homeArea } from '#lib/state/garden.js';
+  import { gardenShown } from '#lib/state/garden.js';
   import { giftNews } from '#lib/state/parent-gifts.js';
   import { playableIn, waitingIn } from '#lib/state/practice.js';
   import { gradeProgress } from '#lib/state/shown-progress.js';
   import { worldNews } from '#lib/state/thought.js';
   import WorldPreview from '#lib/world/WorldPreview.svelte';
-  import { placeOfArea } from '#lib/world/places.js';
 
   /**
    * "Můj pokrok" (owner, 2026-12-14): what to do now, for a child who reads
@@ -61,7 +60,6 @@
   const today = $derived(localDayAt(now, deviceOffset(new Date(now))));
 
   /** The child's own bed (the picture), and the world where the news is (else at that bed). */
-  const homePlace = $derived(placeOfArea(homeArea(garden, data.grade)) ?? 'flowerbed');
   const worldHref = $derived(
     news?.thought.target.to === 'world'
       ? routes.garden(data.grade, { place: news.thought.target.place })
@@ -204,7 +202,7 @@
       <div class="tiles">
         <a class="tile world glass" href={worldHref} data-testid="me-tile-world">
           <span class="pic world-pic">
-            <WorldPreview {garden} place={homePlace} />
+            <WorldPreview {garden} />
           </span>
           {#if news}
             <span class="badge" data-testid="me-tile-world-badge" data-kind={news.thought.kind}>
@@ -494,14 +492,19 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
-  /* The world tile (owner, 2026-12-14): the whole world, filling the card's
-     width, the name under it; on a phone a card across the row. */
+  /* The world tile (owner, 2026-12-14): the whole world (`WorldPreview` fits
+     it, the scenery going on at its sides), the name under it; on a phone a
+     card across the row. */
   .tile.world {
     grid-column: 1 / -1;
   }
   .tile.world .world-pic {
-    height: auto;
-    aspect-ratio: 1080 / 1000;
+    height: 150px;
+  }
+  @media (min-width: 1000px) {
+    .tile.world .world-pic {
+      height: 190px;
+    }
   }
   @media (min-width: 1000px) {
     .tiles {
