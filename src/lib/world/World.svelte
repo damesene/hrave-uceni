@@ -352,7 +352,7 @@
   /** The trick being shown; a new `trickRun` draws the owl anew to play it. */
   let showing = $state<TrickName | null>(null);
   let trickRun = $state(0);
-  let arrivals = 0;
+  let lastTrick: TrickName | null = null;
   let atTree = false;
   $effect(() => {
     if (!treeInView) {
@@ -366,7 +366,8 @@
     // No tricks yet (the wallet not known yet): the arrival waits for them.
     if (scrolling || panning || atTree || !tricks.length) return;
     atTree = true;
-    const trick = arrivalTrick(tricks, arrivals++);
+    const trick = arrivalTrick(tricks, lastTrick, Math.random);
+    lastTrick = trick;
     if (trick) untrack(() => void showTrick(trick));
   });
   async function showTrick(trick: TrickName) {

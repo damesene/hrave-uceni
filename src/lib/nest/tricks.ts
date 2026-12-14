@@ -82,11 +82,17 @@ export function activeTricks(ids: readonly string[]): TrickName[] {
 }
 
 /**
- * The trick the owl shows in the world when her tree comes into view, the
- * `arrival`-th time on the page (0 the first): her active tricks in turn, as
- * a tap on her in the nest plays them, so coming back shows the next one.
- * The starter wave counts like any other; no active trick, none.
+ * The trick the owl shows in the world when her tree comes into view: one of
+ * her active tricks at random (owner), never the one she showed last time
+ * when she has another. The starter wave counts like any other; no active
+ * trick, none. `random` is injected (`Math.random` in the app).
  */
-export function arrivalTrick(active: readonly TrickName[], arrival: number): TrickName | null {
-  return active.length ? active[arrival % active.length]! : null;
+export function arrivalTrick(
+  active: readonly TrickName[],
+  last: TrickName | null,
+  random: () => number,
+): TrickName | null {
+  const choice = active.length > 1 ? active.filter((t) => t !== last) : active;
+  if (!choice.length) return null;
+  return choice[Math.min(choice.length - 1, Math.floor(random() * choice.length))]!;
 }

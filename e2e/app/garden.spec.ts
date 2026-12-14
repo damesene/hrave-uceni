@@ -522,7 +522,7 @@ test.describe('logged in', () => {
     });
 
   test(
-    'the owl shows a trick when her tree comes into view, once per arrival, the next one each time, silently',
+    'the owl shows a trick when her tree comes into view, once per arrival, at random but never the same twice, silently',
     { tag: '@touch' },
     async ({ page }) => {
       const nest = emptyNest();
@@ -544,11 +544,12 @@ test.describe('logged in', () => {
       await page.clock.runFor(TRICK_MS);
       await expect(owl).toHaveAttribute('data-shows', '0');
       await expect(show).toHaveCount(0);
-      // To the tree: the first active trick (the wallet's, not the starter wave), its particles and shout around her.
+      // To the tree: one of her active tricks (the wallet's), its particles and shout around her.
       await page.getByTestId('world-sign-left').click();
       await expect(world).toHaveAttribute('data-place', 'nest');
-      await expect(owl).toHaveAttribute('data-trick', 'wink');
-      await expect(show).toHaveAttribute('data-trick', 'wink');
+      await expect(owl).toHaveAttribute('data-trick', /^(wink|wave)$/);
+      const first = (await owl.getAttribute('data-trick'))!;
+      await expect(show).toHaveAttribute('data-trick', first);
       await expect(show.getByTestId('trick-shout')).toBeInViewport();
       // Over after its time, and not again while she stays in view.
       await page.clock.runFor(TRICK_MS + 100);
@@ -556,12 +557,12 @@ test.describe('logged in', () => {
       await expect(owl).not.toHaveAttribute('data-trick');
       await page.clock.runFor(5000);
       await expect(owl).toHaveAttribute('data-shows', '1');
-      // Away and back: the next trick.
+      // Away and back: the other one (never the same twice in a row).
       await page.getByTestId('world-sign-right').click();
       await expect(world).toHaveAttribute('data-place', 'flowerbed');
       await page.getByTestId('world-sign-left').click();
       await expect(world).toHaveAttribute('data-place', 'nest');
-      await expect(owl).toHaveAttribute('data-trick', 'wave');
+      await expect(owl).toHaveAttribute('data-trick', first === 'wink' ? 'wave' : 'wink');
       await expect(owl).toHaveAttribute('data-shows', '2');
       // The world stays calm: no sound. Tapping her still opens the nest.
       expect(await effectLog(page)).toEqual([]);
@@ -828,13 +829,11 @@ test.describe('logged in', () => {
     await page.getByTestId('garden-cancel').last().click();
     await expect(page.getByTestId(`garden-framed-${BED}`)).toHaveCount(0);
     await page.getByTestId(cell(0, 1)).click();
-    await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: kytička');
+    await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: 1 políčko');
     await expect(page.getByTestId('garden-footprint-cherry')).toContainText('4 políčka');
     await page.getByTestId('garden-cancel').first().click();
     await page.getByTestId(cell(2, 1)).click();
-    await expect(page.getByTestId('garden-fits')).toHaveText(
-      'Sem se vejde: kytička, keřík i strom',
-    );
+    await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: 4 políčka · 2 × 2');
   });
 
   test('moving by taps: green places, a preview first, the others make room; Zrušit, Esc and the plant itself cancel', async ({

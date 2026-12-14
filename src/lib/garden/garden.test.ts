@@ -134,9 +134,10 @@ describe('the bed: 2 rows, columns, shapes', () => {
     expect(shapeText('flower')).toBe('1 políčko');
     expect(shapeText('bush')).toBe('2 políčka · celý sloupeček');
     expect(shapeText('tree')).toBe('4 políčka · 2 × 2');
-    expect(fitsText(['flower'])).toBe('kytička');
-    expect(fitsText(['bush', 'flower'])).toBe('kytička i keřík');
-    expect(fitsText(['tree', 'flower', 'bush'])).toBe('kytička, keřík i strom');
+    // A size, the largest that fits, never a plant's kind.
+    expect(fitsText(['flower'])).toBe('1 políčko');
+    expect(fitsText(['bush', 'flower'])).toBe('2 políčka · celý sloupeček');
+    expect(fitsText(['tree', 'flower', 'bush'])).toBe('4 políčka · 2 × 2');
     expect(fitsText([])).toBeNull();
     const two = sown(bed('flowerbed', 3), 'tulip', 0, 0);
     expect(kindsAt(two, 'flowerbed', 0, 1)).toEqual(['flower']);

@@ -48,20 +48,14 @@ const SHAPE_NOTE: Record<PlantKind, string | null> = {
 export const shapeText = (kind: PlantKind): string =>
   [cellsText(kind), SHAPE_NOTE[kind]].filter(Boolean).join(' · ');
 
-/** The kinds in the child's words, for what fits at a cell ("Sem se vejde: kytička i keřík"). */
-export const KIND_WORD: Record<PlantKind, string> = {
-  flower: 'kytička',
-  bush: 'keřík',
-  tree: 'strom',
-};
-
-/** The kinds that fit, in words: "kytička", "kytička i keřík", "kytička, keřík i strom" (none: null). */
+/**
+ * What fits at a cell as a size, never a plant's kind (owner: a carrot is no
+ * "kytička"): the largest shape that fits, as `shapeText` says it ("4 políčka
+ * · 2 × 2"); every smaller one fits too. None: null.
+ */
 export function fitsText(kinds: readonly PlantKind[]): string | null {
-  const words = (['flower', 'bush', 'tree'] as const)
-    .filter((k) => kinds.includes(k))
-    .map((k) => KIND_WORD[k]);
-  if (words.length === 0) return null;
-  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} i ${words.at(-1)}`;
+  const largest = (['tree', 'bush', 'flower'] as const).find((k) => kinds.includes(k));
+  return largest ? shapeText(largest) : null;
 }
 
 export type ProduceId =

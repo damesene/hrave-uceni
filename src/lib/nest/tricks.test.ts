@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EFFECTS } from '../audio/effects.js';
+import { seededRandom } from '../motif-words.js';
 import { TRICK_SHOUTS } from '../icons/glyphs.js';
 import { OWL_ANIMATIONS } from '../owl/owl.js';
 import { ITEMS } from './catalogue.js';
@@ -33,18 +34,26 @@ describe('trick shows', () => {
     expect(isTrick(null)).toBe(false);
   });
 
-  it('in the world, each arrival at the tree shows the next active trick, the starter wave too', () => {
+  it('in the world, each arrival at the tree shows an active trick at random, never the last one again', () => {
     expect(activeTricks(emptyNest().tricks)).toEqual(['wave']);
     expect(activeTricks(['trick-wink', 'bow', 'nonsense', 'trick-spin'])).toEqual(['wink', 'spin']);
     const active = activeTricks(['trick-wave', 'trick-wink', 'trick-spin']);
-    expect([0, 1, 2, 3, 4].map((n) => arrivalTrick(active, n))).toEqual([
-      'wave',
-      'wink',
-      'spin',
-      'wave',
-      'wink',
-    ]);
-    expect(arrivalTrick(['wave'], 7)).toBe('wave');
-    expect(arrivalTrick([], 0)).toBeNull();
+    expect(arrivalTrick(active, null, () => 0)).toBe('wave');
+    expect(arrivalTrick(active, null, () => 0.99)).toBe('spin');
+    expect(arrivalTrick(active, 'wave', () => 0)).toBe('wink');
+    // Every one comes up, and never twice in a row.
+    const rng = seededRandom('tricks');
+    let last: ReturnType<typeof arrivalTrick> = null;
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const t = arrivalTrick(active, last, rng);
+      expect(t).not.toBe(last);
+      seen.add(t!);
+      last = t;
+    }
+    expect([...seen].sort()).toEqual(['spin', 'wave', 'wink']);
+    // The starter wave alone repeats; none active, none.
+    expect(arrivalTrick(['wave'], 'wave', () => 0.5)).toBe('wave');
+    expect(arrivalTrick([], null, () => 0)).toBeNull();
   });
 });

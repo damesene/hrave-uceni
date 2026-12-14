@@ -498,7 +498,7 @@
     message = { kind: 'right', text: 'Místo je volné.' };
   }
 
-  /** What fits at the tapped cell, in words ("kytička i keřík"). */
+  /** What fits at the tapped cell, as a size ("2 políčka · celý sloupeček"). */
   const fitsHere = (s: Extract<Sheet, { kind: 'sow' }>) =>
     fitsText(kindsAt(garden, s.area, s.col, s.row)) ?? 'nic';
   /** Where a seed goes from the tapped cell, or null (its shape does not fit there). */
