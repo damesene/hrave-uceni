@@ -6,6 +6,7 @@
   import type { WorldSettings } from '#lib/curriculum/settings.js';
   import type { SettingValue } from '#lib/curriculum/types.js';
   import { routes } from '#lib/routes.js';
+  import { cardStars } from '#lib/state/shown-progress.js';
   import { subjectSettings } from '#lib/state/settings.svelte.js';
   import MultiToggle from '#lib/components/MultiToggle.svelte';
   import SettingsPanel from '#lib/components/SettingsPanel.svelte';
@@ -68,6 +69,7 @@
         name={KIND_NAMES.digital}
         description="Hodiny s čísly, od rána do noci"
         testid="menu-digital"
+        stars={cardStars(data.grade, 'world:clock', ['digital'])}
       />
     {/if}
     {#if variants.includes('analog')}
@@ -77,6 +79,7 @@
         name={KIND_NAMES.analog}
         description="Hodiny s ručičkami"
         testid="menu-analog"
+        stars={cardStars(data.grade, 'world:clock', ['analog'])}
       />
     {/if}
   </div>

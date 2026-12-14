@@ -137,6 +137,13 @@
    * and a faint veil, so the icons sit calmly on the dark cards.
    */
   --icon-rim: rgba(15, 23, 42, 0.15);
+  /* The acorn (Acorn.svelte): cap, its cross-hatch and stalk, nut, shade, shine, outline. */
+  --acorn-cap: #9a6232;
+  --acorn-cap-ink: #5b3415;
+  --acorn-nut: #d9953f;
+  --acorn-nut-shade: #b8742a;
+  --acorn-shine: #f3c57f;
+  --acorn-rim: #4a2a10;
   --icon-veil: transparent;
   /*
    * The subject motif (SubjectShell): how strongly the pattern shows on the sky.
@@ -178,6 +185,8 @@
   --progress-wrong-stripe: #dc2626;
   /* Dark on the light glass, so the rounds to come show on cream as well as on blue. */
   --progress-future: rgba(15, 23, 42, 0.13);
+  /* A water drop (the watering round, the can pouring in the world). */
+  --water-drop: #38bdf8;
   /* Loading placeholders (PageSkeleton) and the shine passing over them. */
   --skeleton: rgba(15, 23, 42, 0.07);
   --skeleton-shine: rgba(255, 255, 255, 0.75);
@@ -346,6 +355,13 @@ body.night {
   --icon-bg-math: #7a4a2a;
   --icon-bg-world: #3f7a84;
   --icon-rim: rgba(255, 255, 255, 0.2);
+  /* The acorn keeps its browns; a light outline holds it on the dark sky and glass. */
+  --acorn-cap: #a86c38;
+  --acorn-cap-ink: #6b3e1a;
+  --acorn-nut: #e3a14c;
+  --acorn-nut-shade: #c07c2e;
+  --acorn-shine: #f7d398;
+  --acorn-rim: #fde7c2;
   --icon-veil: rgba(30, 27, 75, 0.12);
   --icon-veil-loud: rgba(30, 27, 75, 0.32);
   --icon-ink-ink: #94a3b8;
@@ -849,4 +865,47 @@ body.night [data-subject='world'] {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;
+}
+
+/*
+ * Printing (the parent's "Vytisknout seznam na procvičení", F3): black on
+ * white, no sky, motif, waves, owl or controls. A page leaves out its parts
+ * with .no-print; glass prints as plain white boxes.
+ */
+@media print {
+  html body,
+  html body:is(.morning, .afternoon, .evening, .night) {
+    --text: black;
+    --text-light: black;
+    --border: black;
+    --border-strong: black;
+    --card: white;
+    --card-solid: white;
+    --sunken: white;
+    --glass-fill: white;
+    --glass-border: white;
+    --glass-shadow: none;
+    --glass-blur: none;
+    --shadow-sm: none;
+    --shadow-md: none;
+    --shadow-lg: none;
+    background: white;
+    color: black;
+  }
+  body::before,
+  .sky-scene,
+  .waves-container,
+  .theme-btn,
+  .landing > h1,
+  .no-print {
+    display: none !important;
+  }
+  .landing {
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+  .speaking {
+    animation: none;
+  }
 }

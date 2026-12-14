@@ -13,6 +13,8 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
 
   interface Props {
     /** Cards in a round (setting `max-game`). */
@@ -20,9 +22,11 @@
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words, onfinish, maxWords }: Props = $props();
+  let { words, onfinish, maxWords, wordSet }: Props = $props();
 
   let queue = $state<TrueFalseCard[]>([]);
   let idx = $state(0);
@@ -47,6 +51,10 @@
   const primaryLang = $derived(primaryLanguage.value);
 
   const destroyed = destroySignal();
+  /** Answers and the result, for a logged-in child (no-op otherwise). */
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:truefalse', wordSet);
   /** Reading the card: a newer reading (or an answer) stops the older. */
   const cardReader = reader<'card'>(destroyed);
 
@@ -99,6 +107,7 @@
     cardReader.stop();
 
     const isRight = userSaidTrue === card.isCorrect;
+    record.recordAnswer(englishItem(card.word.id, englishDirection(primaryLang)), isRight, idx);
     if (isRight) {
       results = judged(results, idx, 'right');
       lastResult = 'good';
@@ -127,7 +136,9 @@
 
     if (nextIdx >= queue.length) {
       timer.stop();
-      onfinish({ correct, total: queue.length, mode: 'score' });
+      const result: GameResult = { correct, total: queue.length, mode: 'score' };
+      record.recordGame(result);
+      onfinish(result);
     } else {
       speakCard(queue[nextIdx]);
     }

@@ -8,7 +8,7 @@
  * (`games.ts`) names one per subject, game and variant.
  */
 import type { SubjectId } from '#lib/curriculum/types.js';
-import { EN_A, EN_B, EN_C, LEARN_A, MATH_1, MATH_2, PROBLEMS, QUIZ_Q } from './glyphs.js';
+import { EN_BANG, EN_HI, LEARN_A, MATH_1, MATH_2, PROBLEMS, QUIZ_Q } from './glyphs.js';
 
 export const ICON_IDS = [
   'subject-english',
@@ -173,7 +173,7 @@ export const ICONS: Record<IconId, IconDef> = {
   'subject-english': {
     subject: 'english',
     body: fixed(
-      `<rect x="9" y="12" width="46" height="30" rx="11" fill="#fff"/><path d="M18 39L14 52L29 41Z" fill="#fff"/><path d="${EN_A}" fill="#ef4444"/><path d="${EN_B}" fill="#2563eb"/><path d="${EN_C}" fill="#16a34a"/>`,
+      `<rect x="7" y="10" width="50" height="33" rx="12" fill="#fff"/><path d="M17 40L13 54L30 42Z" fill="#fff"/><path d="${EN_HI}" fill="#1d4ed8"/><path d="${EN_BANG}" fill="#ef4444"/>`,
     ),
   },
   'subject-math': {

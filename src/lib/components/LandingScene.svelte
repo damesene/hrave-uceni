@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Owl from '#lib/components/Owl.svelte';
+  import type { ResolvedPathname } from '$app/types';
+  import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
   import SkyScene from '#lib/components/SkyScene.svelte';
 
   interface Props {
@@ -12,26 +14,57 @@
     children: Snippet;
     /** Up to three cards in a row on wide screens (the grade hub). */
     wide?: boolean;
+    /**
+     * The owl in the sky ("Můj pokrok" has its own). By default the owl in
+     * what a logged-in child's owl wears (`dressedOwl`, as on the menus;
+     * logged out the plain owl).
+     */
+    owl?: Snippet;
+    /**
+     * Where a tap on the default owl goes ("Můj pokrok" of a logged-in child);
+     * without it a tap makes the owl wave, and nothing else.
+     */
+    owlHref?: ResolvedPathname;
+    /**
+     * Inside a page with the header (PageShell: the picker, the login, "Můj
+     * pokrok" and its pages): the header names the page, so no big title, and
+     * the shell's content area scrolls, not the scene.
+     */
+    framed?: boolean;
   }
 
-  let { prompt = '', top, children, wide = false }: Props = $props();
+  let { prompt = '', top, children, wide = false, owl, owlHref, framed = false }: Props = $props();
 
-  let mouseX = $state(0);
-  let mouseY = $state(0);
+  /** What a logged-in child's owl wears; logged out undefined: the plain owl. */
+  const worn = $derived(dressedOwl());
 
-  function handleMouseMove(e: MouseEvent) {
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-  }
+  /** Taps so far: each plays the wave once more (a new key restarts it). */
+  let waves = $state(0);
 </script>
 
-<svelte:window onmousemove={handleMouseMove} />
-
-<div class="landing" class:wide>
+<div class="landing" class:wide class:framed>
   <SkyScene>
-    <Owl {mouseX} {mouseY} />
+    {#if owl}
+      {@render owl()}
+    {:else if owlHref}
+      <a class="landing-owl" href={owlHref} aria-label="Sova: Můj pokrok" data-testid="landing-owl">
+        <OwlGuide {worn} />
+      </a>
+    {:else}
+      <button
+        class="landing-owl"
+        type="button"
+        aria-label="Sova"
+        onclick={() => waves++}
+        data-testid="landing-owl"
+      >
+        {#key waves}
+          <OwlGuide {worn} play={waves > 0 ? 'wave' : null} />
+        {/key}
+      </button>
+    {/if}
   </SkyScene>
-  <h1>Hravé <span>učení</span></h1>
+  {#if !framed}<h1>Hravé <span>učení</span></h1>{/if}
   {@render top?.()}
   {#if prompt}
     <p class="subtitle">{prompt}</p>
@@ -42,6 +75,20 @@
 </div>
 
 <style>
+  /* The owl in the sky: a plain link or button around the drawing. */
+  .landing-owl {
+    display: block;
+    /* The owl's body as large as the old landing owl's (120px, 90px on phones): the
+       drawing has room for wings and props around it (viewBox 240 wide). */
+    width: 144px;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 50%;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   .landing {
     max-width: 700px;
     margin: 0 auto;
@@ -77,6 +124,14 @@
     text-align: center;
   }
 
+  /* In the shell: its content area has the width, the padding and the scrolling. */
+  .landing.framed {
+    max-width: none;
+    padding: 0;
+    height: auto;
+    overflow: visible;
+  }
+
   .landing.wide {
     max-width: 1000px;
   }
@@ -98,6 +153,9 @@
   @media (max-width: 500px) {
     h1 {
       font-size: 1.8rem;
+    }
+    .landing-owl {
+      width: 108px;
     }
   }
 

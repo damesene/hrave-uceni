@@ -30,6 +30,7 @@
     type ClockKind,
     type ClockPart,
     type ClockPrecision,
+    type ClockRound,
     type ClockWording,
     type DayPart,
     type Field,
@@ -44,23 +45,65 @@
   import GameDone from './GameDone.svelte';
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
+  import { partStrip, type RoundPart } from './round-part.js';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { clockItem } from '#lib/progress/items.js';
+  import { PRACTICE_VARIANT } from '#lib/progress/practice.js';
+  import type { KindRound } from '#lib/games/practice.js';
+  import type { GameResult } from '#lib/results.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
   import NumPad from './NumPad.svelte';
 
-  interface Props {
+  type Props = {
     /** Leave the game; the route page navigates to the game's menu. */
     onexit: () => void;
-    kind: ClockKind;
-    direction: ClockDirection;
-    precision: ClockPrecision;
-    count: number;
     /** The hour hand moves on with the minutes (a real clock), or points exactly at the hour. */
     follows: boolean;
     /** Times on a quarter in hours and minutes, or in school forms ("čtvrt na 8"). */
     wording: ClockWording;
-  }
+  } & (
+    | {
+        kind: ClockKind;
+        direction: ClockDirection;
+        precision: ClockPrecision;
+        count: number;
+        rounds?: undefined;
+        onfinish?: undefined;
+        recordAs?: undefined;
+        part?: undefined;
+      }
+    | {
+        /**
+         * A practice round (accounts plan, A13): these rounds in this order,
+         * each with its own clock, recorded as practice; the end goes to
+         * `onfinish` (the page shows it).
+         */
+        rounds: KindRound[];
+        onfinish: (result: GameResult) => void;
+        /** The variant the rounds are recorded with (default practice; the garden's `garden`). */
+        recordAs?: string;
+        /** A question of a mixed round: its host records, times and counts (`RoundPart`). */
+        part?: RoundPart;
+        kind?: undefined;
+        direction?: undefined;
+        precision?: undefined;
+        count?: undefined;
+      }
+  );
 
-  let { kind, direction, precision, count, follows, wording, onexit }: Props = $props();
+  let {
+    kind: setKind,
+    direction,
+    precision,
+    count: setCount,
+    rounds: fixed,
+    follows,
+    wording,
+    onexit,
+    onfinish,
+    recordAs,
+    part: roundPart,
+  }: Props = $props();
 
   /**
    * A round is `playing` until answered right, then shows "Správně" for a moment.
@@ -69,10 +112,16 @@
    */
   type Phase = 'playing' | 'correct' | 'done';
 
-  const newRounds = () => clockRounds({ count, kind, precision, direction }, Math.random);
+  const newRounds = (): (ClockRound & { kind?: ClockKind })[] =>
+    fixed ??
+    clockRounds(
+      { count: setCount!, kind: setKind!, precision: precision!, direction: direction! },
+      Math.random,
+    );
 
   // Every game starts once from its props (the route remounts it with {#key}).
   let rounds = $state.raw(newRounds());
+  const count = $derived(rounds.length);
   let round = $state(0);
   /** Each round's first answer, for the progress pills. */
   let results = $state.raw<RoundResult[]>([]);
@@ -102,6 +151,8 @@
   let wrongFlash = $state(false);
 
   const current = $derived(rounds[Math.min(round, rounds.length - 1)]);
+  /** The clock: the game's, or in a practice round each round's own. */
+  const kind = $derived<ClockKind>(current.kind ?? setKind ?? 'analog');
   const time = $derived(current.time);
   const task = $derived(current.task);
   const words = $derived(timeInWords(time, kind, wording));
@@ -132,15 +183,23 @@
   );
 
   const destroyed = destroySignal();
+  /** Answers and the result, for a logged-in child (no-op otherwise). */
+  // svelte-ignore state_referenced_locally
+  const record =
+    roundPart?.record ??
+    gameRecorder('world:clock', fixed ? (recordAs ?? PRACTICE_VARIANT) : setKind);
   /** The pause after a right answer, and the flash of a wrong one; leaving or restarting stops it. */
   const feedback = sequence(destroyed);
   /** Reading the time aloud; a new round or another reading stops it. */
   const timeReader = reader<'time'>(destroyed);
 
-  onMount(() => timer.start());
+  // A question of a mixed round: the host keeps the round's timer.
+  onMount(() => {
+    if (!roundPart) timer.start();
+  });
   onDestroy(() => {
     cancelSpeech();
-    timer.hide();
+    if (!roundPart) timer.hide();
   });
 
   function readTime() {
@@ -243,6 +302,16 @@
       : analogMistakes(time, dialHours, dialMinutes);
   }
 
+  /** What the child answered, as short text (the parent's history): "7:45", "půl 8 večer". */
+  function given(): string {
+    const said = (text: string) =>
+      kind === 'digital' && part ? `${text} ${DAY_PART_INFO[part].word}` : text;
+    if (school && task === 'to-words')
+      return said(form ? `${SCHOOL_FORM_INFO[form].label} ${hours}`.replace('celá ', '') : hours);
+    if (!keypad) return `${dialHours}:${String(dialMinutes).padStart(2, '0')}`;
+    return said(`${hours || '?'}:${minutes === '' ? '?' : minutes.padStart(2, '0')}`);
+  }
+
   function confirm() {
     if (phase !== 'playing') return;
     if (keypad && active === 'hours' && !school) {
@@ -251,6 +320,7 @@
     }
     if (!ready) return;
     const wrong = wrongParts();
+    record.recordAnswer(clockItem(kind, task, time.minutes), !wrong.length, round, given());
     void playEffect(wrong.length ? 'wrong' : 'correct', destroyed);
     if (!wrong.length) {
       results = judged(results, round, 'right');
@@ -275,9 +345,12 @@
   function nextRound() {
     round++;
     if (round >= count) {
+      const result: GameResult = { correct: score, total: count, mode: 'score' };
       stopReading();
-      phase = 'done';
-      timer.stop();
+      if (!roundPart) timer.stop();
+      record.recordGame(result);
+      if (onfinish) onfinish(result);
+      else phase = 'done';
     } else startRound();
   }
 
@@ -347,7 +420,7 @@
   data-school={school}
 >
   {#if phase !== 'done'}
-    <GameProgress {results} {count} current={round} />
+    <GameProgress {...partStrip(roundPart, results, count, round)} />
 
     {#if task === 'to-clock'}
       <button

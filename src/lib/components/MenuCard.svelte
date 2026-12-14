@@ -2,6 +2,7 @@
   import type { ResolvedPathname } from '$app/types';
   import type { IconId } from '#lib/icons/icons.js';
   import Icon from './Icon.svelte';
+  import Stars from './Stars.svelte';
 
   /**
    * A menu card: a calm card with the game's own icon (or a word set's emoji on
@@ -28,6 +29,13 @@
     disabledReason?: string;
     /** `data-category` for the word-set cards. */
     category?: string;
+    /**
+     * Logged in (accounts plan, A11): the stars of the game's best result, 0
+     * to 3. Left out, none show (logged out, a game without stars).
+     */
+    stars?: number;
+    /** Logged in: a unit's words known, shown as "umím 6 z 10" with a bar once one is known. */
+    known?: { known: number; total: number };
   }
 
   let {
@@ -42,6 +50,8 @@
     large,
     disabledReason,
     category,
+    stars,
+    known,
   }: Props = $props();
 
   /** Two emoji ("1️⃣1️⃣") share the tile at a smaller size. */
@@ -58,6 +68,24 @@
     {#if eyebrow}<span class="eyebrow">{eyebrow}</span>{/if}
     <span class="name">{name}</span>
     <small class:reason={!!disabledReason}>{disabledReason ?? description}</small>
+    {#if stars !== undefined}
+      <span class="best">
+        <Stars
+          {stars}
+          small
+          label="Nejlepší výsledek: {stars} ze 3 hvězd"
+          testid="{testid}-stars"
+        />
+      </span>
+    {/if}
+    {#if known && known.known > 0}
+      <span class="known" data-testid="{testid}-known" data-known={known.known}>
+        <span class="known-text">umím {known.known} z {known.total}</span>
+        <span class="known-bar" aria-hidden="true">
+          <span style:width="{(100 * known.known) / known.total}%"></span>
+        </span>
+      </span>
+    {/if}
   </span>
 {/snippet}
 
@@ -162,6 +190,7 @@
   }
 
   .text {
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -195,6 +224,40 @@
   small.reason {
     font-weight: 700;
     color: var(--text);
+  }
+
+  /* Logged in only (A11): the best result's stars, a unit's words known. */
+  /* At the foot of the card, so the stars of a row of cards line up. */
+  .best,
+  .known {
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  .known {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    width: 100px;
+  }
+  .known-text {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--subject-ink);
+  }
+  .known-bar {
+    display: block;
+    width: 100%;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--progress-future);
+    overflow: hidden;
+  }
+  .known-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--subject-accent);
   }
 
   /* The large card: icon beside the text. */

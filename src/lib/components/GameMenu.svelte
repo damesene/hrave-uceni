@@ -25,9 +25,11 @@
     links: Record<EnglishGame, ResolvedPathname>;
     /** The word set's words: a game needing more distinct words shows disabled. */
     words: readonly Word[];
+    /** Logged in: a game's stars in this word set (A11); undefined shows none. */
+    stars?: (game: EnglishGame) => number | undefined;
   }
 
-  let { links, words, games, settings }: Props = $props();
+  let { links, words, games, settings, stars }: Props = $props();
 </script>
 
 <div class="menu-grid mode-select">
@@ -41,6 +43,7 @@
       wide={game.wide}
       large={game.large}
       testid="menu-{game.slug}"
+      stars={stars?.(game.slug)}
       disabledReason={!isPlayable(game, words)
         ? `Potřebuje aspoň ${needed} ${needed === 1 ? 'slovíčko' : needed < 5 ? 'různá slovíčka' : 'různých slovíček'}`
         : undefined}

@@ -1,7 +1,9 @@
 <script lang="ts">
   import MenuCard from '#lib/components/MenuCard.svelte';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
+  import { dressedOwl } from '#lib/state/owl-outfit.js';
   import { routes } from '#lib/routes.js';
+  import { unitProgress } from '#lib/state/shown-progress.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -15,7 +17,7 @@
   const count = (n: number) => `${n} ${n === 1 ? 'slovíčko' : n < 5 ? 'slovíčka' : 'slovíček'}`;
 </script>
 
-<OwlGuide subject="english" menu />
+<OwlGuide subject="english" menu worn={dressedOwl()} />
 <div class="menu-grid">
   {#each data.categories as cat (cat.id)}
     {@const { eyebrow, title } = split(cat.name)}
@@ -27,6 +29,7 @@
       description={count(cat.words.length)}
       testid="menu-category"
       category={cat.id}
+      known={unitProgress(data.grade, cat.words)}
     />
   {/each}
   <!-- The child's units first, the own selection after them. -->

@@ -11,6 +11,8 @@
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
   import ScoreIcon from './ScoreIcon.svelte';
 
   interface Props {
@@ -19,9 +21,11 @@
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words, onfinish, pairs }: Props = $props();
+  let { words, onfinish, pairs, wordSet }: Props = $props();
 
   /** Cards in the primary language show their word in --word-primary (CLAUDE.md). */
   const primaryType = $derived(primaryLanguage.value === 'cs' ? 'cz' : 'en');
@@ -41,6 +45,10 @@
   });
 
   const destroyed = destroySignal();
+  /** Pairs found (practised) and the result, for a logged-in child (no-op otherwise). */
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:pexeso', wordSet);
   /** Reading a card (by its id): another card stops the older reading. */
   const cardReader = reader<number>(destroyed);
 
@@ -86,6 +94,7 @@
       first.matchedEmoji = first.word.emoji;
       second.matchedEmoji = first.word.emoji;
       matched++;
+      record.recordPractice(englishItem(first.word.id, englishDirection(primaryLanguage.value)));
       cardReader.stop();
       // The board stays open while it plays: reading a card does not stop an effect.
       const effect = playEffect('correct', destroyed);
@@ -93,10 +102,12 @@
       if (matched === total) {
         timer.stop();
         const secs = timer.seconds;
+        const result: GameResult = { correct: total, total, time: secs, mode: 'pexeso' };
+        record.recordGame(result);
         // The last pair's effect ends before the results' fanfare starts.
         await effect;
         if ((await delay(400, destroyed)) === 'cancelled') return;
-        onfinish({ correct: total, total, time: secs, mode: 'pexeso' });
+        onfinish(result);
       }
     } else {
       if ((await delay(1000, destroyed)) === 'cancelled') return;

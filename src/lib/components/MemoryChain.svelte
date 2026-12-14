@@ -10,6 +10,8 @@
   import { primaryLanguage } from '#lib/state/language.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
   import ScoreIcon from './ScoreIcon.svelte';
   import { fly, scale } from 'svelte/transition';
   import { backOut } from 'svelte/easing';
@@ -25,9 +27,11 @@
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words, onfinish, cards }: Props = $props();
+  let { words, onfinish, cards, wordSet }: Props = $props();
 
   const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -57,6 +61,10 @@
   }
 
   const destroyed = destroySignal();
+  /** Answers and the result, for a logged-in child (no-op otherwise). */
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:chain', wordSet);
   /** Reading a card (`m:`, `s:`, `r:`, `o:` and the word id): another card stops the older reading. */
   const cardReader = reader<string>(destroyed);
 
@@ -77,22 +85,32 @@
 
   let finalTime = $state(0);
 
+  function result(): GameResult {
+    const total = original.length;
+    if (allCorrect) return { correct: total, total, time: finalTime, mode: 'chain' };
+    const correct = sortCards.filter((w, i) => w.id === original[i].id).length;
+    return { correct, total, mode: 'chain' };
+  }
+
   function confirm() {
     timer.stop();
     allCorrect = sortCards.every((w, i) => w.id === original[i].id);
     finalTime = timer.seconds;
     phase = 'done';
+    // Each card in its place or not: one answer per card.
+    original.forEach((w, i) =>
+      record.recordAnswer(
+        englishItem(w.id, englishDirection(primaryLang)),
+        sortCards[i].id === w.id,
+        i,
+      ),
+    );
+    record.recordGame(result());
     void playEffect(allCorrect ? 'correct' : 'wrong', destroyed);
   }
 
   function goToResults() {
-    const total = original.length;
-    if (allCorrect) {
-      onfinish({ correct: total, total, time: finalTime, mode: 'chain' });
-    } else {
-      const correct = sortCards.filter((w, i) => w.id === original[i].id).length;
-      onfinish({ correct, total, mode: 'chain' });
-    }
+    onfinish(result());
   }
 
   // --- Mouse drag and drop ---

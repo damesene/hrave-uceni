@@ -7,12 +7,16 @@
   import { onDestroy, onMount } from 'svelte';
   import { timer } from '#lib/state/timer.svelte.js';
   import { primaryLanguage } from '#lib/state/language.svelte.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
 
   interface Props {
     words: Word[];
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
   }
 
-  let { words }: Props = $props();
+  let { words, wordSet }: Props = $props();
 
   const primaryLang = $derived(primaryLanguage.value);
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
@@ -30,11 +34,17 @@
     timer.hide();
   });
 
+  /** Cards heard (practised), for a logged-in child (no-op otherwise); Learn has no end. */
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record = gameRecorder('english:learn', wordSet);
+
   /** Reading a card (by its index): the primary word, then the target one. */
   const cardReader = reader<number>(destroySignal());
 
   function playCard(idx: number, w: Word) {
     if (cardReader.isReading(idx)) return;
+    record.recordPractice(englishItem(w.id, englishDirection(primaryLang)));
     void cardReader.read(idx, [
       (signal) => speakWord(w, primaryLang, signal),
       (signal) => delay(500, signal),

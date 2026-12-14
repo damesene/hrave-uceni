@@ -13,16 +13,43 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { englishDirection, englishItem } from '#lib/progress/items.js';
+  import { PRACTICE_VARIANT } from '#lib/progress/practice.js';
+  import type { QuizRound } from '#lib/games/practice.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
+  import { partStrip, type RoundPart } from './round-part.js';
 
-  interface Props {
-    /** Words in a round (setting `max-game`). */
-    maxWords: number;
+  type Props = {
+    /** The answers' pool (distractors); without `rounds`, also the questions. */
     words: Word[];
     /** Called once when the game ends; the route page navigates to the results. */
     onfinish: (result: GameResult) => void;
-  }
+    /** The word set played (a unit's id, `custom`): recorded as the game's variant, for its stars. */
+    wordSet?: string;
+  } & (
+    | {
+        /** Words in a round (setting `max-game`). */
+        maxWords: number;
+        rounds?: undefined;
+        recordAs?: undefined;
+        part?: undefined;
+      }
+    | {
+        /**
+         * A practice round (accounts plan, A13): these questions in this order,
+         * each in its own language (not the primary-language setting);
+         * recorded as practice.
+         */
+        rounds: QuizRound[];
+        maxWords?: undefined;
+        /** The variant the rounds are recorded with (default practice; the garden's `garden`). */
+        recordAs?: string;
+        /** A question of a mixed round: its host records, times and counts (`RoundPart`). */
+        part?: RoundPart;
+      }
+  );
 
-  let { words, onfinish, maxWords }: Props = $props();
+  let { words, onfinish, maxWords, wordSet, rounds, recordAs, part }: Props = $props();
 
   let queue = $state<Word[]>([]);
   let idx = $state(0);
@@ -39,6 +66,11 @@
   const current = $derived<Word | null>(idx < queue.length ? queue[idx] : null);
 
   const destroyed = destroySignal();
+  /** Answers and the result, for a logged-in child (no-op otherwise). */
+  // The word set of this mount: a new word set remounts the game.
+  // svelte-ignore state_referenced_locally
+  const record =
+    part?.record ?? gameRecorder('english:quiz', rounds ? (recordAs ?? PRACTICE_VARIANT) : wordSet);
   /** Reading the question or previewing an option: a newer one stops the older. */
   const cardReader = reader<string>(destroyed);
   /** The 10 s preselection reset. */
@@ -50,8 +82,10 @@
     });
   }
 
-  // Primary = question language, target = answer language
-  const primaryLang = $derived(primaryLanguage.value);
+  // Primary = question language, target = answer language (a practice round: each question's own)
+  const primaryLang = $derived(
+    rounds ? (rounds[Math.min(idx, rounds.length - 1)]?.primary ?? 'cs') : primaryLanguage.value,
+  );
   const targetLang = $derived(primaryLang === 'cs' ? ('en' as const) : ('cs' as const));
 
   // Two-click/tap: first click previews + highlights blue, second confirms.
@@ -89,10 +123,13 @@
     return w.id;
   }
 
-  onMount(() => timer.start());
+  // A question of a mixed round: the host keeps the round's timer.
+  onMount(() => {
+    if (!part) timer.start();
+  });
   onDestroy(() => {
     cancelSpeech();
-    timer.hide();
+    if (!part) timer.hide();
   });
 
   /** Prepare data for a question at given index. Does NOT trigger speech. */
@@ -108,7 +145,7 @@
 
   // Starts once per mount; the route remounts the game with {#key} (plan 4.4).
   // svelte-ignore state_referenced_locally
-  queue = pickRound(words, maxWords);
+  queue = rounds ? rounds.map((r) => r.word) : pickRound(words, maxWords!);
   prepareQuestion(0);
 
   /** Speak the first question after component is mounted and rendered. */
@@ -119,8 +156,10 @@
   });
 
   function goToResults(c: number, t: number) {
-    timer.stop();
-    onfinish({ correct: c, total: t, mode: 'score' });
+    if (!part) timer.stop();
+    const result: GameResult = { correct: c, total: t, mode: 'score' };
+    record.recordGame(result);
+    onfinish(result);
   }
 
   function advanceToNext() {
@@ -145,6 +184,12 @@
     cardReader.stop();
     selected = answerKey(word);
 
+    record.recordAnswer(
+      englishItem(question.id, englishDirection(primaryLang)),
+      word.id === question.id,
+      idx,
+      answerText(word),
+    );
     if (word.id === question.id) {
       results = judged(results, idx, 'right');
       feedback = { type: 'good', text: '🎉 Správně!' };
@@ -164,9 +209,7 @@
 </script>
 
 <GameProgress
-  {results}
-  count={queue.length}
-  current={idx}
+  {...partStrip(part, results, queue.length, idx)}
   label="Otázka"
   attached
   frame={feedback ? (feedback.type === 'good' ? 'right' : 'wrong') : undefined}

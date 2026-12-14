@@ -25,18 +25,39 @@
      that true if two games ever share a component (plan 4.4). -->
 {#key data.game}
   {#if data.game === 'learn'}
-    <Learn words={data.words} />
+    <Learn words={data.words} wordSet={data.wordSetId} />
   {:else if data.game === 'pexeso'}
-    <Pexeso words={data.words} pairs={settings.get('max-pexeso')} {onfinish} />
+    <Pexeso
+      words={data.words}
+      wordSet={data.wordSetId}
+      pairs={settings.get('max-pexeso')}
+      {onfinish}
+    />
   {:else if data.game === 'quiz'}
-    <Quiz words={data.words} maxWords={settings.get('max-game')} {onfinish} />
+    <Quiz
+      words={data.words}
+      wordSet={data.wordSetId}
+      maxWords={settings.get('max-game')}
+      {onfinish}
+    />
   {:else if data.game === 'truefalse'}
-    <TrueFalse words={data.words} maxWords={settings.get('max-game')} {onfinish} />
+    <TrueFalse
+      words={data.words}
+      wordSet={data.wordSetId}
+      maxWords={settings.get('max-game')}
+      {onfinish}
+    />
   {:else if data.game === 'chain'}
-    <MemoryChain words={data.words} cards={settings.get('max-chain')} {onfinish} />
+    <MemoryChain
+      words={data.words}
+      wordSet={data.wordSetId}
+      cards={settings.get('max-chain')}
+      {onfinish}
+    />
   {:else if data.game === 'speech'}
     <SpeechRecognition
       words={data.words}
+      wordSet={data.wordSetId}
       dictionary={data.dictionary}
       maxWords={settings.get('max-game')}
       {onfinish}

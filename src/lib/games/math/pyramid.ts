@@ -1,6 +1,7 @@
 import { pick, type Random } from '#lib/utils.js';
 
 import type { PYRAMID_KINDS } from '#lib/curriculum/games.js';
+import type { GameResult } from '#lib/results.js';
 
 export type PyrType = (typeof PYRAMID_KINDS)[number];
 export type Op = '+' | '-';
@@ -386,4 +387,61 @@ export function checkCells(cells: readonly PyramidCell[]): PyramidCell[] {
 /** Every cell is given or checked right. */
 export function isSolved(cells: readonly PyramidCell[]): boolean {
   return cells.every((c) => c.given || c.status === 'correct');
+}
+
+/** A math fact as the child works it out (`a op b`), for recording (accounts plan, A9). */
+export interface CellFact {
+  a: number;
+  op: Op;
+  b: number;
+}
+
+/**
+ * The fact a cell is: a cell above the base is its two cells below with the
+ * row's operation; a base cell is worked out from the cell above it and its
+ * neighbour (the left base cell from the one above it and its right neighbour).
+ */
+export function cellFact(values: readonly number[], ops: readonly Op[], i: number): CellFact {
+  const row = PYRAMID_ROWS.findIndex((r) => r.includes(i));
+  const pos = PYRAMID_ROWS[row].indexOf(i);
+  if (row < PYRAMID_ROWS.length - 1) {
+    const below = PYRAMID_ROWS[row + 1];
+    return { a: values[below[pos]], op: ops[2 - row], b: values[below[pos + 1]] };
+  }
+  const above = PYRAMID_ROWS[row - 1];
+  const op = ops[0];
+  if (pos === 0) {
+    // parent = cell op right
+    const parent = values[above[0]];
+    const right = values[PYRAMID_ROWS[row][1]];
+    return op === '+' ? { a: parent, op: '-', b: right } : { a: parent, op: '+', b: right };
+  }
+  // parent = left op cell
+  const parent = values[above[pos - 1]];
+  const left = values[PYRAMID_ROWS[row][pos - 1]];
+  return op === '+' ? { a: parent, op: '-', b: left } : { a: left, op: '-', b: parent };
+}
+
+/** The cells the child fills in (not given). */
+export function openCellCount(cells: readonly PyramidCell[]): number {
+  return cells.filter((c) => !c.given).length;
+}
+
+/**
+ * The mistakes a check found: the cells wrong after it that were not wrong
+ * before it. A wrong entry counts once; editing a cell makes it idle again,
+ * so the same cell counts again only when it is wrong again at a later check.
+ */
+export function newMistakes(before: readonly PyramidCell[], after: readonly PyramidCell[]): number {
+  return after.filter((c, i) => c.status === 'wrong' && before[i]?.status !== 'wrong').length;
+}
+
+/**
+ * The game's result, scored like a score game: of all the cells to fill in
+ * every pyramid, each mistake takes one away, never below 0. So the medal and
+ * the stars follow the accuracy ((cells − mistakes) / cells) with the score
+ * tiers (90 % gold, 60 % silver).
+ */
+export function pyramidResult(cells: number, mistakes: number): GameResult {
+  return { correct: Math.max(0, cells - mistakes), total: cells, mode: 'score' };
 }
