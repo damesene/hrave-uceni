@@ -17,13 +17,15 @@ import type { SubjectId } from '#lib/curriculum/types.js';
 import type { Reaction } from '#lib/data/scoring.js';
 import Abacus from './props/Abacus.svelte';
 import HelloBubble from './props/HelloBubble.svelte';
-import Book from './props/Book.svelte';
+import Bus from './props/Bus.svelte';
+import FlagGround from './props/FlagGround.svelte';
 import GoldSparks from './props/GoldSparks.svelte';
 import Heart from './props/Heart.svelte';
 import Ladybird from './props/Ladybird.svelte';
 import Leaf from './props/Leaf.svelte';
 import Magnifier from './props/Magnifier.svelte';
 import MathBubble from './props/MathBubble.svelte';
+import RulerTriangle from './props/RulerTriangle.svelte';
 import SilverSparks from './props/SilverSparks.svelte';
 
 /** `smile`: closed happy arcs; `half`: lids half down, a gentle smile. */
@@ -32,7 +34,21 @@ export type Eyes = 'open' | 'smile' | 'half';
 export type Wing = 'rest' | 'hold' | 'out' | 'raise' | 'up';
 export type Mouth = 'closed' | 'open';
 /** Animations: classes on the root (`anim-blink` ...), stopped by reduced motion. */
-export type OwlAnimation = 'blink' | 'bob' | 'wave';
+export type OwlAnimation =
+  'blink' | 'bob' | 'wave' | 'wink' | 'dance' | 'hoot' | 'spin' | 'hop' | 'flap';
+
+/** Every animation (OwlGuide.svelte.test.ts checks each has its `.anim-<name>` rule). */
+export const OWL_ANIMATIONS: readonly OwlAnimation[] = [
+  'blink',
+  'bob',
+  'wave',
+  'wink',
+  'dance',
+  'hoot',
+  'spin',
+  'hop',
+  'flap',
+];
 
 export interface Pose {
   eyes: Eyes;
@@ -67,13 +83,31 @@ export const SLOTS = {
   bubble: { x: 170, y: 32, layer: 'front' },
   /** The middle of the owl, for things all round it (sparkles). */
   around: { x: 100, y: 110, layer: 'front' },
+  /** Between the eyes, for glasses (the nest). */
+  eyes: { x: 100, y: 90, layer: 'front' },
+  /** Under the head, for a scarf or a bow: the head covers its top, the wings its ends. */
+  neck: { x: 100, y: 128, layer: 'hand' },
+  /** Behind the body, for a backpack or a cape. */
+  back: { x: 100, y: 130, layer: 'behind' },
 } as const;
 export type Slot = keyof typeof SLOTS;
+
+/**
+ * Slots kept for a subject's marker (owner): every subject's outfit has a prop
+ * in one of them and no shop item uses them, so the subject reads whatever
+ * the owl wears (owl.test.ts).
+ */
+export const MARKER_SLOTS: readonly Slot[] = ['ground', 'beside'];
 export type Layer = (typeof SLOTS)[Slot]['layer'];
 
 export interface OwlProp {
   slot: Slot;
-  prop: Component;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each prop's own props
+  prop: Component<any>;
+  /** Props for the drawing (a bubble's text). */
+  args?: Record<string, unknown>;
+  /** A colour chosen in the nest (src/lib/nest/colors.ts; 0 or none: its own). */
+  hue?: number;
 }
 
 export interface Outfit {
@@ -90,12 +124,16 @@ export const BASE_POSE: Pose = {
   animations: ['blink', 'bob'],
 };
 
-/** What the owl carries on each subject's menu. Every subject has one (owl.test.ts). */
+/**
+ * What the owl carries on each subject's menu. Every subject has one, with a
+ * marker in a `MARKER_SLOTS` slot (owl.test.ts).
+ */
 export const OWL_SUBJECTS: Record<SubjectId, Outfit> = {
   english: {
     pose: { wings: ['hold', 'hold'], look: [2, -2] },
     props: [
-      { slot: 'hand', prop: Book },
+      { slot: 'hand', prop: Bus },
+      { slot: 'ground', prop: FlagGround },
       { slot: 'bubble', prop: HelloBubble },
     ],
   },
@@ -103,6 +141,7 @@ export const OWL_SUBJECTS: Record<SubjectId, Outfit> = {
     pose: { wings: ['hold', 'hold'], look: [0, 3] },
     props: [
       { slot: 'hand', prop: Abacus },
+      { slot: 'ground', prop: RulerTriangle },
       { slot: 'bubble', prop: MathBubble },
     ],
   },
@@ -138,8 +177,16 @@ export const OWL_REACTIONS: Record<Reaction, Outfit> = {
   },
 };
 
-/** The owl for a subject's menu, a medal, or neither (the 404 page, an empty grade). */
-export function owlOutfit(look: { subject?: SubjectId; reaction?: Reaction }): {
+/**
+ * The owl for a subject's menu, a medal, or neither (the 404 page, an empty
+ * grade). `worn` are the nest's things (src/lib/nest/art.ts, `wornProps`):
+ * each takes its slot, the outfit's props keep the other slots.
+ */
+export function owlOutfit(look: {
+  subject?: SubjectId;
+  reaction?: Reaction;
+  worn?: readonly OwlProp[];
+}): {
   pose: Pose;
   props: OwlProp[];
 } {
@@ -148,5 +195,10 @@ export function owlOutfit(look: { subject?: SubjectId; reaction?: Reaction }): {
     : look.subject
       ? OWL_SUBJECTS[look.subject]
       : { pose: {}, props: [] };
-  return { pose: { ...BASE_POSE, ...outfit.pose }, props: outfit.props };
+  const worn = look.worn ?? [];
+  const taken = new Set(worn.map((p) => p.slot));
+  return {
+    pose: { ...BASE_POSE, ...outfit.pose },
+    props: [...outfit.props.filter((p) => !taken.has(p.slot)), ...worn],
+  };
 }
