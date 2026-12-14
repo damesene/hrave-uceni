@@ -240,7 +240,7 @@ async function carry(page: Page, can: Locator, target: Locator) {
   const t = (await target.boundingBox())!;
   const from = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
   // The spout, relative to where the can is held (World.svelte, `place`).
-  const spout = { x: c.width * 0.48, y: c.height * 0.36 - c.height / 2 };
+  const spout = { x: c.width * 0.45, y: c.height * 0.3 - c.height / 2 };
   const to = { x: t.x + t.width / 2 - spout.x, y: t.y + t.height / 2 - spout.y };
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();

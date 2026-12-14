@@ -123,7 +123,29 @@ export interface AnimalSpot {
   y: number;
   k: number;
   flip?: boolean;
+  /** How far the drawing reaches above its spot at scale 1 (`ANIMAL_TOP`). */
+  top?: number;
 }
+
+/**
+ * How far each animal's drawing reaches above its spot, at scale 1 (measured
+ * from the drawings), so a wish bubble sits just over its head.
+ */
+export const ANIMAL_TOP: Record<AnimalId, number> = {
+  sparrow: 40,
+  tit: 36,
+  jay: 45,
+  squirrel: 60,
+  deer: 74,
+  hare: 70,
+  hedgehog: 32,
+  badger: 28,
+  owlet: 40,
+  snail: 32,
+  butterfly: 61,
+  ladybird: 20,
+  mouse: 32,
+};
 
 /** The feeding animals and the owlet: fixed spots by their place. */
 const FIXED: Partial<Record<AnimalId, AnimalSpot>> = {
@@ -148,9 +170,9 @@ const FIXED: Partial<Record<AnimalId, AnimalSpot>> = {
 /** Where an animal is drawn at its place (`placeOfAnimal`). */
 export function animalSpot(id: AnimalId, place: PlaceId): AnimalSpot {
   const fixed = FIXED[id];
-  if (fixed) return fixed;
+  if (fixed) return { ...fixed, top: ANIMAL_TOP[id] };
   const o = originOf(place);
-  return { x: o.x + 180, y: (BED_TOP[place] ?? o.y + 150) - 20, k: 1 };
+  return { top: ANIMAL_TOP[id], x: o.x + 180, y: (BED_TOP[place] ?? o.y + 150) - 20, k: 1 };
 }
 
 /**
@@ -177,7 +199,7 @@ export const WISH_BOX = { width: 60, height: 52 } as const;
  * in the animal's own place.
  */
 export function wishSpot(spot: AnimalSpot): { x: number; y: number } {
-  const top = spot.y - 56 * spot.k;
+  const top = spot.y - ((spot.top ?? 56) + 4) * spot.k;
   const side = 34 * spot.k + 4;
   const { width: w, height: h } = WISH_BOX;
   const candidates = [

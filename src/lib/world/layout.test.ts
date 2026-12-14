@@ -4,6 +4,7 @@ import { emptyGarden } from '../garden/garden.js';
 import { ANIMAL_IDS, ANIMALS } from '../nest/animals.js';
 import {
   GARDEN_YARD,
+  ANIMAL_TOP,
   animalSpot,
   BED_TOP,
   bedBox,
@@ -275,6 +276,16 @@ describe('the world', () => {
       const bed = bedBox(place, GARDEN.maxColumns, false);
       for (const { id, box } of boxes)
         expect(overlaps(box, bed), `${id} in the ${place} bed`).toBe(false);
+    }
+  });
+
+  it("a wish bubble sits just over its friend's head (where nothing is above it)", () => {
+    for (const id of ['snail', 'mouse', 'ladybird', 'butterfly'] as const) {
+      const spot = animalSpot(id, placeOfAnimal(id, emptyGarden()));
+      const bubble = wishSpot(spot);
+      const head = spot.y - ANIMAL_TOP[id] * spot.k;
+      if (bubble.y + WISH_BOX.height <= head)
+        expect(head - (bubble.y + WISH_BOX.height), id).toBeLessThan(20);
     }
   });
 

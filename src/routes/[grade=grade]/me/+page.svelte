@@ -114,7 +114,9 @@
         <div class="hero-top">
           <!-- The owl as she is at home; nothing to tap (owner: the nest is reached through the world). -->
           <div class="portrait" inert aria-hidden="true" data-testid="me-owl">
-            <div class="crop"><NestScene state={nest} spells={activeSpells(nest, today)} /></div>
+            <div class="crop">
+              <NestScene state={nest} spells={activeSpells(nest, today)} bubble={false} />
+            </div>
           </div>
           <p class="bubble" data-testid="me-bubble">
             Ahoj!

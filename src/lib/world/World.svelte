@@ -15,6 +15,7 @@
   import ProducePicture from '#lib/garden/art/ProducePicture.svelte';
   import WateringCan from '#lib/garden/art/WateringCan.svelte';
   import type { GardenState, Plant, PlantMove } from '#lib/garden/garden.js';
+  import { canPour } from '#lib/garden/garden.js';
   import { AREAS, CAN_SIZE, type AreaId } from '#lib/garden/seeds.js';
   import { acornPlain, acornText, acorns } from '#lib/acorns.js';
   import { ANIMAL_ART } from '#lib/nest/animal-art.js';
@@ -442,11 +443,11 @@
       x: Math.max(0, Math.min(W - CAN_BOX.width, w.x - grab.x)),
       y: Math.max(0, Math.min(H - CAN_BOX.height, w.y - grab.y)),
     };
-    const r = canEl.getBoundingClientRect();
-    // The spout's mouth itself (owner: the can held over the bed waters the
-    // plant whose box its spout is in, not a spot under it).
-    const sx = r.left + r.width * 0.98;
-    const sy = r.top + r.height * 0.36;
+    // The spout's mouth itself, as drawn and tilted (owner: the can held over
+    // the bed waters the plant whose box its spout is in).
+    const mouth = (canEl.querySelector('[data-spout]') ?? canEl).getBoundingClientRect();
+    const sx = mouth.left + mouth.width / 2;
+    const sy = mouth.top + mouth.height / 2;
     let next: Element | null = null;
     for (const el of document.elementsFromPoint(sx, sy)) {
       next = el.closest('[data-plant]');
@@ -457,16 +458,17 @@
       next?.classList.add('drag-over');
       over = next;
     }
-    pouring = !!next && !empty;
     const key = next?.getAttribute('data-plant');
+    const [area, col, row] = key?.split(':') ?? [];
+    const plant = key
+      ? garden.areas[area!]?.plants.find((p) => p.col === Number(col) && p.row === Number(row))
+      : undefined;
+    // Water runs only over a plant that takes it (the same rule as the pour).
+    const takes = !!plant && canPour(garden, area!, plant.col, plant.row).ok;
+    pouring = takes;
     const now = performance.now();
-    if (key && !empty && now - lastPour > 450) {
-      const [area, col, row] = key.split(':');
-      const plant = garden.areas[area!]?.plants.find(
-        (p) => p.col === Number(col) && p.row === Number(row),
-      );
-      if (plant && onplant(area!, plant, 'drag') === 'poured') lastPour = now;
-    }
+    if (takes && now - lastPour > 450 && onplant(area!, plant!, 'drag') === 'poured')
+      lastPour = now;
   }
   /** While the can or a plant is held near an edge of the window, the world pans under it. */
   function edgePan() {
@@ -1392,12 +1394,15 @@
     overflow: visible;
     filter: drop-shadow(0 6px 4px rgb(0 0 0 / 0.18));
   }
+  /* From the spout's mouth (114, 27 of the can's 120 × 90), straight down. */
   .stream {
     position: absolute;
-    right: -10%;
-    top: 38%;
+    left: 95%;
+    top: 30%;
     width: 30px;
     height: 70px;
+    margin-left: -15px;
+    transform-origin: 50% 0;
     transform: rotate(-26deg);
     pointer-events: none;
   }

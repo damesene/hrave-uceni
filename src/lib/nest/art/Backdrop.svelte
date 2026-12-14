@@ -12,7 +12,7 @@
 
 <style>
   .sky {
-    fill: #e0f2fe;
+    fill: #bae6fd;
   }
   :global(body:is(.evening, .night)) .sky {
     fill: #1e2a4a;

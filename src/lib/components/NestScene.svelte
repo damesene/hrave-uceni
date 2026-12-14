@@ -40,6 +40,8 @@
     eating?: string | null;
     /** Spells cast for today (F6), over the nest. */
     spells?: readonly SpellId[];
+    /** Her speech bubble from the nest; off where she already speaks (Můj pokrok's greeting). */
+    bubble?: boolean;
     onowl?: () => void;
   }
 
@@ -48,6 +50,7 @@
     play = null,
     run = 0,
     showing = false,
+    bubble = true,
     eating = null,
     spells = [],
     onowl,
@@ -78,7 +81,7 @@
   const worn = $derived(
     eating && FOOD_ART[eating]
       ? [...wornProps(state), { slot: 'hand' as const, prop: FOOD_ART[eating] }]
-      : trick
+      : trick || !bubble
         ? wornProps(state).filter((w) => w.slot !== 'bubble')
         : wornProps(state),
   );

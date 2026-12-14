@@ -18,6 +18,7 @@ afterEach(() => {
 function scene(props: {
   state: NestState;
   eating?: string | null;
+  bubble?: boolean;
   onowl?: () => void;
   play?: OwlAnimation | null;
   showing?: boolean;
@@ -121,6 +122,11 @@ describe('ItemPicture', () => {
     expect(bubble(scene({ state, play: 'wave' }))).not.toBeNull();
     unmount(app!);
     expect(bubble(scene({ state, play: 'wave', showing: true }))).toBeNull();
+  });
+
+  it('leaves her speech bubble off where she already speaks', () => {
+    const state = { ...emptyNest(), worn: { ...emptyNest().worn, bubble: 'bubble-ahoj' } };
+    expect(scene({ state, bubble: false }).querySelector('[data-slot="bubble"]')).toBeNull();
   });
 
   it('shows no trick when the show is off or the owl eats', () => {
