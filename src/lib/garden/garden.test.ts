@@ -14,6 +14,7 @@ import {
   moveTarget,
   moveTargetAt,
   moveSpots,
+  kindsAt,
   normalizeGarden,
   openArea,
   openAreas,
@@ -33,7 +34,17 @@ import {
   type GardenState,
   type Plant,
 } from './garden.js';
-import { AREA_IDS, AREAS, areaOfGrade, areaSeeds, PRODUCE, SEEDS } from './seeds.js';
+import {
+  AREA_IDS,
+  AREAS,
+  areaOfGrade,
+  areaSeeds,
+  cellsText,
+  fitsText,
+  PRODUCE,
+  SEEDS,
+  shapeText,
+} from './seeds.js';
 import { FOODS } from '../nest/animals.js';
 import { WISHES } from '../nest/wishes.js';
 
@@ -112,6 +123,26 @@ describe('the bed: 2 rows, columns, shapes', () => {
     expect(placeAt(two, 'flowerbed', 'tulip', 1, 1)).toEqual({ col: 1, row: 1 });
     expect(placeAt(bed(), 'flowerbed', 'cherry', 0, 1)).toBeNull();
     expect(placeAt(two, 'meadow', 'tulip', 0, 0)).toBeNull();
+  });
+
+  it('says in words how many cells a plant takes and what fits at a tapped cell', () => {
+    expect(['flower', 'bush', 'tree'].map((k) => cellsText(k as 'flower'))).toEqual([
+      '1 políčko',
+      '2 políčka',
+      '4 políčka',
+    ]);
+    expect(shapeText('flower')).toBe('1 políčko');
+    expect(shapeText('bush')).toBe('2 políčka · celý sloupeček');
+    expect(shapeText('tree')).toBe('4 políčka · 2 × 2');
+    expect(fitsText(['flower'])).toBe('kytička');
+    expect(fitsText(['bush', 'flower'])).toBe('kytička i keřík');
+    expect(fitsText(['tree', 'flower', 'bush'])).toBe('kytička, keřík i strom');
+    expect(fitsText([])).toBeNull();
+    const two = sown(bed('flowerbed', 3), 'tulip', 0, 0);
+    expect(kindsAt(two, 'flowerbed', 0, 1)).toEqual(['flower']);
+    expect(kindsAt(two, 'flowerbed', 1, 1)).toEqual(['flower', 'bush', 'tree']);
+    expect(kindsAt(sown(two, 'tulip', 2, 0), 'flowerbed', 1, 1)).toEqual(['flower', 'bush']);
+    expect(kindsAt(two, 'nowhere', 1, 1)).toEqual([]);
   });
 
   it('plants, moves and pulls out by any cell of the plant; plantAt finds it', () => {

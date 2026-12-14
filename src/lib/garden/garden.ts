@@ -31,7 +31,9 @@ import { GARDEN } from '../economy/numbers.js';
 import {
   AREA_IDS,
   areaOfGrade,
+  areaSeeds,
   FOOTPRINT,
+  isAreaId,
   getSeed,
   isProduce,
   type AreaId,
@@ -339,6 +341,15 @@ export function placeAt(
       if (fits(state, area, seedId, c, r, ignore)) return { col: c, row: r };
     }
   return null;
+}
+
+/** The kinds of plant that fit when the child taps a cell (`placeAt`, by the area's seeds). */
+export function kindsAt(state: GardenState, area: string, col: number, row: number): PlantKind[] {
+  if (!isAreaId(area)) return [];
+  return (['flower', 'bush', 'tree'] as const).filter((kind) => {
+    const seed = areaSeeds(area).find((s) => s.kind === kind);
+    return !!seed && placeAt(state, area, seed.id, col, row) !== null;
+  });
 }
 
 /** Whether a seed fits anywhere in the area. */
