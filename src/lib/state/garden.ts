@@ -12,7 +12,15 @@ import { GRADE_IDS, gradeSubjects } from '#lib/curriculum/index.js';
 import { AREA_TERMS, GARDEN } from '#lib/economy/numbers.js';
 import { animalsOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
 import { emptyGarden, openAreas, type AreaState, type GardenState } from '#lib/garden/garden.js';
-import { AREAS, areaOfGrade, isAreaId, type Area } from '#lib/garden/seeds.js';
+import {
+  AREAS,
+  FIRST_AREA,
+  areaOfGrade,
+  columnAlbumGrade,
+  isAreaId,
+  type Area,
+  type AreaId,
+} from '#lib/garden/seeds.js';
 import {
   albumUnlocked,
   albumUnlockText,
@@ -86,10 +94,16 @@ export interface AreaView {
 /**
  * The garden page's areas, in data order: every open area with its next
  * column, then the areas of the grades the app has that are not open yet
- * (grades 3 and 4 have no content yet: their areas wait as data), also
- * before the first game (the page says that game opens its grade's area).
+ * (grades 3 and 4 have no content yet: their areas wait as data). The first
+ * area (Záhonek) not open yet opens with the first game in any grade (owner,
+ * 2026-12-14); its columns count the album of the page's `grade`, any other
+ * area's its own grade's (`columnAlbumGrade`, as the `column` purchase).
  */
-export function areaViews(garden: GardenState, album: (grade: string) => GradeAlbum): AreaView[] {
+export function areaViews(
+  garden: GardenState,
+  album: (grade: string) => GradeAlbum,
+  grade: string,
+): AreaView[] {
   const open = openAreas(garden);
   const views: AreaView[] = open.map((id) => {
     const state = garden.areas[id]!;
@@ -97,33 +111,48 @@ export function areaViews(garden: GardenState, album: (grade: string) => GradeAl
     const next = nextColumn(state.columns);
     let column: ColumnOffer = { kind: 'max' };
     if (next && area) {
-      const ok = albumUnlocked(next.unlock, album(area.grade));
+      const by = columnAlbumGrade(area.id, grade);
+      const ok = albumUnlocked(next.unlock, album(by));
       column = ok
         ? { kind: 'buy', number: next.number, price: next.price }
         : {
             kind: 'locked',
             number: next.number,
             price: next.price,
-            text: albumUnlockText(next.unlock, area.grade),
+            text: albumUnlockText(next.unlock, by),
           };
     }
     return { id, area, open: state, column, offer: null };
   });
-  for (const grade of GRADE_IDS) {
-    const id = areaOfGrade(grade);
+  for (const g of GRADE_IDS) {
+    const id = areaOfGrade(g);
     if (!id || open.includes(id)) continue;
-    const ok = albumUnlocked(AREA_TERMS.unlock, album(grade));
+    const ok = albumUnlocked(AREA_TERMS.unlock, album(g));
     views.push({
       id,
       area: AREAS[id],
       open: null,
       column: { kind: 'max' },
-      offer: ok
-        ? { kind: 'buy', price: AREA_TERMS.price }
-        : { kind: 'locked', text: albumUnlockText(AREA_TERMS.unlock, grade) },
+      offer:
+        id === FIRST_AREA
+          ? { kind: 'locked', text: `Zahraj si první hru a otevře se ti ${AREAS[id].name}.` }
+          : ok
+            ? { kind: 'buy', price: AREA_TERMS.price }
+            : { kind: 'locked', text: albumUnlockText(AREA_TERMS.unlock, g) },
     });
   }
   return views;
+}
+
+/**
+ * The area a grade's world starts at and a watering round ends at: the
+ * grade's own area when it is open, else the first open area, else the first
+ * area (Záhonek, which the first game opens).
+ */
+export function homeArea(garden: GardenState, grade: string): AreaId {
+  const own = areaOfGrade(grade);
+  if (own && garden.areas[own] && placeOfArea(own)) return own;
+  return worldAreas(garden)[0] ?? FIRST_AREA;
 }
 
 /** Rows of every bed (for the page's grid). */
@@ -213,14 +242,13 @@ export const weedEnd = (result: { correct: number; total: number }): GardenEnd =
 });
 
 /**
- * Where a watering round ends: the world at the bed of the grade's area if
- * it is open, else the first open bed (the can stands at every bed).
+ * Where a watering round ends: the world at the bed of `homeArea` (the
+ * grade's area if it is open, else the first open bed; the can stands at
+ * every bed).
  */
 export function wateringEnd(grade: Grade): ReturnType<typeof routes.garden> {
-  const garden = gardenShown();
-  const own = areaOfGrade(grade);
-  const area = own && garden.areas[own] && placeOfArea(own) ? own : worldAreas(garden)[0];
-  return routes.garden(grade, { place: (area && placeOfArea(area)) || 'flowerbed', filled: true });
+  const place = placeOfArea(homeArea(gardenShown(), grade)) ?? 'flowerbed';
+  return routes.garden(grade, { place, filled: true });
 }
 
 /** The garden pages' guard: logged out, the grade. */

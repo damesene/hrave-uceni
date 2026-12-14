@@ -1,6 +1,7 @@
 /**
  * What opens a garden area or a bed column (accounts plan, "Garden v2"): the
- * album of the area's grade, counted as stickers reached and pages complete
+ * album of the area's grade (a column of the first area: of the grade it is
+ * widened in, `columnAlbumGrade` in seeds.ts), counted as stickers reached and pages complete
  * (`GradeAlbum`). The rules are data (`AREA_TERMS`, `COLUMN_TERMS` in
  * numbers.ts); this says whether one holds and how to say it to a child.
  * Pure, relative imports only.

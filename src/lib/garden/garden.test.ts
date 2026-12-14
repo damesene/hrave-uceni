@@ -36,6 +36,8 @@ import {
 } from './garden.js';
 import {
   AREA_IDS,
+  FIRST_AREA,
+  columnAlbumGrade,
   AREAS,
   areaOfGrade,
   areaSeeds,
@@ -68,6 +70,10 @@ describe('the data (one module: areas, plants, produce)', () => {
       expect(areaOfGrade(AREAS[id].grade)).toBe(id);
     }
     expect(areaOfGrade('9')).toBeNull();
+    // The first area's columns count the album of the grade played, any other its own grade's.
+    expect(columnAlbumGrade('flowerbed', '2')).toBe('2');
+    expect(columnAlbumGrade('flowerbed', '1')).toBe('1');
+    expect(columnAlbumGrade('meadow', '1')).toBe('2');
     expect(new Set(SEEDS.map((s) => s.id)).size).toBe(SEEDS.length);
   });
 
@@ -481,11 +487,15 @@ describe('the bed: 2 rows, columns, shapes', () => {
     for (let i = 0; i < 10; i++) g = addColumn(g, 'flowerbed');
     expect(g.areas.flowerbed!.columns).toBe(GARDEN.maxColumns);
     expect(addColumn(g, 'meadow')).toBe(g);
-    expect(openFirstArea(emptyGarden(), '2').areas).toEqual({
+    // The first area is Záhonek, whatever grade the first game is of (owner, 2026-12-14).
+    expect(FIRST_AREA).toBe('flowerbed');
+    expect(openFirstArea(emptyGarden()).areas).toEqual({
+      flowerbed: { columns: GARDEN.startColumns, plants: [] },
+    });
+    expect(openFirstArea(g)).toBe(g);
+    expect(openFirstArea(openArea(emptyGarden(), 'meadow')).areas).toEqual({
       meadow: { columns: GARDEN.startColumns, plants: [] },
     });
-    expect(openFirstArea(g, '2')).toBe(g);
-    expect(openFirstArea(emptyGarden(), '9')).toEqual(emptyGarden());
     expect(openAreas(openArea(g, 'meadow'))).toEqual(['flowerbed', 'meadow']);
   });
 });

@@ -30,7 +30,6 @@
   } from '#lib/garden/garden.js';
   import {
     AREAS,
-    areaOfGrade,
     areaSeeds,
     CAN_SIZE,
     cellsText,
@@ -74,6 +73,7 @@
     animalsShown,
     areaViews,
     gardenShown,
+    homeArea,
     wateringIn,
     weedsShown,
     weedSubject,
@@ -110,27 +110,12 @@
   const balance = $derived(account.wallet?.acorns ?? 0);
   const stats = $derived(account.stats ?? { knownWords: 0, knownFacts: 0, games: 0, stickers: 0 });
   const album = $derived(albumsOf(data.byGrade));
-  const views = $derived(areaViews(garden, album));
+  const views = $derived(areaViews(garden, album, data.grade));
   /**
-   * Areas not open, a fence with a lock where each bed will be; before any
-   * game the page's grade's area says the first game opens it.
+   * Areas not open, a fence with a lock where each bed will be (the first,
+   * Záhonek, says the first game opens it, on any grade).
    */
-  const closed = $derived.by((): AreaView[] => {
-    const none = !views.some((v) => v.open);
-    return views
-      .filter((v) => !v.open && v.area && placeOfArea(v.id))
-      .map((v) =>
-        none && v.id === firstArea
-          ? {
-              ...v,
-              offer: {
-                kind: 'locked',
-                text: `Zahraj si první hru a otevře se ti ${AREAS[v.id as AreaId].name}.`,
-              },
-            }
-          : v,
-      );
-  });
+  const closed = $derived(views.filter((v) => !v.open && v.area && placeOfArea(v.id)));
   const canWater = $derived(wateringIn(data.grade, data.words).length > 0);
   // The day moves on (today's spell ends at midnight): a look each half minute.
   let now = $state(Date.now());
@@ -151,10 +136,9 @@
   const query = page.url.searchParams;
   const asked = query.get('place');
   // svelte-ignore state_referenced_locally
-  const firstArea = areaOfGrade(data.grade);
   const start: PlaceId = isPlaceId(asked)
     ? asked
-    : ((firstArea && placeOfArea(firstArea)) ?? 'flowerbed');
+    : (placeOfArea(homeArea(garden, data.grade)) ?? 'flowerbed');
   // svelte-ignore state_referenced_locally
   const callout = query.get('filled')
     ? garden.water >= CAN_SIZE

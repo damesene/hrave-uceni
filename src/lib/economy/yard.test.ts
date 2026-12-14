@@ -178,6 +178,24 @@ describe('garden purchases (Garden v2)', () => {
     expect(buy(w, 'column', { area: 'lake' })).toEqual({ ok: false, reason: 'unknown' });
   });
 
+  it('widens the first area by the album of the grade it is bought in, another area by its own grade’s', () => {
+    const w = withGarden(
+      wallet({ acorns: 50 }),
+      openArea(gardenOf(withMeadow(wallet())), 'flowerbed'),
+    );
+    // Grade 2 has a sticker, grade 1 none.
+    const byGrade = (grade: string) => ({ stickers: grade === '2' ? 1 : 0, pages: 0 });
+    const from = (grade: string) => ctx({ grade, album: byGrade });
+    // Záhonek on a grade 2 page counts grade 2's album; on a grade 1 page grade 1's.
+    expect(buy(w, 'column', { area: 'flowerbed' }, from('2')).ok).toBe(true);
+    expect(buy(w, 'column', { area: 'flowerbed' }, from('1'))).toEqual({
+      ok: false,
+      reason: 'locked',
+    });
+    // Louka counts grade 2's album on any page.
+    expect(buy(w, 'column', { area: 'meadow' }, from('1')).ok).toBe(true);
+  });
+
   it('opens a further area for 20 once a page of its grade is complete; the first comes with a game', () => {
     const none = wallet({ acorns: 50 });
     expect(buy(none, 'area', { area: 'meadow' })).toEqual({ ok: false, reason: 'locked' });
@@ -251,17 +269,18 @@ describe('only friends wish (owner: tamed, never bought)', () => {
 });
 
 describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
-  it('the first game opens its grade’s area free; the sun shines on every area after each game; every 4th a weed', () => {
+  it('the first game opens Záhonek free in any grade; the sun shines on every area after each game; every 4th a weed', () => {
     let w = wallet({ acorns: 5 });
     let p = progress();
+    // A game of grade 2: Záhonek (grade 1's area) opens, never Louka first (owner, 2026-12-14).
     ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
-    expect(gardenOf(w).areas).toEqual({ meadow: { columns: 1, plants: [] } });
+    expect(gardenOf(w).areas).toEqual({ flowerbed: { columns: 1, plants: [] } });
     // A later game of another grade opens nothing more (further areas are bought).
     ({ wallet: w, progress: p } = play(w, p, batch([quiz({ grade: '1' })])));
-    expect(openAreas(gardenOf(w))).toEqual(['meadow']);
-    w = bought(w, 'seed', { seed: 'poppy', area: 'meadow', col: 0, row: 0 });
+    expect(openAreas(gardenOf(w))).toEqual(['flowerbed']);
+    w = bought(w, 'seed', { seed: 'tulip', area: 'flowerbed', col: 0, row: 0 });
     ({ wallet: w, progress: p } = play(w, p, batch([quiz(), quiz()])));
-    expect(stage(meadow(w).plants[0])).toBe('grown');
+    expect(stage(gardenOf(w).areas.flowerbed!.plants[0])).toBe('grown');
     expect(gardenOf(w)).toMatchObject({ games: 4, weeds: 1 });
     // The same batch again changes nothing; a game not finished brings no sunshine.
     const last = batch([quiz({ finished: false, result: undefined })]);
@@ -528,30 +547,31 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     };
     const at = (area: string, col: number, row: number) => ({ area, col, row });
     const change = (kind: string, args: Record<string, unknown>) => ({ kind, grade: '2', args });
+    // The first game opens Záhonek (grade 2's games, owner 2026-12-14).
     for (let i = 0; i < 10; i++) apply([quiz({}, 2, 2)]);
-    shop('column', { area: 'meadow' });
-    shop('seed', { seed: 'hazel', ...at('meadow', 1, 0) });
-    shop('seed', { seed: 'poppy', ...at('meadow', 0, 0) });
+    shop('column', { area: 'flowerbed' });
+    shop('seed', { seed: 'lavender', ...at('flowerbed', 1, 0) });
+    shop('seed', { seed: 'carrot', ...at('flowerbed', 0, 0) });
     shop('feeder', { food: 'seeds' });
     apply([round('garden', 3, 5), quiz({}, 2, 2)]);
-    apply([], [change('move-plant', { ...at('meadow', 0, 0), toCol: 0, toRow: 1 })]);
-    // The poppy onto a cell of the hazel (the hazel makes room), then the hazel back (a swap).
+    apply([], [change('move-plant', { ...at('flowerbed', 0, 0), toCol: 0, toRow: 1 })]);
+    // The carrot onto a cell of the lavender (the lavender makes room), then the lavender back (a swap).
     apply(
       [],
       [
-        change('move-plant', { ...at('meadow', 0, 1), toCol: 1, toRow: 1 }),
-        change('move-plant', { ...at('meadow', 0, 0), toCol: 1, toRow: 0 }),
+        change('move-plant', { ...at('flowerbed', 0, 1), toCol: 1, toRow: 1 }),
+        change('move-plant', { ...at('flowerbed', 0, 0), toCol: 1, toRow: 0 }),
       ],
     );
-    expect(gardenOf(w).areas.meadow!.plants).toMatchObject([
-      { seed: 'hazel', col: 1, row: 0 },
-      { seed: 'poppy', col: 0, row: 1 },
+    expect(gardenOf(w).areas.flowerbed!.plants).toMatchObject([
+      { seed: 'lavender', col: 1, row: 0 },
+      { seed: 'carrot', col: 0, row: 1 },
     ]);
     apply([round('garden', 5, 5)]);
-    // The next day: more games, the flowerbed bought, the poppy out, the hazel picked.
+    // The next day: more games, the meadow bought, the carrot picked, the lavender out.
     t += 86_400_000;
     for (let i = 0; i < 12; i++) apply([quiz({ started: '2026-12-14T09:50:00.000Z' }, 2, 2)]);
-    shop('area', { area: 'flowerbed' });
+    shop('area', { area: 'meadow' });
     t += 86_400_000;
     for (let i = 0; i < 4; i++) apply([quiz({ started: '2026-12-15T09:50:00.000Z' }, 2, 2)]);
     // The sparrow tamed (three feeds), so a wish can come (only friends wish).
@@ -561,18 +581,18 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     }
     for (let i = 0; i < 5; i++) apply([quiz({ started: '2026-12-16T10:50:00.000Z' }, 2, 2)]);
     shop('gift', { wish: wishesOf(w).open!.id });
-    apply([], [change('remove-plant', at('meadow', 0, 1))]);
-    apply([], [change('harvest', at('meadow', 1, 1))]);
+    apply([], [change('harvest', at('flowerbed', 0, 1))]);
+    apply([], [change('remove-plant', at('flowerbed', 1, 0))]);
 
     const rebuilt = rebuildWallet([h], w.updated);
     expect(rebuilt.acorns).toBe(w.acorns);
     expect(rebuilt.parts).toEqual(w.parts);
     // And there is something in it to rebuild.
-    const rebuiltMeadow = gardenOf(rebuilt).areas.meadow!;
-    expect(rebuiltMeadow.columns).toBe(2);
-    expect(rebuiltMeadow.plants).toMatchObject([{ seed: 'hazel', col: 1, row: 0 }]);
-    expect(gardenOf(rebuilt).areas.flowerbed).toEqual({ columns: 1, plants: [] });
-    expect(gardenOf(rebuilt).basket.hazelnut).toBeGreaterThan(0);
+    const rebuiltBed = gardenOf(rebuilt).areas.flowerbed!;
+    expect(rebuiltBed.columns).toBe(2);
+    expect(rebuiltBed.plants).toMatchObject([{ seed: 'carrot', col: 0, row: 1 }]);
+    expect(gardenOf(rebuilt).areas.meadow).toEqual({ columns: 1, plants: [] });
+    expect(gardenOf(rebuilt).basket.carrot).toBeGreaterThan(0);
     expect(gardenOf(rebuilt).weeds).toBeGreaterThan(0);
     expect(animalsOf(rebuilt).visits.sparrow).toBe(TAME_VISITS);
     expect(wishesOf(rebuilt).fulfilled).toHaveLength(1);

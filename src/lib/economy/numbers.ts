@@ -158,7 +158,10 @@ export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock
  */
 export const SEED_PRICE = { flower: 2, bush: 5, tree: 10 } as const;
 
-/** What opens a garden area or a column: the album of the area's grade (garden/unlocks.ts). */
+/**
+ * What opens a garden area or a column: the album of the area's grade (a
+ * column of the first area: of the grade played, garden/unlocks.ts).
+ */
 export type AlbumUnlock =
   | { kind: 'none' }
   | { kind: 'album-stickers'; count: number }
@@ -168,9 +171,9 @@ const albumStickers = (count: number): AlbumUnlock => ({ kind: 'album-stickers',
 const albumPages = (count: number): AlbumUnlock => ({ kind: 'album-pages', count });
 
 /**
- * A further garden area (owner): the first opens free with the first game
- * of its grade; another opens once a page of its grade's album is complete,
- * then costs 20.
+ * A further garden area (owner): the first (Záhonek) opens free with the
+ * first game in any grade; another opens once a page of its grade's album is
+ * complete, then costs 20.
  */
 export const AREA_TERMS: { price: number; unlock: AlbumUnlock } = {
   price: 20,
@@ -180,7 +183,8 @@ export const AREA_TERMS: { price: number; unlock: AlbumUnlock } = {
 /**
  * Each bed column by its number (owner): the 1st is open with the area, the
  * 2nd with the first sticker "umím" in its grade's album, the 3rd to 6th
- * with 1 to 4 complete pages of it.
+ * with 1 to 4 complete pages of it (the first area's: the album of the grade
+ * it is widened in, `columnAlbumGrade`).
  */
 export const COLUMN_TERMS: Readonly<Record<number, { price: number; unlock: AlbumUnlock }>> = {
   2: { price: 5, unlock: albumStickers(1) },

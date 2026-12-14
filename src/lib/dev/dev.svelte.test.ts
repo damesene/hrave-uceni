@@ -102,7 +102,7 @@ describe('stages', () => {
       expect(await json(historyKey(DEV_LOGIN, day), parseHistory)).not.toBeNull();
     const wallet = await json(walletKey(DEV_LOGIN), parseWallet);
     expect(wallet!.acorns).toBeGreaterThan(0);
-    // The garden: the current grade's area, a second column, a flower and a bush.
+    // The garden: the first area (Záhonek), a second column, a flower and a bush.
     const garden = gardenOf(wallet!);
     expect(garden.areas.flowerbed).toMatchObject({ columns: 2 });
     expect(garden.areas.flowerbed!.plants).toHaveLength(2);
@@ -116,7 +116,7 @@ describe('stages', () => {
     );
   });
 
-  it('plays mostly in the grade shown', async () => {
+  it('plays mostly in the grade shown; the garden is the Záhonek in grade 2 too', async () => {
     shownGrade = '2';
     await applyStage(app, 'week');
     const progress = await json(progressKey(DEV_LOGIN), parseProgress);
@@ -124,6 +124,11 @@ describe('stages', () => {
     expect(grades.filter((g) => g === '2').length).toBeGreaterThan(
       grades.filter((g) => g === '1').length,
     );
+    // The first game opens the Záhonek in any grade; the stage widens and sows the area open.
+    const garden = gardenOf((await json(walletKey(DEV_LOGIN), parseWallet))!);
+    expect(Object.keys(garden.areas)).toEqual(['flowerbed']);
+    expect(garden.areas.flowerbed).toMatchObject({ columns: 2 });
+    expect(garden.areas.flowerbed!.plants).toHaveLength(2);
   });
 
   it('month has more than a week; start is one day', async () => {

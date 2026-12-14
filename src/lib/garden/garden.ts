@@ -9,9 +9,9 @@
  * `user:rebuild` run them alike, driven by the games of the ledger
  * (`yard.ts`). Relative imports only.
  *
- * - The first area opens free with the first game of its grade
- *   (`openFirstArea`); further areas and columns are bought (`kinds/area.ts`,
- *   `kinds/column.ts`).
+ * - The first area (`FIRST_AREA`, Záhonek) opens free with the first game in
+ *   any grade (`openFirstArea`); further areas and columns are bought
+ *   (`kinds/area.ts`, `kinds/column.ts`).
  * - Plants grow by drops (`GARDEN.dropsToGrow`: a flower 2, a bush 4, a
  *   tree 8): the child pours the can on a plant of their choice, a drop at a
  *   time (`pour`, a free change), and every game played elsewhere is one
@@ -30,7 +30,7 @@
 import { GARDEN } from '../economy/numbers.js';
 import {
   AREA_IDS,
-  areaOfGrade,
+  FIRST_AREA,
   areaSeeds,
   FOOTPRINT,
   isAreaId,
@@ -150,13 +150,13 @@ export function openArea(state: GardenState, area: AreaId): GardenState {
 }
 
 /**
- * A game of `grade` in a garden with no area yet: the grade's area opens
- * free (the first area, owner: "of the first grade the child plays").
+ * A game, of any grade, in a garden with no area yet: the first area
+ * (`FIRST_AREA`, Záhonek) opens free (owner, 2026-12-14: Záhonek always
+ * opens before Louka).
  */
-export function openFirstArea(state: GardenState, grade: string): GardenState {
+export function openFirstArea(state: GardenState): GardenState {
   if (Object.keys(state.areas).length > 0) return state;
-  const area = areaOfGrade(grade);
-  return area ? openArea(state, area) : state;
+  return openArea(state, FIRST_AREA);
 }
 
 /** One column more in an open area, at most `maxColumns`. */

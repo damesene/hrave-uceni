@@ -13,10 +13,10 @@ import type { Category } from '#lib/content/types.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
 import { deviceOffset } from '#lib/economy/days.js';
 import { emptyWallet, parseWallet, walletKey } from '#lib/economy/wallet.js';
-import { fullGrowth, harvestYield, plantKind } from '#lib/garden/garden.js';
+import { fullGrowth, harvestYield, openAreas, plantKind } from '#lib/garden/garden.js';
 import { GARDEN } from '#lib/economy/numbers.js';
 import { GARDEN_VARIANT, WATERING_SIZE } from '#lib/garden/practice.js';
-import { areaOfGrade, areaSeeds, type PlantKind } from '#lib/garden/seeds.js';
+import { areaOfGrade, areaSeeds, isAreaId, type PlantKind } from '#lib/garden/seeds.js';
 import { gardenOf } from '#lib/economy/yard.js';
 import { gradeSubjects } from '#lib/curriculum/index.js';
 import { clockItem, englishItem, mathItem } from '#lib/progress/items.js';
@@ -194,11 +194,14 @@ export async function addAcorns(server: DevServer, count: number, now: number): 
 /** What the garden step does ("Garden v2"): in the current grade's area, then maybe another's. */
 export interface GardenParams {
   day: number;
-  /** Columns to buy in the first area (each in order; the API checks order and price). */
+  /**
+   * Columns to buy in the area open (the first area, Záhonek, which the first
+   * game opens in any grade; each in order; the API checks order and price).
+   */
   columns: number;
-  /** Plants of the first area by kind (its seed of that kind, one with produce first), at their top left cell. */
+  /** Plants of that area by kind (its seed of that kind, one with produce first), at their top left cell. */
   plants: { kind: PlantKind; col: number; row: number }[];
-  /** Also open the next grade's area (one purchase). */
+  /** Also open the area of a grade played (the current first) that is not open yet (one purchase). */
   area?: boolean;
 }
 
@@ -207,7 +210,9 @@ const garden: StageStep<GardenParams> = {
   label: 'Zahrádka',
   async run(ctx, { day, columns, plants, area }) {
     const at = afterGames(ctx, day);
-    const first = areaOfGrade(ctx.grades[0].grade);
+    const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
+    const open = wallet ? openAreas(gardenOf(wallet.value)) : [];
+    const first = open.find(isAreaId);
     if (!first) return;
     let widened = 0;
     for (let i = 0; i < columns; i++) if (await shop(ctx, 'column', { area: first }, at)) widened++;
@@ -218,10 +223,7 @@ const garden: StageStep<GardenParams> = {
       if (seed && (await shop(ctx, 'seed', { seed: seed.id, area: first, col, row }, at)))
         planted++;
     }
-    const other = ctx.grades
-      .slice(1)
-      .map((g) => areaOfGrade(g.grade))
-      .find(Boolean);
+    const other = ctx.grades.map((g) => areaOfGrade(g.grade)).find((a) => a && !open.includes(a));
     const opened = area && other ? await shop(ctx, 'area', { area: other }, at) : false;
     ctx.log.push(`${widened} sloupečků, ${planted} rostlin${opened ? `, ${other}` : ''}`);
   },

@@ -1,6 +1,6 @@
 /**
- * `area`: a further garden area opened ("Garden v2"): the first area opens
- * free with the first game of its grade (`tickYard`); another once a page of
+ * `area`: a further garden area opened ("Garden v2"): the first area
+ * (Záhonek) opens free with the first game in any grade (`tickYard`); another once a page of
  * its grade's album is complete (`AREA_TERMS`; checked where the album is
  * known, `PurchaseContext.album`), for 20 acorns. `{ area: 'meadow' }`.
  */

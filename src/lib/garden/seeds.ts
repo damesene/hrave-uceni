@@ -331,7 +331,11 @@ export const CAN_SIZE = GARDEN.canSize;
 
 export interface Area {
   id: AreaId;
-  /** The grade whose album opens it (and whose first game opens it free). */
+  /**
+   * The grade whose album opens it and widens it; the first area
+   * (`FIRST_AREA`) opens free with the first game in any grade and is widened
+   * by the album of the grade played (`columnAlbumGrade`).
+   */
   grade: string;
   name: string;
   /** "Otevřít louku". */
@@ -347,6 +351,20 @@ export const AREAS: Record<AreaId, Area> = {
   orchard: { id: 'orchard', grade: '4', name: 'Sad', accusative: 'sad', emoji: '🍎' },
 };
 export const AREA_IDS = Object.keys(AREAS) as AreaId[];
+
+/**
+ * The area the first game opens, in any grade (owner, 2026-12-14: Záhonek
+ * always opens before Louka).
+ */
+export const FIRST_AREA: AreaId = AREA_IDS[0];
+
+/**
+ * Whose album widens an area's bed (`COLUMN_TERMS`): the first area's that of
+ * the grade it is widened in (the page's, the purchase's `grade`; owner,
+ * 2026-12-14), any other area's that of its own grade.
+ */
+export const columnAlbumGrade = (area: AreaId, grade: string): string =>
+  area === FIRST_AREA ? grade : AREAS[area].grade;
 
 export const isAreaId = (v: unknown): v is AreaId =>
   typeof v === 'string' && Object.hasOwn(AREAS, v);

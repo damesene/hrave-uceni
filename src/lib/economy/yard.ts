@@ -69,8 +69,8 @@ export type GardenRound = 'water' | 'weed';
 /**
  * The wallet after the game lines of a batch (`why: 'game'`, in order), each
  * one game finished:
- * - the garden: the first game of a grade with an area opens that area free
- *   when none is open yet (`gr`); a watering round adds a drop per right
+ * - the garden: the first game, of any grade (`gr`), opens the first area
+ *   (Záhonek) free when none is open yet; a watering round adds a drop per right
  *   answer (`r`; a wrong one adds none), a weed's round all right (`r` =
  *   `a`) pulls a weed, any other game is sunshine on every area (a drop's
  *   growth, every 4th a weed, every 5th produce);
@@ -89,7 +89,7 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
   for (const e of games) {
     const day = e.d ?? e.at.slice(0, 10);
     if (e.gr !== undefined) {
-      garden = openFirstArea(garden, e.gr);
+      garden = openFirstArea(garden);
       garden =
         e.gd === 'water'
           ? water(garden, e.r ?? 0)

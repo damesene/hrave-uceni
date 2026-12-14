@@ -187,12 +187,12 @@ async function apart(a: Locator, b: Locator) {
 }
 
 /** Plays a quiz of 3 (a game: sunshine, visitors, a wish's count, the batch). */
-async function playGame(page: Page, api: FakeApi, games = 1) {
+async function playGame(page: Page, api: FakeApi, games = 1, grade = '1') {
   const before = results(api);
   for (let i = 0; i < games; i++) {
-    await page.goto('/1/english/unit1/quiz');
+    await page.goto(`/${grade}/english/unit1/quiz`);
     await answerQuiz(page, 3);
-    await expect(page).toHaveURL(/\/1\/english\/unit1\/results/);
+    await expect(page).toHaveURL(new RegExp(`/${grade}/english/unit1/results`));
   }
   await expect.poll(() => results(api)).toBeGreaterThan(before);
 }
@@ -617,6 +617,34 @@ test.describe('logged in', () => {
     await expect(page.getByTestId(`garden-bed-${BED}`)).toBeVisible();
     expect(stored(api).areas).toEqual({ [BED]: { columns: 1, plants: [] } });
     expect(shops(api)).toBe(0);
+  });
+
+  test('a grade 2 child: the first game opens the Záhonek too, widened by the album of grade 2', async ({
+    page,
+  }) => {
+    // A short quiz in grade 2 too (the fixture sets grade 1's).
+    await page.addInitScript(() => localStorage.setItem('hrave-uceni:grade-2:en:max-game', '3'));
+    // Nothing known yet in any album.
+    const learning = { ...PROGRESS, items: { 'math:3+4': item(3) }, best: {}, recent: [] };
+    const api = await open(page, purse(emptyGarden()), learning);
+    await page.goto('/2/me/garden');
+    // Before the first game the world starts at the Záhonek, which it opens (owner: never Louka first).
+    await expect(page.getByTestId('world')).toHaveAttribute('data-place', BED);
+    await page.getByTestId(`garden-area-lock-${BED}`).click();
+    await expect(page.getByTestId('garden-dialog')).toContainText(
+      'Zahraj si první hru a otevře se ti Záhonek.',
+    );
+    await page.getByTestId('garden-cancel').click();
+    await playGame(page, api, 1, '2');
+    expect(stored(api).areas).toEqual({ [BED]: { columns: 1, plants: [] } });
+    await page.goto('/2/me/garden');
+    await expect(page.getByTestId('world')).toHaveAttribute('data-place', BED);
+    await expect(page.getByTestId('garden-area-lock-meadow')).toBeVisible();
+    // Its next column counts the album of the grade played (2), not of its own grade (1).
+    await page.getByTestId(`garden-column-${BED}`).click();
+    await expect(page.getByTestId('garden-dialog')).toContainText(
+      'Otevře se, až v albu 2. třídy získáš první nálepku.',
+    );
   });
 
   test('sow (one request), water by keyboard: right answers fill the can, the round ends at the bed', async ({
