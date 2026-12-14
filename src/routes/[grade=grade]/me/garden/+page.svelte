@@ -4,7 +4,10 @@
   import type { PageProps } from './$types';
   import { acornText, acorns, type AcornText as Text } from '#lib/acorns.js';
   import AcornText from '#lib/components/AcornText.svelte';
+  import ChoiceList from '#lib/components/ChoiceList.svelte';
+  import ChoiceRow from '#lib/components/ChoiceRow.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
+  import Dialog from '#lib/components/Sheet.svelte';
   import { deviceOffset, localDayAt } from '#lib/economy/days.js';
   import { GARDEN } from '#lib/economy/numbers.js';
   import PlotPicture from '#lib/garden/art/PlotPicture.svelte';
@@ -210,12 +213,12 @@
     | { kind: 'sow'; area: string; col: number; row: number; seed: Seed | null }
     | { kind: 'plant'; area: string; col: number; row: number; remove: boolean }
     | { kind: 'confirm'; verb: VerbKind; ask: Text; run: () => Promise<ShopResult> }
-    | { kind: 'basket'; produce: string | null }
+    | { kind: 'basket' }
     | { kind: 'feeding'; place: FeedingPlaceId }
     | { kind: 'wish' }
     | { kind: 'locked'; text: string };
   let sheet = $state<Sheet | null>(null);
-  let dialog = $state<HTMLDialogElement>();
+  let dialog = $state<Dialog>();
   let busy = $state(false);
   /**
    * The plant being moved: by its menu's Přesadit until a place is tapped
@@ -259,7 +262,7 @@
   function open(next: Sheet) {
     message = null;
     sheet = next;
-    if (!dialog?.open) dialog?.showModal();
+    dialog?.open();
   }
   function close() {
     dialog?.close();
@@ -494,7 +497,7 @@
     return 'Ťukni na zelené políčko.';
   });
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && moving && !dialog?.open) {
+    if (e.key === 'Escape' && moving && !sheet) {
       e.preventDefault();
       cancelMove();
     }
@@ -668,7 +671,7 @@
     {onplantdrag}
     {onfruit}
     {oncolumn}
-    onbasket={() => open({ kind: 'basket', produce: null })}
+    onbasket={() => open({ kind: 'basket' })}
     {oncan}
     onfeeding={(place) => open({ kind: 'feeding', place })}
     {onanimal}
@@ -679,22 +682,43 @@
     {onthing}
   />
 
-  <dialog
+  {#snippet yesButton()}
+    {#if sheet?.kind === 'confirm'}
+      <button
+        class="btn btn-primary"
+        type="button"
+        onclick={yes}
+        disabled={busy}
+        data-testid="garden-yes"
+      >
+        {VERBS[sheet.verb]}
+      </button>
+    {:else}
+      <button class="btn btn-primary" type="button" onclick={pullOut} data-testid="garden-yes">
+        Vytrhnout
+      </button>
+    {/if}
+  {/snippet}
+
+  <Dialog
     bind:this={dialog}
-    class="sheet glass"
-    aria-labelledby="garden-dialog-title"
+    labelledby="garden-dialog-title"
+    testid="garden-dialog"
+    closeTestid="garden-close"
     onclose={() => (sheet = null)}
-    data-testid="garden-dialog"
+    actions={sheet?.kind === 'confirm' || (sheet?.kind === 'plant' && sheet.remove)
+      ? yesButton
+      : undefined}
   >
     {#if sheet?.kind === 'sow'}
       {@const s = sheet}
       <h2 id="garden-dialog-title">Co zasadit?</h2>
       <p class="fits" data-testid="garden-fits">Sem se vejde: <b>{fitsHere(s)}</b></p>
-      <ul class="seeds">
+      <ChoiceList>
         {#each areaSeeds(s.area as AreaId) as seed (seed.id)}
           {@const state = seedState(s, seed)}
-          <li class="seed" data-testid="garden-seed-{seed.id}" data-state={state}>
-            <span class="seed-picture">
+          <ChoiceRow name={seed.name} testid="garden-seed-{seed.id}" data-state={state}>
+            {#snippet picture()}
               <PlotPicture
                 plant={{
                   seed: seed.id,
@@ -706,18 +730,17 @@
                 }}
                 still
               />
-            </span>
-            <span class="seed-name">{seed.name}</span>
-            <span class="seed-kind">
+            {/snippet}
+            {#snippet line()}
               <span class="shape" data-testid="garden-footprint-{seed.id}">
                 <ShapePicture kind={seed.kind} columns={2} label={FIT_TEXT[seed.kind]} />
                 {cellsText(seed.kind)}
               </span>
               <AcornText text={acornText`${acorns(SEED_PRICE[seed.kind])}`} />
-            </span>
+            {/snippet}
             {#if state === 'ok'}
               <button
-                class="btn btn-primary btn-sm btn-block"
+                class="btn btn-primary btn-sm"
                 type="button"
                 onclick={() => sow(s, seed)}
                 data-testid="garden-pick-{seed.id}"
@@ -725,64 +748,25 @@
                 {VERBS.seed}
               </button>
             {:else if state === 'short'}
-              <span class="note">
-                <span>
-                  <AcornText
-                    text={acornText`Ještě nasbírej ${acorns(SEED_PRICE[seed.kind] - balance)}`}
-                  />
-                </span>
+              <span>
+                <AcornText
+                  text={acornText`Ještě nasbírej ${acorns(SEED_PRICE[seed.kind] - balance)}`}
+                />
               </span>
             {:else}
-              <span class="note">🚫 Sem se nevejde. {FIT_TEXT[seed.kind]}</span>
+              <span>🚫 Sem se nevejde. {FIT_TEXT[seed.kind]}</span>
             {/if}
-          </li>
+          </ChoiceRow>
         {/each}
-      </ul>
-      <div class="actions">
-        <button class="btn btn-secondary" type="button" onclick={close} data-testid="garden-cancel">
-          Zavřít
-        </button>
-      </div>
+      </ChoiceList>
     {:else if sheet?.kind === 'confirm'}
       <h2 id="garden-dialog-title"><AcornText text={sheet.ask} /></h2>
-      <div class="actions">
-        <button class="btn btn-secondary" type="button" onclick={close} data-testid="garden-no">
-          Ne
-        </button>
-        <button
-          class="btn btn-primary"
-          type="button"
-          onclick={yes}
-          disabled={busy}
-          data-testid="garden-yes"
-        >
-          {VERBS[sheet.verb]}
-        </button>
-      </div>
     {:else if sheet?.kind === 'locked'}
       <h2 id="garden-dialog-title">🔒 {sheet.text}</h2>
-      <div class="actions">
-        <button class="btn btn-secondary" type="button" onclick={close} data-testid="garden-cancel">
-          Zavřít
-        </button>
-      </div>
     {:else if sheet?.kind === 'plant' && sheetPlant && sheet.remove}
       <h2 id="garden-dialog-title">
         Vytrhnout {getSeed(sheetPlant.seed)!.accusative}? Semínko se nevrátí.
       </h2>
-      <div class="actions">
-        <button
-          class="btn btn-secondary"
-          type="button"
-          onclick={() => sheet?.kind === 'plant' && (sheet = { ...sheet, remove: false })}
-          data-testid="garden-no"
-        >
-          Ne
-        </button>
-        <button class="btn btn-primary" type="button" onclick={pullOut} data-testid="garden-yes">
-          Vytrhnout
-        </button>
-      </div>
     {:else if sheet?.kind === 'plant' && sheetPlant}
       {@const s = sheet}
       {@const seed = getSeed(sheetPlant.seed)!}
@@ -842,82 +826,51 @@
         >
           Vytrhnout
         </button>
-        <button
-          class="btn btn-quiet btn-block"
-          type="button"
-          onclick={close}
-          data-testid="garden-cancel"
-        >
-          Zavřít
-        </button>
       </div>
     {:else if sheet?.kind === 'basket'}
-      {@const s = sheet}
       <h2 id="garden-dialog-title">🧺 Košík</h2>
       {#if !basket.length}
         <p class="note">Košík je prázdný. Ovoce a zeleninu utrhneš ťuknutím na rostlinku.</p>
-      {:else if !s.produce}
-        <ul class="produce">
-          {#each basket as [id, n] (id)}
-            <li>
-              <button
-                type="button"
-                class="btn btn-secondary produce-pick"
-                onclick={() => (sheet = { kind: 'basket', produce: id })}
-                aria-label="{produceName(id)}: {n}"
-                data-testid="garden-produce-{id}"
-                data-count={n}
-              >
-                <span class="pic" aria-hidden="true"><ProducePicture {id} /></span>
-                <span aria-hidden="true">{n}</span>
-              </button>
-            </li>
-          {/each}
-        </ul>
       {:else}
-        {@const id = s.produce}
-        {@const uses = basketUses(id)}
-        <p class="picked">
-          <span class="pic" aria-hidden="true"><ProducePicture {id} /></span>
-          {produceName(id)} · {garden.basket[id] ?? 0}
-        </p>
-        <div class="menu">
-          <button
-            class="btn btn-primary btn-block"
-            type="button"
-            onclick={() => give(id, 'owl')}
-            data-testid="garden-give-owl"
-          >
-            🦉 {VERBS.food}
-          </button>
-          {#if uses.wish}
-            <button
-              class="btn btn-primary btn-block"
-              type="button"
-              onclick={() => give(id, 'wish')}
-              data-testid="garden-give-wish"
-            >
-              {VERBS.gift}: {uses.wish.who}
-            </button>
-          {/if}
-          {#each uses.foods as f (f.id)}
-            <button
-              class="btn btn-secondary btn-block"
-              type="button"
-              onclick={() => give(id, f)}
-              data-testid="garden-give-{f.place}"
-            >
-              {VERBS.feeder}
-              {FEEDING_PLACES[f.place].into}
-            </button>
+        <ChoiceList>
+          {#each basket as [id, n] (id)}
+            {@const uses = basketUses(id)}
+            <ChoiceRow name={produceName(id)} testid="garden-produce-{id}" data-count={n}>
+              {#snippet picture()}<ProducePicture {id} />{/snippet}
+              {#snippet line()}V košíku: {n}{/snippet}
+              <button
+                class="btn btn-primary btn-sm"
+                type="button"
+                onclick={() => give(id, 'owl')}
+                data-testid="garden-give-owl"
+              >
+                🦉 {VERBS.food}
+              </button>
+              {#if uses.wish}
+                <button
+                  class="btn btn-primary btn-sm"
+                  type="button"
+                  onclick={() => give(id, 'wish')}
+                  data-testid="garden-give-wish"
+                >
+                  {VERBS.gift}: {uses.wish.who}
+                </button>
+              {/if}
+              {#each uses.foods as f (f.id)}
+                <button
+                  class="btn btn-primary btn-sm"
+                  type="button"
+                  onclick={() => give(id, f)}
+                  data-testid="garden-give-{f.place}"
+                >
+                  {VERBS.feeder}
+                  {FEEDING_PLACES[f.place].into}
+                </button>
+              {/each}
+            </ChoiceRow>
           {/each}
-        </div>
+        </ChoiceList>
       {/if}
-      <div class="actions">
-        <button class="btn btn-quiet" type="button" onclick={close} data-testid="garden-cancel">
-          Zavřít
-        </button>
-      </div>
     {:else if sheet?.kind === 'feeding'}
       {@const place = sheet.place}
       {@const food = animals.food[place] ? getFood(animals.food[place]!) : undefined}
@@ -929,20 +882,19 @@
           ].name.toLocaleLowerCase('cs')} 👀
         </p>
       {/if}
-      <ul class="foods">
+      <ChoiceList>
         {#each foodsAt(place) as f (f.id)}
           {@const state = foodState(f)}
           {@const n = visitsOf(animals, f.animal)}
-          <li class="food" data-testid="garden-food-{f.id}" data-state={state}>
-            <span class="animal" aria-hidden="true"><AnimalPicture id={f.animal} still /></span>
-            <span class="food-name">{f.name}</span>
-            <span class="who">
+          <ChoiceRow name={f.name} testid="garden-food-{f.id}" data-state={state}>
+            {#snippet picture()}<AnimalPicture id={f.animal} still />{/snippet}
+            {#snippet line()}
               {ANIMALS[f.animal].name}:
               {friends.includes(f.animal) ? 'kamarád 💛' : `${n} z ${TAME_VISITS}`}
-            </span>
+            {/snippet}
             {#if state === 'ok'}
               <button
-                class="btn btn-primary btn-sm btn-block"
+                class="btn btn-primary btn-sm"
                 type="button"
                 onclick={() => pourFood(f)}
                 data-testid="garden-pour-{f.id}"
@@ -950,22 +902,15 @@
                 {VERBS.feeder} · <AcornText text={acornText`${acorns(f.price)}`} />
               </button>
             {:else if state === 'short'}
-              <span class="note">
-                <span>
-                  <AcornText text={acornText`Ještě nasbírej ${acorns(f.price - balance)}`} />
-                </span>
+              <span>
+                <AcornText text={acornText`Ještě nasbírej ${acorns(f.price - balance)}`} />
               </span>
             {:else if state === 'locked'}
-              <span class="note">🔒 {unlockText(f.unlock)}</span>
+              <span>🔒 {unlockText(f.unlock)}</span>
             {/if}
-          </li>
+          </ChoiceRow>
         {/each}
-      </ul>
-      <div class="actions">
-        <button class="btn btn-quiet" type="button" onclick={close} data-testid="garden-cancel">
-          Zavřít
-        </button>
-      </div>
+      </ChoiceList>
     {:else if sheet?.kind === 'wish' && wish}
       {@const fromBasket = wish.gift.produce ? inBasket(garden, wish.gift.produce) : null}
       <span class="big" aria-hidden="true"><AnimalPicture id={wish.friend} still /></span>
@@ -990,17 +935,9 @@
         >
           <AcornText text={acornText`${VERBS.gift} za ${acorns(wish.gift.price)}`} />
         </button>
-        <button
-          class="btn btn-quiet btn-block"
-          type="button"
-          onclick={close}
-          data-testid="garden-cancel"
-        >
-          Zavřít
-        </button>
       </div>
     {/if}
-  </dialog>
+  </Dialog>
 </div>
 
 <style>
@@ -1026,77 +963,9 @@
     font-weight: 700;
     color: var(--text-light);
   }
-  /* Centred in the window under the header (56px), never over it (a global reset drops the dialog's own auto margin). */
-  .sheet {
-    inset: calc(56px + 12px) 0 12px;
-    margin: auto;
-    max-width: min(92vw, 520px);
-    max-height: calc(100svh - 56px - 24px);
-    padding: 18px;
-    border-radius: var(--radius-lg);
-    color: var(--text);
-  }
-  .sheet::backdrop {
-    background: rgb(15 23 42 / 0.35);
-  }
-  h2 {
-    font-family: var(--font-display);
-    font-size: var(--fs-xl);
-    line-height: 1.25;
-    margin: 0 0 12px;
-    text-align: center;
-  }
-  .actions {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    margin-top: 14px;
-  }
   .menu {
     display: grid;
     gap: 8px;
-  }
-  .seeds,
-  .foods {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 10px;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-  }
-  .seed,
-  .food {
-    display: grid;
-    gap: 4px;
-    justify-items: center;
-    padding: 10px;
-    border-radius: var(--radius-md);
-    background: var(--card-solid);
-    border: 1px solid var(--border);
-    text-align: center;
-  }
-  .seed-picture,
-  .animal {
-    width: 72px;
-    height: 72px;
-  }
-  .seed-name,
-  .food-name {
-    font-weight: 800;
-  }
-  .seed-kind,
-  .who {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--fs-sm);
-    font-weight: 700;
-    color: var(--text-light);
-  }
-  .seed-kind {
-    flex-wrap: wrap;
-    justify-content: center;
   }
   .shape {
     display: inline-flex;
@@ -1154,29 +1023,6 @@
     text-align: center;
     font-weight: 700;
     color: var(--text-light);
-    margin: 0 0 12px;
-  }
-  .produce {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-  }
-  .produce-pick {
-    gap: 6px;
-  }
-  .pic {
-    display: inline-block;
-    width: 30px;
-    height: 36px;
-    vertical-align: middle;
-  }
-  .picked {
-    text-align: center;
-    font-weight: 800;
     margin: 0 0 12px;
   }
 </style>

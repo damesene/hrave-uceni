@@ -2,8 +2,11 @@
   import type { PageProps } from './$types';
   import AcornAmount from '#lib/components/AcornAmount.svelte';
   import AcornText from '#lib/components/AcornText.svelte';
+  import ChoiceList from '#lib/components/ChoiceList.svelte';
+  import ChoiceRow from '#lib/components/ChoiceRow.svelte';
   import Feedback from '#lib/components/Feedback.svelte';
   import NestScene from '#lib/components/NestScene.svelte';
+  import Dialog from '#lib/components/Sheet.svelte';
   import Tabs from '#lib/components/Tabs.svelte';
   import OwlThought from '#lib/components/OwlThought.svelte';
   import { page } from '$app/state';
@@ -122,10 +125,10 @@
   let confirming = $state<
     { kind: 'item'; item: NestItem } | { kind: 'spell'; spell: SpellDef } | null
   >(null);
-  let dialog = $state<HTMLDialogElement>();
+  let dialog = $state<Dialog>();
   /** The thing whose colour is being chosen. */
   let painting = $state<NestItem | null>(null);
-  let palette = $state<HTMLDialogElement>();
+  let palette = $state<Dialog>();
   let busy = $state(false);
 
   let play = $state<OwlAnimation | null>(null);
@@ -137,7 +140,7 @@
    * on): the dialog asks which active one it replaces.
    */
   let swapping = $state<NestItem | null>(null);
-  let swapDialog = $state<HTMLDialogElement>();
+  let swapDialog = $state<Dialog>();
   let eating = $state<string | null>(null);
   let trickIndex = -1;
   let now = $state(Date.now());
@@ -180,7 +183,7 @@
   function ask(next: NonNullable<typeof confirming>) {
     message = null;
     confirming = next;
-    dialog?.showModal();
+    dialog?.open();
   }
 
   function close() {
@@ -278,7 +281,7 @@
 
   function askSwap(item: NestItem) {
     swapping = item;
-    swapDialog?.showModal();
+    swapDialog?.open();
   }
 
   function closeSwap() {
@@ -299,7 +302,7 @@
   function openPalette(item: NestItem) {
     message = null;
     painting = item;
-    palette?.showModal();
+    palette?.open();
   }
 
   function closePalette() {
@@ -604,12 +607,27 @@
     {/if}
   </div>
 
-  <dialog
+  {#snippet confirmAction()}
+    {#if confirming}
+      <button class="btn btn-primary" type="button" onclick={confirmBuy} data-testid="nest-yes">
+        {confirming.kind === 'spell'
+          ? spellOn && spellOn.id !== confirming.spell.id
+            ? 'Vyměnit'
+            : VERBS.spell
+          : confirming.item.category === 'food'
+            ? VERBS.food
+            : VERBS.item}
+      </button>
+    {/if}
+  {/snippet}
+
+  <Dialog
     bind:this={dialog}
-    class="confirm glass"
-    aria-labelledby="nest-confirm-title"
+    labelledby="nest-confirm-title"
+    testid="nest-confirm"
+    closeTestid="nest-close"
     onclose={() => (confirming = null)}
-    data-testid="nest-confirm"
+    actions={confirmAction}
   >
     {#if confirming}
       {#if confirming.kind === 'item'}
@@ -634,47 +652,37 @@
             : 'Kouzlo vydrží do půlnoci.'}
         </p>
       {/if}
-      <div class="actions">
-        <button class="btn btn-secondary" type="button" onclick={close} data-testid="nest-no">
-          Ne
-        </button>
-        <button class="btn btn-primary" type="button" onclick={confirmBuy} data-testid="nest-yes">
-          {confirming.kind === 'spell'
-            ? spellOn && spellOn.id !== confirming.spell.id
-              ? 'Vyměnit'
-              : VERBS.spell
-            : confirming.item.category === 'food'
-              ? VERBS.food
-              : VERBS.item}
-        </button>
-      </div>
     {/if}
-  </dialog>
+  </Dialog>
 
-  <dialog
+  <Dialog
     bind:this={swapDialog}
-    class="confirm glass"
-    aria-labelledby="nest-swap-title"
+    labelledby="nest-swap-title"
+    testid="nest-swap"
+    closeTestid="nest-swap-close"
     onclose={() => (swapping = null)}
-    data-testid="nest-swap"
   >
     {#if swapping}
       <span class="picture big"><ItemPicture id={swapping.id} /></span>
       <h2 id="nest-swap-title">Místo kterého triku?</h2>
       <p class="hint">Sova předvádí nejvíc {MAX_ACTIVE_TRICKS} triky.</p>
-      <div class="swap-choices">
+      <ChoiceList>
         {#each tricks as active (active.id)}
-          <button
-            class="btn btn-secondary"
-            type="button"
-            onclick={() => swap(active.id)}
-            data-testid="nest-swap-{active.id}"
-          >
-            Místo: {active.name}
-          </button>
+          <ChoiceRow name={active.name} testid="nest-swap-row-{active.id}">
+            {#snippet picture()}<ItemPicture id={active.id} />{/snippet}
+            {#snippet line()}Zapnutý trik{/snippet}
+            <button
+              class="btn btn-primary btn-sm"
+              type="button"
+              onclick={() => swap(active.id)}
+              data-testid="nest-swap-{active.id}"
+            >
+              Vyměnit
+            </button>
+          </ChoiceRow>
         {/each}
-      </div>
-      <div class="actions">
+      </ChoiceList>
+      <div class="keep">
         <button
           class="btn btn-quiet"
           type="button"
@@ -685,14 +693,14 @@
         </button>
       </div>
     {/if}
-  </dialog>
+  </Dialog>
 
-  <dialog
+  <Dialog
     bind:this={palette}
-    class="confirm palette glass"
-    aria-labelledby="nest-palette-title"
+    labelledby="nest-palette-title"
+    testid="nest-palette"
+    closeTestid="nest-palette-close"
     onclose={() => (painting = null)}
-    data-testid="nest-palette"
   >
     {#if painting}
       {@const current = hueOf(nest, painting.id)}
@@ -719,18 +727,8 @@
           Ještě nasbírej <AcornAmount n={RECOLOR_PRICE - balance} />
         </p>
       {/if}
-      <div class="actions">
-        <button
-          class="btn btn-primary"
-          type="button"
-          onclick={closePalette}
-          data-testid="nest-palette-done"
-        >
-          Hotovo
-        </button>
-      </div>
     {/if}
-  </dialog>
+  </Dialog>
 </div>
 
 <style>
@@ -960,6 +958,11 @@
     gap: 8px;
     margin-top: 12px;
   }
+  .keep {
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
+  }
   .swatch {
     height: 72px;
     padding: 6px;
@@ -971,38 +974,6 @@
   /* Short of acorns the line under the swatches says so; they keep their look. */
   .swatch:disabled {
     cursor: default;
-  }
-
-  .confirm {
-    margin: auto;
-    width: min(92vw, 360px);
-    padding: 18px;
-    border-radius: var(--radius-lg);
-    color: var(--text);
-    text-align: center;
-  }
-  .confirm::backdrop {
-    background: rgb(0 0 0 / 0.35);
-  }
-  .swap-choices {
-    display: grid;
-    gap: 8px;
-    margin-top: 12px;
-  }
-  .confirm h2 {
-    margin-top: 8px;
-    font-family: var(--font-display);
-    font-size: var(--fs-xl);
-    line-height: 1.25;
-  }
-  .actions {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    margin-top: 14px;
-  }
-  .actions .btn {
-    flex: 1;
   }
 
   @media (max-width: 420px) {

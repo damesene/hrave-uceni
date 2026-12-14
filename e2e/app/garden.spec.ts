@@ -301,7 +301,38 @@ test.describe('logged in', () => {
         expect(box.y + box.height, `${w}`).toBeLessThanOrEqual(h);
         // Centred across the window.
         expect(Math.abs(box.x + box.width / 2 - w / 2), `${w}`).toBeLessThanOrEqual(2);
-        await page.getByTestId('garden-cancel').last().click();
+        // The ✕ in its top right corner, a child-sized target.
+        const x = page.getByTestId('garden-close');
+        await expect(x).toHaveAccessibleName('Zavřít');
+        const xb = (await x.boundingBox())!;
+        expect(xb.width, `${w}`).toBeGreaterThanOrEqual(44);
+        expect(xb.height, `${w}`).toBeGreaterThanOrEqual(44);
+        expect(xb.x + xb.width, `${w}`).toBeLessThanOrEqual(box.x + box.width);
+        expect(box.x + box.width - (xb.x + xb.width), `${w}`).toBeLessThanOrEqual(16);
+        expect(xb.y - box.y, `${w}`).toBeGreaterThanOrEqual(0);
+        expect(xb.y - box.y, `${w}`).toBeLessThanOrEqual(16);
+        // The ✕ never covers the title.
+        const titleRight = await dialog.getByRole('heading').evaluate((h) => {
+          const r = document.createRange();
+          r.selectNodeContents(h);
+          return r.getBoundingClientRect().right;
+        });
+        expect(titleRight, `${w}`).toBeLessThanOrEqual(xb.x + 1);
+        await x.click();
+        await expect(dialog).toBeHidden();
+        // Another dialog (two foods, not three) has the very same width.
+        await page.getByTestId('world-feeding-krmelec').click();
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByTestId('garden-food-hay')).toBeVisible();
+        const other = (await dialog.boundingBox())!;
+        expect(other.width, `${w}`).toBe(box.width);
+        // Esc and a tap on the backdrop close it too.
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await page.getByTestId('world-feeding-krmelec').click();
+        await expect(dialog).toBeVisible();
+        await page.mouse.click(4, h - 4);
+        await expect(dialog).toBeHidden();
       }
     },
   );
@@ -316,11 +347,11 @@ test.describe('logged in', () => {
     // The footprint as a small picture, never the word "Kytička" for a carrot.
     await expect(page.getByTestId('garden-footprint-carrot')).toBeVisible();
     await expect(page.getByTestId('garden-seed-carrot')).not.toContainText('Kytička');
-    await page.getByTestId('garden-cancel').first().click();
+    await page.getByTestId('garden-close').click();
     await page.getByTestId('world-feeding-krmelec').click();
     await expect(page.getByTestId('garden-food-hay')).toContainText('Srnka: 1 z 3');
     await expect(page.getByTestId('garden-dialog')).not.toContainText(/Koupit|[Oo]bchod/);
-    await page.getByTestId('garden-cancel').last().click();
+    await page.getByTestId('garden-close').click();
     // The friends' book by the tree: not yet, N of 3, friend; then the gifts and sets.
     await page.getByTestId('world-friends').click();
     const friends = page.getByTestId('friends-friends');
@@ -618,7 +649,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-dialog')).toContainText(
       'Zahraj si první hru a otevře se ti Záhonek.',
     );
-    await page.getByTestId('garden-cancel').click();
+    await page.getByTestId('garden-close').click();
     await playGame(page, api);
     await page.goto('/1/me/garden');
     await expect(page.getByTestId(`garden-bed-${BED}`)).toBeVisible();
@@ -641,7 +672,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-dialog')).toContainText(
       'Zahraj si první hru a otevře se ti Záhonek.',
     );
-    await page.getByTestId('garden-cancel').click();
+    await page.getByTestId('garden-close').click();
     await playGame(page, api, 1, '2');
     expect(stored(api).areas).toEqual({ [BED]: { columns: 1, plants: [] } });
     await page.goto('/2/me/garden');
@@ -753,7 +784,7 @@ test.describe('logged in', () => {
     await d.click();
     await expect(page.getByTestId('garden-move')).toBeVisible();
     await expect(page.getByTestId('garden-pour')).toHaveCount(0);
-    await page.getByTestId('garden-cancel').last().click();
+    await page.getByTestId('garden-close').click();
     expect(beyondStart(api)).toEqual([]);
     // They ride with the next batch; the API pours the same.
     await playGame(page, api);
@@ -791,7 +822,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-dialog')).toContainText(
       'Otevře se, až v albu 1. třídy získáš první nálepku.',
     );
-    await page.getByTestId('garden-cancel').last().click();
+    await page.getByTestId('garden-close').click();
     await page.getByTestId(`garden-can-${BED}`).click();
     await water(page, 1);
     await expect(column).toHaveAttribute('data-state', 'buy');
@@ -813,7 +844,7 @@ test.describe('logged in', () => {
     await page.getByTestId(cell(1, 0)).click();
     await expect(page.getByTestId('garden-seed-cherry')).toHaveAttribute('data-state', 'nofit');
     await expect(page.getByTestId('garden-seed-lavender')).toHaveAttribute('data-state', 'ok');
-    await page.getByTestId('garden-cancel').first().click();
+    await page.getByTestId('garden-close').click();
     await page.getByTestId(at0(0, 0)).click();
     await page.getByTestId('garden-remove').click();
     await page.getByTestId('garden-yes').click();
@@ -883,12 +914,12 @@ test.describe('logged in', () => {
     await expect(page.getByTestId(`garden-framed-${BED}`)).toBeVisible();
     await expect(page.getByTestId('garden-cells-label')).toHaveText('2 políčka');
     await expect(page.getByTestId('garden-takes')).toHaveText('Zabírá 2 políčka · celý sloupeček');
-    await page.getByTestId('garden-cancel').last().click();
+    await page.getByTestId('garden-close').click();
     await expect(page.getByTestId(`garden-framed-${BED}`)).toHaveCount(0);
     await page.getByTestId(cell(0, 1)).click();
     await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: 1 políčko');
     await expect(page.getByTestId('garden-footprint-cherry')).toContainText('4 políčka');
-    await page.getByTestId('garden-cancel').first().click();
+    await page.getByTestId('garden-close').click();
     await page.getByTestId(cell(2, 1)).click();
     await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: 4 políčka · 2 × 2');
   });
@@ -1126,13 +1157,11 @@ test.describe('logged in', () => {
     const basket = page.getByTestId(`garden-basket-${BED}`);
     await expect(basket).toHaveAttribute('data-count', '2');
     await basket.click();
-    await page.getByTestId('garden-produce-carrot').click();
-    await page.getByTestId('garden-give-owl').click();
+    await page.getByTestId('garden-produce-carrot').getByTestId('garden-give-owl').click();
     await expect(basket).toHaveAttribute('data-count', '1');
     // Into the krmelec: the hare's carrot, free from the basket.
     await basket.click();
-    await page.getByTestId('garden-produce-carrot').click();
-    await page.getByTestId('garden-give-krmelec').click();
+    await page.getByTestId('garden-produce-carrot').getByTestId('garden-give-krmelec').click();
     await expect(basket).toHaveAttribute('data-count', '0');
     expect(beyondStart(api)).toEqual([]);
     await playGame(page, api);
@@ -1217,13 +1246,13 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
       '🔒 Krmelec: Odemkne se, až dohraješ 10 her.',
     );
-    await page.getByTestId('garden-cancel').click();
+    await page.getByTestId('garden-close').click();
     // The beehive waits for Louka.
     await page.getByTestId('world-thing-beehive').click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
       '🔒 Úl půjde postavit, až otevřeš louku.',
     );
-    await page.getByTestId('garden-cancel').click();
+    await page.getByTestId('garden-close').click();
     // The nut bowl: 6 acorns, 5 in the purse.
     const bowl = page.getByTestId('world-thing-nut-bowl');
     await expect(bowl).toHaveAttribute('data-state', 'short');

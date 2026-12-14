@@ -425,7 +425,7 @@ test.describe('Nest', () => {
     await page.getByTestId('nest-tab-wear').click();
     await page.getByTestId('nest-paint-bow').click();
     await expectState(page.getByTestId('nest-hue-0'), 'chosen');
-    await page.getByTestId('nest-palette-done').click();
+    await page.getByTestId('nest-palette-close').click();
     await page.getByTestId('nest-tab-sky').click();
     await page.getByTestId('nest-cast-bubbles').click();
     await page.getByTestId('nest-yes').click();

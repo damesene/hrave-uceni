@@ -148,12 +148,37 @@ test.describe('nest', () => {
     },
   );
 
-  test('"Ne" buys nothing', async ({ page }) => {
+  test('the ✕ buys nothing; the confirm is the shared dialog under the header', async ({
+    page,
+  }) => {
     const api = await open(page);
     await goNest(page);
-    await page.getByTestId('nest-buy-beanie').click();
-    await page.getByTestId('nest-no').click();
-    await expect(page.getByTestId('nest-confirm')).toBeHidden();
+    for (const [w, h] of [
+      [360, 740],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.getByTestId('nest-buy-beanie').click();
+      const dialog = page.getByTestId('nest-confirm');
+      await expect(dialog).toBeVisible();
+      const box = (await dialog.boundingBox())!;
+      const header = (await page.locator('header.sticky-header').boundingBox())!;
+      expect(box.y, `${w}`).toBeGreaterThanOrEqual(header.y + header.height);
+      expect(box.y + box.height, `${w}`).toBeLessThanOrEqual(h);
+      expect(Math.abs(box.x + box.width / 2 - w / 2), `${w}`).toBeLessThanOrEqual(2);
+      // One width for every dialog, the world's too.
+      expect(box.width, `${w}`).toBe(Math.min(w - 24, 420));
+      // One action, no "Ne": the ✕ in the top right corner is the way out.
+      await expect(dialog.getByRole('button')).toHaveText(['Získat', '✕']);
+      const x = page.getByTestId('nest-close');
+      await expect(x).toHaveAccessibleName('Zavřít');
+      const xb = (await x.boundingBox())!;
+      expect(xb.width, `${w}`).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width - (xb.x + xb.width), `${w}`).toBeLessThanOrEqual(16);
+      expect(xb.y - box.y, `${w}`).toBeLessThanOrEqual(16);
+      await x.click();
+      await expect(dialog).toBeHidden();
+    }
     await expect(page.getByTestId('header-balance')).toHaveText('100 žaludů');
     await expect(page.getByTestId('nest-item-beanie')).toHaveAttribute('data-state', 'buy');
     expect(shopCalls(api)).toEqual([]);
@@ -234,7 +259,7 @@ test.describe('nest', () => {
       await expect(page.getByTestId('header-balance')).toHaveText('1 žalud');
       expect(shopCalls(api)).toHaveLength(1);
       expect(api.wallet().nest.colors).toEqual({ bow: 2 });
-      await page.getByTestId('nest-palette-done').click();
+      await page.getByTestId('nest-palette-close').click();
       await expect(owl(page).locator('[data-slot="neck"]')).toHaveAttribute('data-hue', '2');
       await expect(
         page.getByTestId('nest-item-bow').locator('[data-picture="bow"]'),
@@ -267,7 +292,7 @@ test.describe('nest', () => {
     await expect(page.getByTestId('nest-confirm-spell')).toHaveText(
       `Teď kouzlí ohňostroj. Vyměnit ho za bubliny za ${acornsText(SPELL_PRICE)}?`,
     );
-    await page.getByTestId('nest-no').click();
+    await page.getByTestId('nest-close').click();
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
     expect(shopCalls(api)).toHaveLength(1);
     // Reduced motion: every part of it ends at once on the same picture.
@@ -393,7 +418,7 @@ test.describe('nest', () => {
     await page.getByTestId('nest-yes').click();
     const swap = page.getByTestId('nest-swap');
     await expect(swap).toBeVisible();
-    await expect(swap.getByRole('button', { name: /Místo/ })).toHaveCount(3);
+    await expect(swap.getByRole('button', { name: 'Vyměnit' })).toHaveCount(3);
     await swap.getByTestId('nest-swap-keep').click();
     await expect(swap).toBeHidden();
     await expect(card('trick-hoot')).toHaveAttribute('data-state', 'owned');
