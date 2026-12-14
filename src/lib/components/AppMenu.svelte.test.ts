@@ -56,6 +56,17 @@ describe('AppMenu', () => {
     expect(target.querySelector('[role="menu"]')).toBeNull();
   });
 
+  it('the button shows the person logged out, the avatar or the initial logged in', () => {
+    const out = menu(null);
+    expect(out.button.querySelector('svg')).not.toBeNull();
+    expect(out.button.querySelector('[data-testid="menu-avatar"]')).toBeNull();
+    const fox = menu(ANICKA);
+    expect(fox.button.querySelector('svg')).toBeNull();
+    expect(fox.button.querySelector('[data-testid="menu-avatar"]')!.textContent).toBe('🦊');
+    const plain = menu({ ...ANICKA, avatar: '' });
+    expect(plain.button.querySelector('[data-testid="menu-avatar"]')!.textContent).toBe('A');
+  });
+
   it('logged out: Přihlásit, then Téma', async () => {
     const { target, button } = menu(null);
     button.click();

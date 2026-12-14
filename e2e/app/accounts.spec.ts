@@ -70,6 +70,8 @@ test.describe('logging in', () => {
     await page.getByTestId('login-password').fill('tajne-heslo');
     await page.getByTestId('login-password').press('Enter');
     await expect(page).toHaveURL('/1');
+    // The button shows the child's avatar, here the initial (no avatar), instead of the person.
+    await expect(page.getByTestId('menu-avatar')).toHaveText('A');
     await openMenu(page);
     await expect(page.getByTestId('menu-profile')).toContainText('Anička');
     await expect(page.getByRole('menuitem')).toHaveText([/Můj pokrok/, /Téma/, /Odhlásit/]);
@@ -93,6 +95,7 @@ test.describe('logging in', () => {
     await openMenu(page);
     await page.getByRole('menuitem', { name: 'Odhlásit' }).click();
     await expect(page).toHaveURL('/1');
+    await expect(page.getByTestId('menu-avatar')).toHaveCount(0);
     await openMenu(page);
     await expect(page.getByRole('menuitem', { name: 'Přihlásit' })).toBeVisible();
     expect(api.calls().at(-1)).toBe('POST /api/logout');

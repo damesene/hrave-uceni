@@ -7,7 +7,7 @@
 
   /**
    * The menu in the top right corner of every page (the theme button's place):
-   * a person button opening a small menu. Logged out: "Přihlásit" and "Téma";
+   * a person button (logged in: the child's avatar or initial) opening a small menu. Logged out: "Přihlásit" and "Téma";
    * logged in: the child's avatar and name, "Můj pokrok", "Téma", "Odhlásit".
    * Opening it makes no request (A2). "Téma" is a second step in the same menu.
    */
@@ -129,10 +129,15 @@
   onclick={toggle}
   onkeydown={onButtonKey}
 >
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <circle cx="12" cy="8.5" r="4" />
-    <path d="M4.5 20.5c.8-4 3.9-6.5 7.5-6.5s6.7 2.5 7.5 6.5" />
-  </svg>
+  {#if profile}
+    <!-- Logged in: the child's avatar, else the name's first letter (the menu's own disc). -->
+    <span class="avatar" aria-hidden="true" data-testid="menu-avatar">{initial}</span>
+  {:else}
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="8.5" r="4" />
+      <path d="M4.5 20.5c.8-4 3.9-6.5 7.5-6.5s6.7 2.5 7.5 6.5" />
+    </svg>
+  {/if}
 </button>
 
 {#if open}
