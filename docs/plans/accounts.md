@@ -373,6 +373,19 @@ The page was eight similar glass cards with many words, an orphan tile and nothi
 - **Subjects**: one row each with the subject's icon, its name, a bar of the share known of what was played (no numbers, no percentages) and the stars won (a count with a star; the bests of the menus, never practice or the garden) or a sprout before any. The counts in words ("umím 42 slovíček", "učím se", "nejde mi") stay for screen readers only.
 - **"Pro rodiče"** stays small at the end. The page makes no request of its own.
 
+## Food is grown, weeds block, honey in the hive (owner, 2026-12-14)
+
+These replace what the sections above say about bought food, bought gifts, the flowers, weeds as a count and honey in the basket.
+
+- **Food is only grown**: no `food`, `feeder` or `gift` purchase any more (`PURCHASES` keeps `item`, `recolor`, `spell`, `seed`, `column`, `area`, `build`; `FEEDER_TERMS` and `GIFT_PRICES` are gone, the nest has no "Jídlo" tab). The owl eats produce from the basket ("Dát sově", the free change `give-fruit`, a meal size per produce in `OWL_MEALS`; hay and leaves she does not eat). A feeding place is filled from the basket ("Nasypat", `basket-feeder`), a wish from the basket ("Darovat", `basket-gift`). The hungry thought leads to the garden.
+- **Useful plants only**: Záhonek mrkev, salát, jahody, rybíz (bush), jabloň (tree); Louka slunečnice, oves, tráva, líska (bush), dub (tree). Every plant bears: carrot, lettuce, strawberry, currant, apple, sunflower seeds, grain, hay, hazelnut, leaves; honey only from the hive. The tulips, daisies, lavender, cherry, poppy, rose hip, the pond and orchard areas (data only), the tit's nest box and the owlet's book are gone.
+- **Every food is grown**: each food and each produce wish names produce a seed bears or the hive makes (guard tests). Foods: grain (sparrow, from oats), sunflower seeds (tit), berries (jay, currant or strawberry), hazelnuts (squirrel), hay (deer), carrots (hare), apples (hedgehog), honey (badger). New wishes: the deer's hay, the hare's lettuce.
+- **Harvest**: bushes and trees bear every few games and stay; a one-cell plant is ripe once grown and picking it takes it out of the bed. The plant menu always has a harvest line ("🧺 Sklidit (n)", or when it will bear). Stages say "Je v plné kráse ✨" and "Nese úrodu 🧺", never "Kvete".
+- **Honey stays in the hive**: a honey every 4th game, up to 5 (`GARDEN.hiveHoney`), the count on the hive; a tap opens a dialog with "🍯 Sebrat med (n)" (the free change `collect-honey`, as much as the basket takes), or "Včelky zatím nosí med, přijď po další hře".
+- **Weeds block plants**: weeds are spots (`{ area, col, row }`), not a count. Every 4th game one comes at a fixed place: the open area with the fewest weeds, its first plant without a weed (by column, then row), else its first free cell. A weeded plant takes no water, does not grow, bears nothing and cannot be picked; a weeded cell cannot be sown; a moved plant takes its weed along. The plant menu says "Nejdřív vytrhni plevel 🌿" instead of water and harvest. The weed's question is `?weed=<index>`, recorded as `garden-weed-<index>`; right pulls exactly that weed.
+- **Confirms before leaving the world**: a weed tap opens "Plevel! Vytrhneš ho, když odpovíš správně." with "Jít na otázku"; the empty can and the menu's "Naplnit konvičku" open "Konvičku naplníš správnými odpověďmi." with "💧 Jít plnit". The "💧 Naplnit" label over the empty can is gone (the can is drawn empty); dragging a can with water still pours.
+- **Requests**: fewer: food and gifts are free changes riding with the next batch; a seed, a column, an area and a thing built stay one `POST /api/shop` each.
+
 ## Sources checked (2026-12-13)
 
 - Cloudflare R2 pricing (free: 10 GB-month, 1M Class A, 10M Class B operations a month): https://developers.cloudflare.com/r2/pricing/
