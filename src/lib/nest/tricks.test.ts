@@ -3,7 +3,8 @@ import { EFFECTS } from '../audio/effects.js';
 import { TRICK_SHOUTS } from '../icons/glyphs.js';
 import { OWL_ANIMATIONS } from '../owl/owl.js';
 import { ITEMS } from './catalogue.js';
-import { isTrick, TRICK_MS, TRICKS } from './tricks.js';
+import { emptyNest } from './state.js';
+import { activeTricks, arrivalTrick, isTrick, TRICK_MS, TRICKS } from './tricks.js';
 
 describe('trick shows', () => {
   const sold = ITEMS.flatMap((i) => (i.category === 'tricks' ? [i.trick] : []));
@@ -30,5 +31,20 @@ describe('trick shows', () => {
     expect(isTrick('spin')).toBe(true);
     expect(isTrick('eat')).toBe(false);
     expect(isTrick(null)).toBe(false);
+  });
+
+  it('in the world, each arrival at the tree shows the next active trick, the starter wave too', () => {
+    expect(activeTricks(emptyNest().tricks)).toEqual(['wave']);
+    expect(activeTricks(['trick-wink', 'bow', 'nonsense', 'trick-spin'])).toEqual(['wink', 'spin']);
+    const active = activeTricks(['trick-wave', 'trick-wink', 'trick-spin']);
+    expect([0, 1, 2, 3, 4].map((n) => arrivalTrick(active, n))).toEqual([
+      'wave',
+      'wink',
+      'spin',
+      'wave',
+      'wink',
+    ]);
+    expect(arrivalTrick(['wave'], 7)).toBe('wave');
+    expect(arrivalTrick([], 0)).toBeNull();
   });
 });

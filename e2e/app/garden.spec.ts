@@ -7,7 +7,8 @@ import { animalsOf, gardenOf, WISHES } from '../../src/lib/economy/yard';
 import { TAME_VISITS } from '../../src/lib/economy/numbers';
 import type { WalletFile } from '../../src/lib/economy/wallet';
 import { fakeApi, LOGGED_IN, PROFILE, PROGRESS, wallet, type FakeApi } from '../accounts-fake';
-import { expect, test } from '../fixtures';
+import { TRICK_MS } from '../../src/lib/nest/tricks';
+import { effectLog, expect, test } from '../fixtures';
 import { answerQuiz, expectRound, skipPause } from '../play';
 
 /**
@@ -394,9 +395,10 @@ test.describe('logged in', () => {
       `garden-bed-${BED}`,
     ])
       await expect(page.getByTestId(id)).toBeInViewport();
-    // The starter nest is the tree's own; no spell cast today.
+    // The starter nest is the tree's own; no spell cast today, no sky got.
     await expect(page.getByTestId('world-home')).toHaveCount(0);
     await expect(page.getByTestId('world-spells')).toHaveCount(0);
+    await expect(page.getByTestId('world-sky')).toHaveCount(0);
   });
 
   test("the home got in the nest stands at the tree, today's spell plays over the sky, at night too", async ({
@@ -459,6 +461,128 @@ test.describe('logged in', () => {
     await page.getByTestId('world-nest').click();
     await expect(page).toHaveURL('/1/me/nest');
     expect(beyondStart(api)).toEqual([]);
+  });
+
+  for (const theme of ['morning', 'night'] as const)
+    test(`the sky got in the nest shows over the world's sky, under today's spell (${theme})`, async ({
+      page,
+    }) => {
+      const nest = emptyNest();
+      const api = await open(page, {
+        ...purse(bed([daisy])),
+        nest: {
+          ...nest,
+          owned: [...nest.owned, 'sky-stars'],
+          placed: { ...nest.placed, sky: 'sky-stars' },
+          spells: { fireworks: '2026-12-09' },
+        },
+      });
+      await page.addInitScript((t) => localStorage.setItem('hrave-uceni:theme', t), theme);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/1/me/garden');
+      await expect(page.getByTestId('world')).toHaveAttribute('data-fits', 'true');
+      // The nest's own stars once over each column's sky, above everything tapped.
+      const sky = page.getByTestId('world-sky');
+      await expect(sky).toHaveAttribute('data-item', 'sky-stars');
+      const drawn = sky.locator('[data-sky="sky-stars"]');
+      await expect(drawn).toHaveCount(3);
+      const tops = await Promise.all(
+        ['world-nest', 'world-friends', 'world-feeding-krmelec', `garden-bed-${BED}`].map(
+          async (id) => (await page.getByTestId(id).boundingBox())!.y,
+        ),
+      );
+      for (const box of await Promise.all((await drawn.all()).map((d) => d.boundingBox())))
+        expect(box!.y + box!.height).toBeLessThan(Math.min(...tops));
+      // Over the night's tint (stars glow), under the spell, taking no taps.
+      const style = (sel: string) =>
+        page.locator(sel).evaluate((el) => {
+          const s = getComputedStyle(el);
+          return { z: Number(s.zIndex) || 0, display: s.display, events: s.pointerEvents };
+        });
+      const [item, spell, tint] = [
+        await style('[data-testid="world-sky"]'),
+        await style('[data-testid="world-spells"]'),
+        await style('.night-tint'),
+      ];
+      expect(tint.display).toBe(theme === 'night' ? 'block' : 'none');
+      expect(item.z).toBeGreaterThan(tint.z);
+      expect(item.events).toBe('none');
+      expect(spell.z).toBe(item.z);
+      const spellAfter = await page.evaluate(
+        () =>
+          !!(
+            document
+              .querySelector('[data-testid="world-sky"]')!
+              .compareDocumentPosition(document.querySelector('[data-testid="world-spells"]')!) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+      );
+      expect(spellAfter).toBe(true);
+      expect(beyondStart(api)).toEqual([]);
+    });
+
+  test(
+    'the owl shows a trick when her tree comes into view, once per arrival, the next one each time, silently',
+    { tag: '@touch' },
+    async ({ page }) => {
+      const nest = emptyNest();
+      const api = await open(page, {
+        ...purse(bed([daisy])),
+        nest: {
+          ...nest,
+          owned: [...nest.owned, 'trick-wink'],
+          tricks: ['trick-wink', 'trick-wave'],
+        },
+      });
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto('/1/me/garden');
+      const world = page.getByTestId('world');
+      const owl = page.getByTestId('world-owl');
+      const show = world.getByTestId('trick-show');
+      await expect(world).toHaveAttribute('data-place', 'flowerbed');
+      // Not at the tree: nothing.
+      await page.clock.runFor(TRICK_MS);
+      await expect(owl).toHaveAttribute('data-shows', '0');
+      await expect(show).toHaveCount(0);
+      // To the tree: the first active trick (the wallet's, not the starter wave), its particles and shout around her.
+      await page.getByTestId('world-sign-left').click();
+      await expect(world).toHaveAttribute('data-place', 'nest');
+      await expect(owl).toHaveAttribute('data-trick', 'wink');
+      await expect(show).toHaveAttribute('data-trick', 'wink');
+      await expect(show.getByTestId('trick-shout')).toBeInViewport();
+      // Over after its time, and not again while she stays in view.
+      await page.clock.runFor(TRICK_MS + 100);
+      await expect(show).toHaveCount(0);
+      await expect(owl).not.toHaveAttribute('data-trick');
+      await page.clock.runFor(5000);
+      await expect(owl).toHaveAttribute('data-shows', '1');
+      // Away and back: the next trick.
+      await page.getByTestId('world-sign-right').click();
+      await expect(world).toHaveAttribute('data-place', 'flowerbed');
+      await page.getByTestId('world-sign-left').click();
+      await expect(world).toHaveAttribute('data-place', 'nest');
+      await expect(owl).toHaveAttribute('data-trick', 'wave');
+      await expect(owl).toHaveAttribute('data-shows', '2');
+      // The world stays calm: no sound. Tapping her still opens the nest.
+      expect(await effectLog(page)).toEqual([]);
+      await page.clock.runFor(TRICK_MS + 100);
+      await page.getByTestId('world-nest').click();
+      await expect(page).toHaveURL('/1/me/nest');
+      expect(beyondStart(api)).toEqual([]);
+    },
+  );
+
+  test('a wide screen: the owl shows her trick once when the world opens', async ({ page }) => {
+    await open(page, purse(bed([daisy])));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/1/me/garden');
+    await expect(page.getByTestId('world')).toHaveAttribute('data-fits', 'true');
+    const owl = page.getByTestId('world-owl');
+    // The starter wave counts as a trick.
+    await expect(owl).toHaveAttribute('data-trick', 'wave');
+    await page.clock.runFor(TRICK_MS + 5000);
+    await expect(owl).not.toHaveAttribute('data-trick');
+    await expect(owl).toHaveAttribute('data-shows', '1');
   });
 
   test('the first area is free with the first game: the Záhonek, 1 column', async ({ page }) => {

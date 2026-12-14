@@ -15,6 +15,8 @@ const files = (readdirSync(SRC, { recursive: true }) as string[])
 
 /** The places that wear the nest's own state (the shop is where it is chosen). */
 const OWN_STATE = new Set(['lib/components/NestScene.svelte']);
+/** The world owl: her `worn` prop, the bubble left off while she shows a trick (its shout takes its place). */
+const WORLD = 'lib/world/World.svelte';
 
 describe('dressed owl in every place', () => {
   it('passes the worn things to every OwlGuide', () => {
@@ -25,8 +27,16 @@ describe('dressed owl in every place', () => {
     for (const { file, tag } of tags) {
       const norm = file.split('\\').join('/');
       if (OWN_STATE.has(norm)) expect(tag, norm).toMatch(/\{worn\}|worn=/);
+      else if (norm === WORLD) expect(tag, norm).toMatch(/worn=\{owlWorn\}/);
       else expect(tag, norm).toMatch(/worn=\{(dressedOwl\(|worn\})|\{worn\}/);
     }
+  });
+
+  it("keeps the world owl's worn things but her bubble during a trick", () => {
+    const world = files.find((f) => f.file.split('\\').join('/') === WORLD)!.text;
+    expect(world).toMatch(
+      /const owlWorn = \$derived\(showing \? worn\?\.filter\(\(w\) => w\.slot !== 'bubble'\) : worn\)/,
+    );
   });
 
   it('dresses the landing owl, a link to "Můj pokrok" logged in, a wave logged out', () => {

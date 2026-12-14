@@ -97,13 +97,57 @@ export const FRIENDS_BOOK = {
  * just above the horizon; only the lowest bubbles rise from below it.
  */
 export const SPELL_SKY = { k: 0.75, scene: { width: 400, height: 300 } } as const;
-/** Where the spell drawing stands over each column of places (top left and scale, world units). */
-export function spellSkies(): { x: number; y: number; k: number }[] {
-  const { k, scene } = SPELL_SKY;
+/** A scene drawing (400 units wide) once over each column of places, scaled by `k`, centred in it. */
+function overColumns(k: number, width: number): { x: number; y: number; k: number }[] {
   return Array.from({ length: WORLD.width / WORLD.col }, (_, col) => ({
-    x: col * WORLD.col + (WORLD.col - scene.width * k) / 2,
+    x: col * WORLD.col + (WORLD.col - width * k) / 2,
     y: 0,
     k,
+  }));
+}
+/** Where the spell drawing stands over each column of places (top left and scale, world units). */
+export function spellSkies(): { x: number; y: number; k: number }[] {
+  return overColumns(SPELL_SKY.k, SPELL_SKY.scene.width);
+}
+
+/**
+ * The sky got in the nest (category `sky`: stars, leaves, snow, fireflies,
+ * aurora) over the world's sky: the nest's own drawing (the scene's 400 ×
+ * 300 units) once over each column of places, scaled by `k` and centred in
+ * it, like the spell. `lowest` is the lowest scene y any sky drawing reaches
+ * (the leaves at the bottom of their float), so all of it stays above the
+ * horizon, over nothing that takes a tap.
+ */
+export const SKY_ITEM = { k: 0.7, lowest: 240, scene: { width: 400, height: 300 } } as const;
+
+/**
+ * A sky drawn as one piece rather than scattered things (the aurora's bands,
+ * scene x -10 to 410): once across the whole world's width, stretched
+ * sideways, its ends fading out (`SKY_FADE`), so no copy ends in a cut.
+ */
+const ACROSS: ReadonlySet<string> = new Set(['sky-aurora']);
+const ACROSS_SPAN = { from: -10, to: 410 } as const;
+/** The share of the world's width over which an across sky fades in at each end. */
+export const SKY_FADE = 0.12;
+/** Extra props of a sky drawing in the world: snowflakes a little larger at the world's scale. */
+export const SKY_ARGS: Readonly<Record<string, Record<string, number>>> = {
+  'sky-snow': { flake: 1.5 },
+};
+
+/** Where a sky item's drawing stands (top left, scale across and down, world units): over each column, or once across. */
+export function skyItemSkies(
+  id: string,
+): { x: number; y: number; kx: number; ky: number; across: boolean }[] {
+  if (ACROSS.has(id)) {
+    const kx = WORLD.width / (ACROSS_SPAN.to - ACROSS_SPAN.from);
+    return [{ x: -ACROSS_SPAN.from * kx, y: 0, kx, ky: SKY_ITEM.k, across: true }];
+  }
+  return overColumns(SKY_ITEM.k, SKY_ITEM.scene.width).map(({ x, y, k }) => ({
+    x,
+    y,
+    kx: k,
+    ky: k,
+    across: false,
   }));
 }
 

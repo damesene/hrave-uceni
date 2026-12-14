@@ -61,6 +61,7 @@
   import { getItem, unlocked, unlockText } from '#lib/nest/catalogue.js';
   import { hueOf } from '#lib/nest/colors.js';
   import { activeSpells } from '#lib/nest/spells.js';
+  import { activeTricks } from '#lib/nest/tricks.js';
   import { emptyNest } from '#lib/nest/state.js';
   import { THANKS } from '#lib/nest/food.js';
   import { askText, DONE_TEXT, VERBS, type VerbKind } from '#lib/nest/verbs.js';
@@ -615,6 +616,8 @@
     bind:this={world}
     {home}
     spells={activeSpells(nest, today)}
+    sky={nest.placed.sky ?? null}
+    tricks={account.walletLoaded ? activeTricks(nest.tricks) : []}
     {garden}
     {animals}
     {shown}
