@@ -243,7 +243,7 @@ describe('the world', () => {
   it('weeds stand on free cells first, then at the foot of a plant, inside the bed', () => {
     const area = {
       columns: 2,
-      plants: [{ seed: 'daisy', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
+      plants: [{ seed: 'strawberry', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
     };
     const cells = weedCells(area, 4);
     expect(cells).toHaveLength(4);
@@ -290,7 +290,7 @@ describe('the world', () => {
   });
 
   it("a tree's weed stands at its foot, in the middle of its block, bigger", () => {
-    const tree = { seed: 'cherry', col: 0, row: 0, growth: 9, produce: 0, cared: false };
+    const tree = { seed: 'apple', col: 0, row: 0, growth: 9, produce: 0, cared: false };
     expect(weedCells({ columns: 2, plants: [tree] }, 1)).toEqual([{ col: 0.5, row: 1, span: 2 }]);
   });
 });

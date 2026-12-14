@@ -85,10 +85,10 @@ describe('feeding, visits and taming (by games, never by chance)', () => {
   });
 
   it('garden animals come by their sign, one a game, each once a local day', () => {
-    let g: GardenState = plant(openArea(emptyGarden(), 'flowerbed'), 'flowerbed', 'tulip', 0, 0);
+    let g: GardenState = plant(openArea(emptyGarden(), 'flowerbed'), 'flowerbed', 'lettuce', 0, 0);
     let s = visit(emptyAnimals(), day(1), g, ALL);
     expect(s.visits).toEqual({ snail: 1 });
-    // The tulip in bloom: the butterfly next; the snail came today already.
+    // The lettuce in bloom: the butterfly next; the snail came today already.
     g.areas.flowerbed!.plants[0].growth = 2;
     g = { ...g, basket: { carrot: 1 } };
     s = visit(s, day(1), g, ALL);

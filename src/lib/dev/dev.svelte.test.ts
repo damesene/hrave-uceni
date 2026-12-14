@@ -139,7 +139,7 @@ describe('stages', () => {
     // Four columns with a tree (2 × 2), the other grade's area, a harvest in the basket.
     const garden = gardenOf((await json(walletKey(DEV_LOGIN), parseWallet))!);
     expect(garden.areas.flowerbed).toMatchObject({ columns: 4 });
-    expect(garden.areas.flowerbed!.plants.map((p) => p.seed)).toContain('cherry');
+    expect(garden.areas.flowerbed!.plants.map((p) => p.seed)).toContain('apple');
     expect(garden.areas.meadow).toBeDefined();
     expect(Object.values(garden.basket).some((n) => n > 0)).toBe(true);
     await applyStage(app, 'start');
@@ -223,7 +223,7 @@ describe('actions', () => {
         body: JSON.stringify({
           id: randomId(),
           kind: 'seed',
-          seed: 'tulip',
+          seed: 'lettuce',
           area: 'flowerbed',
           col: 0,
           row: 0,

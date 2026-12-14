@@ -33,7 +33,7 @@ export interface Wish {
 
 type RawWish = Pick<Wish, 'id' | 'text'> & { gift: Omit<Wish['gift'], 'price'> };
 
-const BERRIES: ProduceId[] = ['cherry', 'blueberry', 'currant', 'rosehip', 'strawberry'];
+const BERRIES: ProduceId[] = ['currant', 'strawberry'];
 const flower = { name: 'Kytička', accusative: 'kytičku', emoji: '🌼' };
 const seeds = {
   name: 'Semínka',
@@ -52,7 +52,7 @@ const apple = {
   name: 'Jablíčko',
   accusative: 'jablíčko',
   emoji: '🍎',
-  produce: ['apple', 'pear'] as ProduceId[],
+  produce: ['apple'] as ProduceId[],
 };
 const carrot = {
   name: 'Mrkev',

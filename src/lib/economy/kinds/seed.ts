@@ -1,7 +1,7 @@
 /**
  * `seed`: a seed sown in an open area of the garden ("Garden v2"), only in
  * its own area, where its shape fits (a flower a cell, a bush a column, a
- * tree 2 × 2), its price by kind (`SEED_PRICE`). `{ seed: 'cherry', area:
+ * tree 2 × 2), its price by kind (`SEED_PRICE`). `{ seed: 'apple', area:
  * 'flowerbed', col: 0, row: 0 }` (the plant's top left cell).
  */
 import { fits, hasArea, plant } from '../../garden/garden.js';

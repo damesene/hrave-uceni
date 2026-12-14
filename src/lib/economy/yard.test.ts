@@ -129,7 +129,7 @@ describe('garden purchases (Garden v2)', () => {
 
   it('refuses a closed area, another area’s seed, a place it does not fit, too few acorns', () => {
     const w = bought(withMeadow(wallet({ acorns: 50 })), 'seed', {
-      seed: 'poppy',
+      seed: 'oats',
       area: 'meadow',
       col: 0,
       row: 0,
@@ -142,23 +142,23 @@ describe('garden purchases (Garden v2)', () => {
       ok: false,
       reason: 'plot',
     });
-    expect(buy(w, 'seed', at('tulip'))).toEqual({ ok: false, reason: 'area' });
-    expect(buy(w, 'seed', at('tulip', 0, 0, 'flowerbed'))).toEqual({
+    expect(buy(w, 'seed', at('lettuce'))).toEqual({ ok: false, reason: 'area' });
+    expect(buy(w, 'seed', at('lettuce', 0, 0, 'flowerbed'))).toEqual({
       ok: false,
       reason: 'locked',
     });
-    expect(buy(withMeadow(wallet({ acorns: 1 })), 'seed', at('poppy'))).toEqual({
+    expect(buy(withMeadow(wallet({ acorns: 1 })), 'seed', at('oats'))).toEqual({
       ok: false,
       reason: 'short',
       missing: SEED_PRICE.flower - 1,
     });
     for (const args of [
       at('cactus'),
-      at('poppy', GARDEN.maxColumns),
-      at('poppy', -1),
-      at('poppy', 0, 2),
-      at('poppy', 0.5),
-      { ...at('poppy'), grade: '1' },
+      at('oats', GARDEN.maxColumns),
+      at('oats', -1),
+      at('oats', 0, 2),
+      at('oats', 0.5),
+      { ...at('oats'), grade: '1' },
     ])
       expect(buy(w, 'seed', args)).toEqual({ ok: false, reason: 'unknown' });
   });
@@ -182,7 +182,6 @@ describe('garden purchases (Garden v2)', () => {
     const paid = [2, 3, 4, 5, 6].reduce((sum, c) => sum + COLUMN_TERMS[c].price, 0);
     expect(w.acorns).toBe(200 - paid);
     expect(buy(w, 'column', { area: 'meadow' })).toEqual({ ok: false, reason: 'full' });
-    expect(buy(w, 'column', { area: 'pond' })).toEqual({ ok: false, reason: 'locked' });
     expect(buy(w, 'column', { area: 'lake' })).toEqual({ ok: false, reason: 'unknown' });
   });
 
@@ -290,7 +289,7 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     // A later game of another grade opens nothing more (further areas are bought).
     ({ wallet: w, progress: p } = play(w, p, batch([quiz({ grade: '1' })])));
     expect(openAreas(gardenOf(w))).toEqual(['flowerbed']);
-    w = bought(w, 'seed', { seed: 'tulip', area: 'flowerbed', col: 0, row: 0 });
+    w = bought(w, 'seed', { seed: 'lettuce', area: 'flowerbed', col: 0, row: 0 });
     ({ wallet: w, progress: p } = play(w, p, batch([quiz(), quiz()])));
     expect(stage(gardenOf(w).areas.flowerbed!.plants[0])).toBe('grown');
     expect(gardenOf(w)).toMatchObject({ games: 4, weeds: 1 });
@@ -388,7 +387,7 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     let w = withMeadow(wallet(), 2);
     const g = gardenOf(w);
     g.areas.meadow!.plants.push({
-      seed: 'poppy',
+      seed: 'oats',
       col: 0,
       row: 0,
       growth: 0,
@@ -400,7 +399,7 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
     expect(animalsOf(w).visits).toEqual({ snail: 1 });
     ({ wallet: w } = play(w, p, batch([quiz()])));
-    // The poppy bloomed (two suns): the butterfly; the snail came today already.
+    // The oats bloomed (two suns): the butterfly; the snail came today already.
     expect(animalsOf(w).visits).toEqual({ snail: 1, butterfly: 1 });
   });
 });
@@ -418,7 +417,7 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
     });
     for (const changes of [
       [],
-      [{ kind: 'seed', grade: '2', args: { seed: 'poppy', ...cell } }],
+      [{ kind: 'seed', grade: '2', args: { seed: 'oats', ...cell } }],
       [{ kind: 'move-plant', grade: '2', args: { ...cell, toCol: 1 } }],
       [{ kind: 'harvest', grade: '2', args: { ...cell, row: 2 } }],
       [{ kind: 'harvest', grade: '2', args: cell, extra: 1 }],
@@ -471,7 +470,7 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
 
   it('a produce wish from the basket (no acorns), a feeding place from the basket', () => {
     let w = friends(withMeadow(wallet({ acorns: 0 })), 'snail');
-    w = withGarden(w, { ...gardenOf(w), basket: { carrot: 2, cherry: 1, honey: 1 } });
+    w = withGarden(w, { ...gardenOf(w), basket: { carrot: 2, currant: 1, honey: 1 } });
     w = withPart(w, WISHES_PART, {
       ...emptyWishes(),
       made: 2,
@@ -545,7 +544,7 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
     const once = play(w, progress(), batch([], [{ kind: 'harvest', grade: '2', args: cell }]));
     expect(gardenOf(once.wallet).basket.hazelnut).toBe(GARDEN.basketMax);
     expect(meadow(once.wallet).plants[0].produce).toBe(2);
-    expect(buy(once.wallet, 'seed', { seed: 'poppy', area: 'meadow', col: 1, row: 0 }).ok).toBe(
+    expect(buy(once.wallet, 'seed', { seed: 'oats', area: 'meadow', col: 1, row: 0 }).ok).toBe(
       false,
     );
   });
@@ -584,12 +583,12 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     // The first game opens Záhonek (grade 2's games, owner 2026-12-14).
     for (let i = 0; i < 10; i++) apply([quiz({}, 2, 2)]);
     shop('column', { area: 'flowerbed' });
-    shop('seed', { seed: 'lavender', ...at('flowerbed', 1, 0) });
+    shop('seed', { seed: 'currant', ...at('flowerbed', 1, 0) });
     shop('seed', { seed: 'carrot', ...at('flowerbed', 0, 0) });
     shop('feeder', { food: 'seeds' });
     apply([round('garden', 3, 5), quiz({}, 2, 2)]);
     apply([], [change('move-plant', { ...at('flowerbed', 0, 0), toCol: 0, toRow: 1 })]);
-    // The carrot onto a cell of the lavender (the lavender makes room), then the lavender back (a swap).
+    // The carrot onto a cell of the currant (the currant makes room), then the currant back (a swap).
     apply(
       [],
       [
@@ -598,11 +597,11 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
       ],
     );
     expect(gardenOf(w).areas.flowerbed!.plants).toMatchObject([
-      { seed: 'lavender', col: 1, row: 0 },
+      { seed: 'currant', col: 1, row: 0 },
       { seed: 'carrot', col: 0, row: 1 },
     ]);
     apply([round('garden', 5, 5)]);
-    // The next day: more games, the meadow bought, the carrot picked, the lavender out.
+    // The next day: more games, the meadow bought, the carrot picked, the currant out.
     t += 86_400_000;
     for (let i = 0; i < 12; i++) apply([quiz({ started: '2026-12-14T09:50:00.000Z' }, 2, 2)]);
     shop('area', { area: 'meadow' });

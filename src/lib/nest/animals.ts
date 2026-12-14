@@ -226,7 +226,7 @@ export interface Food {
   produce?: ProduceId[];
 }
 
-const BERRIES: ProduceId[] = ['cherry', 'blueberry', 'currant', 'rosehip', 'strawberry'];
+const BERRIES: ProduceId[] = ['currant', 'strawberry'];
 
 const RAW: readonly Omit<Food, 'price' | 'unlock'>[] = [
   {
@@ -288,7 +288,7 @@ const RAW: readonly Omit<Food, 'price' | 'unlock'>[] = [
     emoji: '🍎',
     place: 'bowl',
     animal: 'hedgehog',
-    produce: ['apple', 'pear'],
+    produce: ['apple'],
   },
   {
     id: 'honey',

@@ -32,8 +32,7 @@ describe('the world (places registry)', () => {
       ).toHaveLength(1);
     expect(placeOfArea('flowerbed')).toBe('flowerbed');
     expect(placeOfArea('meadow')).toBe('meadow');
-    // Jezírko and Sad (grades 3, 4) have no place yet: data only.
-    expect(AREA_IDS.filter((a) => !placeOfArea(a))).toEqual(['pond', 'orchard']);
+    expect(AREA_IDS.filter((a) => !placeOfArea(a))).toEqual([]);
     expect(placeOfFeeding('krmelec')).toBe('forest');
     expect(placeOfFeeding('bird-feeder')).toBe('nest');
   });

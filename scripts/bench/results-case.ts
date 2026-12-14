@@ -189,11 +189,11 @@ const grown = (seed: string, col: number, row: number): Plant => ({
 });
 /** The first area: a tree, bushes and flowers, one cell free. */
 const MIXED: Plant[] = [
-  grown('cherry', 0, 0),
-  grown('lavender', 2, 0),
-  grown('tulip', 3, 0),
-  grown('daisy', 3, 1),
-  grown('lavender', 4, 0),
+  grown('apple', 0, 0),
+  grown('currant', 2, 0),
+  grown('lettuce', 3, 0),
+  grown('strawberry', 3, 1),
+  grown('currant', 4, 0),
   grown('carrot', 5, 0),
 ];
 

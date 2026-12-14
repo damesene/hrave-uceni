@@ -9,12 +9,7 @@
   let { id }: { id: string } = $props();
 </script>
 
-{#if id === 'cherry'}
-  <path d="M-4 -2Q0 -16 8 -18M5 -1Q4 -12 8 -18" stroke="#3f6212" stroke-width="2" fill="none" />
-  <circle cx="-5" cy="3" r="7" fill="#be123c" />
-  <circle cx="6" cy="4" r="7" fill="#e11d48" />
-  <circle cx="-7" cy="1" r="2" fill="#fecdd3" />
-{:else if id === 'carrot'}
+{#if id === 'carrot'}
   <path
     d="M-3 -10Q-8 -20 -4 -22M0 -10Q0 -22 4 -22M3 -10Q8 -18 9 -20"
     stroke="#4d9a3a"
@@ -36,20 +31,36 @@
   <ellipse cx="0" cy="3" rx="8" ry="9" fill="#a16207" />
   <path d="M-10 -2Q-6 -12 0 -10Q6 -12 10 -2Q0 -6 -10 -2Z" fill="#65a30d" />
   <ellipse cx="-3" cy="2" rx="2" ry="3" fill="#ca8a04" />
-{:else if id === 'rosehip'}
-  <ellipse cx="0" cy="2" rx="7" ry="9" fill="#dc2626" />
-  <path d="M-4 -7L0 -11L4 -7" stroke="#3f6212" stroke-width="2" fill="none" />
-  <ellipse cx="-3" cy="-1" rx="2" ry="3" fill="#fecaca" />
-{:else if id === 'blueberry' || id === 'currant'}
-  <circle cx="-5" cy="2" r="6" fill={id === 'blueberry' ? '#4338ca' : '#be123c'} />
-  <circle cx="5" cy="3" r="6" fill={id === 'blueberry' ? '#3730a3' : '#e11d48'} />
-  <circle cx="0" cy="-5" r="6" fill={id === 'blueberry' ? '#4f46e5' : '#f43f5e'} />
-{:else if id === 'pear'}
+{:else if id === 'currant'}
+  <path d="M0 -12Q-2 -6 -4 -2M0 -12Q3 -6 5 -1" stroke="#3f6212" stroke-width="1.6" fill="none" />
+  <circle cx="-5" cy="2" r="6" fill="#be123c" />
+  <circle cx="5" cy="3" r="6" fill="#e11d48" />
+  <circle cx="0" cy="9" r="6" fill="#f43f5e" />
+  <circle cx="-6" cy="0" r="1.6" fill="#fecdd3" />
+{:else if id === 'lettuce'}
+  <ellipse cx="-6" cy="4" rx="8" ry="7" fill="#4d9a3a" />
+  <ellipse cx="6" cy="4" rx="8" ry="7" fill="#4d9a3a" />
+  <ellipse cx="0" cy="0" rx="9" ry="9" fill="#a3d977" />
+  <path d="M-5 -1Q0 -6 5 -1M-6 5Q0 0 6 5" stroke="#4d9a3a" stroke-width="1.6" fill="none" />
+{:else if id === 'grain'}
+  <path d="M0 14V-14" stroke="#a16207" stroke-width="1.6" />
+  {#each [-10, -3, 4] as y (y)}
+    <ellipse cx="-4" cy={y} rx="3" ry="5" fill="#e9c46a" transform="rotate(-28 -4 {y})" />
+    <ellipse cx="4" cy={y + 2} rx="3" ry="5" fill="#d4a94a" transform="rotate(28 4 {y + 2})" />
+  {/each}
+{:else if id === 'hay'}
+  <ellipse cx="0" cy="6" rx="13" ry="8" fill="#c8b560" />
   <path
-    d="M0 -10Q5 -10 5 -3Q10 4 8 9Q4 13 0 13Q-4 13 -8 9Q-10 4 -5 -3Q-5 -10 0 -10Z"
-    fill="#a3e635"
+    d="M-12 6Q-6 -8 -2 -12M-6 8Q0 -6 4 -14M2 8Q6 -4 10 -10M-10 10Q2 4 12 8"
+    stroke="#a18a3a"
+    stroke-width="1.8"
+    fill="none"
+    stroke-linecap="round"
   />
-  <path d="M0 -10V-15" stroke="#78350f" stroke-width="2" />
+{:else if id === 'leaves'}
+  <path d="M-2 -12Q10 -10 8 2Q-4 4 -8 -6Q-6 -11 -2 -12Z" fill="#d97706" />
+  <path d="M2 -2Q12 4 6 14Q-6 12 -6 4Q-2 -2 2 -2Z" fill="#b45309" />
+  <path d="M-6 -8L6 0M-4 6L4 10" stroke="#7c2d12" stroke-width="1.2" />
 {:else if id === 'strawberry'}
   <path d="M0 -7Q10 -8 9 2Q7 11 0 15Q-7 11 -9 2Q-10 -8 0 -7Z" fill="#e11d48" />
   <path d="M-7 -7L-2 -4L0 -10L2 -4L7 -7L4 -2H-4Z" fill="#4d9a3a" />

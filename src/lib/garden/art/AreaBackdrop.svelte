@@ -1,8 +1,7 @@
 <script lang="ts">
   /**
    * The ground behind an area's bed, one drawing per area ("Garden v2"):
-   * Záhonek soil inside a little fence, Louka grass with flowers, Jezírko a
-   * pond's water and reeds, Sad grass with a path. It fills its box (slice),
+   * Záhonek soil inside a little fence, Louka grass with flowers. It fills its box (slice),
    * behind the bed's places; decorative. An area without a drawing of its
    * own (one the data no longer has) gets plain grass.
    */
@@ -24,20 +23,6 @@
     {#each [[30, 140], [90, 20], [150, 150], [250, 16], [330, 146], [380, 60], [20, 80]] as [x, y], i (i)}
       <circle cx={x} cy={y} r="5" fill={i % 2 ? '#fde047' : '#ffffff'} />
       <circle cx={x} cy={y} r="2" fill="#f59e0b" />
-    {/each}
-  {:else if area === 'pond'}
-    <rect width="400" height="160" fill="#9fd27f" />
-    <ellipse cx="200" cy="84" rx="196" ry="74" fill="#5aa9d6" />
-    <ellipse cx="200" cy="84" rx="180" ry="62" fill="#7cc0e4" />
-    {#each [12, 24, 376, 388] as x (x)}
-      <path d="M{x} 150V96" stroke="#4d8f3a" stroke-width="4" />
-      <rect x={x - 4} y="90" width="8" height="20" rx="4" fill="#7c4a1e" />
-    {/each}
-  {:else if area === 'orchard'}
-    <rect width="400" height="160" fill="#93c878" />
-    <path d="M170 160Q200 80 186 0H214Q228 80 230 160Z" fill="#e6cf9e" />
-    {#each [[40, 30], [360, 34], [60, 140], [340, 138]] as [x, y], i (i)}
-      <circle cx={x} cy={y} r="14" fill="#6fae55" />
     {/each}
   {:else}
     <rect class="plain" width="400" height="160" fill="#9fd27f" />

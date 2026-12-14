@@ -69,7 +69,7 @@ const plant = (seed: string, col: number, row: number, more: Partial<Plant> = {}
   cared: false,
   ...more,
 });
-const daisy = plant('daisy', 0, 0);
+const strawberry = plant('strawberry', 0, 0);
 const BED = 'flowerbed';
 
 /**
@@ -364,7 +364,10 @@ test.describe('logged in', () => {
   );
 
   test('just looking asks nothing: only the app start', async ({ page }) => {
-    const api = await open(page, purse(bed([daisy]), animals({ deer: 1, sparrow: TAME_VISITS })));
+    const api = await open(
+      page,
+      purse(bed([strawberry]), animals({ deer: 1, sparrow: TAME_VISITS })),
+    );
     await page.goto('/1/me');
     // Nothing waits in the world: the tile has no badge.
     await expect(page.getByTestId('me-tile-world-badge')).toHaveCount(0);
@@ -394,7 +397,7 @@ test.describe('logged in', () => {
     'signposts at the edges pan a place at a time, never over a bed; by keyboard too',
     { tag: '@touch' },
     async ({ page }) => {
-      const api = await open(page, purse(bed([daisy], 3)));
+      const api = await open(page, purse(bed([strawberry], 3)));
       await page.setViewportSize({ width: 360, height: 740 });
       await page.goto('/1/me/garden');
       const world = page.getByTestId('world');
@@ -445,7 +448,7 @@ test.describe('logged in', () => {
   );
 
   test('a wide screen shows the whole world: every place, no signs', async ({ page }) => {
-    await open(page, purse(bed([daisy], 2)));
+    await open(page, purse(bed([strawberry], 2)));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/1/me/garden');
     await expect(page.getByTestId('world')).toHaveAttribute('data-fits', 'true');
@@ -470,7 +473,7 @@ test.describe('logged in', () => {
     page,
   }) => {
     const nest = emptyNest();
-    const w = purse(bed([daisy]));
+    const w = purse(bed([strawberry]));
     const api = await open(page, {
       ...w,
       nest: {
@@ -545,7 +548,7 @@ test.describe('logged in', () => {
     }) => {
       const nest = emptyNest();
       const api = await open(page, {
-        ...purse(bed([daisy])),
+        ...purse(bed([strawberry])),
         nest: {
           ...nest,
           owned: [...nest.owned, 'sky-stars'],
@@ -603,7 +606,7 @@ test.describe('logged in', () => {
     async ({ page }) => {
       const nest = emptyNest();
       const api = await open(page, {
-        ...purse(bed([daisy])),
+        ...purse(bed([strawberry])),
         nest: {
           ...nest,
           owned: [...nest.owned, 'trick-wink'],
@@ -664,7 +667,7 @@ test.describe('logged in', () => {
   );
 
   test('a wide screen: the owl shows her trick once when the world opens', async ({ page }) => {
-    await open(page, purse(bed([daisy])));
+    await open(page, purse(bed([strawberry])));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/1/me/garden');
     await expect(page.getByTestId('world')).toHaveAttribute('data-fits', 'true');
@@ -729,7 +732,7 @@ test.describe('logged in', () => {
     const api = await open(page, purse());
     await page.goto('/1/me/garden');
     await page.getByTestId(cell(0, 1)).click();
-    await page.getByTestId('garden-pick-daisy').click();
+    await page.getByTestId('garden-pick-strawberry').click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
       'Zasadit sedmikrásku za 2 žaludy?',
     );
@@ -756,11 +759,11 @@ test.describe('logged in', () => {
       expect(g).toMatchObject({ variant: 'garden', grade: '1', finished: true });
     expect(stored(api)).toMatchObject({ water: 4 });
     // Watering is the round's own: no sunshine for it.
-    expect(stored(api).areas[BED]!.plants[0]).toMatchObject({ seed: 'daisy', growth: 0 });
+    expect(stored(api).areas[BED]!.plants[0]).toMatchObject({ seed: 'strawberry', growth: 0 });
   });
 
   test('a wrong answer brings no drop', async ({ page }) => {
-    const api = await open(page, purse(bed([daisy])));
+    const api = await open(page, purse(bed([strawberry])));
     await page.goto('/1/me/garden');
     await page.getByTestId(`garden-can-${BED}`).click();
     await water(page, 5, { wrong: [1, 2, 3, 4, 5] });
@@ -775,7 +778,7 @@ test.describe('logged in', () => {
     'water by touch: one round across the subjects, one batch',
     { tag: '@touch' },
     async ({ page }) => {
-      const api = await open(page, purse(bed([daisy])));
+      const api = await open(page, purse(bed([strawberry])));
       await page.goto('/1/me/garden');
       await page.getByTestId(`garden-can-${BED}`).click();
       await water(page, 5, { touch: true });
@@ -789,7 +792,7 @@ test.describe('logged in', () => {
   test("carry the can, or Zalít in a plant's menu (tap or Enter): a drop each, the can flies home, free", async ({
     page,
   }) => {
-    const api = await open(page, purse(bed([daisy, plant('tulip', 0, 1)], 1, { water: 3 })));
+    const api = await open(page, purse(bed([strawberry, plant('lettuce', 0, 1)], 1, { water: 3 })));
     await page.goto('/1/me/garden');
     const can = page.getByTestId(`garden-can-${BED}`);
     const d = page.getByTestId(at0(0, 0));
@@ -831,7 +834,7 @@ test.describe('logged in', () => {
   });
 
   test('a can carried to the edge pans the world, then flies home', async ({ page }) => {
-    await open(page, purse(bed([daisy], 1, { water: 2 })));
+    await open(page, purse(bed([strawberry], 1, { water: 2 })));
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/1/me/garden');
     const world = page.getByTestId('world');
@@ -877,21 +880,21 @@ test.describe('logged in', () => {
   test('a tree needs 2 × 2: not in a half taken column, in two it takes four cells', async ({
     page,
   }) => {
-    const api = await open(page, purse(bed([daisy], 2)));
+    const api = await open(page, purse(bed([strawberry], 2)));
     await page.goto('/1/me/garden');
     await page.getByTestId(cell(1, 0)).click();
-    await expect(page.getByTestId('garden-seed-cherry')).toHaveAttribute('data-state', 'nofit');
-    await expect(page.getByTestId('garden-seed-lavender')).toHaveAttribute('data-state', 'ok');
+    await expect(page.getByTestId('garden-seed-apple')).toHaveAttribute('data-state', 'nofit');
+    await expect(page.getByTestId('garden-seed-currant')).toHaveAttribute('data-state', 'ok');
     await page.getByTestId('garden-close').click();
     await page.getByTestId(at0(0, 0)).click();
     await page.getByTestId('garden-remove').click();
     await page.getByTestId('garden-yes').click();
     await page.getByTestId(cell(1, 1)).click();
-    await page.getByTestId('garden-pick-cherry').click();
+    await page.getByTestId('garden-pick-apple').click();
     await page.getByTestId('garden-yes').click();
     await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-kind', 'tree');
     expect(shops(api)).toBe(1);
-    expect(stored(api).areas[BED]!.plants).toEqual([plant('cherry', 0, 0)]);
+    expect(stored(api).areas[BED]!.plants).toEqual([plant('apple', 0, 0)]);
   });
 
   test('weeds are tufts in the soil: right pulls one, wrong leaves it', async ({ page }) => {
@@ -919,7 +922,7 @@ test.describe('logged in', () => {
   });
 
   test('moving and pulling out ask nothing: they ride with the next batch', async ({ page }) => {
-    const api = await open(page, purse(bed([daisy, plant('tulip', 1, 0)], 2)));
+    const api = await open(page, purse(bed([strawberry, plant('lettuce', 1, 0)], 2)));
     await page.goto('/1/me/garden');
     await page.getByTestId(at0(0, 0)).click();
     await page.getByTestId('garden-move').click();
@@ -939,11 +942,11 @@ test.describe('logged in', () => {
     expect(sent(api)[0].changes?.map((c) => c.kind)).toEqual(['move-plant', 'remove-plant']);
     await expect
       .poll(() => stored(api).areas[BED]!.plants)
-      .toEqual([expect.objectContaining({ seed: 'daisy', col: 1, row: 1 })]);
+      .toEqual([expect.objectContaining({ seed: 'strawberry', col: 1, row: 1 })]);
   });
 
   test('a plant’s menu frames it and says its cells; sowing says what fits', async ({ page }) => {
-    await open(page, purse(bed([plant('tulip', 0, 0), plant('lavender', 1, 0)], 4)));
+    await open(page, purse(bed([plant('lettuce', 0, 0), plant('currant', 1, 0)], 4)));
     await page.goto('/1/me/garden');
     await expect(page.getByTestId(`garden-plot-${BED}-1-0`)).toHaveAttribute('data-cells', '2');
     await expect(page.getByTestId(`garden-plot-${BED}-0-1`)).toHaveAttribute('data-cells', '1');
@@ -956,7 +959,7 @@ test.describe('logged in', () => {
     await expect(page.getByTestId(`garden-framed-${BED}`)).toHaveCount(0);
     await page.getByTestId(cell(0, 1)).click();
     await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: 1 políčko');
-    await expect(page.getByTestId('garden-footprint-cherry')).toContainText('4 políčka');
+    await expect(page.getByTestId('garden-footprint-apple')).toContainText('4 políčka');
     await page.getByTestId('garden-close').click();
     await page.getByTestId(cell(2, 1)).click();
     await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: 4 políčka · 2 × 2');
@@ -965,18 +968,18 @@ test.describe('logged in', () => {
   test('moving by taps: green places, a preview first, the others make room; Zrušit, Esc and the plant itself cancel', async ({
     page,
   }) => {
-    // The owner's example: a tulip onto the lavender's top cell.
-    const plants = [plant('tulip', 0, 0), plant('carrot', 0, 1), plant('lavender', 1, 0)];
+    // The owner's example: a lettuce onto the currant's top cell.
+    const plants = [plant('lettuce', 0, 0), plant('carrot', 0, 1), plant('currant', 1, 0)];
     const api = await open(page, purse(bed(plants, 2)));
     await page.goto('/1/me/garden');
     const bar = page.getByTestId('garden-movebar');
     const hint = page.getByTestId('garden-move-hint');
-    const tulip = async () => {
+    const lettuce = async () => {
       await page.getByTestId(at0(0, 0)).click();
       await page.getByTestId('garden-move').click();
-      await expect(bar).toContainText('Přesazuješ: Tulipán');
+      await expect(bar).toContainText('Přesazuješ: Salát');
     };
-    await tulip();
+    await lettuce();
     await expect(hint).toHaveText('Ťukni na zelené políčko.');
     await expect(page.getByTestId('garden-cells-label')).toHaveText('↔️ 1 políčko');
     for (const [c, r] of [
@@ -989,13 +992,16 @@ test.describe('logged in', () => {
     await page.getByTestId('garden-move-cancel').click();
     await expect(bar).toHaveCount(0);
     // The first tap shows where everything would go; Esc cancels.
-    await tulip();
+    await lettuce();
     await page.getByTestId(spot(1, 0)).click();
     await expect(hint).toHaveText('Ťukni ještě jednou a rostlinky se posunou.');
-    await expect(page.getByTestId(`garden-ghost-${BED}-1-0`)).toHaveAttribute('data-seed', 'tulip');
+    await expect(page.getByTestId(`garden-ghost-${BED}-1-0`)).toHaveAttribute(
+      'data-seed',
+      'lettuce',
+    );
     await expect(page.getByTestId(`garden-ghost-${BED}-0-0`)).toHaveAttribute(
       'data-seed',
-      'lavender',
+      'currant',
     );
     await expect(page.getByTestId(`garden-ghost-${BED}-1-1`)).toHaveAttribute(
       'data-seed',
@@ -1003,13 +1009,13 @@ test.describe('logged in', () => {
     );
     await page.keyboard.press('Escape');
     await expect(bar).toHaveCount(0);
-    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'lavender');
+    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'currant');
     // A tap on the plant itself: it stays.
-    await tulip();
+    await lettuce();
     await page.getByTestId(spot(0, 0)).click();
     await expect(bar).toHaveCount(0);
     // Another place moves the preview; a second tap on it moves them all.
-    await tulip();
+    await lettuce();
     await page.getByTestId(spot(0, 1)).click();
     await expect(hint).toHaveText('Ťukni ještě jednou a rostlinky se posunou.');
     await page.getByTestId(spot(1, 0)).click();
@@ -1019,8 +1025,8 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-message')).toHaveText(
       'Přesazeno 🌱 Ostatní rostlinky se posunuly.',
     );
-    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-seed', 'lavender');
-    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'tulip');
+    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-seed', 'currant');
+    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'lettuce');
     await expect(page.getByTestId(at0(1, 1))).toHaveAttribute('data-seed', 'carrot');
     expect(beyondStart(api)).toEqual([]);
     await playGame(page, api);
@@ -1032,15 +1038,15 @@ test.describe('logged in', () => {
       stored(api)
         .areas[BED]!.plants.map((p) => `${p.seed}@${p.col},${p.row}`)
         .sort(),
-    ).toEqual(['carrot@1,1', 'lavender@0,0', 'tulip@1,0']);
+    ).toEqual(['carrot@1,1', 'currant@0,0', 'lettuce@1,0']);
   });
 
   test('moving where the others would not fit says why', async ({ page }) => {
-    await open(page, purse(bed([plant('cherry', 0, 0), plant('tulip', 2, 0)], 3)));
+    await open(page, purse(bed([plant('apple', 0, 0), plant('lettuce', 2, 0)], 3)));
     await page.goto('/1/me/garden');
     await page.getByTestId(at0(2, 0)).click();
     await page.getByTestId('garden-move').click();
-    // A tree needs two free columns side by side: a tulip in the middle leaves none.
+    // A tree needs two free columns side by side: a lettuce in the middle leaves none.
     await expect(page.getByTestId(spot(1, 0))).toHaveAttribute('data-target', 'no');
     await expect(page.getByTestId(spot(0, 0))).toHaveAttribute('data-target', 'ok');
     await expect(page.getByTestId(spot(2, 1))).toHaveAttribute('data-target', 'ok');
@@ -1052,7 +1058,7 @@ test.describe('logged in', () => {
   });
 
   test('moving by keyboard: Enter on the green places, twice', async ({ page }) => {
-    const api = await open(page, purse(bed([daisy, plant('lavender', 1, 0)], 2)));
+    const api = await open(page, purse(bed([strawberry, plant('currant', 1, 0)], 2)));
     await page.goto('/1/me/garden');
     await page.getByTestId(at0(0, 0)).focus();
     await page.keyboard.press('Enter');
@@ -1069,15 +1075,15 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-message')).toHaveText(
       'Přesazeno 🌱 Jedna rostlinka se posunula.',
     );
-    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-seed', 'lavender');
-    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'daisy');
+    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-seed', 'currant');
+    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'strawberry');
     expect(beyondStart(api)).toEqual([]);
   });
 
   test('a plant dragged by the mouse moves where it is let go; off the bed it stays', async ({
     page,
   }) => {
-    const plants = [plant('tulip', 0, 0), plant('carrot', 0, 1), plant('lavender', 1, 0)];
+    const plants = [plant('lettuce', 0, 0), plant('carrot', 0, 1), plant('currant', 1, 0)];
     const api = await open(page, purse(bed(plants, 2)));
     await page.goto('/1/me/garden');
     const centre = async (testid: string, share = 0.5) => {
@@ -1100,8 +1106,8 @@ test.describe('logged in', () => {
     await page.mouse.up();
     await expect(page.getByTestId('garden-movebar')).toHaveCount(0);
     await expect(page.getByTestId('garden-dialog')).not.toBeVisible();
-    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-seed', 'tulip');
-    // Onto the lavender's top cell: the preview under the pointer, let go, moved.
+    await expect(page.getByTestId(at0(0, 0))).toHaveAttribute('data-seed', 'lettuce');
+    // Onto the currant's top cell: the preview under the pointer, let go, moved.
     const to = await centre(at0(1, 0), 0.25);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -1109,13 +1115,13 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-move-hint')).toHaveText('Pusť a rostlinky se posunou.');
     await expect(page.getByTestId(`garden-ghost-${BED}-0-0`)).toHaveAttribute(
       'data-seed',
-      'lavender',
+      'currant',
     );
     await page.mouse.up();
     await expect(page.getByTestId('garden-message')).toHaveText(
       'Přesazeno 🌱 Ostatní rostlinky se posunuly.',
     );
-    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'tulip');
+    await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'lettuce');
     await expect(page.getByTestId('garden-dialog')).not.toBeVisible();
     // A short click still opens the menu.
     await page.getByTestId(at0(1, 0)).click();
@@ -1127,7 +1133,7 @@ test.describe('logged in', () => {
     'a finger held on a plant lifts it; a quick swipe pans instead',
     { tag: '@touch' },
     async ({ page }) => {
-      const plants = [plant('tulip', 0, 0), plant('carrot', 0, 1), plant('lavender', 1, 0)];
+      const plants = [plant('lettuce', 0, 0), plant('carrot', 0, 1), plant('currant', 1, 0)];
       await open(page, purse(bed(plants, 2)));
       await page.goto('/1/me/garden');
       // Measured once the world has settled at its start place (under load it may still be scrolling there).
@@ -1164,7 +1170,7 @@ test.describe('logged in', () => {
         });
       await expect(page.getByTestId('garden-move-hint')).toHaveText('Pusť a rostlinky se posunou.');
       await touch('touchEnd');
-      await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'tulip');
+      await expect(page.getByTestId(at0(1, 0))).toHaveAttribute('data-seed', 'lettuce');
       await expect(page.getByTestId('garden-movebar')).toHaveCount(0);
       // A quick swipe from a plant pans the world; nothing is lifted.
       const viewport = page.getByTestId('world-viewport');
@@ -1374,7 +1380,7 @@ test.describe('logged in', () => {
       `the world fits ${width} × ${height}: no sideways page scroll, finger-sized controls`,
       { tag: '@touch' },
       async ({ page }) => {
-        const full = bed([daisy, plant('lavender', 1, 0), plant('cherry', 2, 0)], 4, {
+        const full = bed([strawberry, plant('currant', 1, 0), plant('apple', 2, 0)], 4, {
           weeds: 2,
           basket: { carrot: 3 },
         });
@@ -1421,7 +1427,7 @@ test.describe('signs in motion', () => {
   test('a tapped sign: the signs step away while the world pans, no new name over the old place', async ({
     page,
   }) => {
-    await open(page, purse(bed([daisy], 2)));
+    await open(page, purse(bed([strawberry], 2)));
     await page.setViewportSize({ width: 390, height: 740 });
     await page.goto('/1/me/garden');
     await expect(page.getByTestId('world-here')).toHaveText('Záhonek');

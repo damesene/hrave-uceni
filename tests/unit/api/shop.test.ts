@@ -327,9 +327,11 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     setWallet({ acorns: 60 });
     const bed = (col: number, row: number) => ({ area: 'flowerbed', col, row });
     // No area yet: nothing to sow in, no area to buy (the first comes with a game).
-    expect(await answer(await shop({ kind: 'seed', seed: 'tulip', ...bed(0, 0) }))).toMatchObject({
-      reason: 'locked',
-    });
+    expect(await answer(await shop({ kind: 'seed', seed: 'lettuce', ...bed(0, 0) }))).toMatchObject(
+      {
+        reason: 'locked',
+      },
+    );
     expect(await answer(await shop({ kind: 'area', area: 'flowerbed' }))).toMatchObject({
       reason: 'locked',
     });
@@ -338,15 +340,15 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     expect(garden().areas).toEqual({ flowerbed: { columns: 1, plants: [] } });
     const acorns = stored().acorns;
     // A tree needs 2 × 2: one column is not enough.
-    expect(await answer(await shop({ kind: 'seed', seed: 'cherry', ...bed(0, 0) }))).toMatchObject({
+    expect(await answer(await shop({ kind: 'seed', seed: 'apple', ...bed(0, 0) }))).toMatchObject({
       reason: 'plot',
     });
     // Widened from a grade 2 page (the album checked is grade 2's, in the browser).
     expect((await shop({ kind: 'column', area: 'flowerbed' })).status).toBe(200);
     expect(garden().areas.flowerbed!.columns).toBe(2);
-    expect((await shop({ kind: 'seed', seed: 'cherry', ...bed(0, 0) })).status).toBe(200);
+    expect((await shop({ kind: 'seed', seed: 'apple', ...bed(0, 0) })).status).toBe(200);
     expect(garden().areas.flowerbed!.plants).toEqual([
-      { seed: 'cherry', col: 0, row: 0, growth: 0, produce: 0, cared: false },
+      { seed: 'apple', col: 0, row: 0, growth: 0, produce: 0, cared: false },
     ]);
     expect(stored().acorns).toBe(acorns - COLUMN_TERMS[2].price - SEED_PRICE.tree);
     const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
@@ -355,13 +357,15 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
       'seed',
     ]);
     // Taken, another area's seed, an area not open, not a seed.
-    expect(await answer(await shop({ kind: 'seed', seed: 'tulip', ...bed(1, 1) }))).toMatchObject({
-      reason: 'plot',
-    });
-    expect(await answer(await shop({ kind: 'seed', seed: 'poppy', ...bed(1, 1) }))).toMatchObject({
+    expect(await answer(await shop({ kind: 'seed', seed: 'lettuce', ...bed(1, 1) }))).toMatchObject(
+      {
+        reason: 'plot',
+      },
+    );
+    expect(await answer(await shop({ kind: 'seed', seed: 'oats', ...bed(1, 1) }))).toMatchObject({
       reason: 'area',
     });
-    expect(await answer(await shop({ kind: 'seed', seed: 'poppy', ...cell(0, 0) }))).toMatchObject({
+    expect(await answer(await shop({ kind: 'seed', seed: 'oats', ...cell(0, 0) }))).toMatchObject({
       reason: 'locked',
     });
     expect(await answer(await shop({ kind: 'seed', seed: 'cactus', ...bed(0, 0) }))).toMatchObject({
@@ -371,7 +375,7 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     expect((await shop({ kind: 'area', area: 'meadow' })).status).toBe(200);
     expect(meadow()).toEqual({ columns: 1, plants: [] });
     // One garden for the account: another grade's page buys into the same garden.
-    expect((await shop({ kind: 'seed', seed: 'poppy', ...cell(0, 1), grade: '1' })).status).toBe(
+    expect((await shop({ kind: 'seed', seed: 'oats', ...cell(0, 1), grade: '1' })).status).toBe(
       200,
     );
     expect(meadow().plants).toHaveLength(1);
@@ -439,7 +443,7 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     await shop({ kind: 'area', area: 'meadow' });
     await shop({ kind: 'column', area: 'meadow' });
     await shop({ kind: 'seed', seed: 'hazel', ...cell(1, 0) });
-    await shop({ kind: 'seed', seed: 'poppy', ...cell(0, 0) });
+    await shop({ kind: 'seed', seed: 'oats', ...cell(0, 0) });
     const watering = game({ variant: 'garden', result: { correct: 1, total: 2, mode: 'score' } });
     await results(batch('batch-g-1', watering));
     expect(garden()).toMatchObject({ water: 1, games: 1 });
@@ -466,7 +470,7 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
       version: 1,
       id: 'batch-g-4',
       games: [],
-      changes: [{ kind: 'seed', grade: '2', args: { seed: 'poppy', ...cell(0, 0) } }],
+      changes: [{ kind: 'seed', grade: '2', args: { seed: 'oats', ...cell(0, 0) } }],
     } as ResultsBatch);
     expect(bad.status).toBe(422);
     // The lines are in today's history, so a rebuild makes the same garden.

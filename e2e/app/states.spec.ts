@@ -438,17 +438,17 @@ test.describe('Nest', () => {
       areas: {
         flowerbed: {
           columns: 1,
-          plants: [{ seed: 'daisy', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
+          plants: [{ seed: 'strawberry', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
         },
       },
     };
     const w = wallet({ acorns: 10 });
     await fakeApi(page, {}, PROGRESS, PROFILE, { wallet: { ...w, parts: { ...w.parts, garden } } });
     await page.goto('/1/me/garden');
-    const daisy = page.getByTestId('garden-plant-flowerbed-0-0');
-    await daisy.click();
+    const strawberry = page.getByTestId('garden-plant-flowerbed-0-0');
+    await strawberry.click();
     await page.getByTestId('garden-move').click();
-    await expectState(daisy, 'chosen');
+    await expectState(strawberry, 'chosen');
   });
 
   test('"Můj pokrok": a stamp done, right; one still to get, empty', async ({ page }) => {
