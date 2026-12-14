@@ -12,6 +12,7 @@
  * so they agree; the API's ledger lines are the record (`LedgerEntry`). Pure,
  * relative imports only.
  */
+import { cellKey } from '../garden/garden.js';
 import { gardenRound } from '../garden/practice.js';
 import { applyToProgress, resultStars, type AppliedAnswer } from '../progress/apply.js';
 import type { Arrangement, ResultsBatch } from '../progress/batch.js';
@@ -127,7 +128,7 @@ export function earnBatch(input: {
     if (part) entry.pt = 1;
     if (round) {
       entry.gd = round.kind;
-      if (round.kind === 'weed') entry.w = round.weed;
+      if (round.kind === 'weed') entry.w = cellKey(round.weed);
       entry.a = game.result?.total ?? 0;
       entry.r = game.result?.correct ?? 0;
     }

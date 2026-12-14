@@ -342,8 +342,8 @@ const answersRight = (games: { answers: { right: boolean }[] }[]) =>
 
 /**
  * Every weed up pulled (owner, 2026-12-14: a weed blocks its plant or cell):
- * one weed's question each, answered right, in one batch (`garden-weed-0`
- * each, as the next weed is the first then).
+ * one weed's question each, answered right, in one batch (each names its
+ * weed's cell, `weedVariant`).
  */
 const weeding: StageStep<{ day: number }> = {
   id: 'weeding',
@@ -351,7 +351,8 @@ const weeding: StageStep<{ day: number }> = {
   async run(ctx, { day }) {
     const at = afterGames(ctx, day);
     const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
-    const weeds = wallet ? gardenOf(wallet.value).weeds.length : 0;
+    const up = wallet ? gardenOf(wallet.value).weeds : [];
+    const weeds = up.length;
     if (!weeds) return;
     const grade = ctx.grades[0].grade;
     const word = ctx.grades[0].categories[0]?.words[0];
@@ -362,7 +363,7 @@ const weeding: StageStep<{ day: number }> = {
         id: randomId(),
         game: math || !word ? ('math:problems' as const) : ('english:quiz' as const),
         grade,
-        variant: weedVariant(0),
+        variant: weedVariant(up[i]!),
         started: new Date(started).toISOString(),
         finished: true,
         seconds: 20,

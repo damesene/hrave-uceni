@@ -156,13 +156,19 @@ export const TZ_LIMITS = { min: -12 * 60, max: 14 * 60 } as const;
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const VARIANT_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A weed's question, by its cell (`garden/practice.ts`, `weedVariant`). */
+const WEED_VARIANT = /^garden-weed-[a-z]{1,12}-\d-\d$/;
 const ISO_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
 
-/** A variant the API takes (`addition`, `analog`, an English word set such as `unit1`). */
+/**
+ * A variant the API takes (`addition`, `analog`, an English word set such as
+ * `unit1`, a weed's question `garden-weed-flowerbed-0-1`).
+ */
 export const isVariant = (value: unknown): value is string =>
-  typeof value === 'string' && value.length <= 20 && VARIANT_PATTERN.test(value);
+  typeof value === 'string' &&
+  ((value.length <= 20 && VARIANT_PATTERN.test(value)) || WEED_VARIANT.test(value));
 
 export const isBatchId = (value: unknown): value is string =>
   typeof value === 'string' && ID_PATTERN.test(value);

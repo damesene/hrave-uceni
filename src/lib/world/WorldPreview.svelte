@@ -1,7 +1,7 @@
 <script lang="ts">
   import Basket from '#lib/garden/art/Basket.svelte';
   import WateringCan from '#lib/garden/art/WateringCan.svelte';
-  import { openAreas, type GardenState } from '#lib/garden/garden.js';
+  import { cellKey, openAreas, type GardenState } from '#lib/garden/garden.js';
   import AreaGrounds from './art/AreaGrounds.svelte';
   import Scenery from './art/Scenery.svelte';
   import WorldTree from './art/WorldTree.svelte';
@@ -41,8 +41,8 @@
   );
   /** The weeds of a bed where the world draws them (`weedPlace`: at a plant's foot or in its cell). */
   const weedsIn = (area: string, bed: (typeof beds)[number]['bed']) =>
-    garden.weeds.flatMap((w, index) =>
-      w.area === area ? [{ ...weedPlace(bed, w), item: `weed-${index}`, index }] : [],
+    garden.weeds.flatMap((w) =>
+      w.area === area ? [{ ...weedPlace(bed, w), item: 'weed', key: cellKey(w) }] : [],
     );
 
   /** The middle of what is shown: the bed of `place`, else the place's middle. */

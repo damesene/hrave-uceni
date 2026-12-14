@@ -5,7 +5,7 @@ import type { PageLoad } from './$types';
 
 /**
  * One weed's question in English (accounts plan, F6b; `?weed=0`,
- * the weed's index): the Quiz, recorded as `english:quiz:garden-weed-0`. The grade's
+ * the weed's cell): the Quiz, recorded as `english:quiz:garden-weed-flowerbed-0-1`. The grade's
  * words are the answers' pool. Without a weed: the watering round.
  */
 export const load: PageLoad = async ({ params, parent, url }) => {
@@ -17,6 +17,6 @@ export const load: PageLoad = async ({ params, parent, url }) => {
     back: routes.garden(params.grade),
     subtitle: '🌻 Zahrádka',
     words,
-    weed: { index: up.index, item: up.item },
+    weed: { area: up.area, col: up.col, row: up.row, item: up.item },
   };
 };

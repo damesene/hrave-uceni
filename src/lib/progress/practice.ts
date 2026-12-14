@@ -71,7 +71,7 @@ export type Playable = (play: ItemKey) => boolean;
  * The candidates of a subject, one per group: in English the word's hardest
  * direction played (tier first, then the lower level).
  */
-function candidates(
+export function practiceCandidates(
   progress: Pick<ProgressFile, 'items'>,
   subject: ProgressSubject,
   now: number,
@@ -108,7 +108,7 @@ export function practiceCounts(
   return Object.fromEntries(
     PROGRESS_SUBJECTS.map((s) => [
       s,
-      candidates(progress, s, now, playable).filter((c) => c.tier === 'weak').length,
+      practiceCandidates(progress, s, now, playable).filter((c) => c.tier === 'weak').length,
     ]),
   ) as Record<ProgressSubject, number>;
 }
@@ -135,7 +135,7 @@ export function choosePractice(
   playable: Playable = always,
   size: number = PRACTICE_SIZE,
 ): PracticeItem[] {
-  const all = candidates(progress, subject, now, playable);
+  const all = practiceCandidates(progress, subject, now, playable);
   const pools = Object.fromEntries(
     TIERS.map((t) => [
       t,

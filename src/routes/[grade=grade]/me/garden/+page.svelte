@@ -29,6 +29,7 @@
     plantAt,
     plantKind,
     stage,
+    cellKey,
     weedAt,
     weeded,
     type Plant,
@@ -171,7 +172,7 @@
   const weeds = $derived.by(() =>
     weedsShown(data.grade, data.words).flatMap((w) => {
       const subject = weedSubject(w.item);
-      return subject ? [{ ...w, href: routes.weed(data.grade, subject, w.index) }] : [];
+      return subject ? [{ ...w, href: routes.weed(data.grade, subject, w.key) }] : [];
     }),
   );
 
@@ -214,7 +215,7 @@
     | { kind: 'feeding'; place: FeedingPlaceId }
     | { kind: 'wish' }
     | { kind: 'hive' }
-    | { kind: 'weed'; index: number }
+    | { kind: 'weed'; key: string }
     | { kind: 'water' }
     | { kind: 'locked'; text: string };
   let sheet = $state<Sheet | null>(null);
@@ -338,18 +339,17 @@
   function oncell(area: string, col: number, row: number) {
     if (moving) return moveTo(area, col, row);
     // A weed in the cell: it must go first (owner, 2026-12-14).
-    const weed = weedAt(garden, area, col, row);
-    if (weed >= 0) return onweed(weed);
+    if (weedAt(garden, area, col, row) >= 0) return onweed(cellKey({ area, col, row }));
     open({ kind: 'sow', area, col, row, seed: null });
   }
 
   /** A weed tapped: what pulls it, then its question (owner, 2026-12-14: never at once). */
-  function onweed(index: number) {
-    const weed = weeds.find((w) => w.index === index);
-    if (weed) open({ kind: 'weed', index });
+  function onweed(key: string) {
+    const weed = weeds.find((w) => w.key === key);
+    if (weed) open({ kind: 'weed', key });
     else message = { kind: 'info', text: 'Až si zahraješ, půjde plevel vytrhnout 🌿' };
   }
-  const weedHref = (index: number) => weeds.find((w) => w.index === index)?.href;
+  const weedHref = (key: string) => weeds.find((w) => w.key === key)?.href;
 
   /** The menu's Sklidit: the plant read before the menu closes (it is the menu's). */
   function harvestFromMenu(area: string, plant: Plant) {
@@ -739,7 +739,7 @@
         {VERBS[sheet.verb]}
       </button>
     {:else if sheet?.kind === 'weed'}
-      <a class="btn btn-primary" href={weedHref(sheet.index)} data-testid="garden-yes">
+      <a class="btn btn-primary" href={weedHref(sheet.key)} data-testid="garden-yes">
         Jít na otázku
       </a>
     {:else if sheet?.kind === 'water'}
@@ -766,7 +766,7 @@
     actions={sheet?.kind === 'confirm' ||
     (sheet?.kind === 'plant' && sheet.remove) ||
     (sheet?.kind === 'hive' && built.honey > 0) ||
-    (sheet?.kind === 'weed' && !!weedHref(sheet.index)) ||
+    (sheet?.kind === 'weed' && !!weedHref(sheet.key)) ||
     sheet?.kind === 'water'
       ? yesButton
       : undefined}

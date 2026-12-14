@@ -20,6 +20,7 @@ import {
   emptyGarden,
   normalizeGarden,
   openFirstArea,
+  parseCellKey,
   pullWeed,
   sunshine,
   water,
@@ -86,6 +87,12 @@ export const thingsOf = (wallet: Parts): ThingsState => walletPart(wallet, THING
 /** The garden's own rounds (`LedgerEntry.gd`): a watering, or one weed's question. */
 export type GardenRound = 'water' | 'weed';
 
+/** The weed in the ledger line's cell (`w`, `flowerbed-0-1`) pulled; others stay. */
+function pullAt(garden: GardenState, w: string | undefined): GardenState {
+  const cell = w === undefined ? null : parseCellKey(w);
+  return cell ? pullWeed(garden, cell) : garden;
+}
+
 /**
  * The wallet after the game lines of a batch (`why: 'game'`, in order), each
  * one game finished:
@@ -121,7 +128,7 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
           ? water(garden, e.r ?? 0)
           : e.gd === 'weed'
             ? (e.a ?? 0) > 0 && e.r === e.a
-              ? pullWeed(garden, e.w ?? -1)
+              ? pullAt(garden, e.w)
               : garden
             : sunshine(garden, hive);
       if (!e.gd && hive && garden.games % NUMBERS.honeyEvery === 0) things = makeHoney(things);

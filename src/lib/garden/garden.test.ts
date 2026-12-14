@@ -5,6 +5,9 @@ import { OWL_MEALS } from '../nest/food.js';
 import { GARDEN } from '../economy/numbers.js';
 import {
   addColumn,
+  cellKey,
+  parseCellKey,
+  MOVE_TEXT,
   basketRoom,
   cellsOf,
   emptyGarden,
@@ -600,24 +603,37 @@ describe('growing, weeds and produce (by games, never by time)', () => {
 });
 
 describe('weeds block plants (owner, 2026-12-14)', () => {
-  const at = (area: string, col: number, row: number) => ({ area, col, row });
+  const at = (area: string, col: number, row: number, when = 0) => ({ area, col, row, at: when });
+  const cell = (area: string, col: number, row: number) => ({ area, col, row });
   it('every 4th game a weed, at plants first in a fixed order, then free cells; at most 3', () => {
     let g = sown(sown(bed('flowerbed', 3), 'carrot', 0, 0), 'apple', 1, 0);
     for (let i = 0; i < 4; i++) g = sunshine(g);
-    expect(g.weeds).toEqual([at('flowerbed', 0, 0)]);
+    expect(g.weeds).toEqual([at('flowerbed', 0, 0, 4)]);
     for (let i = 0; i < 4; i++) g = sunshine(g);
-    expect(g.weeds).toEqual([at('flowerbed', 0, 0), at('flowerbed', 1, 0)]);
+    expect(g.weeds).toEqual([at('flowerbed', 0, 0, 4), at('flowerbed', 1, 0, 8)]);
     for (let i = 0; i < 4; i++) g = sunshine(g);
     // Every plant has one: a free cell.
-    expect(g.weeds.at(-1)).toEqual(at('flowerbed', 0, 1));
+    expect(g.weeds.at(-1)).toEqual(at('flowerbed', 0, 1, 12));
     for (let i = 0; i < 12; i++) g = sunshine(g);
     expect(g.weeds).toHaveLength(GARDEN.maxWeeds);
     // The area with fewer weeds first.
     let two = openArea(sown(bed('flowerbed', 1), 'carrot', 0, 0), 'meadow');
     two = sown(two, 'oats', 0, 1, 'meadow');
-    two = { ...two, weeds: [at('flowerbed', 0, 1)] };
-    expect(nextWeedSpot(two)).toEqual(at('meadow', 0, 1));
+    two = { ...two, games: 7, weeds: [at('flowerbed', 0, 1)] };
+    expect(nextWeedSpot(two)).toEqual(at('meadow', 0, 1, 7));
     expect(nextWeedSpot(emptyGarden())).toBeNull();
+  });
+
+  it('a weed is placed once and never moves: more games, a pull of another, a plant moved elsewhere', () => {
+    let g = sown(sown(bed('flowerbed', 3), 'carrot', 0, 0), 'apple', 1, 0);
+    for (let i = 0; i < 8; i++) g = sunshine(g);
+    const [first, second] = g.weeds;
+    expect([first, second]).toEqual([at('flowerbed', 0, 0, 4), at('flowerbed', 1, 0, 8)]);
+    for (let i = 0; i < 3; i++) g = sunshine(g);
+    expect(g.weeds.slice(0, 2)).toEqual([first, second]);
+    // Pulling the second leaves the first where it is.
+    const pulled = pullWeed(g, second!);
+    expect(pulled.weeds).toEqual([first]);
   });
 
   it('a weeded plant takes no drop, does not grow or bear and cannot be picked; pulling frees it', () => {
@@ -633,38 +649,65 @@ describe('weeds block plants (owner, 2026-12-14)', () => {
     expect(harvest(g, 'flowerbed', 1, 0)).toBe(g);
     g = { ...g, weeds: [at('flowerbed', 0, 0), ...g.weeds] };
     expect(harvest(g, 'flowerbed', 0, 0)).toBe(g);
-    // Its question answered right: that weed (by its index) goes, the plant is free.
-    const pulled = pullWeed(g, 1);
+    // Its question answered right: the weed in that cell goes, the plant is free.
+    const pulled = pullWeed(g, cell('flowerbed', 1, 1));
     expect(pulled.weeds).toEqual([at('flowerbed', 0, 0)]);
     expect(harvest(pulled, 'flowerbed', 1, 0).basket).toEqual({ apple: 2 });
-    expect(pullWeed(g, 5)).toBe(g);
-    expect(pullWeed(g, -1)).toBe(g);
+    expect(pullWeed(g, cell('flowerbed', 2, 1))).toBe(g);
+    expect(pullWeed(g, cell('meadow', 0, 0))).toBe(g);
   });
 
-  it('a weed on a free cell blocks sowing there; it moves with its plant and stays when the plant goes', () => {
-    let g = sown(bed('flowerbed', 2), 'carrot', 0, 0);
+  it('a weed on a free cell blocks sowing there; a weeded plant does not move, nothing moves onto a weed', () => {
+    let g = sown(bed('flowerbed', 3), 'carrot', 0, 0);
     g = { ...g, weeds: [at('flowerbed', 0, 1)] };
     expect(canSow(g, 'flowerbed', 'lettuce', 0, 1)).toBe(false);
     expect(canSow(g, 'flowerbed', 'currant', 1, 0)).toBe(true);
     expect(plant(g, 'flowerbed', 'lettuce', 0, 1)).toBe(g);
     expect(placeAt(g, 'flowerbed', 'lettuce', 0, 1)).toBeNull();
     expect(kindsAt(g, 'flowerbed', 0, 1)).toEqual([]);
-    // The carrot weeded moves with its weed.
-    g = { ...g, weeds: [at('flowerbed', 0, 0)] };
-    const moved = movePlant(g, 'flowerbed', 0, 0, 1, 1);
-    expect(only(moved)).toMatchObject([{ seed: 'carrot', col: 1, row: 1 }]);
-    expect(moved.weeds).toEqual([at('flowerbed', 1, 1)]);
+    // Nothing moves onto the weed's cell.
+    expect(moveTarget(g, 'flowerbed', 0, 0, 0, 1)).toEqual({ ok: false, reason: 'weed' });
+    // The carrot weeded stays (owner, 2026-12-14: the weed first).
+    const weededCarrot = { ...g, weeds: [at('flowerbed', 0, 0)] };
+    expect(moveTarget(weededCarrot, 'flowerbed', 0, 0, 1, 1)).toEqual({
+      ok: false,
+      reason: 'weed',
+    });
+    expect(movePlant(weededCarrot, 'flowerbed', 0, 0, 1, 1)).toBe(weededCarrot);
+    expect(MOVE_TEXT.weed).toBe('Nejdřív vytrhni plevel 🌿');
+    // A weeded plant never makes room: a currant onto the weeded carrot's column is refused.
+    let h = sown(sown(bed('flowerbed', 2), 'carrot', 0, 0), 'currant', 1, 0);
+    h = { ...h, weeds: [at('flowerbed', 0, 0)] };
+    expect(moveTarget(h, 'flowerbed', 1, 0, 0, 0)).toEqual({ ok: false, reason: 'weed' });
+    // Others make room around it: a lettuce moves, the weeded carrot stays.
+    let k = sown(sown(sown(bed('flowerbed', 3), 'carrot', 0, 0), 'lettuce', 1, 0), 'currant', 2, 0);
+    k = { ...k, weeds: [at('flowerbed', 0, 0)] };
+    const done = moveTarget(k, 'flowerbed', 2, 0, 1, 0);
+    expect(done.ok).toBe(true);
+    if (done.ok) expect(done.moves.some((m) => m.index === 0)).toBe(false);
     // Pulled out: the weed stays in its cell.
-    const removed = removePlant(moved, 'flowerbed', 1, 1);
-    expect(removed.weeds).toEqual([at('flowerbed', 1, 1)]);
-    expect(canSow(removed, 'flowerbed', 'carrot', 1, 1)).toBe(false);
+    const removed = removePlant(weededCarrot, 'flowerbed', 0, 0);
+    expect(removed.weeds).toEqual([at('flowerbed', 0, 0)]);
+    expect(canSow(removed, 'flowerbed', 'carrot', 0, 0)).toBe(false);
+  });
+
+  it('a cell as one word and back, strictly', () => {
+    expect(cellKey(cell('flowerbed', 1, 0))).toBe('flowerbed-1-0');
+    expect(parseCellKey('meadow-5-1')).toEqual(cell('meadow', 5, 1));
+    for (const bad of ['', 'flowerbed-1', 'flowerbed-10-0', 'Flowerbed-1-0', '0', 'a-b-c'])
+      expect(parseCellKey(bad)).toBeNull();
   });
 });
 
 describe('storage (normalizeGarden parses strictly)', () => {
   it('reads back what it wrote', () => {
     let g = sown(sown(bed('flowerbed', 3), 'lettuce', 0, 0), 'apple', 1, 0);
-    g = { ...water(g, 2), games: 12, weeds: [at0('flowerbed', 0, 0)], basket: { apple: 4 } };
+    g = {
+      ...water(g, 2),
+      games: 12,
+      weeds: [{ ...at0('flowerbed', 0, 0), at: 8 }],
+      basket: { apple: 4 },
+    };
     expect(normalizeGarden(JSON.parse(JSON.stringify(g)))).toEqual(g);
   });
 
@@ -692,20 +735,23 @@ describe('storage (normalizeGarden parses strictly)', () => {
       water: 99,
       basket: { apple: -1, stardust: 2, carrot: 40 },
       weeds: [
-        { area: 'flowerbed', col: 1, row: 1 },
-        { area: 'meadow', col: 0, row: 0 },
-        { area: 'flowerbed', col: 2, row: 0 },
+        { area: 'flowerbed', col: 1, row: 1, at: 4 },
+        { area: 'meadow', col: 0, row: 0, at: 4 },
+        { area: 'flowerbed', col: 2, row: 0, at: 4 },
         null,
-        { area: 'flowerbed', col: 0, row: 0 },
-        { area: 'flowerbed', col: 0, row: 1 },
+        // No game count; the same cell twice.
         { area: 'flowerbed', col: 1, row: 0 },
+        { area: 'flowerbed', col: 1, row: 1, at: 8 },
+        { area: 'flowerbed', col: 0, row: 0, at: 8 },
+        { area: 'flowerbed', col: 0, row: 1, at: 12 },
+        { area: 'flowerbed', col: 1, row: 0, at: 16 },
       ],
     });
-    // Weeds in an open area's bed only, at most 3.
+    // Weeds in an open area's bed only, each cell once, at most 3.
     expect(g.weeds).toEqual([
-      { area: 'flowerbed', col: 1, row: 1 },
-      { area: 'flowerbed', col: 0, row: 0 },
-      { area: 'flowerbed', col: 0, row: 1 },
+      { area: 'flowerbed', col: 1, row: 1, at: 4 },
+      { area: 'flowerbed', col: 0, row: 0, at: 8 },
+      { area: 'flowerbed', col: 0, row: 1, at: 12 },
     ]);
     expect(Object.keys(g.areas)).toEqual(['flowerbed']);
     expect(g.areas.flowerbed).toEqual({

@@ -59,7 +59,7 @@ describe('the world (places registry)', () => {
     let g = openArea(openArea(emptyGarden(), 'flowerbed'), 'meadow');
     expect(worldAreas(g)).toEqual(['flowerbed', 'meadow']);
     expect(placeWithWeed(g)).toBeNull();
-    g = { ...g, weeds: [{ area: 'meadow', col: 0, row: 0 }] };
+    g = { ...g, weeds: [{ area: 'meadow', col: 0, row: 0, at: 4 }] };
     expect(placeWithWeed(g)).toBe('meadow');
   });
 });

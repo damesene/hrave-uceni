@@ -14,7 +14,7 @@ const wishing = () => ({ ...emptyWishes(), open: { id: WISHES[0].id, day: '2026-
 const withWeed = (): GardenState => ({
   ...emptyGarden(),
   areas: { flowerbed: { columns: 1, plants: [] } },
-  weeds: [{ area: 'flowerbed', col: 0, row: 0 }],
+  weeds: [{ area: 'flowerbed', col: 0, row: 0, at: 4 }],
 });
 const withFruit = (): GardenState => ({
   ...emptyGarden(),

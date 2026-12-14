@@ -2,7 +2,7 @@ import { routes } from '#lib/routes.js';
 import { requireWeed } from '#lib/state/garden.js';
 import type { PageLoad } from './$types';
 
-/** One weed's question in math (F6b): Příklady, `math:problems:garden-weed-0`; without one, the watering round. */
+/** One weed's question in math (F6b): Příklady, `math:problems:garden-weed-flowerbed-0-1`; without one, the watering round. */
 export const load: PageLoad = ({ params, url }) => {
   const weed = url.searchParams.get('weed');
   const up = requireWeed(params.grade, 'math', weed);
@@ -10,6 +10,6 @@ export const load: PageLoad = ({ params, url }) => {
     play: true,
     back: routes.garden(params.grade),
     subtitle: '🌻 Zahrádka',
-    weed: { index: up.index, item: up.item },
+    weed: { area: up.area, col: up.col, row: up.row, item: up.item },
   };
 };

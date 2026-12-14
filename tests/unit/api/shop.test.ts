@@ -474,10 +474,10 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     expect(garden()).toMatchObject({ water: 1, games: 1 });
     for (let i = 0; i < 3; i++) await results(batch(`batch-g-r${i}`, game()), NOW + i * 1000);
     // The 4th game's weed at the oats (plants first, by column: owner, 2026-12-14), pulled
-    // by its question answered right (`garden-weed-0`, a game that is no sunshine).
-    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 0 }]);
+    // by its question answered right (`garden-weed-meadow-0-0`, its cell; a game that is no sunshine).
+    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 0, at: 4 }]);
     const weed = game({
-      variant: 'garden-weed-0',
+      variant: 'garden-weed-meadow-0-0',
       result: { correct: 1, total: 1, mode: 'score' },
     });
     await results(batch('batch-g-w', weed), NOW + 4000);
@@ -485,8 +485,8 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     for (let i = 3; i < 9; i++)
       await results(batch(`batch-g-r${i}`, game()), NOW + i * 1000 + 2000);
     expect(meadow().plants[0]).toMatchObject({ seed: 'hazel', growth: 4, produce: 2 });
-    // The 8th game's weed at the oats again: it moves with them.
-    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 0 }]);
+    // The 8th game's weed at the oats again: it stays in its cell, the oats with it.
+    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 0, at: 8 }]);
     // Changes alone in a batch, in the order made; strictly read.
     const changed = await results(
       {
@@ -494,9 +494,8 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
         id: 'batch-g-3',
         games: [],
         changes: [
-          { kind: 'move-plant', grade: '2', args: { ...cell(0, 0), toCol: 0, toRow: 1 } },
           { kind: 'harvest', grade: '2', args: cell(1, 1) },
-          { kind: 'remove-plant', grade: '2', args: cell(0, 1) },
+          { kind: 'remove-plant', grade: '2', args: cell(0, 0) },
         ],
       },
       NOW + 60_000,
@@ -505,7 +504,7 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     expect(meadow().plants.map((p) => p.seed)).toEqual(['hazel']);
     expect(garden().basket).toEqual({ hazelnut: 2 });
     // The oats pulled out: their weed stays in the cell.
-    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 1 }]);
+    expect(garden().weeds).toEqual([{ area: 'meadow', col: 0, row: 0, at: 8 }]);
     const bad = await results({
       version: 1,
       id: 'batch-g-4',
@@ -515,7 +514,7 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     expect(bad.status).toBe(422);
     // The lines are in today's history, so a rebuild makes the same garden.
     const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
-    expect(day.ledger?.filter((e) => e.why === 'change').map((e) => e.i)).toEqual([0, 1, 2]);
+    expect(day.ledger?.filter((e) => e.why === 'change').map((e) => e.i)).toEqual([0, 1]);
     const rebuilt = rebuildWallet([day], stored().updated);
     // (Acorns are not compared: the 60 set by hand at the start are no ledger line.)
     expect(rebuilt.parts).toEqual(stored().parts);

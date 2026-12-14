@@ -49,15 +49,10 @@ const STORED = {
   best: {},
   recent: [] as object[],
 };
-/** Only math facts known: every weed is a Příklady question. */
+/** Only math played: every weed is a Příklady question (weeds ask what was played). */
 const MATH_KNOWN = {
   ...STORED,
-  items: {
-    ...STORED.items,
-    'en:bag:en-cs': item(2),
-    'en:book:cs-en': item(2),
-    'math:7-2': item(4),
-  },
+  items: Object.fromEntries(Object.entries(STORED.items).filter(([k]) => k.startsWith('math:'))),
 };
 
 const plant = (seed: string, col: number, row: number, more: Partial<Plant> = {}): Plant => ({
@@ -923,41 +918,47 @@ test.describe('logged in', () => {
     page,
   }) => {
     const weedsUp = [
-      { area: BED, col: 0, row: 0 },
-      { area: BED, col: 1, row: 1 },
+      { area: BED, col: 0, row: 0, at: 4 },
+      { area: BED, col: 1, row: 1, at: 8 },
     ];
     const api = await open(page, purse(bed([], 2, { weeds: weedsUp })), MATH_KNOWN);
     await page.goto('/1/me/garden');
     const weeds = page.locator('[data-testid^="garden-weed-"]');
     await expect(weeds).toHaveCount(2);
+    const first = page.getByTestId(`garden-weed-${BED}-0-0`);
     // In the soil: inside the bed.
     const inBed = (await page.getByTestId(`garden-bed-${BED}`).boundingBox())!;
     const w = (await weeds.first().boundingBox())!;
     expect(w.y + w.height).toBeLessThanOrEqual(inBed.y + inBed.height + 1);
-    // A tap asks first (owner, 2026-12-14), then the question names its weed.
-    await page.getByTestId('garden-weed-0').click();
+    // A tap asks first (owner, 2026-12-14), then the question names its weed's cell.
+    // The second weed first: the first stays at its cell.
+    await page.getByTestId(`garden-weed-${BED}-1-1`).click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText('Plevel!');
     await expect(page.getByTestId('garden-weed-text')).toHaveText(
       'Vytrhneš ho, když odpovíš správně.',
     );
     await expect(page.getByTestId('garden-yes')).toHaveText('Jít na otázku');
     await page.getByTestId('garden-yes').click();
-    await expect(page).toHaveURL('/1/math/garden?weed=0');
+    await expect(page).toHaveURL(`/1/math/garden?weed=${BED}-1-1`);
     await solve(page);
     await expect(page.getByTestId('garden-done-title')).toHaveText('Plevel je pryč! 🌿');
     await page.getByTestId('garden-done-back').click();
     await expect(weeds).toHaveCount(1);
-    // The other weed stays where it was; its cell cannot be sown until it goes.
-    await expect(page.getByTestId('garden-weed-0')).toBeVisible();
-    await page.getByTestId(cell(1, 1)).click({ force: true });
+    // The other weed stays where it was, at its own cell; its question is asked in turn.
+    await expect(first).toBeVisible();
+    await expect(page.getByTestId(`garden-weed-${BED}-1-1`)).toHaveCount(0);
+    await first.click();
     await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText('Plevel!');
     await page.getByTestId('garden-yes').click();
     await solve(page, { wrongFirst: true });
     await expect(page.getByTestId('garden-done-title')).toHaveText('Zkusíme to příště 🌱');
     await page.getByTestId('garden-done-back').click();
     await expect(weeds).toHaveCount(1);
-    expect(sentGames(api)[0]).toMatchObject({ game: 'math:problems', variant: 'garden-weed-0' });
-    expect(stored(api).weeds).toEqual([{ area: BED, col: 1, row: 1 }]);
+    expect(sentGames(api)[0]).toMatchObject({
+      game: 'math:problems',
+      variant: `garden-weed-${BED}-1-1`,
+    });
+    expect(stored(api).weeds).toEqual([{ area: BED, col: 0, row: 0, at: 4 }]);
   });
 
   test('a weeded plant takes no water and gives no harvest until the weed is pulled', async ({
@@ -966,8 +967,8 @@ test.describe('logged in', () => {
     const currant = plant('currant', 0, 0, { growth: 2, produce: 0 });
     const carrot = plant('carrot', 1, 0, { growth: 2 });
     const weedsUp = [
-      { area: BED, col: 0, row: 1 },
-      { area: BED, col: 1, row: 0 },
+      { area: BED, col: 0, row: 1, at: 4 },
+      { area: BED, col: 1, row: 0, at: 8 },
     ];
     const api = await open(
       page,
@@ -1552,8 +1553,8 @@ test.describe('logged in', () => {
       async ({ page }) => {
         const full = bed([strawberry, plant('currant', 1, 0), plant('apple', 2, 0)], 4, {
           weeds: [
-            { area: BED, col: 0, row: 1 },
-            { area: BED, col: 1, row: 0 },
+            { area: BED, col: 0, row: 1, at: 4 },
+            { area: BED, col: 1, row: 0, at: 8 },
           ],
           basket: { carrot: 3 },
         });

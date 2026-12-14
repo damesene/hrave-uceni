@@ -50,7 +50,8 @@
       col: number;
       row: number;
       span: number;
-      index: number;
+      /** The weed's cell (`cellKey`). */
+      key: string;
     }[];
     /** While moving a plant: whether a tap on a cell moves it there, or why not. */
     target?: (col: number, row: number) => null | { ok: true } | { ok: false; text: string };
@@ -68,8 +69,8 @@
     onplantdown?: (e: PointerEvent, plant: PlantState) => void;
     oncell: (col: number, row: number) => void;
     onfruit: (plant: PlantState) => void;
-    /** A weed tapped (its index in the garden's `weeds`). */
-    onweed: (index: number) => void;
+    /** A weed tapped (its cell, `cellKey`). */
+    onweed: (key: string) => void;
     oncolumn: () => void;
   }
 
@@ -352,15 +353,15 @@
     {/if}
   {/if}
 
-  {#each weeds as w (w.index)}
+  {#each weeds as w (w.key)}
     <button
       type="button"
       class="weed"
       aria-label="Plevel: vytrhnout"
-      data-testid="garden-weed-{w.index}"
+      data-testid="garden-weed-{w.key}"
       data-item={w.item}
       style="left: {w.col * cell + cell * 0.5}px; top: {(w.row + 0.86) * row}px; --span: {w.span}"
-      onclick={() => onweed(w.index)}
+      onclick={() => onweed(w.key)}
     >
       <svg viewBox="-30 -50 60 54" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <Weed {still} />

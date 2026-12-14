@@ -19,12 +19,12 @@ export const wateringSession = (grade: Grade, words?: readonly Word[]) => ({
 });
 
 /** One weed's question (recorded with the weed it pulls), and its end once the game reports it. */
-export function weedSession(weed: Pick<WeedShown, 'index' | 'item'>) {
+export function weedSession(weed: Pick<WeedShown, 'area' | 'col' | 'row' | 'item'>) {
   const run = startWeed(weed.item);
   let end = $state.raw<GardenEnd | null>(null);
   return {
     run,
-    variant: weedVariant(weed.index),
+    variant: weedVariant(weed),
     get end(): GardenEnd | null {
       return end;
     },

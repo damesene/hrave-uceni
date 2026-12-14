@@ -126,7 +126,7 @@
       area: string;
       col: number;
       row: number;
-      index: number;
+      key: string;
     }[];
     start: PlaceId;
     /** A short line by the can at the start place (after a watering round). */
@@ -177,8 +177,8 @@
     onfeeding: (id: FeedingPlaceId) => void;
     onanimal: (id: AnimalId) => void;
     onwish: () => void;
-    /** A weed tapped (its index in the garden's `weeds`). */
-    onweed: (index: number) => void;
+    /** A weed tapped (its cell, `cellKey`). */
+    onweed: (key: string) => void;
     /** The place shown changed (the page keeps it in the URL). */
     onplace?: (place: PlaceId) => void;
     /** Areas with a place that are not open yet: a fence with a lock stands where the bed will be. */

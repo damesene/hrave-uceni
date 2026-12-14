@@ -15,6 +15,8 @@ import {
   emptyGarden,
   openAreas,
   type AreaState,
+  cellKey,
+  parseCellKey,
   type GardenState,
   type WeedSpot,
 } from '#lib/garden/garden.js';
@@ -37,7 +39,7 @@ import { isEarned } from '#lib/progress/album.js';
 import {
   chooseMixedWatering,
   wateringSubjects,
-  weedCandidates,
+  weedItems,
   type WateringItem,
 } from '#lib/garden/practice.js';
 import { emptyAnimals, type AnimalsState } from '#lib/nest/animals.js';
@@ -225,27 +227,32 @@ export const animalsShown = (): AnimalsState =>
 export const wishesShown = (): WishState =>
   account.wallet ? wishesOf(account.wallet) : emptyWishes();
 
-/** A weed up as the page shows it: its cell, its index in the garden's `weeds` and the item it asks about. */
+/** A weed up as the page shows it: its cell (`key`, `cellKey`) and the item it asks about. */
 export interface WeedShown extends WeedSpot {
-  index: number;
+  key: string;
   item: ItemKey;
 }
 
 /**
- * The weeds up, each with the item its question asks about: the known items
- * due again first (`weedCandidates`), weed `i` the `i`th (round the list when
- * there are fewer items than weeds). None without an item to ask.
+ * The weeds up, each with the item its question asks about (`weedItems`:
+ * what the child needs to practise, a subject mix, no item twice, by the
+ * weed's own seed). A weed with nothing to ask is left out.
  */
 export function weedsShown(grade: Grade, words?: readonly Word[]): WeedShown[] {
   const progress = gradeProgress(grade);
   if (!progress) return [];
-  const items = weedCandidates(progress, Date.now(), playableIn(grade, words));
-  if (!items.length) return [];
-  return gardenShown().weeds.map((w, index) => ({
-    ...w,
-    index,
-    item: items[index % items.length]!,
-  }));
+  const weeds = gardenShown().weeds;
+  const items = weedItems(
+    weeds,
+    progress,
+    gradeSubjects(grade).map((s) => s.id),
+    Date.now(),
+    playableIn(grade, words),
+  );
+  return weeds.flatMap((w, i) => {
+    const item = items[i];
+    return item ? [{ ...w, key: cellKey(w), item }] : [];
+  });
 }
 
 /** The subjects of the grade a watering round can be played in. */
@@ -349,7 +356,8 @@ export function requireWeed(
 ): WeedShown {
   requireGarden(grade);
   if (weed === null) redirect(307, routes.gardenWater(grade));
-  const up = /^\d$/.test(weed) ? weedsShown(grade, words)[Number(weed)] : undefined;
+  const cell = parseCellKey(weed);
+  const up = cell ? weedsShown(grade, words).find((w) => w.key === cellKey(cell)) : undefined;
   if (!up || weedSubject(up.item) !== subject) redirect(307, routes.garden(grade));
   return up;
 }

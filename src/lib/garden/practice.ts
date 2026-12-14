@@ -4,18 +4,20 @@
  * mi nejde" (F4) and with its choice. Pure, randomness injected, relative
  * imports only.
  */
-import { effectiveLevel, MAX_LEVEL } from '../progress/apply.js';
+import { effectiveLevel } from '../progress/apply.js';
 import type { ProgressFile } from '../progress/files.js';
 import type { ItemKey } from '../progress/items.js';
 import {
   choosePractice,
   itemSubject,
   playedItem,
+  practiceCandidates,
   practiceCounts,
   type Playable,
   type PracticeItem,
 } from '../progress/practice.js';
 import type { ProgressSubject } from '../progress/summary.js';
+import { cellKey, parseCellKey, type Cell } from './garden.js';
 import { CAN_SIZE } from './seeds.js';
 
 /** A watering round fills the can: one question a drop. */
@@ -113,56 +115,124 @@ export function wateringSubjects(
   );
 }
 
+const TIER_ORDER = { weak: 0, learning: 1, known: 2 } as const;
+
 /**
- * The items a weed may ask about, best first: known items due again (past
- * the review interval, or reached "umím" and dropped since), then known
- * items, the least recently seen first, then (owner, 2026-12-14: a weed
- * blocks a plant, so it always has a question) any other item played, the
- * least recently seen first. Each as played (`say` asked as `cs-en`), each
- * once. Deterministic: the same progress gives the same list.
+ * A math fact with nothing to work out (owner, 2026-12-14): `n + 0`,
+ * `0 + n`, `n − 0`, `n − n`. A weed asks one only when nothing else is left.
  */
-export function weedCandidates(
+export function trivialFact(key: ItemKey): boolean {
+  const m = /^math:(\d+)([+-])(\d+)$/.exec(key);
+  if (!m) return false;
+  const [a, op, b] = [Number(m[1]), m[2], Number(m[3])];
+  return b === 0 || (op === '+' && a === 0) || (op === '-' && a === b);
+}
+
+/** A stable number from a text (FNV-1a), the weed's own seed. */
+function seedOf(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/** How many of the best items a weed chooses among (by its seed). */
+export const WEED_CHOICE = 4;
+
+/**
+ * The item each weed's question asks (owner, 2026-12-14: weeds are what the
+ * child needs to practise), in the order of `weeds`; null where nothing is
+ * left to ask. The same priority as "Procvičit, co mi nejde"
+ * (`practiceCandidates`, F4's tiers): hard items and known items due again,
+ * then learning items, then known items, the least recently seen first; a
+ * trivial fact (`trivialFact`) only when nothing else is left; the item
+ * played last not again while another can be asked. The weeds up together
+ * ask different subjects where there are several (the least asked subject
+ * next) and never the same item. Each weed chooses among the `WEED_CHOICE`
+ * best by its own seed (its cell and the game count it came at), so its
+ * question stays while nothing changes and two weeds differ. Deterministic
+ * and pure: the browser, the dev account and the tests agree; weeds are
+ * taken in the order they came, so a later weed never changes an earlier
+ * one's question.
+ */
+export function weedItems(
+  weeds: readonly { area: string; col: number; row: number; at: number }[],
   progress: Pick<ProgressFile, 'items'>,
+  subjects: readonly ProgressSubject[],
   now: number,
   playable: Playable = () => true,
-): ItemKey[] {
-  const ranked: { play: ItemKey; reached: boolean; due: boolean; t: string }[] = [];
-  for (const [key, item] of Object.entries(progress.items)) {
-    const reached = item.l >= MAX_LEVEL || item.s === 2 || item.s === 3;
-    if (item.l === 0) continue;
-    const play = playedItem(key);
-    if (!playable(play)) continue;
-    const due = reached && effectiveLevel(item, now) < MAX_LEVEL;
-    ranked.push({ play, reached, due, t: item.t ?? '' });
+): (ItemKey | null)[] {
+  const seen = (key: ItemKey) => progress.items[key]?.t ?? '';
+  let last: ItemKey | null = null;
+  for (const [key, item] of Object.entries(progress.items))
+    if (item.l > 0 && (last === null || (item.t ?? '') > seen(last))) last = playedItem(key);
+  const pools = new Map<ProgressSubject, PracticeItem[]>();
+  for (const s of subjects) {
+    const pool = practiceCandidates(progress, s, now, playable).sort(
+      (x, y) =>
+        Number(trivialFact(x.play)) - Number(trivialFact(y.play)) ||
+        TIER_ORDER[x.tier] - TIER_ORDER[y.tier] ||
+        effectiveLevel(progress.items[x.key]!, now) - effectiveLevel(progress.items[y.key]!, now) ||
+        seen(x.key).localeCompare(seen(y.key)) ||
+        (x.play < y.play ? -1 : x.play > y.play ? 1 : 0),
+    );
+    // The item played last only when nothing else of the subject is left.
+    const fresh = pool.filter((c) => c.play !== last);
+    if (pool.length)
+      pools.set(s, fresh.length ? [...fresh, ...pool.filter((c) => c.play === last)] : pool);
   }
-  ranked.sort(
-    (a, b) =>
-      Number(b.reached) - Number(a.reached) ||
-      Number(b.due) - Number(a.due) ||
-      a.t.localeCompare(b.t) ||
-      a.play.localeCompare(b.play),
-  );
-  return [...new Set(ranked.map((r) => r.play))];
+  const order = weeds
+    .map((w, i) => ({ w, i }))
+    .sort(
+      (x, y) =>
+        x.w.at - y.w.at ||
+        x.w.area.localeCompare(y.w.area) ||
+        x.w.col - y.w.col ||
+        x.w.row - y.w.row,
+    );
+  const out: (ItemKey | null)[] = weeds.map(() => null);
+  const used = new Set<ItemKey>();
+  const asked = new Map<ProgressSubject, number>();
+  for (const { w, i } of order) {
+    const seed = seedOf(`${w.area}-${w.col}-${w.row}-${w.at}`);
+    const left = (s: ProgressSubject) => pools.get(s)!.filter((c) => !used.has(c.play));
+    const open = [...pools.keys()].filter((s) => left(s).length > 0);
+    if (!open.length) continue;
+    const fewest = Math.min(...open.map((s) => asked.get(s) ?? 0));
+    const choice = open.filter((s) => (asked.get(s) ?? 0) === fewest);
+    const subject = choice[seed % choice.length]!;
+    const pool = left(subject);
+    // The best band: the same kind (trivial or not) and tier as the best left.
+    const top = pool[0]!;
+    const same = pool.filter(
+      (c) => trivialFact(c.play) === trivialFact(top.play) && c.tier === top.tier,
+    );
+    const fresh = same.filter((c) => c.play !== last);
+    const band = (fresh.length ? fresh : same).slice(0, WEED_CHOICE);
+    const picked = band[Math.floor(seed / 7) % band.length]!;
+    out[i] = picked.play;
+    used.add(picked.play);
+    asked.set(subject, (asked.get(subject) ?? 0) + 1);
+  }
+  return out;
 }
 
 /**
  * The variants the garden's rounds are recorded with: a watering round
- * `english:quiz:garden`, a weed's question `math:problems:garden-weed`. The
+ * `english:quiz:garden`, a weed's question `math:problems:garden-weed-flowerbed-0-1`. The
  * history says it was the garden; the stars on the normal cards and "Něco
  * nového" never count them; they earn like a practice round (earn.ts) and
  * water the garden or pull a weed instead of the sunshine (`tickYard`).
  */
 export const GARDEN_VARIANT = 'garden';
-/** A weed's question names its weed (its index in the garden's `weeds`): `garden-weed-0`. */
-export const weedVariant = (index: number): string => `garden-weed-${index}`;
+/** A weed's question names its weed's cell: `garden-weed-flowerbed-0-1` (`cellKey`). */
+export const weedVariant = (cell: Cell): string => `garden-weed-${cellKey(cell)}`;
 
-const WEED = /^garden-weed-(\d)$/;
-
-/** The garden's round a variant is, if any: a watering, or the weed it pulls. */
+/** The garden's round a variant is, if any: a watering, or the weed (its cell) it pulls. */
 export function gardenRound(
   variant: string | undefined,
-): { kind: 'water' } | { kind: 'weed'; weed: number } | undefined {
+): { kind: 'water' } | { kind: 'weed'; weed: Cell } | undefined {
   if (variant === GARDEN_VARIANT) return { kind: 'water' };
-  const weed = variant !== undefined ? WEED.exec(variant) : null;
-  return weed ? { kind: 'weed', weed: Number(weed[1]) } : undefined;
+  if (!variant?.startsWith('garden-weed-')) return undefined;
+  const weed = parseCellKey(variant.slice('garden-weed-'.length));
+  return weed ? { kind: 'weed', weed } : undefined;
 }

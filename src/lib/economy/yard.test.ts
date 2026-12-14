@@ -1,3 +1,4 @@
+import { weedVariant } from '../garden/practice.js';
 import { describe, expect, it } from 'vitest';
 import {
   addColumn,
@@ -287,7 +288,7 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     // The 4th game's weed comes up at the lettuce (owner, 2026-12-14: at plants first).
     expect(gardenOf(w)).toMatchObject({
       games: 4,
-      weeds: [{ area: 'flowerbed', col: 0, row: 0 }],
+      weeds: [{ area: 'flowerbed', col: 0, row: 0, at: 4 }],
     });
     // The same batch again changes nothing; a game not finished brings no sunshine.
     const last = batch([quiz({ finished: false, result: undefined })]);
@@ -295,8 +296,8 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
   });
 
   it('a watering round fills the can (a drop per right answer), a weed’s round pulls its weed; neither is sunshine', () => {
-    const one = { area: 'flowerbed', col: 0, row: 0 };
-    const two = { area: 'flowerbed', col: 0, row: 1 };
+    const one = { area: 'flowerbed', col: 0, row: 0, at: 4 };
+    const two = { area: 'flowerbed', col: 0, row: 1, at: 8 };
     let w = withGarden(wallet(), {
       ...openArea(emptyGarden(), 'flowerbed'),
       weeds: [one, two],
@@ -304,13 +305,17 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     let p = progress();
     ({ wallet: w, progress: p } = play(w, p, batch([round('garden', 2, 3)])));
     expect(gardenOf(w)).toMatchObject({ water: 2, games: 0, weeds: [one, two] });
-    ({ wallet: w, progress: p } = play(w, p, batch([round('garden-weed-1', 0, 1)])));
+    ({ wallet: w, progress: p } = play(w, p, batch([round('garden-weed-flowerbed-0-1', 0, 1)])));
     expect(gardenOf(w).weeds).toEqual([one, two]);
-    const pulled = play(w, p, batch([round('garden-weed-1', 1, 1)]));
-    expect(pulled.entries[0]).toMatchObject({ gd: 'weed', w: 1, a: 1, r: 1 });
+    const pulled = play(w, p, batch([round('garden-weed-flowerbed-0-1', 1, 1)]));
+    expect(pulled.entries[0]).toMatchObject({ gd: 'weed', w: 'flowerbed-0-1', a: 1, r: 1 });
     expect(gardenOf(pulled.wallet)).toMatchObject({ water: 2, games: 0, weeds: [one] });
-    // A weed that is not up: nothing.
-    w = play(pulled.wallet, pulled.progress, batch([round('garden-weed-2', 1, 1)])).wallet;
+    // A weed that is not up: nothing; the other stays in its cell.
+    w = play(
+      pulled.wallet,
+      pulled.progress,
+      batch([round('garden-weed-flowerbed-1-1', 1, 1)]),
+    ).wallet;
     expect(gardenOf(w).weeds).toEqual([one]);
   });
 
@@ -586,7 +591,9 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     const change = (kind: string, args: Record<string, unknown>) => ({ kind, grade: '2', args });
     /** Every weed up pulled, a weed's question each (owner, 2026-12-14: weeds block). */
     const weedOut = (started = '2026-12-13T09:50:00.000Z') => {
-      while (gardenOf(w).weeds.length) apply([quiz({ variant: 'garden-weed-0', started }, 1, 1)]);
+      for (const weed of gardenOf(w).weeds)
+        apply([quiz({ variant: weedVariant(weed), started }, 1, 1)]);
+      expect(gardenOf(w).weeds).toEqual([]);
     };
     // The first game opens Záhonek (grade 2's games, owner 2026-12-14).
     for (let i = 0; i < 10; i++) apply([quiz({}, 2, 2)]);

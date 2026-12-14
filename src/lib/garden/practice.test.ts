@@ -4,8 +4,11 @@ import {
   chooseMixedWatering,
   chooseWatering,
   wateringSubjects,
+  gardenRound,
+  trivialFact,
   WATERING_SIZE,
-  weedCandidates,
+  weedItems,
+  weedVariant,
 } from './practice.js';
 
 const NOW = Date.parse('2026-12-13T12:00:00Z');
@@ -55,27 +58,130 @@ describe('watering round', () => {
   });
 });
 
-describe('weed questions', () => {
-  it('known items due again first, then known ones least recently seen, then any other played one', () => {
+describe('weed questions (owner, 2026-12-14: what the child needs to practise)', () => {
+  const weed = (col: number, row: number, at = 4) => ({ area: 'flowerbed', col, row, at });
+  const SUBJECTS = ['english', 'math', 'world'] as const;
+
+  it('hard and due items first, then learning, then known; one weed, the same question each time', () => {
     const items = {
-      'math:1+1': item(4, recent),
-      'math:2+2': item(4, old),
-      'math:3+3': item(3, recent, 3),
-      'math:4+4': item(2),
-      'en:cat:say': item(4, '2026-12-08T10:00:00Z'),
-      'math:5+5': item(1, old),
-      'math:6+6': { l: 0, r: 0, w: 0 },
+      'math:2+3': item(4, recent),
+      'math:4+3': item(3),
+      'math:6+2': item(1),
+      'math:7+1': item(4, old),
     };
-    // Owner, 2026-12-14: a weed blocks a plant, so it always has a question.
-    expect(weedCandidates({ items }, NOW)).toEqual([
-      'math:2+2',
-      'math:3+3',
+    const ask = () => weedItems([weed(0, 0)], { items }, ['math'], NOW, undefined)[0];
+    // The weak tier ("nejde mi" and the known item due again) is all a weed chooses from.
+    expect(['math:6+2', 'math:7+1']).toContain(ask());
+    expect(ask()).toBe(ask());
+    // Nothing weak: learning before known.
+    const calm = { 'math:2+3': item(4, recent), 'math:4+3': item(3) };
+    expect(weedItems([weed(0, 0)], { items: calm }, ['math'], NOW)).toEqual(['math:4+3']);
+  });
+
+  it('no trivial facts (n + 0, n − 0, n − n) while anything else can be asked', () => {
+    const items = {
+      'math:5-0': item(1),
+      'math:4+0': item(1),
+      'math:0+3': item(1),
+      'math:6-6': item(1),
+      'math:5+4': item(4, recent),
+    };
+    for (let col = 0; col < 3; col++)
+      expect(weedItems([weed(col, 1, col * 4)], { items }, ['math'], NOW)).toEqual(['math:5+4']);
+    expect(trivialFact('math:5-0')).toBe(true);
+    expect(trivialFact('math:6-6')).toBe(true);
+    expect(trivialFact('math:0+3')).toBe(true);
+    expect(trivialFact('math:5-4')).toBe(false);
+    expect(trivialFact('en:cat:cs-en')).toBe(false);
+    // Only trivial ones left: they are asked rather than nothing.
+    const only = { 'math:5-0': item(1) };
+    expect(weedItems([weed(0, 0)], { items: only }, ['math'], NOW)).toEqual(['math:5-0']);
+  });
+
+  it('weeds up together ask different subjects and never the same item', () => {
+    const items = {
+      'math:6+2': item(1),
+      'math:7+5': item(1),
+      'math:9-4': item(1),
+      'en:cat:cs-en': item(1),
+      'en:dog:en-cs': item(2),
+      'clock:analog:to-words:half': item(1),
+    };
+    const asked = weedItems(
+      [weed(0, 0, 4), weed(1, 0, 8), weed(0, 1, 12)],
+      { items },
+      SUBJECTS,
+      NOW,
+    );
+    expect(asked.every((k) => k !== null)).toBe(true);
+    expect(new Set(asked).size).toBe(3);
+    expect(new Set(asked.map((k) => itemSubject(k!)))).toEqual(
+      new Set(['math', 'english', 'world']),
+    );
+    // One subject only: still no item twice, and null once nothing is left.
+    const math = { 'math:6+2': item(1), 'math:7+5': item(1) };
+    const two = weedItems(
+      [weed(0, 0), weed(1, 0, 8), weed(0, 1, 12)],
+      { items: math },
+      SUBJECTS,
+      NOW,
+    );
+    expect(two.filter(Boolean).sort()).toEqual(['math:6+2', 'math:7+5']);
+    expect(two.filter((k) => k === null)).toHaveLength(1);
+  });
+
+  it('never the item played last again while another can be asked', () => {
+    const items = { 'math:6+2': item(1, old), 'math:7+5': item(1, recent) };
+    for (let col = 0; col < 3; col++)
+      expect(weedItems([weed(col, 0, 4 * col)], { items }, ['math'], NOW)).toEqual(['math:6+2']);
+  });
+
+  it('each weed chooses by its own seed; a later weed never changes an earlier one', () => {
+    const items = Object.fromEntries(
+      [
+        [6, 2],
+        [7, 5],
+        [9, 4],
+        [8, 3],
+        [5, 6],
+        [3, 4],
+      ].map(([a, b]) => [`math:${a}+${b}`, item(1, old)]),
+    );
+    const firsts = new Set(
+      Array.from(
+        { length: 12 },
+        (_, i) => weedItems([weed(i % 3, i % 2, 4 * i)], { items }, ['math'], NOW)[0],
+      ),
+    );
+    expect(firsts.size).toBeGreaterThan(1);
+    const one = weedItems([weed(0, 0, 4)], { items }, ['math'], NOW);
+    const both = weedItems([weed(0, 0, 4), weed(1, 0, 8)], { items }, ['math'], NOW);
+    expect(both[0]).toBe(one[0]);
+    expect(both[1]).not.toBe(both[0]);
+  });
+
+  it('only playable items, as played', () => {
+    const items = { 'math:6+2': item(1), 'en:cat:say': item(1) };
+    expect(weedItems([weed(0, 0)], { items }, SUBJECTS, NOW, (k) => k.startsWith('en:'))).toEqual([
       'en:cat:cs-en',
-      'math:1+1',
-      'math:5+5',
-      'math:4+4',
     ]);
-    expect(weedCandidates({ items }, NOW, (k) => k.startsWith('en:'))).toEqual(['en:cat:cs-en']);
+  });
+});
+
+describe('garden variants', () => {
+  it("a weed's question names its cell, read back strictly", () => {
+    const v = weedVariant({ area: 'meadow', col: 2, row: 1 });
+    expect(v).toBe('garden-weed-meadow-2-1');
+    expect(gardenRound(v)).toEqual({ kind: 'weed', weed: { area: 'meadow', col: 2, row: 1 } });
+    expect(gardenRound('garden')).toEqual({ kind: 'water' });
+    for (const bad of [
+      'garden-weed-0',
+      'garden-weed-',
+      'garden-weed-meadow-12-1',
+      'unit1',
+      undefined,
+    ])
+      expect(gardenRound(bad)).toBeUndefined();
   });
 });
 

@@ -86,11 +86,30 @@ export interface GardenState {
   basket: Record<string, number>;
 }
 
-/** A weed's cell (at a plant: one of the plant's cells, its top left when it came). */
-export interface WeedSpot {
+/** A cell of an area's bed. */
+export interface Cell {
   area: string;
   col: number;
   row: number;
+}
+
+/**
+ * A weed (owner, 2026-12-14): its own cell, placed once when it came and
+ * never moved (at a plant: the plant's top left cell then), and `at`, the
+ * garden's game count when it came; the cell and `at` are the weed's
+ * identity (its question names the cell, its item is chosen from both).
+ */
+export interface WeedSpot extends Cell {
+  at: number;
+}
+
+/** A cell as one word, for URLs, variants and test ids: `flowerbed-0-1`. */
+export const cellKey = (c: Cell): string => `${c.area}-${c.col}-${c.row}`;
+const CELL_KEY = /^([a-z]+)-(\d)-(\d)$/;
+/** `cellKey` read back (strictly), or null. */
+export function parseCellKey(key: string): Cell | null {
+  const m = CELL_KEY.exec(key);
+  return m ? { area: m[1], col: Number(m[2]), row: Number(m[3]) } : null;
 }
 
 export type Stage = 'seed' | 'sprout' | 'young' | 'grown';
@@ -187,14 +206,14 @@ export function nextWeedSpot(state: GardenState): WeedSpot | null {
   for (const area of areas) {
     const plants = [...state.areas[area].plants].sort(byPlace);
     const p = plants.find((x) => !weeded(state, area, x));
-    if (p) return { area, col: p.col, row: p.row };
+    if (p) return { area, col: p.col, row: p.row, at: state.games };
   }
   for (const area of areas) {
     const a = state.areas[area];
     for (let col = 0; col < a.columns; col++)
       for (let row = 0; row < GARDEN.rows; row++)
         if (plantAt(a, col, row) < 0 && weedAt(state, area, col, row) < 0)
-          return { area, col, row };
+          return { area, col, row, at: state.games };
   }
   return null;
 }
@@ -354,10 +373,14 @@ export const growStep = (state: GardenState): GardenState => {
   return next;
 };
 
-/** A weed's question answered right: that weed (its index in `weeds`) pulled, its place free. */
-export function pullWeed(state: GardenState, index: number): GardenState {
-  if (!Number.isInteger(index) || index < 0 || index >= state.weeds.length) return state;
-  return { ...clone(state), weeds: state.weeds.filter((_, i) => i !== index) };
+/**
+ * A weed's question answered right: the weed in that cell pulled, its place
+ * free; every other weed stays in its cell (owner, 2026-12-14).
+ */
+export function pullWeed(state: GardenState, cell: Cell): GardenState {
+  const i = weedAt(state, cell.area, cell.col, cell.row);
+  if (i < 0) return state;
+  return { ...clone(state), weeds: state.weeds.filter((_, k) => k !== i) };
 }
 
 /** Room in the basket for a produce (at most `basketMax` of a kind). */
@@ -519,13 +542,14 @@ export function removePlant(
 }
 
 /** Why a plant cannot move to a place (`moveTarget`), in the child's words by `MOVE_TEXT`. */
-export type MoveRefusal = 'none' | 'here' | 'outside' | 'room';
+export type MoveRefusal = 'none' | 'here' | 'outside' | 'room' | 'weed';
 
 /** The short reason shown on a place a plant cannot move to. */
 export const MOVE_TEXT: Readonly<Record<Exclude<MoveRefusal, 'none'>, string>> = {
   here: 'Tady už roste.',
   outside: 'Sem se nevejde.',
   room: 'Ostatní rostlinky by se pak nevešly.',
+  weed: 'Nejdřív vytrhni plevel 🌿',
 };
 
 /** One plant's move: its index in the area and its new top left cell. */
@@ -611,14 +635,28 @@ const better = (a: Found, b: Found | null): boolean => {
  * branch and bound with an exact check of what still fits. Null when the bed
  * cannot hold them all.
  */
-function arrange(a: AreaState, i: number, toCol: number, toRow: number): PlantMove[] | null {
+function arrange(
+  a: AreaState,
+  i: number,
+  toCol: number,
+  toRow: number,
+  weeds: number,
+): PlantMove[] | null {
   const kinds = a.plants.map(plantKind);
   const masks = a.plants.map((p, j) => blockMask(kinds[j], p.col, p.row));
   const target = blockMask(kinds[i], toCol, toRow);
   const forced: number[] = [];
   const optional: number[] = [];
-  for (let j = 0; j < a.plants.length; j++)
-    if (j !== i) (masks[j] & target ? forced : optional).push(j);
+  // A weeded plant stays where it is (owner, 2026-12-14): its cells and the
+  // weeds' cells are taken for good.
+  let fixed = weeds;
+  for (let j = 0; j < a.plants.length; j++) {
+    if (j === i) continue;
+    if (masks[j] & weeds) {
+      if (masks[j] & target) return null;
+      fixed |= masks[j];
+    } else (masks[j] & target ? forced : optional).push(j);
+  }
   const places = {
     tree: blocks('tree', a.columns),
     bush: blocks('bush', a.columns),
@@ -679,7 +717,7 @@ function arrange(a: AreaState, i: number, toCol: number, toRow: number): PlantMo
     const pick: number[] = [];
     const choose = (from: number) => {
       if (pick.length === size) {
-        let taken = target;
+        let taken = target | fixed;
         for (const j of optional) if (!pick.includes(j)) taken |= masks[j];
         const found = pack([...forced, ...pick], taken);
         if (found && better(found, best)) best = found;
@@ -774,7 +812,17 @@ export function moveTarget(
   if (p.col === toCol && p.row === toRow) return { ok: false, reason: 'here' };
   if (toCol < 0 || toRow < 0 || toCol + cols > a.columns || toRow + rows > GARDEN.rows)
     return { ok: false, reason: 'outside' };
-  const moves = swap(a, i, toCol, toRow) ?? arranged(a, i, toCol, toRow);
+  // Weeds stay in their cells (owner, 2026-12-14): a weeded plant does not
+  // move, no plant moves onto a weed, and a weeded plant never makes room.
+  let weeds = 0;
+  for (const w of state.weeds) if (w.area === area) weeds |= bit(w.col, w.row);
+  if (weeds & blockMask(plantKind(p), p.col, p.row)) return { ok: false, reason: 'weed' };
+  if (weeds & blockMask(plantKind(p), toCol, toRow)) return { ok: false, reason: 'weed' };
+  const plain = swap(a, i, toCol, toRow);
+  const moves =
+    plain && !plain.some((m) => weeds & blockMask(plantKind(a.plants[m.index]), m.col, m.row))
+      ? plain
+      : arranged(a, i, toCol, toRow, weeds);
   return moves ? { ok: true, moves } : { ok: false, reason: 'room' };
 }
 
@@ -787,10 +835,16 @@ let lastArranged: { key: string; moves: PlantMove[] | null } | null = null;
  * slowest part of a results request. The answer depends only on what makes
  * the key; each caller gets its own copy.
  */
-function arranged(a: AreaState, i: number, toCol: number, toRow: number): PlantMove[] | null {
-  let key = `${a.columns}:${i}:${toCol}:${toRow}`;
+function arranged(
+  a: AreaState,
+  i: number,
+  toCol: number,
+  toRow: number,
+  weeds: number,
+): PlantMove[] | null {
+  let key = `${a.columns}:${i}:${toCol}:${toRow}:${weeds}`;
   for (const p of a.plants) key += `|${p.seed}:${p.col}:${p.row}`;
-  if (lastArranged?.key !== key) lastArranged = { key, moves: arrange(a, i, toCol, toRow) };
+  if (lastArranged?.key !== key) lastArranged = { key, moves: arrange(a, i, toCol, toRow, weeds) };
   return lastArranged.moves && lastArranged.moves.map((m) => ({ ...m }));
 }
 
@@ -806,20 +860,10 @@ export function movePlant(
   const done = moveTarget(state, area, col, row, toCol, toRow);
   if (!done.ok) return state;
   const next = clone(state);
-  const before = state.areas[area].plants;
   for (const m of done.moves) {
     const p = next.areas[area].plants[m.index];
     p.col = m.col;
     p.row = m.row;
-    // A weed at a moved plant moves with it, in the same cell of the plant.
-    state.weeds.forEach((w, i) => {
-      if (w.area !== area || plantAt(state.areas[area], w.col, w.row) !== m.index) return;
-      next.weeds[i] = {
-        area,
-        col: w.col - before[m.index].col + m.col,
-        row: w.row - before[m.index].row + m.row,
-      };
-    });
   }
   return next;
 }
@@ -852,7 +896,7 @@ export function moveTargetAt(
   if (!a || i < 0) return { ok: false, reason: 'none' };
   const { cols, rows } = FOOTPRINT[plantKind(a.plants[i])];
   let reason: MoveRefusal | null = null;
-  const rank: Record<MoveRefusal, number> = { none: 0, outside: 1, room: 2, here: 3 };
+  const rank: Record<MoveRefusal, number> = { none: 0, outside: 1, room: 2, weed: 3, here: 4 };
   for (let dc = 0; dc < cols; dc++)
     for (let dr = 0; dr < rows; dr++) {
       const done = moveTarget(state, area, col, row, tapCol - dc, tapRow - dr);
@@ -941,11 +985,18 @@ export function normalizeGarden(raw: unknown): GardenState {
   if (Array.isArray(raw.weeds))
     for (const w of raw.weeds) {
       if (state.weeds.length >= GARDEN.maxWeeds) break;
-      if (!isRecord(w) || typeof w.area !== 'string' || !isCount(w.col) || !isCount(w.row))
+      if (
+        !isRecord(w) ||
+        typeof w.area !== 'string' ||
+        !isCount(w.col) ||
+        !isCount(w.row) ||
+        !isCount(w.at)
+      )
         continue;
       const a = state.areas[w.area];
       if (!a || w.col >= a.columns || w.row >= GARDEN.rows) continue;
-      state.weeds.push({ area: w.area, col: w.col, row: w.row });
+      if (weedAt(state, w.area, w.col, w.row) >= 0) continue;
+      state.weeds.push({ area: w.area, col: w.col, row: w.row, at: w.at });
     }
   if (isRecord(raw.basket))
     for (const [id, n] of Object.entries(raw.basket))
