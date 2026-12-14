@@ -19,6 +19,8 @@
     canPour,
     fullGrowth,
     harvestYield,
+    gamesToFruit,
+    pickedWhole,
     inBasket,
     kindsAt,
     MOVE_TEXT,
@@ -97,7 +99,7 @@
     weedAreas,
     type PlaceId,
   } from '#lib/world/places.js';
-  import { feedingOpen } from '#lib/world/things.js';
+  import { feedingOpen, HIVE_AREA, HIVE_PRODUCE, hiveBuilt } from '#lib/world/things.js';
   import World from '#lib/world/World.svelte';
 
   /**
@@ -254,12 +256,25 @@
   function drops(n: number) {
     return `${n}\u00a0${czechPlural(n, ['kapka', 'kapky', 'kapek'])}`;
   }
+  /** Owner, 2026-12-14: never "Kvete"; grown with produce it bears a crop. */
   function stageText(plant: Plant): string {
     const s = stage(plant);
-    if (s === 'grown') return plantKind(plant) === 'flower' ? 'Kvete 🌸' : 'V plné kráse ✨';
+    if (s === 'grown') return harvestYield(plant) > 0 ? 'Nese úrodu 🧺' : 'Je v plné kráse ✨';
     const now = s === 'seed' ? 'Semínko v zemi' : s === 'sprout' ? 'Klíček' : 'Roste';
     const left = fullGrowth({ kind: plantKind(plant) }) - plant.growth;
     return `${now} · ještě ${drops(left)}`;
+  }
+
+  /**
+   * The plant menu's harvest line when there is nothing to pick (owner,
+   * 2026-12-14): a tree or bush grown says in how many games its crop ripens,
+   * anything else that it is picked once grown.
+   */
+  function harvestNote(area: string, plant: Plant): string {
+    if (pickedWhole(plant) || stage(plant) !== 'grown') return 'Až vyroste, půjde sklidit';
+    const hive = hiveBuilt(built) ? { area: HIVE_AREA, produce: HIVE_PRODUCE } : null;
+    const n = gamesToFruit(garden, area, hive);
+    return `Úroda dozraje za ${n}\u00a0${czechPlural(n, ['hru', 'hry', 'her'])}`;
   }
 
   function open(next: Sheet) {
@@ -793,15 +808,20 @@
             <p class="note">Až si zahraješ, bude čím zalévat 🌱</p>
           {/if}
         {/if}
-        {#if harvestYield(sheetPlant) > 0 && seed.produce}
+        {#if harvestYield(sheetPlant) > 0}
+          {@const n = harvestYield(sheetPlant)}
           <button
             class="btn btn-primary btn-block"
             type="button"
             onclick={() => (close(), onfruit(s.area, sheetPlant!))}
             data-testid="garden-harvest"
           >
-            🧺 Utrhnout
+            🧺 Sklidit{n > 1 ? ` (${n})` : ''}
           </button>
+        {:else}
+          <p class="note" data-testid="garden-harvest-note">
+            {harvestNote(s.area, sheetPlant)}
+          </p>
         {/if}
         <button
           class="btn btn-secondary btn-block"
@@ -823,7 +843,7 @@
     {:else if sheet?.kind === 'basket'}
       <h2 id="garden-dialog-title">🧺 Košík</h2>
       {#if !basket.length}
-        <p class="note">Košík je prázdný. Ovoce a zeleninu utrhneš ťuknutím na rostlinku.</p>
+        <p class="note">Košík je prázdný. Úrodu sklidíš ťuknutím na rostlinku.</p>
       {:else}
         <ChoiceList>
           {#each basket as [id, n] (id)}

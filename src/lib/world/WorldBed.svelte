@@ -132,8 +132,8 @@
     const s = stage(p);
     const now =
       s === 'grown'
-        ? plantKind(p) === 'flower'
-          ? 'kvete'
+        ? harvestYield(p) > 0
+          ? 'nese úrodu'
           : 'v plné kráse'
         : `${p.growth} z ${fullGrowth({ kind: plantKind(p) })} kapek`;
     const base = `${name(p)}, ${now}`;
@@ -265,7 +265,7 @@
         <button
           type="button"
           class="fruit"
-          aria-label="Utrhnout: {seed.name}"
+          aria-label="Sklidit: {seed.name}"
           data-testid="garden-fruit-{area}-{p.col}-{p.row}-{i}"
           style="left: {p.col * cell + at[0] * fp.cols * cell}px; top: {p.row * row +
             at[1] * fp.rows * row}px"

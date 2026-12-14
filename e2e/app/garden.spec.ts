@@ -965,6 +965,46 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('garden-fits')).toHaveText('Sem se vejde: 4 políčka · 2 × 2');
   });
 
+  test('the plant menu always says the harvest: Sklidit, or when (a one-cell plant is picked whole)', async ({
+    page,
+  }) => {
+    const carrot = plant('carrot', 0, 0, { growth: 2 });
+    const young = plant('lettuce', 0, 1);
+    const tree = plant('apple', 1, 0, { growth: 8 });
+    const bush = plant('currant', 3, 0, { growth: 4, produce: 2 });
+    const api = await open(page, purse(bed([carrot, young, tree, bush], 4, { games: 2 })));
+    await page.goto('/1/me/garden');
+    const menu = async (col: number, row: number) => {
+      await page.getByTestId(at0(col, row)).click();
+      return page.getByTestId('garden-dialog');
+    };
+    // A growing plant: picked once grown.
+    let dialog = await menu(0, 1);
+    await expect(dialog.getByTestId('garden-stage')).toContainText('Semínko v zemi');
+    await expect(dialog.getByTestId('garden-harvest-note')).toHaveText('Až vyroste, půjde sklidit');
+    await page.getByTestId('garden-close').click();
+    // A grown tree with nothing on it: when its crop ripens (every 5th game; 2 played).
+    dialog = await menu(1, 0);
+    await expect(dialog.getByTestId('garden-stage')).toHaveText('Je v plné kráse ✨');
+    await expect(dialog.getByTestId('garden-harvest-note')).toHaveText('Úroda dozraje za 3 hry');
+    await expect(dialog.getByTestId('garden-harvest')).toHaveCount(0);
+    await page.getByTestId('garden-close').click();
+    // A bush with its crop: Sklidit with the count.
+    dialog = await menu(3, 0);
+    await expect(dialog.getByTestId('garden-stage')).toHaveText('Nese úrodu 🧺');
+    await expect(dialog.getByTestId('garden-harvest')).toHaveText('🧺 Sklidit (2)');
+    await page.getByTestId('garden-close').click();
+    // A grown carrot is ripe: picked whole, its cell free again.
+    dialog = await menu(0, 0);
+    await expect(dialog.getByTestId('garden-stage')).toHaveText('Nese úrodu 🧺');
+    await expect(dialog).not.toContainText('Kvete');
+    await dialog.getByTestId('garden-harvest').click();
+    await expect(page.getByTestId('garden-message')).toHaveText('Do košíku: 1× mrkev 🧺');
+    await expect(page.getByTestId(at0(0, 0))).toHaveCount(0);
+    await expect(page.getByTestId(`garden-basket-${BED}`)).toHaveAttribute('data-count', '1');
+    expect(beyondStart(api)).toEqual([]);
+  });
+
   test('moving by taps: green places, a preview first, the others make room; Zrušit, Esc and the plant itself cancel', async ({
     page,
   }) => {
