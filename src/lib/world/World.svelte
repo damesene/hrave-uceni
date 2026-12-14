@@ -55,6 +55,8 @@
     CONIFERS,
     landPath,
     skyItemSkies,
+    SKY_ARGS,
+    SKY_FADE,
     spellSkies,
     WORLD,
   } from './layout.js';
@@ -932,9 +934,23 @@
             data-testid="world-sky"
             data-item={sky}
           >
-            {#each skyItemSkies() as pos, i (i)}
-              <g transform="translate({pos.x} {pos.y}) scale({pos.k})" data-sky={sky}>
-                <SkyArt {still} />
+            <!-- A sky in one piece fades out at the world's ends (no glass here, so a mask is safe). -->
+            <defs>
+              <linearGradient id="{uid}-sky-fade" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stop-color="#fff" stop-opacity="0" />
+                <stop offset={SKY_FADE} stop-color="#fff" />
+                <stop offset={1 - SKY_FADE} stop-color="#fff" />
+                <stop offset="1" stop-color="#fff" stop-opacity="0" />
+              </linearGradient>
+              <mask id="{uid}-sky-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+                <rect width={W} height={H} fill="url(#{uid}-sky-fade)" />
+              </mask>
+            </defs>
+            {#each skyItemSkies(sky) as pos, i (i)}
+              <g mask={pos.across ? `url(#${uid}-sky-mask)` : undefined} data-sky={sky}>
+                <g transform="translate({pos.x} {pos.y}) scale({pos.kx} {pos.ky})">
+                  <SkyArt {still} {...SKY_ARGS[sky]} />
+                </g>
               </g>
             {/each}
           </svg>
