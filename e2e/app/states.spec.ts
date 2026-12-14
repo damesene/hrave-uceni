@@ -451,34 +451,6 @@ test.describe('Nest', () => {
     await expectState(daisy, 'chosen');
   });
 
-  test('Garden: where a moving tree cannot go, off', async ({ page }) => {
-    const tree = (col: number) => ({
-      seed: 'cherry',
-      col,
-      row: 0,
-      growth: 0,
-      produce: 0,
-      cared: false,
-    });
-    const garden = {
-      ...emptyGarden(),
-      areas: {
-        flowerbed: {
-          columns: 5,
-          plants: [tree(0), tree(2), { ...tree(4), seed: 'daisy' }],
-        },
-      },
-    };
-    const w = wallet({ acorns: 10 });
-    await fakeApi(page, {}, PROGRESS, PROFILE, { wallet: { ...w, parts: { ...w.parts, garden } } });
-    await page.goto('/1/me/garden');
-    await page.getByTestId('garden-plant-flowerbed-0-0').click();
-    await page.getByTestId('garden-move').click();
-    // Column 4: a 2 × 2 there would split the other tree or leave the bed.
-    await expectState(page.getByTestId('garden-plant-flowerbed-4-0'), 'off');
-    await expectState(page.getByTestId('garden-cell-flowerbed-4-1'), 'off');
-  });
-
   test('"Můj pokrok": a challenge done, right', async ({ page }) => {
     await page.clock.install({ time: NOON });
     const [play] = challengesAt(NOON.getTime());

@@ -9,31 +9,38 @@
   import { GARDEN } from '#lib/economy/numbers.js';
   import PlotPicture from '#lib/garden/art/PlotPicture.svelte';
   import ProducePicture from '#lib/garden/art/ProducePicture.svelte';
+  import { tick } from 'svelte';
+  import ShapePicture from '#lib/garden/art/ShapePicture.svelte';
   import {
     basketRoom,
     canPour,
-    cellsOf,
     fullGrowth,
     harvestYield,
     inBasket,
+    kindsAt,
     MOVE_TEXT,
+    moveSpots,
     moveTargetAt,
     placeAt,
     plantAt,
     plantKind,
     stage,
     type Plant,
+    type PlantMove,
   } from '#lib/garden/garden.js';
   import {
     AREAS,
     areaOfGrade,
     areaSeeds,
     CAN_SIZE,
+    cellsText,
     FIT_TEXT,
+    fitsText,
     FOOTPRINT,
     getSeed,
     PRODUCE,
     SEED_PRICE,
+    shapeText,
     type AreaId,
     type Seed,
   } from '#lib/garden/seeds.js';
@@ -199,8 +206,15 @@
   let sheet = $state<Sheet | null>(null);
   let dialog = $state<HTMLDialogElement>();
   let busy = $state(false);
-  /** The plant being moved (its menu's Přesadit), until a place is tapped. */
-  let moving = $state<{ area: string; plant: Plant } | null>(null);
+  /**
+   * The plant being moved: by its menu's Přesadit until a place is tapped
+   * twice (the first tap a preview), or carried by a drag (`drag`).
+   */
+  let moving = $state<{ area: string; plant: Plant; drag: boolean } | null>(null);
+  /** Where it would go and who makes room (`moveTargetAt`). */
+  let preview = $state<{ col: number; row: number; moves: PlantMove[] } | null>(null);
+  /** Why the last tapped place cannot take it. */
+  let refused = $state<string | null>(null);
 
   const plantOf = (area: string, col: number, row: number): Plant | undefined => {
     const a = garden.areas[area];
@@ -208,6 +222,14 @@
   };
   const sheetPlant = $derived(
     sheet?.kind === 'plant' ? plantOf(sheet.area, sheet.col, sheet.row) : undefined,
+  );
+  /** The plant whose menu is open, framed in its bed. */
+  const selected = $derived(
+    sheet?.kind === 'plant' && sheetPlant ? { area: sheet.area, plant: sheetPlant } : null,
+  );
+  /** Whether the moved plant can go anywhere at all. */
+  const canGo = $derived(
+    moving ? moveSpots(garden, moving.area, moving.plant.col, moving.plant.row).length > 0 : true,
   );
   const basket = $derived(Object.entries(garden.basket).filter(([, n]) => n > 0));
   const produceName = (id: string) => PRODUCE[id as keyof typeof PRODUCE]?.name ?? id;
@@ -258,14 +280,7 @@
   // ---- the beds ----
   function onplant(area: string, plant: Plant, how: 'tap' | 'drag'): 'poured' | 'other' {
     if (how === 'tap' && moving) {
-      if (
-        moving.area === area &&
-        moving.plant.col === plant.col &&
-        moving.plant.row === plant.row
-      ) {
-        moving = null;
-        message = null;
-      } else moveTo(area, plant.col, plant.row);
+      moveTo(area, plant.col, plant.row);
       return 'other';
     }
     // A tap (or Enter) always opens the plant's menu; only the carried can pours by itself.
@@ -343,54 +358,137 @@
     );
   }
 
-  /** While moving: where a tap would put the plant, or why not. */
+  /** While moving: whether a tap on a cell moves the plant there, or why not. */
   function target(area: string, col: number, row: number) {
     if (!moving || moving.area !== area) return null;
     const m = moving.plant;
     const there = plantOf(area, col, row);
     if (there && there.col === m.col && there.row === m.row) return null;
     const t = moveTargetAt(garden, area, m.col, m.row, col, row);
-    return t.ok
-      ? { ok: true as const }
-      : { ok: false as const, text: t.reason === 'none' ? MOVE_TEXT.outside : MOVE_TEXT[t.reason] };
+    return t.ok ? { ok: true as const } : { ok: false as const, text: refusal(t.reason) };
   }
+  const refusal = (reason: keyof typeof MOVE_TEXT | 'none') =>
+    MOVE_TEXT[reason === 'none' ? 'outside' : reason];
+  const inBlock = (b: { col: number; row: number }, plant: Plant, col: number, row: number) => {
+    const fp = FOOTPRINT[plantKind(plant)];
+    return col >= b.col && col < b.col + fp.cols && row >= b.row && row < b.row + fp.rows;
+  };
 
+  /**
+   * A tap while moving: on the plant itself it stays; on a place it can go
+   * the first tap shows where everything would go, a second tap on that
+   * block moves it; elsewhere it says why not.
+   */
   function moveTo(area: string, col: number, row: number) {
     const m = moving!;
     if (area !== m.area) {
-      moving = null;
+      cancelMove();
       message = { kind: 'info', text: 'Přesadit jde jen na tomhle záhonu.' };
       return;
     }
+    if (inBlock(m.plant, m.plant, col, row)) return cancelMove();
+    if (preview && inBlock(preview, m.plant, col, row)) return commitMove(area, m.plant, preview);
     const to = moveTargetAt(garden, area, m.plant.col, m.plant.row, col, row);
-    if (!to.ok) {
-      const why = to.reason === 'none' ? MOVE_TEXT.outside : MOVE_TEXT[to.reason];
-      message = { kind: 'info', text: `${why} Ťukni na jiné místo.` };
-      return;
-    }
-    const a = garden.areas[area]!;
-    const mine = plantAt(a, m.plant.col, m.plant.row);
-    const block = cellsOf({ seed: m.plant.seed, col: to.col, row: to.row });
-    const swapped = block.some(([c, r]) => ![-1, mine].includes(plantAt(a, c, r)));
-    moving = null;
+    preview = to.ok ? { col: to.col, row: to.row, moves: to.moves } : null;
+    refused = to.ok ? null : refusal(to.reason);
+  }
+
+  function commitMove(
+    area: string,
+    plant: Plant,
+    to: { col: number; row: number; moves: PlantMove[] },
+  ) {
+    const others = to.moves.length - 1;
+    cancelMove();
     changeGarden(data.grade, 'move-plant', {
       area,
-      col: m.plant.col,
-      row: m.plant.row,
+      col: plant.col,
+      row: plant.row,
       toCol: to.col,
       toRow: to.row,
     });
-    message = { kind: 'right', text: swapped ? 'Prohozeno 🌱' : 'Přesazeno 🌱' };
+    message = {
+      kind: 'right',
+      text:
+        others === 0
+          ? 'Přesazeno 🌱'
+          : others === 1
+            ? 'Přesazeno 🌱 Jedna rostlinka se posunula.'
+            : 'Přesazeno 🌱 Ostatní rostlinky se posunuly.',
+    };
   }
 
-  function startMove() {
+  function cancelMove() {
+    moving = null;
+    preview = null;
+    refused = null;
+    message = null;
+  }
+
+  async function startMove() {
     const s = sheet;
     close();
     const p = s?.kind === 'plant' ? plantOf(s.area, s.col, s.row) : undefined;
     if (s?.kind !== 'plant' || !p) return;
-    moving = { area: s.area, plant: p };
-    message = { kind: 'info', text: 'Ťukni, kam ji přesadit. Co tam roste, se prohodí.' };
+    cancelMove();
+    moving = { area: s.area, plant: p, drag: false };
+    // The keyboard goes on from the first place it can go (the world does not pan for it).
+    await tick();
+    document
+      .querySelector<HTMLElement>(`[data-testid^="garden-spot-${s.area}-"][data-target="ok"]`)
+      ?.focus({ preventScroll: true });
   }
+
+  /** A plant carried by a drag: the same places and preview as tapping; let go on one, it moves. */
+  function onplantdrag(
+    area: string,
+    plant: Plant,
+    step: 'start' | 'over' | 'drop',
+    cell: { col: number; row: number } | null,
+  ) {
+    if (step === 'start') {
+      if (sheet) close();
+      cancelMove();
+      moving = { area, plant, drag: true };
+      return;
+    }
+    const to =
+      cell && !inBlock(plant, plant, cell.col, cell.row)
+        ? moveTargetAt(garden, area, plant.col, plant.row, cell.col, cell.row)
+        : null;
+    if (step === 'over') {
+      preview = to?.ok ? { col: to.col, row: to.row, moves: to.moves } : null;
+      return;
+    }
+    if (to?.ok) commitMove(area, plant, to);
+    else cancelMove();
+  }
+
+  /** What the bar says while moving. */
+  const moveHint = $derived.by(() => {
+    if (!moving) return '';
+    const others = (preview?.moves.length ?? 1) > 1;
+    if (moving.drag)
+      return preview
+        ? others
+          ? 'Pusť a rostlinky se posunou.'
+          : 'Pusť a přesadí se.'
+        : 'Pusť ji na zeleném políčku.';
+    if (!canGo) return 'Teď ji není kam přesadit.';
+    if (refused) return `${refused} Ťukni na zelené políčko.`;
+    if (preview)
+      return others
+        ? 'Ťukni ještě jednou a rostlinky se posunou.'
+        : 'Ťukni ještě jednou a přesadí se.';
+    return 'Ťukni na zelené políčko.';
+  });
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && moving && !dialog?.open) {
+      e.preventDefault();
+      cancelMove();
+    }
+  }
+
   function pullOut() {
     const s = sheet;
     close();
@@ -399,6 +497,9 @@
     message = { kind: 'right', text: 'Místo je volné.' };
   }
 
+  /** What fits at the tapped cell, in words ("kytička i keřík"). */
+  const fitsHere = (s: Extract<Sheet, { kind: 'sow' }>) =>
+    fitsText(kindsAt(garden, s.area, s.col, s.row)) ?? 'nic';
   /** Where a seed goes from the tapped cell, or null (its shape does not fit there). */
   const where = (s: Extract<Sheet, { kind: 'sow' }>, seed: Seed) =>
     placeAt(garden, s.area, seed.id, s.col, s.row);
@@ -480,9 +581,32 @@
   <title>Hravé učení: u sovy</title>
 </svelte:head>
 
+<svelte:window {onkeydown} />
+
 <div class="page" data-subject="world" data-testid="garden">
-  <div class="message" aria-live="polite">
-    {#if message}
+  <div class="message" class:moving={!!moving} aria-live="polite">
+    {#if moving}
+      {@const seed = getSeed(moving.plant.seed)!}
+      <div class="movebar glass" data-testid="garden-movebar">
+        <span class="movebar-pic" aria-hidden="true">
+          <PlotPicture plant={{ ...moving.plant, growth: 99, produce: 0 }} still />
+        </span>
+        <span class="movebar-text">
+          <b>Přesazuješ: {seed.name}</b>
+          <span data-testid="garden-move-hint">{moveHint}</span>
+        </span>
+        {#if !moving.drag}
+          <button
+            class="btn btn-secondary"
+            type="button"
+            onclick={cancelMove}
+            data-testid="garden-move-cancel"
+          >
+            Zrušit
+          </button>
+        {/if}
+      </div>
+    {:else if message}
       <Feedback kind={message.kind} text={message.text} testid="garden-message" />
     {/if}
   </div>
@@ -503,11 +627,14 @@
     {callout}
     {fx}
     {moving}
+    {selected}
+    {preview}
     {target}
     nestHref={routes.nest(data.grade)}
     friendsHref={routes.friends(data.grade)}
     {onplant}
     {oncell}
+    {onplantdrag}
     {onfruit}
     {oncolumn}
     onbasket={() => open({ kind: 'basket', produce: null })}
@@ -530,10 +657,10 @@
     {#if sheet?.kind === 'sow'}
       {@const s = sheet}
       <h2 id="garden-dialog-title">Co zasadit?</h2>
+      <p class="fits" data-testid="garden-fits">Sem se vejde: <b>{fitsHere(s)}</b></p>
       <ul class="seeds">
         {#each areaSeeds(s.area as AreaId) as seed (seed.id)}
           {@const state = seedState(s, seed)}
-          {@const fp = FOOTPRINT[seed.kind]}
           <li class="seed" data-testid="garden-seed-{seed.id}" data-state={state}>
             <span class="seed-picture">
               <PlotPicture
@@ -550,14 +677,9 @@
             </span>
             <span class="seed-name">{seed.name}</span>
             <span class="seed-kind">
-              <span
-                class="footprint"
-                style="--cols: {fp.cols}"
-                role="img"
-                aria-label={FIT_TEXT[seed.kind]}
-                data-testid="garden-footprint-{seed.id}"
-              >
-                {#each { length: fp.cols * fp.rows }, i (i)}<i></i>{/each}
+              <span class="shape" data-testid="garden-footprint-{seed.id}">
+                <ShapePicture kind={seed.kind} columns={2} label={FIT_TEXT[seed.kind]} />
+                {cellsText(seed.kind)}
               </span>
               <AcornText text={acornText`${acorns(SEED_PRICE[seed.kind])}`} />
             </span>
@@ -635,6 +757,10 @@
       <span class="big"><PlotPicture plant={sheetPlant} still /></span>
       <h2 id="garden-dialog-title">{seed.name}</h2>
       <p class="stage" data-testid="garden-stage">{stageText(sheetPlant)}</p>
+      <p class="takes" data-testid="garden-takes">
+        <ShapePicture kind={plantKind(sheetPlant)} />
+        <span>Zabírá <b>{shapeText(plantKind(sheetPlant))}</b></span>
+      </p>
       <div class="menu">
         {#if canPour(garden, s.area, sheetPlant.col, sheetPlant.row).ok}
           <button
@@ -936,19 +1062,55 @@
     font-weight: 700;
     color: var(--text-light);
   }
-  /* The plant's footprint as a small picture: its cells on a bed of 2 rows. */
-  .footprint {
-    display: inline-grid;
-    grid-template-columns: repeat(var(--cols), 9px);
-    grid-template-rows: repeat(2, 9px);
-    gap: 2px;
-    padding: 2px;
-    border-radius: 3px;
-    background: var(--sunken);
+  .seed-kind {
+    flex-wrap: wrap;
+    justify-content: center;
   }
-  .footprint i {
-    border-radius: 2px;
-    background: var(--subject-accent);
+  .shape {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .shape :global(svg) {
+    width: 26px;
+    height: auto;
+  }
+  .fits {
+    text-align: center;
+    margin: -6px 0 10px;
+  }
+  .takes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: -4px 0 12px;
+    font-size: var(--fs-sm);
+  }
+  /* While moving: what is moved, what to do, and the way out. */
+  .message.moving {
+    width: min(92%, 440px);
+  }
+  .movebar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    text-align: left;
+    font-size: var(--fs-sm);
+    line-height: 1.3;
+  }
+  .movebar-pic {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  .movebar-text {
+    display: grid;
+    flex: 1;
   }
   .big {
     display: block;

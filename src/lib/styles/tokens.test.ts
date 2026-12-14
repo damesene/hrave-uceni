@@ -349,7 +349,7 @@ describe('the shared states stay shared', () => {
     'lib/components/SpeechRecognition.svelte': { right: 1, wrong: 1 },
     'lib/components/TrueFalse.svelte': { right: 3, wrong: 3, off: 2 },
     'lib/components/parent/ParentItems.svelte': { chosen: 1 },
-    'lib/world/WorldBed.svelte': { chosen: 1, off: 2 },
+    'lib/world/WorldBed.svelte': { chosen: 1 },
     'routes/[grade=grade]/me/+page.svelte': { right: 1 },
     'routes/[grade=grade]/me/nest/+page.svelte': { chosen: 3, empty: 1 },
   };

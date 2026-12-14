@@ -6,6 +6,7 @@
  * (`SEED_PRICE`, `GARDEN`, `COLUMN_TERMS`, `AREA_TERMS`).
  * Relative imports only (the API runs it).
  */
+import { plural, type PluralForms } from '../czech.js';
 import { GARDEN, SEED_PRICE } from '../economy/numbers.js';
 
 export type PlantKind = 'flower' | 'bush' | 'tree';
@@ -28,6 +29,40 @@ export const FIT_TEXT: Record<PlantKind, string> = {
   bush: 'Potřebuje celý volný sloupeček.',
   tree: 'Potřebuje volné místo 2 × 2.',
 };
+
+/** "1 políčko", "2 políčka", "4 políčka". */
+export const CELL_FORMS: PluralForms = ['políčko', 'políčka', 'políček'];
+
+/** The cells a plant of a kind takes, in words: "2 políčka". */
+export const cellsText = (kind: PlantKind): string =>
+  plural(FOOTPRINT[kind].cols * FOOTPRINT[kind].rows, CELL_FORMS);
+
+/** What the shape adds to the count (the plant's menu: "Zabírá 2 políčka · celý sloupeček"). */
+const SHAPE_NOTE: Record<PlantKind, string | null> = {
+  flower: null,
+  bush: 'celý sloupeček',
+  tree: '2 × 2',
+};
+
+/** A plant's shape in words, after "Zabírá": "1 políčko", "2 políčka · celý sloupeček". */
+export const shapeText = (kind: PlantKind): string =>
+  [cellsText(kind), SHAPE_NOTE[kind]].filter(Boolean).join(' · ');
+
+/** The kinds in the child's words, for what fits at a cell ("Sem se vejde: kytička i keřík"). */
+export const KIND_WORD: Record<PlantKind, string> = {
+  flower: 'kytička',
+  bush: 'keřík',
+  tree: 'strom',
+};
+
+/** The kinds that fit, in words: "kytička", "kytička i keřík", "kytička, keřík i strom" (none: null). */
+export function fitsText(kinds: readonly PlantKind[]): string | null {
+  const words = (['flower', 'bush', 'tree'] as const)
+    .filter((k) => kinds.includes(k))
+    .map((k) => KIND_WORD[k]);
+  if (words.length === 0) return null;
+  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} i ${words.at(-1)}`;
+}
 
 export type ProduceId =
   | 'cherry'
