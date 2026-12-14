@@ -97,14 +97,31 @@ export const FRIENDS_BOOK = {
  * just above the horizon; only the lowest bubbles rise from below it.
  */
 export const SPELL_SKY = { k: 0.75, scene: { width: 400, height: 300 } } as const;
-/** Where the spell drawing stands over each column of places (top left and scale, world units). */
-export function spellSkies(): { x: number; y: number; k: number }[] {
-  const { k, scene } = SPELL_SKY;
+/** A scene drawing (400 units wide) once over each column of places, scaled by `k`, centred in it. */
+function overColumns(k: number, width: number): { x: number; y: number; k: number }[] {
   return Array.from({ length: WORLD.width / WORLD.col }, (_, col) => ({
-    x: col * WORLD.col + (WORLD.col - scene.width * k) / 2,
+    x: col * WORLD.col + (WORLD.col - width * k) / 2,
     y: 0,
     k,
   }));
+}
+/** Where the spell drawing stands over each column of places (top left and scale, world units). */
+export function spellSkies(): { x: number; y: number; k: number }[] {
+  return overColumns(SPELL_SKY.k, SPELL_SKY.scene.width);
+}
+
+/**
+ * The sky got in the nest (category `sky`: stars, leaves, snow, fireflies,
+ * aurora) over the world's sky: the nest's own drawing (the scene's 400 ×
+ * 300 units) once over each column of places, scaled by `k` and centred in
+ * it, like the spell. `lowest` is the lowest scene y any sky drawing reaches
+ * (the leaves at the bottom of their float), so all of it stays above the
+ * horizon, over nothing that takes a tap.
+ */
+export const SKY_ITEM = { k: 0.7, lowest: 240, scene: { width: 400, height: 300 } } as const;
+/** Where the sky item's drawing stands over each column of places (top left and scale, world units). */
+export function skyItemSkies(): { x: number; y: number; k: number }[] {
+  return overColumns(SKY_ITEM.k, SKY_ITEM.scene.width);
 }
 
 /** A feeding place: where its drawing stands (x, y) and its tap area. */

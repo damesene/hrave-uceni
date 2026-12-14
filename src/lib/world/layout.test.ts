@@ -14,6 +14,8 @@ import {
   NEST_HIT,
   OWL,
   signBand,
+  SKY_ITEM,
+  skyItemSkies,
   SPELL_SKY,
   spellSkies,
   WISH_BOX,
@@ -192,6 +194,37 @@ describe('the world', () => {
       expect(sky.y).toBeGreaterThanOrEqual(0);
       // The rainbow's feet (scene y 210) on the far hills, above the horizon.
       expect(sky.y + 210 * sky.k).toBeLessThanOrEqual(WORLD.horizon);
+    });
+  });
+
+  it('the sky got in the nest stands over each column, above the horizon and everything tapped', () => {
+    const skies = skyItemSkies();
+    expect(skies).toHaveLength(WORLD.width / WORLD.col);
+    const { scene, lowest } = SKY_ITEM;
+    // The sky drawings reach no lower than `lowest` (scene units), leaves and snow in motion included.
+    expect(lowest).toBeLessThanOrEqual(scene.height);
+    const taps: Box[] = [
+      NEST_HIT,
+      FRIENDS_BOOK.hit,
+      ...Object.values(FEEDING_SPOTS).map((f) => f.hit),
+      ...PLACES.flatMap((p) => {
+        if (BED_TOP[p.id] === undefined) return [];
+        const tools = bedTools(p.id);
+        return [
+          bedBox(p.id, GARDEN.maxColumns, true),
+          { ...tools.can, ...CAN_BOX },
+          { ...tools.basket, width: 80, height: 60 },
+        ];
+      }),
+    ];
+    const top = Math.min(...taps.map((b) => b.y), ...PLACES.map((p) => signBand(p.id)));
+    skies.forEach((sky, col) => {
+      expect(sky.x).toBeGreaterThanOrEqual(col * WORLD.col);
+      expect(sky.x + scene.width * sky.k).toBeLessThanOrEqual((col + 1) * WORLD.col);
+      expect(sky.y).toBeGreaterThanOrEqual(0);
+      const bottom = sky.y + lowest * sky.k;
+      expect(bottom).toBeLessThanOrEqual(WORLD.horizon);
+      expect(bottom).toBeLessThan(top);
     });
   });
 });
