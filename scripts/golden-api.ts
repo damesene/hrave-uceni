@@ -174,12 +174,13 @@ function randomArgs(kind: string, rng: Rng): Record<string, unknown> {
       return AREA_ARGS(rng);
     case 'move-plant':
       return { ...AREA_ARGS(rng), toCol: rng.int(GARDEN.maxColumns), toRow: rng.int(GARDEN.rows) };
-    case 'give-fruit':
-      return { fruit: rng.pick(Object.keys(PRODUCE)) };
+    case 'basket-food':
+      return {
+        produce: rng.pick(Object.keys(PRODUCE)),
+        to: rng.pick(['owl', ...FOODS.map((f) => f.place)]),
+      };
     case 'basket-gift':
       return { wish: rng.pick(WISHES).id };
-    case 'basket-feeder':
-      return { food: rng.pick(FOODS).id };
     case 'collect-honey':
       return rng.chance(0.9) ? {} : { n: 1 };
     case 'item':

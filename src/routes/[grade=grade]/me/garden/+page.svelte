@@ -592,7 +592,7 @@
   function give(produce: string, to: 'owl' | 'wish' | Food) {
     close();
     if (to === 'owl') {
-      changeGarden(data.grade, 'give-fruit', { fruit: produce });
+      changeGarden(data.grade, 'basket-food', { produce, to: 'owl' });
       message = { kind: 'right', text: `Sova: ${THANKS}` };
     } else if (to === 'wish' && wish) {
       // The wish closes with the change: its words read first.
@@ -600,7 +600,7 @@
       changeGarden(data.grade, 'basket-gift', { wish: given.id });
       message = { kind: 'right', text: `Darováno! ${given.joy} 💛 Nová nálepka mezi Kamarády 📒` };
     } else if (typeof to === 'object') {
-      changeGarden(data.grade, 'basket-feeder', { food: to.id });
+      changeGarden(data.grade, 'basket-food', { produce, to: to.place });
       message = {
         kind: 'right',
         text: `Nasypáno! ${FEEDING_PLACES[to.place].name}: kdo přijde po další hře? 👀`,

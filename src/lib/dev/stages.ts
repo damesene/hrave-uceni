@@ -406,7 +406,7 @@ const crop: StageStep<{ day: number; area: AreaId; seed: string; cells: [number,
 
 /**
  * Food from the basket poured at its feeding place (the free change
- * `basket-feeder`; food is only grown): the next game brings its animal. A
+ * `basket-food`; food is only grown): the next game brings its animal. A
  * feeding place not built yet ("Postavit", `build`) is built first.
  */
 const feeder: StageStep<{ day: number; food: string }> = {
@@ -420,7 +420,8 @@ const feeder: StageStep<{ day: number; food: string }> = {
     const value = wallet?.value ?? emptyWallet(new Date(at).toISOString());
     if (thing && !isBuilt(thingsOf(value), thing) && (await shop(ctx, 'build', { thing }, at)))
       ctx.log.push(`postaveno: ${thing}`);
-    if (!inBasket(gardenOf(value), getFood(food)?.produce ?? [])) {
+    const produce = inBasket(gardenOf(value), getFood(food)?.produce ?? []);
+    if (!produce || !place) {
       ctx.log.push(`${food}: v košíku nic`);
       return;
     }
@@ -431,7 +432,7 @@ const feeder: StageStep<{ day: number; food: string }> = {
         version: 1,
         id: randomId(),
         games: [],
-        changes: [{ kind: 'basket-feeder', grade, args: { food } }],
+        changes: [{ kind: 'basket-food', grade, args: { produce, to: place } }],
       },
       at,
     );

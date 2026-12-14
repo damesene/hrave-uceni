@@ -23,7 +23,7 @@ export const VERBS: Record<VerbKind, string> = {
   build: 'Postavit',
 };
 
-/** What is done with produce from the basket, free (the free changes `give-fruit`, `basket-feeder`, `basket-gift`). */
+/** What is done with produce from the basket, free (the free changes `basket-food`, to the owl or a feeding place, and `basket-gift`). */
 export const BASKET_VERBS = {
   owl: 'Dát sově',
   feeder: 'Nasypat',

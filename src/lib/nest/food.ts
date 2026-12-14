@@ -1,6 +1,6 @@
 /**
  * Feeding the owl: a treat from the garden's basket ("Dát sově", the free
- * change `give-fruit`; owner, 2026-12-14: food is only grown, never bought),
+ * change `basket-food`; owner, 2026-12-14: food is only grown, never bought),
  * never a duty (owner). Fullness is
  * computed from the last meal and the time now: no timers, no requests,
  * nothing stored per tick. It shows in the nest (and as the owl's gentle
@@ -75,7 +75,7 @@ export function fullness(state: Pick<NestState, 'meals'>, now: number): Fullness
 /**
  * The owl eats produce from the basket (full or not: a full owl enjoys a
  * treat and stays full). Not something she eats: the state unchanged. Taking
- * it from the basket is the change's (`kinds/give-fruit.ts`), which calls this.
+ * it from the basket is the change's (`kinds/basket-food.ts`), which calls this.
  */
 export function feed(state: NestState, produce: string, now: number): NestState {
   if (!owlEats(produce)) return state;

@@ -4,7 +4,7 @@
  * kind; what does not fit stays in the hive). Rides with the results batch
  * (`changes.ts`). `{}`.
  */
-import { basketRoom } from '../../garden/garden.js';
+import { basketRoom, putInBasket } from '../../garden/garden.js';
 import { HIVE_PRODUCE, takeHoney } from '../../world/things.js';
 import type { PurchaseKind } from '../purchase.js';
 import { gardenOf, THINGS_PART, thingsOf, withGarden } from '../yard.js';
@@ -25,14 +25,10 @@ export const collectHoneyChange: PurchaseKind<Record<string, never>> = {
     return honeyToCollect(wallet) > 0 ? { ok: true, price: 0 } : { ok: false, reason: 'full' };
   },
   apply(wallet) {
-    const n = honeyToCollect(wallet);
-    if (n <= 0) return wallet;
-    const garden = gardenOf(wallet);
-    const basket = { ...garden.basket, [HIVE_PRODUCE]: (garden.basket[HIVE_PRODUCE] ?? 0) + n };
-    return withPart(
-      withGarden(wallet, { ...garden, basket }),
-      THINGS_PART,
-      takeHoney(thingsOf(wallet), n),
-    );
+    // The basket's one way in (`putInBasket`), as a plant's harvest.
+    const things = thingsOf(wallet);
+    const { garden, put } = putInBasket(gardenOf(wallet), HIVE_PRODUCE, things.honey);
+    if (put === 0) return wallet;
+    return withPart(withGarden(wallet, garden), THINGS_PART, takeHoney(things, put));
   },
 };

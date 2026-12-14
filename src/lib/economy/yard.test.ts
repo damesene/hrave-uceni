@@ -261,7 +261,11 @@ describe('only friends wish (owner: tamed, never bought)', () => {
     let p = progress();
     for (let i = 0; i < TAME_VISITS; i++) {
       expect(isFriend(animalsOf(w), 'squirrel')).toBe(false);
-      const feed = { kind: 'basket-feeder', grade: '2', args: { food: 'nuts' } };
+      const feed = {
+        kind: 'basket-food',
+        grade: '2',
+        args: { produce: 'hazelnut', to: 'nut-bowl' },
+      };
       ({ wallet: w, progress: p } = play(w, p, batch([], [feed])));
       ({ wallet: w, progress: p } = play(w, p, batch([quiz()])));
       expect(animalsOf(w).visits.squirrel).toBe(i + 1);
@@ -431,9 +435,9 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
       [{ kind: 'move-plant', grade: '2', args: { ...cell, toCol: 1 } }],
       [{ kind: 'harvest', grade: '2', args: { ...cell, row: 2 } }],
       [{ kind: 'harvest', grade: '2', args: cell, extra: 1 }],
-      [{ kind: 'give-fruit', grade: '2', args: { fruit: 'Plum!' } }],
+      [{ kind: 'basket-food', grade: '2', args: { produce: 'Plum!', to: 'owl' } }],
       [{ kind: 'basket-gift', grade: '2', args: { wish: 'snail-cake' } }],
-      [{ kind: 'basket-feeder', grade: '2', args: { food: 'cake' } }],
+      [{ kind: 'basket-food', grade: '2', args: { produce: 'cake', to: 'bowl' } }],
       // The page's grade: one the app has, always.
       [{ kind: 'move-plant', args: move.args }],
       [{ kind: 'move-plant', grade: '7', args: move.args }],
@@ -459,7 +463,7 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
         [
           c('move-plant', { area: 'meadow', col: 0, row: 1, toCol: 2, toRow: 0 }),
           c('harvest', { area: 'meadow', col: 2, row: 1 }),
-          c('give-fruit', { fruit: 'hazelnut' }),
+          c('basket-food', { produce: 'hazelnut', to: 'owl' }),
           c('harvest', { area: 'meadow', col: 2, row: 0 }),
           c('remove-plant', { area: 'meadow', col: 1, row: 1 }),
           // A tree no longer fits where the hazel went: nothing.
@@ -496,12 +500,12 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
           c('basket-gift', { wish: 'snail-carrot' }),
           // No open wish any more: nothing.
           c('basket-gift', { wish: 'snail-carrot' }),
-          c('basket-feeder', { food: 'berries' }),
+          c('basket-food', { produce: 'currant', to: 'bird-feeder' }),
           // The bird feeder is full: nothing.
-          c('basket-feeder', { food: 'seeds' }),
+          c('basket-food', { produce: 'sunflower-seeds', to: 'bird-feeder' }),
           // The krmelec and the bowl are not built: nothing.
-          c('basket-feeder', { food: 'carrot' }),
-          c('basket-feeder', { food: 'honey' }),
+          c('basket-food', { produce: 'carrot', to: 'krmelec' }),
+          c('basket-food', { produce: 'honey', to: 'bowl' }),
         ],
       ),
     );
@@ -515,9 +519,9 @@ describe('free changes ride with the batch (F6b, Garden v2)', () => {
         [],
         [
           c('basket-gift', { wish: 'snail-carrot' }),
-          c('basket-feeder', { food: 'berries' }),
-          c('basket-feeder', { food: 'carrot' }),
-          c('basket-feeder', { food: 'honey' }),
+          c('basket-food', { produce: 'currant', to: 'bird-feeder' }),
+          c('basket-food', { produce: 'carrot', to: 'krmelec' }),
+          c('basket-food', { produce: 'honey', to: 'bowl' }),
         ],
       ),
     );
@@ -634,7 +638,13 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     const currant = at('flowerbed', 1, 0);
     for (let i = 0; i < TAME_VISITS; i++) {
       weedOut('2026-12-15T10:40:00.000Z');
-      apply([], [change('harvest', currant), change('basket-feeder', { food: 'berries' })]);
+      apply(
+        [],
+        [
+          change('harvest', currant),
+          change('basket-food', { produce: 'currant', to: 'bird-feeder' }),
+        ],
+      );
       apply([quiz({ started: '2026-12-15T10:50:00.000Z' }, 2, 2)]);
     }
     for (let i = 0; i < 5; i++) apply([quiz({ started: '2026-12-16T10:50:00.000Z' }, 2, 2)]);

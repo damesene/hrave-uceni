@@ -48,10 +48,9 @@ describe('the purchase pipeline (F6)', () => {
       'spell',
     ]);
     expect(Object.keys(FREE_CHANGES).sort()).toEqual([
-      'basket-feeder',
+      'basket-food',
       'basket-gift',
       'collect-honey',
-      'give-fruit',
       'harvest',
       'move-plant',
       'pour',

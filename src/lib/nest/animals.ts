@@ -5,7 +5,7 @@
  * never by time, never by chance):
  *
  * - **Feeding places** (`FEEDING_PLACES`): the child pours food at a place
- *   from the basket (`kinds/basket-feeder.ts`; owner, 2026-12-14: food is
+ *   from the basket (`kinds/basket-food.ts`; owner, 2026-12-14: food is
  *   only grown, never bought); each food is produce of the garden (or the
  *   beehive's honey), belongs to one place and brings one animal with the
  *   next game. The bird
@@ -309,6 +309,12 @@ export const FOODS: readonly Food[] = RAW;
 
 const FOOD_BY_ID = new Map(FOODS.map((f) => [f.id, f]));
 export const getFood = (id: string): Food | undefined => FOOD_BY_ID.get(id);
+/** Whether a value names a feeding place. */
+export const isFeedingPlace = (v: unknown): v is FeedingPlaceId =>
+  typeof v === 'string' && Object.hasOwn(FEEDING_PLACES, v);
+/** The food a produce is at a feeding place (it brings that food's animal), or undefined. */
+export const foodFor = (place: FeedingPlaceId, produce: string): Food | undefined =>
+  FOODS.find((f) => f.place === place && f.produce.includes(produce as ProduceId));
 /** The foods of a feeding place, in order. */
 export const foodsAt = (place: FeedingPlaceId): Food[] => FOODS.filter((f) => f.place === place);
 /** The food that brings an animal (garden animals have none). */

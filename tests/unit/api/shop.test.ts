@@ -392,7 +392,7 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
         version: 1,
         id,
         games: [],
-        changes: [{ kind: 'basket-feeder', grade: '2', args: { food: 'apple' } }],
+        changes: [{ kind: 'basket-food', grade: '2', args: { produce: 'apple', to: 'bowl' } }],
       });
     setWallet({ acorns: 15, games: 4, parts: basket });
     // The bowl by the fence is not built yet: the food stays in the basket.
@@ -443,7 +443,12 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     expect(wishesOf(stored())).toMatchObject({ open: null, games: 5 });
     // The hedgehog fed three times: a friend, and the next game opens its wish.
     for (let i = 0; i < 3; i++) {
-      await change(`batch-t-f${i}`, 'basket-feeder', { food: 'apple' }, NOW + 6000 + i * 2000);
+      await change(
+        `batch-t-f${i}`,
+        'basket-food',
+        { produce: 'apple', to: 'bowl' },
+        NOW + 6000 + i * 2000,
+      );
       await results(batch(`batch-t-${i}`, game()), NOW + 7000 + i * 2000);
     }
     expect(animalsOf(stored()).visits.hedgehog).toBe(3);

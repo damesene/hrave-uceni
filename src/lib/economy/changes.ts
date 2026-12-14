@@ -12,10 +12,9 @@
  */
 import type { LedgerEntry } from '../progress/files.js';
 import { isRecordedGrade } from '../progress/grades.js';
-import { basketFeederChange } from './kinds/basket-feeder.js';
+import { basketFoodChange } from './kinds/basket-food.js';
 import { basketGiftChange } from './kinds/basket-gift.js';
 import { collectHoneyChange } from './kinds/collect-honey.js';
-import { giveFruitChange } from './kinds/give-fruit.js';
 import { harvestChange } from './kinds/harvest.js';
 import { movePlantChange } from './kinds/move-plant.js';
 import { pourChange } from './kinds/pour.js';
@@ -28,9 +27,8 @@ export const FREE_CHANGES: Readonly<Record<string, PurchaseKind<unknown>>> = {
   [movePlantChange.kind]: movePlantChange,
   [removePlantChange.kind]: removePlantChange,
   [harvestChange.kind]: harvestChange,
-  [giveFruitChange.kind]: giveFruitChange,
+  [basketFoodChange.kind]: basketFoodChange,
   [basketGiftChange.kind]: basketGiftChange,
-  [basketFeederChange.kind]: basketFeederChange,
   [collectHoneyChange.kind]: collectHoneyChange,
 };
 

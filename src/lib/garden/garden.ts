@@ -44,6 +44,7 @@ import {
   FIRST_AREA,
   areaSeeds,
   FOOTPRINT,
+  HARVEST,
   isAreaId,
   getSeed,
   isProduce,
@@ -176,7 +177,12 @@ export function weedAt(state: GardenState, area: string, col: number, row: numbe
   return state.weeds.findIndex((w) => w.area === area && w.col === col && w.row === row);
 }
 
-/** Whether a weed stands in one of a plant's cells: it blocks the plant. */
+/**
+ * Whether a weed stands in one of a plant's cells (or the cells a plant would
+ * take): the one rule by which weeds block (owner, 2026-12-14), used alike by
+ * watering (`canPour`), growth and bearing (`sunshine`), picking (`harvest`),
+ * sowing (`canSow`) and moving (`moveTarget`).
+ */
 export function weeded(
   state: GardenState,
   area: string,
@@ -260,8 +266,8 @@ export interface Hive {
   area: string;
 }
 
-/** Whether a plant is picked whole once grown (a one-cell plant), not every few games. */
-export const pickedWhole = (plant: Pick<Plant, 'seed'>): boolean => plantKind(plant) === 'flower';
+/** Whether a plant is picked whole once grown, not every few games (`HARVEST`). */
+export const pickedWhole = (plant: Pick<Plant, 'seed'>): boolean => HARVEST[plantKind(plant)].whole;
 
 /** How often a tree or bush in an area bears: every `fruitEvery` games, with the beehive's bees every `pollinatedFruitEvery`. */
 export const fruitEvery = (area: string, hive: Hive | null): number =>
@@ -307,15 +313,15 @@ export function sunshine(state: GardenState, hive: Hive | null = null): GardenSt
 }
 
 /**
- * What picking a plant gives: a grown one-cell plant one (picked whole), a
- * tree or bush its produce waiting, one more for a cared-for tree.
+ * What picking a plant gives, by its kind's `HARVEST`: picked whole, one once
+ * grown; else its produce waiting and, cared for, `caredBonus` more.
  */
 export function harvestYield(plant: Plant): number {
-  const seed = getSeed(plant.seed);
-  if (!seed) return 0;
-  if (pickedWhole(plant)) return stage(plant) === 'grown' ? 1 : 0;
+  if (!getSeed(plant.seed)) return 0;
+  const rule = HARVEST[plantKind(plant)];
+  if (rule.whole) return stage(plant) === 'grown' ? 1 : 0;
   if (plant.produce <= 0) return 0;
-  return plant.produce + (seed.kind === 'tree' && plant.cared ? 1 : 0);
+  return plant.produce + (plant.cared ? rule.caredBonus : 0);
 }
 
 /** Produce waiting on the plants (the "dozrála úroda" line). */
@@ -388,6 +394,23 @@ export const basketRoom = (state: GardenState, produce: string): number =>
   Math.max(0, GARDEN.basketMax - (state.basket[produce] ?? 0));
 
 /**
+ * Puts up to `n` of a produce in the basket, as much as there is room for:
+ * the one way into the basket, for a plant's harvest and the hive's honey
+ * alike. Gives the garden and how many went in (0: the same garden).
+ */
+export function putInBasket(
+  state: GardenState,
+  produce: string,
+  n: number,
+): { garden: GardenState; put: number } {
+  const put = Math.min(Math.max(0, Math.floor(n)), basketRoom(state, produce));
+  if (put === 0) return { garden: state, put };
+  const garden = clone(state);
+  garden.basket[produce] = (garden.basket[produce] ?? 0) + put;
+  return { garden, put };
+}
+
+/**
  * Picks the plant covering a cell into the basket (free): as much as there is
  * room for; what does not fit stays on the plant. A one-cell plant is picked
  * whole: its cell is free again.
@@ -399,11 +422,9 @@ export function harvest(state: GardenState, area: string, col: number, row: numb
   const plant = a.plants[i];
   if (weeded(state, area, plant)) return state;
   const seed = getSeed(plant.seed);
-  const ripe = harvestYield(plant);
-  const picked = seed ? Math.min(ripe, basketRoom(state, seed.produce)) : 0;
-  if (!seed || picked === 0) return state;
-  const next = clone(state);
-  next.basket[seed.produce] = (next.basket[seed.produce] ?? 0) + picked;
+  if (!seed) return state;
+  const { garden: next, put: picked } = putInBasket(state, seed.produce, harvestYield(plant));
+  if (picked === 0) return state;
   if (pickedWhole(plant)) {
     next.areas[area].plants.splice(i, 1);
     return next;
@@ -814,10 +835,11 @@ export function moveTarget(
     return { ok: false, reason: 'outside' };
   // Weeds stay in their cells (owner, 2026-12-14): a weeded plant does not
   // move, no plant moves onto a weed, and a weeded plant never makes room.
+  // The one blocking rule (`weeded`), for the plant and the place it would take.
+  if (weeded(state, area, p) || weeded(state, area, { seed: p.seed, col: toCol, row: toRow }))
+    return { ok: false, reason: 'weed' };
   let weeds = 0;
   for (const w of state.weeds) if (w.area === area) weeds |= bit(w.col, w.row);
-  if (weeds & blockMask(plantKind(p), p.col, p.row)) return { ok: false, reason: 'weed' };
-  if (weeds & blockMask(plantKind(p), toCol, toRow)) return { ok: false, reason: 'weed' };
   const plain = swap(a, i, toCol, toRow);
   const moves =
     plain && !plain.some((m) => weeds & blockMask(plantKind(a.plants[m.index]), m.col, m.row))

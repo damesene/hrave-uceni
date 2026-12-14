@@ -1342,8 +1342,8 @@ test.describe('logged in', () => {
     await playGame(page, api);
     expect(sent(api)[0].changes?.map((c) => c.kind)).toEqual([
       'harvest',
-      'give-fruit',
-      'basket-feeder',
+      'basket-food',
+      'basket-food',
     ]);
     // The owl ate (a meal for her fullness); the jay came with the game and ate the berries.
     expect(api.wallet().nest.meals.fed).toEqual({ currant: 1 });

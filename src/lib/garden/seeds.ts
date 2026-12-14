@@ -21,6 +21,18 @@ export const FOOTPRINT: Readonly<Record<PlantKind, { cols: number; rows: number 
 };
 
 /**
+ * How a plant of a kind is harvested, the one rule for every plant (owner,
+ * 2026-12-14: data, not branches): `whole`, picked whole once grown (one
+ * produce, its cells free again), else it stays and bears produce every few
+ * games; `caredBonus`, one more at the harvest after a drop from the can.
+ */
+export const HARVEST: Readonly<Record<PlantKind, { whole: boolean; caredBonus: number }>> = {
+  flower: { whole: true, caredBonus: 0 },
+  bush: { whole: false, caredBonus: 0 },
+  tree: { whole: false, caredBonus: 1 },
+};
+
+/**
  * What a seed needs, in the child's words, never naming its kind (a carrot is
  * no "kytička"); the sowing dialog shows the footprint as a picture beside it.
  */

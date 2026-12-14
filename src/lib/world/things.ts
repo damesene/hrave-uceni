@@ -6,7 +6,7 @@
  * its price and unlock in `THING_TERMS` (`src/lib/economy/numbers.ts`).
  *
  * - A feeding place not built yet brings no animal and takes no food (the
- *   `basket-feeder` change refuses it, `visit`
+ *   `basket-food` change refuses it, `visit`
  *   skips it).
  * - The beehive stands by Louka and is built once Louka is open (`needs`).
  *   Built, its bees pollinate Louka (its plants bear every
