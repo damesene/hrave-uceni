@@ -1,9 +1,16 @@
 <script lang="ts">
   import OwlGuide from '#lib/components/OwlGuide.svelte';
-  import { FOOD_ART, SCENE_ART, SCENE_OWL, SCENE_SPOTS, wornProps } from '#lib/nest/art.js';
+  import {
+    FOOD_ART,
+    SCENE_ART,
+    SCENE_OWL,
+    SCENE_SKY,
+    SCENE_SPELL_CLEAR,
+    SCENE_SPOTS,
+    wornProps,
+  } from '#lib/nest/art.js';
   import Backdrop from '#lib/nest/art/Backdrop.svelte';
   import HueFilters from '#lib/nest/art/HueFilters.svelte';
-  import Spells from '#lib/nest/art/Spells.svelte';
   import TrickShow from '#lib/nest/art/TrickShow.svelte';
   import { isTrick, TRICKS } from '#lib/nest/tricks.js';
   import { SCENE_SLOTS, type SceneSlot } from '#lib/nest/catalogue.js';
@@ -11,6 +18,8 @@
   import type { SpellId } from '#lib/nest/spells.js';
   import type { NestState } from '#lib/nest/state.js';
   import type { OwlAnimation } from '#lib/owl/owl.js';
+  import { isSkyItem } from '#lib/sky/behaviours.js';
+  import SkyEffect from '#lib/sky/SkyEffect.svelte';
 
   /**
    * The owl's nest: the scene (viewBox 400 × 300) with the home, the sky
@@ -59,7 +68,7 @@
     ).map((slot) => ({ slot, Art: SCENE_ART[state.placed[slot]!], id: state.placed[slot]! }));
 
   const Home = $derived(SCENE_ART[state.placed.home ?? 'home-nest']);
-  const Sky = $derived(state.placed.sky ? SCENE_ART[state.placed.sky] : null);
+  const sky = $derived(isSkyItem(state.placed.sky) ? state.placed.sky : null);
   const back = $derived(placed('back'));
   const front = $derived(placed('front'));
 
@@ -102,8 +111,8 @@
   <svg class="layer" viewBox="0 0 400 300" aria-hidden="true" focusable="false">
     <HueFilters uid="{uid}-back" />
     <Backdrop />
-    {#if Sky}
-      <g data-spot="sky" data-item={state.placed.sky}><Sky /></g>
+    {#if sky}
+      <g data-spot="sky" data-item={sky}><SkyEffect effect={sky} box={SCENE_SKY} /></g>
     {/if}
     <g
       data-spot="home"
@@ -137,7 +146,11 @@
       {@render spot(slot, Art, id)}
     {/each}
     {#if spells.length}
-      <g data-testid="nest-spells" data-spells={spells.join(' ')}><Spells {spells} /></g>
+      <g data-testid="nest-spells" data-spells={spells.join(' ')}>
+        {#each spells as spell (spell)}
+          <SkyEffect effect={spell} box={SCENE_SKY} clear={SCENE_SPELL_CLEAR} />
+        {/each}
+      </g>
     {/if}
     {#if trick}
       {#key run}<TrickShow {trick} />{/key}

@@ -283,6 +283,16 @@ test.describe('nest', () => {
     await expect(page.getByTestId('header-balance')).toHaveText(acornsText(100 - SPELL_PRICE));
     const spells = page.getByTestId('nest-spells');
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
+    // Drawn by the shared sky renderer: its bursts over the nest, clear of the owl.
+    const bursts = spells.locator('[data-sky-piece="burst"]');
+    expect(await bursts.count()).toBeGreaterThan(1);
+    const owl = (await page.getByTestId('nest-owl').boundingBox())!;
+    for (const b of await Promise.all((await bursts.all()).map((x) => x.boundingBox())))
+      expect(
+        b!.x + b!.width <= owl.x + 1 ||
+          b!.x >= owl.x + owl.width - 1 ||
+          b!.y + b!.height <= owl.y + 1,
+      ).toBe(true);
     await expect(page.getByTestId('nest-spell-fireworks')).toHaveAttribute('data-state', 'used');
     expect(shopCalls(api)).toHaveLength(1);
     // One spell at a time: the active one is not offered, another asks to swap.

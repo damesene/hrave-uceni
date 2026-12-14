@@ -39,7 +39,9 @@
   import WorldTree from './art/WorldTree.svelte';
   import { SCENE_ART, SCENE_OWL } from '#lib/nest/art.js';
   import HueFilters from '#lib/nest/art/HueFilters.svelte';
-  import Spells from '#lib/nest/art/Spells.svelte';
+  import { isSkyItem } from '#lib/sky/behaviours.js';
+  import SkyEffect from '#lib/sky/SkyEffect.svelte';
+  import { WORLD_SKY, worldSkyClear } from './sky.js';
   import TrickShow from '#lib/nest/art/TrickShow.svelte';
   import type { TrickName } from '#lib/nest/catalogue.js';
   import { arrivalTrick, TRICK_MS, TRICKS, trickDue } from '#lib/nest/tricks.js';
@@ -67,10 +69,6 @@
     CONIFER,
     CONIFERS,
     landPath,
-    skyItemSkies,
-    SKY_ARGS,
-    SKY_FADE,
-    spellSkies,
     WORLD,
   } from './layout.js';
   import {
@@ -231,8 +229,10 @@
   const Home = $derived(home ? SCENE_ART[home.id] : null);
   const HOME_K = OWL.width / SCENE_OWL.width;
   const HOME_AT = `translate(${OWL.x - SCENE_OWL.x * HOME_K} ${OWL.y - SCENE_OWL.y * HOME_K}) scale(${HOME_K})`;
-  /** The sky got in the nest: its drawing (not recolourable, so in its own colours). */
-  const SkyArt = $derived(sky ? SCENE_ART[sky] : null);
+  /** The sky got in the nest: a sky effect over the whole sky (not recolourable, so in its own colours). */
+  const skyItem = $derived(isSkyItem(sky) ? sky : null);
+  /** What no piece of the sky reaches: everything that takes a tap, the signs. */
+  const SKY_CLEAR = worldSkyClear();
 
   // ---- the window and the scale ----
   let frameW = $state(360);
@@ -1131,34 +1131,16 @@
             />
           {/each}
         </svg>
-        {#if SkyArt && sky}
+        {#if skyItem}
           <!-- Over the night's tint and sky (stars and fireflies glow at night), under the spell and the signs. -->
           <svg
             class="layer sky-item"
             viewBox="0 0 {W} {H}"
             aria-hidden="true"
             data-testid="world-sky"
-            data-item={sky}
+            data-item={skyItem}
           >
-            <!-- A sky in one piece fades out at the world's ends (no glass here, so a mask is safe). -->
-            <defs>
-              <linearGradient id="{uid}-sky-fade" x1="0" x2="1" y1="0" y2="0">
-                <stop offset="0" stop-color="#fff" stop-opacity="0" />
-                <stop offset={SKY_FADE} stop-color="#fff" />
-                <stop offset={1 - SKY_FADE} stop-color="#fff" />
-                <stop offset="1" stop-color="#fff" stop-opacity="0" />
-              </linearGradient>
-              <mask id="{uid}-sky-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
-                <rect width={W} height={H} fill="url(#{uid}-sky-fade)" />
-              </mask>
-            </defs>
-            {#each skyItemSkies(sky) as pos, i (i)}
-              <g mask={pos.across ? `url(#${uid}-sky-mask)` : undefined} data-sky={sky}>
-                <g transform="translate({pos.x} {pos.y}) scale({pos.kx} {pos.ky})">
-                  <SkyArt {still} {...SKY_ARGS[sky]} />
-                </g>
-              </g>
-            {/each}
+            <SkyEffect effect={skyItem} box={WORLD_SKY} clear={SKY_CLEAR} {still} />
           </svg>
         {/if}
         {#if spells.length}
@@ -1170,10 +1152,8 @@
             data-testid="world-spells"
             data-spells={spells.join(' ')}
           >
-            {#each spellSkies() as sky, i (i)}
-              <g transform="translate({sky.x} {sky.y}) scale({sky.k})">
-                <Spells {spells} {still} />
-              </g>
+            {#each spells as spell (spell)}
+              <SkyEffect effect={spell} box={WORLD_SKY} clear={SKY_CLEAR} {still} />
             {/each}
           </svg>
         {/if}

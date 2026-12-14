@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { FOOD_ART, OWL_ART, previewBox, SCENE_ART, TRICK_EMOJI } from '#lib/nest/art.js';
+  import {
+    FOOD_ART,
+    OWL_ART,
+    previewBox,
+    SCENE_ART,
+    SCENE_SKY,
+    TRICK_EMOJI,
+  } from '#lib/nest/art.js';
+  import { isSkyItem } from '#lib/sky/behaviours.js';
+  import SkyEffect from '#lib/sky/SkyEffect.svelte';
   import { getItem } from '#lib/nest/catalogue.js';
   import { hueFilter } from '#lib/nest/colors.js';
   import Backdrop from './Backdrop.svelte';
@@ -37,9 +46,9 @@
         <Scene part="back" />
         <Scene part="front" />
       </g>
-    {:else if item.category === 'sky'}
+    {:else if item.category === 'sky' && isSkyItem(id)}
       <Backdrop />
-      <Scene still />
+      <SkyEffect effect={id} box={SCENE_SKY} still />
     {:else if owl}
       <g filter={hueFilter(uid, hue)}><owl.prop {...owl.args} /></g>
     {:else if Food}

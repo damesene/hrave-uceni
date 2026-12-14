@@ -11,12 +11,16 @@ import {
 } from './art.js';
 import { ITEMS, itemPlace, SCENE_SLOTS, WEAR_SLOTS } from './catalogue.js';
 import { emptyNest, use } from './state.js';
+import { SKY_BEHAVIOURS, type SkyItemId } from '../sky/behaviours.js';
 
 describe('nest drawings', () => {
   it.each(ITEMS.map((i) => [i.id, i] as const))('%s has its drawing', (_, item) => {
     const place = itemPlace(item);
     if (place === 'owl') expect(OWL_ART[item.id]).toBeDefined();
-    if (place === 'scene') expect(SCENE_ART[item.id]).toBeDefined();
+    // A sky is a sky effect (src/lib/sky/behaviours.ts), every other scene thing a drawing.
+    if (place === 'scene' && item.category === 'sky')
+      expect(SKY_BEHAVIOURS[item.id as SkyItemId]).toBeDefined();
+    else if (place === 'scene') expect(SCENE_ART[item.id]).toBeDefined();
     if (place === 'food') expect(FOOD_ART[item.id]).toBeDefined();
     if (item.category === 'tricks') {
       expect(TRICK_EMOJI[item.trick]).toBeDefined();

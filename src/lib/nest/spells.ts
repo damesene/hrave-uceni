@@ -2,8 +2,9 @@
  * Spells for the day (F6, owner): fireworks, bubbles, balloons, confetti, a
  * rainbow over the nest, bought for `SPELL_PRICE` acorns and active until the
  * child's local midnight. Nothing is lost when one ends: it was for the day.
- * Pure data; the drawings are in src/lib/nest/art/Spells.svelte, still with
- * reduced motion.
+ * Pure data; how each one looks and moves is its sky behaviour
+ * (`SKY_BEHAVIOURS` in src/lib/sky/behaviours.ts), drawn by `SkyEffect` over
+ * the nest and over the world's sky, still with reduced motion.
  */
 import { acornText, acorns, type AcornText } from '../acorns.js';
 import { askText } from './verbs.js';

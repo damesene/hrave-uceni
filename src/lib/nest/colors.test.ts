@@ -44,12 +44,4 @@ describe('spells for the day (F6)', () => {
       expect(spell.emoji.length).toBeGreaterThan(0);
     }
   });
-
-  it('draws every spell, with its motion on `.move` only', () => {
-    const art = source('./art/Spells.svelte');
-    for (const id of SPELL_IDS) expect(art, id).toContain(`has('${id}')`);
-    // Motion only through `.move` rules, so `still` and reduced motion hold it.
-    const animated = [...art.matchAll(/([^\n{}]+)\{\s*animation:/g)].map((m) => m[1].trim());
-    for (const selector of animated) expect(selector).toMatch(/\.move$/);
-  });
 });

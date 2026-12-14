@@ -17,10 +17,6 @@ import {
   NEST_HIT,
   OWL,
   signBand,
-  SKY_ITEM,
-  skyItemSkies,
-  SPELL_SKY,
-  spellSkies,
   WISH_BOX,
   wishSpot,
   weedCells,
@@ -285,59 +281,5 @@ describe('the world', () => {
   it("a tree's weed stands at its foot, in the middle of its block, bigger", () => {
     const tree = { seed: 'cherry', col: 0, row: 0, growth: 9, produce: 0, cared: false };
     expect(weedCells({ columns: 2, plants: [tree] }, 1)).toEqual([{ col: 0.5, row: 1, span: 2 }]);
-  });
-
-  it("today's spell stands over each column's sky: inside its column, its rainbow's feet over the horizon", () => {
-    const skies = spellSkies();
-    expect(skies).toHaveLength(WORLD.width / WORLD.col);
-    const { scene } = SPELL_SKY;
-    skies.forEach((sky, col) => {
-      expect(sky.x).toBeGreaterThanOrEqual(col * WORLD.col);
-      expect(sky.x + scene.width * sky.k).toBeLessThanOrEqual((col + 1) * WORLD.col);
-      expect(sky.y).toBeGreaterThanOrEqual(0);
-      // The rainbow's feet (scene y 210) on the far hills, above the horizon.
-      expect(sky.y + 210 * sky.k).toBeLessThanOrEqual(WORLD.horizon);
-    });
-  });
-
-  it('the sky got in the nest stands over each column, above the horizon and everything tapped', () => {
-    const skies = skyItemSkies('sky-stars');
-    expect(skies).toHaveLength(WORLD.width / WORLD.col);
-    const { scene, lowest } = SKY_ITEM;
-    // The sky drawings reach no lower than `lowest` (scene units), leaves and snow in motion included.
-    expect(lowest).toBeLessThanOrEqual(scene.height);
-    const taps: Box[] = [
-      NEST_HIT,
-      FRIENDS_BOOK.hit,
-      ...Object.values(FEEDING_SPOTS).map((f) => f.hit),
-      ...Object.values(THING_SPOTS),
-      ...PLACES.flatMap((p) => {
-        if (BED_TOP[p.id] === undefined) return [];
-        const tools = bedTools(p.id);
-        return [
-          bedBox(p.id, GARDEN.maxColumns, true),
-          { ...tools.can, ...CAN_BOX },
-          { ...tools.basket, width: 80, height: 60 },
-        ];
-      }),
-    ];
-    const top = Math.min(...taps.map((b) => b.y), ...PLACES.map((p) => signBand(p.id)));
-    skies.forEach((sky, col) => {
-      expect(sky.across).toBe(false);
-      expect(sky.kx).toBe(sky.ky);
-      expect(sky.x).toBeGreaterThanOrEqual(col * WORLD.col);
-      expect(sky.x + scene.width * sky.kx).toBeLessThanOrEqual((col + 1) * WORLD.col);
-      expect(sky.y).toBeGreaterThanOrEqual(0);
-      const bottom = sky.y + lowest * sky.ky;
-      expect(bottom).toBeLessThanOrEqual(WORLD.horizon);
-      expect(bottom).toBeLessThan(top);
-    });
-    // The aurora: one piece across the whole width (its bands, scene x -10 to 410), as high as the others.
-    const [aurora, ...more] = skyItemSkies('sky-aurora');
-    expect(more).toEqual([]);
-    expect(aurora!.across).toBe(true);
-    expect(aurora!.x - 10 * aurora!.kx).toBeCloseTo(0);
-    expect(aurora!.x + 410 * aurora!.kx).toBeCloseTo(WORLD.width);
-    expect(aurora!.y + lowest * aurora!.ky).toBeLessThan(top);
   });
 });

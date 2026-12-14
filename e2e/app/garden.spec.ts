@@ -71,6 +71,32 @@ const plant = (seed: string, col: number, row: number, more: Partial<Plant> = {}
 });
 const daisy = plant('daisy', 0, 0);
 const BED = 'flowerbed';
+
+/**
+ * The pieces of a sky effect in its world layer (centres relative to the
+ * layer, which covers the world, by column of places): more than one block's worth, spread
+ * over the whole sky, and no column a copy of another (the sky is laid out
+ * once over the whole world, not a block repeated per place).
+ */
+async function expectSpread(layer: Locator, pieces: Locator) {
+  expect(await pieces.count()).toBeGreaterThan(3);
+  const world = (await layer.boundingBox())!;
+  const centres = await Promise.all(
+    (await pieces.all()).map(async (p) => {
+      const b = (await p.boundingBox())!;
+      return { x: (b.x + b.width / 2 - world.x) / world.width, y: b.y + b.height / 2 - world.y };
+    }),
+  );
+  const cols = [0, 1, 2].map((c) =>
+    centres
+      .filter((p) => p.x >= c / 3 && p.x < (c + 1) / 3)
+      .map((p) => `${Math.round((p.x - c / 3) * 300)}:${Math.round(p.y)}`)
+      .sort(),
+  );
+  for (const col of cols) expect(col.length).toBeGreaterThan(0);
+  expect(cols[0]).not.toEqual(cols[1]);
+  expect(cols[1]).not.toEqual(cols[2]);
+}
 /** A garden with the Záhonek open (1 column unless said) and these plants. */
 const bed = (plants: Plant[] = [], columns = 1, more: Partial<GardenState> = {}): GardenState => ({
   ...emptyGarden(),
@@ -472,11 +498,12 @@ test.describe('logged in', () => {
       );
     };
     await expect.poll(around).toBe(true);
-    // The spell over each column's sky, above the hills' things, over the night's tint, taking no taps.
+    // The spell once over the whole sky (bursts spread, no block per place), above the hills'
+    // things, over the night's tint, taking no taps.
     const spells = page.getByTestId('world-spells');
     await expect(spells).toHaveAttribute('data-spells', 'fireworks');
-    const drawn = spells.locator('[data-spell="fireworks"]');
-    await expect(drawn).toHaveCount(3);
+    const drawn = spells.locator('[data-effect="fireworks"] [data-sky-piece="burst"]');
+    await expectSpread(spells, drawn);
     const krmelec = (await page.getByTestId('world-feeding-krmelec').boundingBox())!;
     for (const box of await Promise.all((await drawn.all()).map((d) => d.boundingBox())))
       expect(box!.y + box!.height).toBeLessThan(krmelec.y);
@@ -493,7 +520,17 @@ test.describe('logged in', () => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/1/me/garden?place=meadow');
     await expect(page.getByTestId('world')).toHaveAttribute('data-place', 'meadow');
-    await expect(drawn.nth(1)).toBeInViewport();
+    await expect
+      .poll(() =>
+        drawn.evaluateAll(
+          (all) =>
+            all.filter((d) => {
+              const r = d.getBoundingClientRect();
+              return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+            }).length,
+        ),
+      )
+      .toBeGreaterThan(0);
     // The way into the nest still works.
     await page.goto('/1/me/garden?place=nest');
     await page.getByTestId('world-nest').click();
@@ -519,11 +556,11 @@ test.describe('logged in', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/1/me/garden');
       await expect(page.getByTestId('world')).toHaveAttribute('data-fits', 'true');
-      // The nest's own stars once over each column's sky, above everything tapped.
+      // The nest's stars once over the whole sky (spread, no block per place), above everything tapped.
       const sky = page.getByTestId('world-sky');
       await expect(sky).toHaveAttribute('data-item', 'sky-stars');
-      const drawn = sky.locator('[data-sky="sky-stars"]');
-      await expect(drawn).toHaveCount(3);
+      const drawn = sky.locator('[data-effect="sky-stars"] [data-sky-piece="star"]');
+      await expectSpread(sky, drawn);
       const tops = await Promise.all(
         ['world-nest', 'world-friends', 'world-feeding-krmelec', `garden-bed-${BED}`].map(
           async (id) => (await page.getByTestId(id).boundingBox())!.y,

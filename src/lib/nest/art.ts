@@ -43,11 +43,6 @@ import Lantern from './art/Lantern.svelte';
 import MushroomLamp from './art/MushroomLamp.svelte';
 import Picture from './art/Picture.svelte';
 import Rug from './art/Rug.svelte';
-import SkyAurora from './art/SkyAurora.svelte';
-import SkyFireflies from './art/SkyFireflies.svelte';
-import SkyLeaves from './art/SkyLeaves.svelte';
-import SkySnow from './art/SkySnow.svelte';
-import SkyStars from './art/SkyStars.svelte';
 import Swing from './art/Swing.svelte';
 import { getItem, type SceneSlot } from './catalogue.js';
 import { hueOf } from './colors.js';
@@ -77,6 +72,8 @@ export const OWL_ART: Record<string, { prop: Drawing; args?: Record<string, unkn
 /**
  * Scene things, in the scene's units (viewBox 0 0 400 300) around their spot.
  * Animated ones take `still` (previews); homes take `part` (back, front).
+ * The skies are not here: they are sky effects (`SKY_BEHAVIOURS` in
+ * src/lib/sky/behaviours.ts), drawn by `SkyEffect` into `SCENE_SKY`.
  */
 export const SCENE_ART: Record<string, Drawing> = {
   'flower-pot': FlowerPot,
@@ -92,11 +89,6 @@ export const SCENE_ART: Record<string, Drawing> = {
   'home-cosy': HomeCosy,
   'home-hollow': HomeHollow,
   'home-treehouse': HomeTreehouse,
-  'sky-stars': SkyStars,
-  'sky-leaves': SkyLeaves,
-  'sky-snow': SkySnow,
-  'sky-fireflies': SkyFireflies,
-  'sky-aurora': SkyAurora,
 };
 
 /** Food, in owl units, held in the owl's `hand` slot while she eats. */
@@ -126,6 +118,17 @@ export const TRICK_EMOJI: Record<string, string> = {
  * nest's floor (scene y 214). The world puts a home around her by it.
  */
 export const SCENE_OWL = { x: 113.6, y: 78, width: 172.8 } as const;
+
+/**
+ * The nest scene's sky for the sky effects (scene units): under the top
+ * branch down to the bottom branch, pieces at their own size. A spell keeps
+ * off the owl (`SCENE_SPELL_CLEAR`: it is drawn over her); a sky item is
+ * behind her and needs no clear box.
+ */
+export const SCENE_SKY = { x: 0, y: 28, width: 400, horizon: 234, scale: 1 } as const;
+export const SCENE_SPELL_CLEAR = [
+  { x: SCENE_OWL.x, y: SCENE_OWL.y, width: SCENE_OWL.width, height: (222 * SCENE_OWL.width) / 240 },
+] as const;
 
 /** Where each scene spot is, and whether it is drawn behind the owl or in front. */
 export const SCENE_SPOTS: Record<SceneSlot, { x: number; y: number; layer: 'back' | 'front' }> = {
