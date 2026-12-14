@@ -30,15 +30,12 @@ test('Quiz: a right answer turns its pill green, a wrong one red, the current pi
 });
 
 /*
- * A strip is for games played in rounds: Learn, Pexeso and the Pyramid have
- * none (their pills only confused); the timer stays.
+ * A strip is for games played in rounds: Learn and Pexeso have none (pills per
+ * card or pair only confused); the timer stays. The Pyramid has one pill per
+ * pyramid (e2e/math/games.spec.ts).
  */
 test('games without rounds show no progress strip', async ({ page }) => {
-  for (const url of [
-    '/1/english/unit1/learn',
-    '/1/english/unit1/pexeso',
-    '/1/math/pyramids/addition',
-  ]) {
+  for (const url of ['/1/english/unit1/learn', '/1/english/unit1/pexeso']) {
     await page.goto(url);
     await expect(page.getByTestId('header-timer'), url).toBeVisible();
     await expect(page.getByTestId('game-progress'), url).toHaveCount(0);

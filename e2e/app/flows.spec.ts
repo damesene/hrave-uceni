@@ -5,21 +5,27 @@ import { expect, test } from '../fixtures';
 test.describe('settings survive a reload', () => {
   test('theme', async ({ page }) => {
     await page.goto('/');
-    await page.getByTestId('theme-button').click();
+    await page.getByTestId('menu-button').click();
+    await page.getByTestId('menu-theme').click();
     await page.locator('[data-testid="theme-option"][data-value="night"]').click();
+    await expect(page.getByTestId('app-menu')).toHaveCount(0);
     await page.reload();
-    // The button shows the night's own drawn icon, as does each option.
-    await expect(page.getByTestId('theme-button').locator('svg')).toHaveAttribute(
+    await expect(page.locator('body')).toHaveClass(/night/);
+    // The menu's "Téma" shows the night's own drawn icon, as does each option.
+    await page.getByTestId('menu-button').click();
+    await expect(page.getByTestId('menu-theme').locator('svg')).toHaveAttribute(
       'data-kind',
       'night',
     );
-    await page.getByTestId('theme-button').click();
+    await expect(page.getByTestId('menu-theme')).toContainText('Noc');
+    await page.getByTestId('menu-theme').click();
     for (const kind of ['auto', 'morning', 'afternoon', 'evening', 'night'])
       await expect(
         page.locator(`[data-testid="theme-option"][data-value="${kind}"] svg`),
       ).toHaveAttribute('data-kind', kind);
-    await expect(page.locator('[data-testid="theme-option"][data-value="night"]')).toHaveClass(
-      /active/,
+    await expect(page.locator('[data-testid="theme-option"][data-value="night"]')).toHaveAttribute(
+      'aria-checked',
+      'true',
     );
   });
 });
@@ -33,6 +39,9 @@ test('tapping the owl shows no focus box', { tag: '@touch' }, async ({ page, has
     await (hasTouch ? owl.tap() : owl.click());
     await expect(owl).toBeFocused();
     expect(await owl.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+    // Logged out a tap only waves (no flying away, no navigation; any request fails the test).
+    await expect(owl.getByTestId('owl-guide')).toHaveAttribute('data-play', 'wave');
+    await expect(page).toHaveURL(url);
   }
 });
 
@@ -82,5 +91,21 @@ test('the menu owl leaves the games on screen on a phone', { tag: '@touch' }, as
     const owl = (await page.getByTestId('owl-guide').boundingBox())!;
     // 120px wide on phones (the bubble words stay 12px or larger).
     expect(owl.height).toBeLessThan(125);
+  }
+});
+
+test('the menu button is on every kind of page and opens by keyboard', async ({ page }) => {
+  for (const url of ['/grades', '/1', '/1/english', '/1/math/pyramids/mixed', '/login', '/nic']) {
+    await page.goto(url);
+    const button = page.getByTestId('menu-button');
+    await expect(button, url).toBeVisible();
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem').first(), url).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByTestId('menu-theme'), url).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('app-menu'), url).toHaveCount(0);
+    await expect(button, url).toBeFocused();
   }
 });

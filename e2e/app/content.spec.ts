@@ -45,6 +45,6 @@ test.describe('broken content', () => {
 test('an unknown address shows the not-found page with a way home', async ({ page }) => {
   await page.goto('/no-such-page');
   await expect(page.getByTestId('error-page')).toHaveAttribute('data-status', '404');
-  await page.getByTestId('error-home').click();
+  await page.getByTestId('header-back').click();
   await expect(page).toHaveURL('/1');
 });

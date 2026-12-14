@@ -28,6 +28,8 @@ export const MINIMAL_SETTINGS: Record<string, string> = {
     'math:learn-count': '3',
     'math:cauldron-count': '1',
     'math:train-count': '3',
+    // One pyramid where a test solves a single one (the rounds have their own tests).
+    'math:pyramid-count': '1',
   }),
 };
 
@@ -81,6 +83,13 @@ export const test = base.extend<Options & { context: BrowserContext }>({
       problems.push(`external font request: ${route.request().url()}`);
       return route.abort();
     });
+    // Accounts plan, A2: logged out, the app never calls the API. A test of the
+    // account answers /api/ itself with page.route (fakeApi in accounts.spec.ts), which
+    // comes before this.
+    await context.route('**/api/**', (route) => {
+      problems.push(`API request without a fake API: ${route.request().url()}`);
+      return route.fulfill({ status: 404, body: '' });
+    });
     await context.addInitScript(installFakes);
     // Before any page loads. A test may install it again with a start time (Date.now()).
     // The page clock, before the app starts: time flows as usual, and a test skips the
@@ -132,6 +141,11 @@ const EFFECT_NOTES: Record<string, number[]> = {
   correct: [76, 79, 84, 100, 103, 108],
   wrong: [69, 72, 93, 96],
   finish: [72, 72, 72, 76, 79, 79, 84],
+  hoot: [64, 67],
+  cheer: [72, 76, 79, 84],
+  twinkle: [88, 93, 100, 105],
+  boogie: [60, 64, 67, 67, 72, 76],
+  whirl: [67, 71, 74, 74, 79, 79, 83],
 };
 
 /** Names of the effects the app played, in order; an unknown one as its notes. */

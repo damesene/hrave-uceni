@@ -111,12 +111,13 @@ test.describe('settings and selection per grade (D2, D4)', () => {
 test('the picker marks the stored grade and leads back to it', async ({ page }) => {
   await page.goto('/grades');
   await expect(page).toHaveTitle('Hravé učení: výběr třídy');
-  await expect(page.getByTestId('header-back')).toHaveCount(0);
+  await expect(page.getByTestId('header-title')).toHaveText(/Výběr třídy$/);
+  await expect(page.getByTestId('header-back')).toHaveAttribute('href', '/1');
   await expect(page.getByTestId('grade-1')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('grade-1-active')).toHaveText('✓ Tvoje třída');
   await expect(page.getByTestId('grade-2-active')).toHaveCount(0);
   await expect(page.getByTestId('grade-2')).not.toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('grades-back').click();
+  await page.getByTestId('header-back').click();
   await expect(page).toHaveURL('/1');
 });
 
@@ -128,7 +129,7 @@ test.describe('storage from before grades (v2) has no grade yet', () => {
   test('the picker opens once and grade 1 keeps the old settings', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveURL('/grades');
-    await expect(page.getByTestId('grades-back')).toHaveCount(0);
+    await expect(page.getByTestId('header-back')).toHaveCount(0);
     await page.getByTestId('grade-1').click();
     await page.getByTestId('subject-english').click();
     await page.getByTestId('menu-category').first().click();

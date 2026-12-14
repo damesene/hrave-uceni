@@ -10,6 +10,19 @@ import {
   twelve,
   typeNumber,
 } from '../play';
+import {
+  challengesAt,
+  fakeApi,
+  finishedAt,
+  LOGGED_IN,
+  PROFILE,
+  PROGRESS,
+  wallet,
+} from '../accounts-fake';
+import { emptyGarden } from '../../src/lib/garden/garden';
+import { emptyNest } from '../../src/lib/nest/state';
+import { SPELL_GAMES_TODAY } from '../../src/lib/economy/numbers';
+import { fakeParentApi, loggedIn, NOON } from '../parent-fake';
 
 /*
  * The answer states (global.css .is-empty, .is-typed, .is-chosen, .is-off,
@@ -373,5 +386,78 @@ test.describe('Prvouka', () => {
       await page.getByTestId('numpad-confirm').click();
       await expectState(form, 'wrong chosen');
     });
+  });
+});
+
+test.describe('Parent view', () => {
+  test.use({ storage: loggedIn(), allowedErrors: ['/api/'] });
+
+  test('"Co nejde": a selected row', async ({ page }) => {
+    await page.clock.install({ time: NOON });
+    await fakeParentApi(page);
+    await page.goto('/1/me/parent');
+    await page.getByTestId('parent-open').click();
+    const row = page.locator('[data-item="en:pen:cs-en"] .row');
+    await row.click();
+    await expectState(row, 'chosen');
+  });
+});
+
+test.describe('Nest', () => {
+  test.use({ storage: LOGGED_IN });
+
+  test('Nest: an item in use, a spell cast, the colour worn, chosen', async ({ page }) => {
+    await fakeApi(page, {}, PROGRESS, PROFILE, {
+      wallet: wallet({
+        acorns: 10,
+        // Today's two games open the spells (the browser's local day, as the page counts it).
+        days: { [new Date().toLocaleDateString('sv')]: { g: 4, c: [], f: SPELL_GAMES_TODAY } },
+        nest: { ...emptyNest(), owned: [...emptyNest().owned, 'bow'] },
+      }),
+    });
+    await page.goto('/1/me/nest');
+    await page.getByTestId('nest-open-things').click();
+    await page.getByTestId('nest-tab-tricks').click();
+    // One trick on: the other two slots are free places.
+    await expectState(page.getByTestId('nest-slot-1'), 'empty');
+    await page.getByTestId('nest-tab-bubbles').click();
+    await expectState(page.getByTestId('nest-item-bubble-ahoj'), 'chosen');
+    await page.getByTestId('nest-tab-wear').click();
+    await page.getByTestId('nest-paint-bow').click();
+    await expectState(page.getByTestId('nest-hue-0'), 'chosen');
+    await page.getByTestId('nest-palette-close').click();
+    await page.getByTestId('nest-tab-sky').click();
+    await page.getByTestId('nest-cast-bubbles').click();
+    await page.getByTestId('nest-yes').click();
+    await expectState(page.getByTestId('nest-spell-bubbles'), 'chosen');
+  });
+
+  test('Garden: a plant being moved, chosen', async ({ page }) => {
+    const garden = {
+      ...emptyGarden(),
+      areas: {
+        flowerbed: {
+          columns: 1,
+          plants: [{ seed: 'strawberry', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
+        },
+      },
+    };
+    const w = wallet({ acorns: 10 });
+    await fakeApi(page, {}, PROGRESS, PROFILE, { wallet: { ...w, parts: { ...w.parts, garden } } });
+    await page.goto('/1/me/garden');
+    const strawberry = page.getByTestId('garden-plant-flowerbed-0-0');
+    await strawberry.click();
+    await page.getByTestId('garden-move').click();
+    await expectState(strawberry, 'chosen');
+  });
+
+  test('"Můj pokrok": a stamp done, right; one still to get, empty', async ({ page }) => {
+    await page.clock.install({ time: NOON });
+    const [play, other] = challengesAt(NOON.getTime());
+    const progress = { ...PROGRESS, recent: finishedAt(NOON.getTime(), [{ g: play.game! }]) };
+    await fakeApi(page, {}, progress, PROFILE, { now: () => NOON.getTime() });
+    await page.goto('/1/me');
+    await expectState(page.locator(`[data-challenge="${play.id}"] .face`), 'right');
+    await expectState(page.locator(`[data-challenge="${other.id}"] .face`), 'empty');
   });
 });

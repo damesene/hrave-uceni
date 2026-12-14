@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures';
+import { fakeApi, LOGGED_IN } from '../accounts-fake';
 
 /*
  * A page whose content fits does not scroll: no extra space below, on a phone
@@ -121,3 +122,33 @@ for (const [width, height] of [
         expect(outside, 'controls outside the screen').toEqual([]);
       },
     );
+
+// "Můj pokrok" (owner, 2026-12-14): everything in view on a laptop, the owl's button on a phone.
+test.describe('"Můj pokrok"', () => {
+  test.use({ storage: { ...LOGGED_IN, 'hrave-uceni:grade': '2' }, allowedErrors: ['/api/'] });
+  for (const [width, height] of [
+    [1280, 800],
+    [360, 740],
+  ] as const)
+    test(`${width} × ${height}`, { tag: '@touch' }, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await fakeApi(page);
+      await page.goto('/2/me');
+      await expect(page.getByTestId('me-parent')).toBeAttached();
+      await expect(page.getByTestId('me-suggest')).toBeInViewport({ ratio: 1 });
+      const fits = await page.evaluate(() => {
+        const area = document.querySelector<HTMLElement>('[data-testid="scroll-area"]');
+        return {
+          across: document.scrollingElement!.scrollWidth - innerWidth,
+          document: document.scrollingElement!.scrollHeight - innerHeight,
+          area: area ? area.scrollHeight - area.clientHeight : 0,
+        };
+      });
+      expect(fits.across, 'sideways').toBeLessThanOrEqual(0);
+      if (width >= 1000) {
+        expect(fits.document, 'document').toBeLessThanOrEqual(0);
+        expect(fits.area, 'scroll area').toBeLessThanOrEqual(0);
+        await expect(page.getByTestId('me-parent')).toBeInViewport({ ratio: 1 });
+      }
+    });
+});
