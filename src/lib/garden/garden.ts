@@ -380,13 +380,13 @@ export function removePlant(
 }
 
 /** Why a plant cannot move to a place (`moveTarget`), in the child's words by `MOVE_TEXT`. */
-export type MoveRefusal = 'none' | 'here' | 'outside' | 'split';
+export type MoveRefusal = 'none' | 'here' | 'outside' | 'room';
 
 /** The short reason shown on a place a plant cannot move to. */
 export const MOVE_TEXT: Readonly<Record<Exclude<MoveRefusal, 'none'>, string>> = {
   here: 'Tady už roste.',
   outside: 'Sem se nevejde.',
-  split: 'Rozdělila by jinou rostlinku.',
+  room: 'Ostatní rostlinky by se pak nevešly.',
 };
 
 /** One plant's move: its index in the area and its new top left cell. */
@@ -396,16 +396,220 @@ export interface PlantMove {
   row: number;
 }
 
+// A bed as a bit mask: the cell (col, row) is bit col * rows + row (at most
+// 6 × 2 = 12 bits). A bush and a tree span every row of the bed (2), which
+// `canPack` relies on.
+const bit = (c: number, r: number) => 1 << (c * GARDEN.rows + r);
+function blockMask(kind: PlantKind, col: number, row: number): number {
+  const { cols, rows } = FOOTPRINT[kind];
+  let m = 0;
+  for (let c = col; c < col + cols; c++) for (let r = row; r < row + rows; r++) m |= bit(c, r);
+  return m;
+}
+/** Every top left cell a block of `kind` can take in a bed of `columns`, left to right, top to bottom. */
+function blocks(kind: PlantKind, columns: number): [number, number][] {
+  const { cols, rows } = FOOTPRINT[kind];
+  const out: [number, number][] = [];
+  for (let c = 0; c + cols <= columns; c++)
+    for (let r = 0; r + rows <= GARDEN.rows; r++) out.push([c, r]);
+  return out;
+}
+
+/**
+ * Whether `trees`, `bushes` and `flowers` still fit in a bed of `columns`
+ * where `taken` is used, exactly: a tree needs two free columns side by side,
+ * a bush one free column, a flower a free cell; how many cells are left over
+ * does not depend on where the trees and bushes go.
+ */
+function canPack(
+  taken: number,
+  columns: number,
+  trees: number,
+  bushes: number,
+  flowers: number,
+): boolean {
+  const all = (1 << GARDEN.rows) - 1;
+  let freeCols = 0;
+  let pairs = 0;
+  let run = 0;
+  let cells = 0;
+  for (let c = 0; c < columns; c++) {
+    const col = (taken >> (c * GARDEN.rows)) & all;
+    for (let r = 0; r < GARDEN.rows; r++) if (!(col & (1 << r))) cells++;
+    if (col === 0) {
+      freeCols++;
+      run++;
+    } else {
+      pairs += Math.floor(run / 2);
+      run = 0;
+    }
+  }
+  pairs += Math.floor(run / 2);
+  return (
+    pairs >= trees && freeCols - 2 * trees >= bushes && cells - 4 * trees - 2 * bushes >= flowers
+  );
+}
+
+const KIND_ORDER: Record<PlantKind, number> = { tree: 0, bush: 1, flower: 2 };
+
+/** A placement found: how far the others moved, and where every plant stands (by index, `col * rows + row`). */
+interface Found {
+  distance: number;
+  at: number[];
+}
+const better = (a: Found, b: Found | null): boolean => {
+  if (!b) return true;
+  if (a.distance !== b.distance) return a.distance < b.distance;
+  for (let k = 0; k < a.at.length; k++) if (a.at[k] !== b.at[k]) return a.at[k] < b.at[k];
+  return false;
+};
+
+/**
+ * The others' places when the plant `i` takes the block `target`: the
+ * fewest plants moved, then the shortest way (Manhattan, by the top left
+ * cell, summed), then the first by where every plant stands (index order).
+ * An exact search: the sets of plants to move by size, each packed by
+ * branch and bound with an exact check of what still fits. Null when the bed
+ * cannot hold them all.
+ */
+function arrange(a: AreaState, i: number, toCol: number, toRow: number): PlantMove[] | null {
+  const kinds = a.plants.map(plantKind);
+  const masks = a.plants.map((p, j) => blockMask(kinds[j], p.col, p.row));
+  const target = blockMask(kinds[i], toCol, toRow);
+  const forced: number[] = [];
+  const optional: number[] = [];
+  for (let j = 0; j < a.plants.length; j++)
+    if (j !== i) (masks[j] & target ? forced : optional).push(j);
+  const places = {
+    tree: blocks('tree', a.columns),
+    bush: blocks('bush', a.columns),
+    flower: blocks('flower', a.columns),
+  };
+  const at = a.plants.map((p) => p.col * GARDEN.rows + p.row);
+  at[i] = toCol * GARDEN.rows + toRow;
+
+  /** The best packing of `movers` around `taken`, or null. */
+  function pack(movers: number[], taken: number): Found | null {
+    const order = [...movers].sort((x, y) => KIND_ORDER[kinds[x]] - KIND_ORDER[kinds[y]] || x - y);
+    const left = { tree: 0, bush: 0, flower: 0 };
+    for (const j of order) left[kinds[j]]++;
+    if (!canPack(taken, a.columns, left.tree, left.bush, left.flower)) return null;
+    let best: Found | null = null;
+    const placed = [...at];
+    const step = (k: number, used: number, distance: number) => {
+      if (best && distance > best.distance) return;
+      if (k === order.length) {
+        const found = { distance, at: [...placed] };
+        if (better(found, best)) best = found;
+        return;
+      }
+      const j = order[k];
+      const p = a.plants[j];
+      const kind = kinds[j];
+      left[kind]--;
+      const options = places[kind]
+        .map(([c, r]) => ({ c, r, d: Math.abs(c - p.col) + Math.abs(r - p.row) }))
+        .sort((x, y) => x.d - y.d || x.c - y.c || x.r - y.r);
+      for (const o of options) {
+        if (best && distance + o.d > best.distance) break;
+        // A plant that may stay is counted as staying, never as moved back.
+        if (o.d === 0 && !(masks[j] & target)) continue;
+        const m = blockMask(kind, o.c, o.r);
+        if (m & used) continue;
+        if (!canPack(used | m, a.columns, left.tree, left.bush, left.flower)) continue;
+        placed[j] = o.c * GARDEN.rows + o.r;
+        step(k + 1, used | m, distance + o.d);
+      }
+      placed[j] = at[j];
+      left[kind]++;
+    };
+    step(0, taken, 0);
+    return best;
+  }
+
+  // Sets of plants to move by size (the fewest first); among one size the best packing.
+  for (let size = 0; size <= optional.length; size++) {
+    let best: Found | null = null;
+    const pick: number[] = [];
+    const choose = (from: number) => {
+      if (pick.length === size) {
+        let taken = target;
+        for (const j of optional) if (!pick.includes(j)) taken |= masks[j];
+        const found = pack([...forced, ...pick], taken);
+        if (found && better(found, best)) best = found;
+        return;
+      }
+      for (let k = from; k <= optional.length - (size - pick.length); k++) {
+        pick.push(optional[k]);
+        choose(k + 1);
+        pick.pop();
+      }
+    };
+    choose(0);
+    if (best) {
+      const moves: PlantMove[] = [{ index: i, col: toCol, row: toRow }];
+      const placedAt = (best as Found).at;
+      for (let j = 0; j < a.plants.length; j++) {
+        if (j === i) continue;
+        const col = Math.floor(placedAt[j] / GARDEN.rows);
+        const row = placedAt[j] % GARDEN.rows;
+        if (col !== a.plants[j].col || row !== a.plants[j].row) moves.push({ index: j, col, row });
+      }
+      return moves;
+    }
+  }
+  return null;
+}
+
+/**
+ * The plain swap: what grows in the target block (whole plants only) goes to
+ * the plant's old block, keeping where it stands within it; when the two
+ * blocks overlap (a tree one column over), what stands in the column it
+ * steps onto goes to the column it leaves. Null when a plant crosses the
+ * block's edge.
+ */
+function swap(a: AreaState, i: number, toCol: number, toRow: number): PlantMove[] | null {
+  const p = a.plants[i];
+  const { cols, rows } = FOOTPRINT[plantKind(p)];
+  const inBlock = (c: number, r: number) =>
+    c >= toCol && c < toCol + cols && r >= toRow && r < toRow + rows;
+  const dc = toCol - p.col;
+  const dr = toRow - p.row;
+  const overlap = Math.abs(dc) < cols && Math.abs(dr) < rows;
+  if (overlap && dc !== 0 && dr !== 0) return null;
+  const shift = overlap
+    ? { c: dc === 0 ? 0 : -Math.sign(dc) * cols, r: dr === 0 ? 0 : -Math.sign(dr) * rows }
+    : { c: -dc, r: -dr };
+  const moves: PlantMove[] = [{ index: i, col: toCol, row: toRow }];
+  for (const [j, other] of a.plants.entries()) {
+    if (j === i) continue;
+    const cells = cellsOf(other);
+    const inside = cells.filter(([c, r]) => inBlock(c, r)).length;
+    if (inside === 0) continue;
+    if (inside < cells.length) return null;
+    moves.push({ index: j, col: other.col + shift.c, row: other.row + shift.r });
+  }
+  return moves;
+}
+
 /**
  * Moving a plant (free, "Garden v2"), the one rule for the browser, the API,
  * the rebuild and the dev account: the plant covering (col, row) goes to the
  * block of its own shape whose top left cell is (toCol, toRow) (a flower a
- * cell, a bush a column, a tree 2 × 2), inside the same area's columns; what
- * grows in that block swaps into the plant's old block, keeping where it
- * stands within it (the same shape, so it always fits). Refused when a plant
- * crosses the block's edge (a flower onto one cell of a bush, a tree's 2 × 2
- * over half of another tree). When the two blocks overlap (a tree one column
- * over), what stands in the column it steps onto goes to the column it leaves.
+ * cell, a bush a column, a tree 2 × 2), inside the same area's columns,
+ * whenever the bed can hold everything; nothing is ever pulled out.
+ *
+ * - A plain swap wins when there is one: what grows in the block (whole
+ *   plants) goes to the plant's old block (`swap`). It moves only the plants
+ *   that must move, so no arrangement moves fewer.
+ * - Otherwise the plants in the way, and only if needed others, go to other
+ *   cells (the ones it frees and empty ones): the fewest plants moved, then
+ *   the shortest way in all, then a fixed order (`arrange`), so the
+ *   browser, the API and the rebuild always agree.
+ *
+ * `moves` lists the plant first, then every other plant that moves (index
+ * order). Refused where it stands (`here`), outside the bed (`outside`) or
+ * when the others would not fit (`room`).
  */
 export function moveTarget(
   state: GardenState,
@@ -424,30 +628,11 @@ export function moveTarget(
   if (p.col === toCol && p.row === toRow) return { ok: false, reason: 'here' };
   if (toCol < 0 || toRow < 0 || toCol + cols > a.columns || toRow + rows > GARDEN.rows)
     return { ok: false, reason: 'outside' };
-  const inBlock = (c: number, r: number, bc: number, br: number) =>
-    c >= bc && c < bc + cols && r >= br && r < br + rows;
-  const dc = toCol - p.col;
-  const dr = toRow - p.row;
-  const overlap = Math.abs(dc) < cols && Math.abs(dr) < rows;
-  // Overlapping one way only (a tree one column over); both ways has no clean swap.
-  if (overlap && dc !== 0 && dr !== 0) return { ok: false, reason: 'split' };
-  // Where what stands in the target block goes: the old block, or the strip left free.
-  const shift = overlap
-    ? { c: dc === 0 ? 0 : -Math.sign(dc) * cols, r: dr === 0 ? 0 : -Math.sign(dr) * rows }
-    : { c: -dc, r: -dr };
-  const moves: PlantMove[] = [{ index: i, col: toCol, row: toRow }];
-  for (const [j, other] of a.plants.entries()) {
-    if (j === i) continue;
-    const cells = cellsOf(other);
-    const inside = cells.filter(([c, r]) => inBlock(c, r, toCol, toRow)).length;
-    if (inside === 0) continue;
-    if (inside < cells.length) return { ok: false, reason: 'split' };
-    moves.push({ index: j, col: other.col + shift.c, row: other.row + shift.r });
-  }
-  return { ok: true, moves };
+  const moves = swap(a, i, toCol, toRow) ?? arrange(a, i, toCol, toRow);
+  return moves ? { ok: true, moves } : { ok: false, reason: 'room' };
 }
 
-/** Moves (or swaps) the plant covering a cell to the block at (toCol, toRow) (`moveTarget`); free. */
+/** Moves the plant covering a cell to the block at (toCol, toRow), the others as `moveTarget` says; free. */
 export function movePlant(
   state: GardenState,
   area: string,
@@ -479,8 +664,8 @@ export const canMove = (
 /**
  * Where the plant covering (col, row) goes when the child taps (tapCol,
  * tapRow) while moving it: the first block of its shape covering the tapped
- * cell it can move to (as `placeAt` looks: right and down first), or the
- * reason none can.
+ * cell it can move to (as `placeAt` looks: right and down first) with its
+ * moves, or the reason none can.
  */
 export function moveTargetAt(
   state: GardenState,
@@ -489,20 +674,42 @@ export function moveTargetAt(
   row: number,
   tapCol: number,
   tapRow: number,
-): { ok: true; col: number; row: number } | { ok: false; reason: MoveRefusal } {
+): { ok: true; col: number; row: number; moves: PlantMove[] } | { ok: false; reason: MoveRefusal } {
   const a = state.areas[area];
   const i = a ? plantAt(a, col, row) : -1;
   if (!a || i < 0) return { ok: false, reason: 'none' };
   const { cols, rows } = FOOTPRINT[plantKind(a.plants[i])];
   let reason: MoveRefusal | null = null;
+  const rank: Record<MoveRefusal, number> = { none: 0, outside: 1, room: 2, here: 3 };
   for (let dc = 0; dc < cols; dc++)
     for (let dr = 0; dr < rows; dr++) {
       const done = moveTarget(state, area, col, row, tapCol - dc, tapRow - dr);
-      if (done.ok) return { ok: true, col: tapCol - dc, row: tapRow - dr };
-      // The most telling reason: a split or "already here" over "does not fit".
-      if (reason === null || reason === 'outside') reason = done.reason;
+      if (done.ok) return { ok: true, col: tapCol - dc, row: tapRow - dr, moves: done.moves };
+      // The most telling reason: "already here" over "no room" over "does not fit".
+      if (reason === null || rank[done.reason] > rank[reason]) reason = done.reason;
     }
   return { ok: false, reason: reason ?? 'outside' };
+}
+
+/**
+ * Every block the plant covering (col, row) can move to, with its moves
+ * (left to right, top to bottom): the cells to light up while moving it.
+ */
+export function moveSpots(
+  state: GardenState,
+  area: string,
+  col: number,
+  row: number,
+): { col: number; row: number; moves: PlantMove[] }[] {
+  const a = state.areas[area];
+  const i = a ? plantAt(a, col, row) : -1;
+  if (!a || i < 0) return [];
+  const out: { col: number; row: number; moves: PlantMove[] }[] = [];
+  for (const [c, r] of blocks(plantKind(a.plants[i]), a.columns)) {
+    const done = moveTarget(state, area, col, row, c, r);
+    if (done.ok) out.push({ col: c, row: r, moves: done.moves });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- storage

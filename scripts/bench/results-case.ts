@@ -3,7 +3,9 @@
  * with 2,000 items in progress.json who played 40 games today, sending the
  * 41st (or, after a day offline, 10 games at once); with F6 the acorns too,
  * against a full nest.json (with F6b the garden with every area full, the
- * feeder and the wishes) and 50 garden changes riding along. `games` 0 is the worst
+ * feeder and the wishes) and 50 garden changes riding along (plants moved in
+ * a mixed bed where the others must make room, the slowest kind of move).
+ * `games` 0 is the worst
  * purchase instead (POST /api/shop of an item, which reads the progress for
  * its unlock).
  * Runs the real API core
@@ -16,7 +18,14 @@ import { signSession } from '../../server/core/session.ts';
 import { MAX_CHANGES } from '../../src/lib/economy/changes.ts';
 import { GARDEN } from '../../src/lib/economy/numbers.ts';
 import { emptyWallet, walletKey, type WalletFile } from '../../src/lib/economy/wallet.ts';
-import { emptyGarden } from '../../src/lib/garden/garden.ts';
+import {
+  cellsOf,
+  emptyGarden,
+  moveTarget,
+  movePlant,
+  type GardenState,
+  type Plant,
+} from '../../src/lib/garden/garden.ts';
 import { AREA_IDS, areaSeeds } from '../../src/lib/garden/seeds.ts';
 import type { ResultsBatch } from '../../src/lib/progress/batch.ts';
 import {
@@ -115,18 +124,21 @@ export function files(): Map<string, string> {
       garden: {
         ...emptyGarden(),
         areas: Object.fromEntries(
-          AREA_IDS.map((area) => [
+          AREA_IDS.map((area, i) => [
             area,
             {
               columns: GARDEN.maxColumns,
-              plants: CELLS.slice(0, -1).map(([col, row]) => ({
-                seed: areaSeeds(area).find((s) => s.kind === 'flower')!.id,
-                col,
-                row,
-                growth: 8,
-                produce: 2,
-                cared: true,
-              })),
+              plants:
+                i === 0
+                  ? MIXED
+                  : CELLS.slice(0, -1).map(([col, row]) => ({
+                      seed: areaSeeds(area).find((s) => s.kind === 'flower')!.id,
+                      col,
+                      row,
+                      growth: 8,
+                      produce: 2,
+                      cared: true,
+                    })),
             },
           ]),
         ),
@@ -167,24 +179,67 @@ const CELLS = Array.from({ length: GARDEN.maxColumns * GARDEN.rows }, (_, i) => 
   i % GARDEN.rows,
 ]);
 
-/** `MAX_CHANGES` moves in the first area, each into the cell the one before left free. */
+const grown = (seed: string, col: number, row: number): Plant => ({
+  seed,
+  col,
+  row,
+  growth: 8,
+  produce: 2,
+  cared: true,
+});
+/** The first area: a tree, bushes and flowers, one cell free. */
+const MIXED: Plant[] = [
+  grown('cherry', 0, 0),
+  grown('lavender', 2, 0),
+  grown('tulip', 3, 0),
+  grown('daisy', 3, 1),
+  grown('lavender', 4, 0),
+  grown('carrot', 5, 0),
+];
+
+/**
+ * `MAX_CHANGES` moves in the first area that no swap can do, each where the
+ * most other plants must make room (found once, by trying every move on the bed as it is
+ * then; outside the time measured).
+ */
+let found: NonNullable<ResultsBatch['changes']> | null = null;
 function moves(): NonNullable<ResultsBatch['changes']> {
-  let free = CELLS.length - 1;
+  found ??= findMoves();
+  return found;
+}
+function findMoves(): NonNullable<ResultsBatch['changes']> {
+  const area = AREA_IDS[0];
+  let garden: GardenState = {
+    ...emptyGarden(),
+    areas: { [area]: { columns: GARDEN.maxColumns, plants: MIXED.map((p) => ({ ...p })) } },
+  };
   return Array.from({ length: MAX_CHANGES }, (_, i) => {
-    const from = (free + 1 + (i % 3)) % CELLS.length;
-    const change = {
-      kind: 'move-plant',
-      grade: i % 2 === 0 ? '2' : '1',
-      args: {
-        area: AREA_IDS[0],
-        col: CELLS[from][0],
-        row: CELLS[from][1],
-        toCol: CELLS[free][0],
-        toRow: CELLS[free][1],
-      },
-    };
-    free = from;
-    return change;
+    let best: { col: number; row: number; toCol: number; toRow: number; moved: number } | null =
+      null;
+    const plants = garden.areas[area].plants;
+    for (let k = 0; k < plants.length; k++) {
+      // A different plant first each time, so the moves do not just go back and forth.
+      const p = plants[(i + k) % plants.length];
+      for (const [toCol, toRow] of CELLS) {
+        const block = cellsOf({ ...p, col: toCol, row: toRow });
+        const inBlock = ([c, r]: [number, number]) =>
+          block.some(([bc, br]) => bc === c && br === r);
+        // Only moves no swap can do: a plant crossing the block's edge.
+        const split = plants.some((q) => {
+          const cells = cellsOf(q);
+          const inside = cells.filter(inBlock).length;
+          return q !== p && inside > 0 && inside < cells.length;
+        });
+        if (!split) continue;
+        const done = moveTarget(garden, area, p.col, p.row, toCol, toRow);
+        if (done.ok && (!best || done.moves.length > best.moved))
+          best = { col: p.col, row: p.row, toCol, toRow, moved: done.moves.length };
+      }
+    }
+    const { moved, ...args } = best!;
+    void moved;
+    garden = movePlant(garden, area, args.col, args.row, args.toCol, args.toRow);
+    return { kind: 'move-plant', grade: i % 2 === 0 ? '2' : '1', args: { area, ...args } };
   });
 }
 
