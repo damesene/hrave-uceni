@@ -29,6 +29,10 @@ pnpm dev:https  # https on the network (self-signed, the browser warns once); th
 
 The first visit opens the grade picker; the chosen grade is remembered.
 
+## Optional accounts
+
+A child may log in to have games recorded (Cloudflare Pages Functions and R2, free plan). Playing without an account is unchanged and makes no request. Setup, the owner's scripts (`pnpm user:add`, `data:pull`, ...) and local testing: [docs/accounts-setup.md](docs/accounts-setup.md); the design: [docs/plans/accounts.md](docs/plans/accounts.md).
+
 ## Build
 
 ```bash
@@ -53,6 +57,8 @@ URL segments are English, UI text is Czech. Everything lives under a grade.
 |---|---|
 | `/` | Redirects to the chosen grade, or to the grade picker on the first visit |
 | `/grades` | Grade picker (the only place the chosen grade changes) |
+| `/login` | Optional login (accounts) |
+| `/1/me` | "Můj pokrok" of a logged-in child |
 | `/1` | Subjects of the grade |
 | `/1/english` | Category list |
 | `/1/english/[wordSet]` | Game menu of a category (`custom` = the last custom selection) |
