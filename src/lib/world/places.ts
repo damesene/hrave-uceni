@@ -86,13 +86,23 @@ export const worldAreas = (garden: GardenState): AreaId[] =>
  * on the nest tree, the other garden animals at the first open bed (the
  * mouse by its basket).
  */
-export function placeOfAnimal(id: AnimalId, garden: GardenState): PlaceId {
+export function placeOfAnimal(id: AnimalId, _garden: GardenState): PlaceId {
   const comes = ANIMALS[id].comes;
   if (comes.by === 'food') return placeOfFeeding(comes.place);
-  if (id === 'owlet') return 'nest';
-  const area = worldAreas(garden)[0];
-  return (area && placeOfArea(area)) || 'flowerbed';
+  return GARDEN_HOMES[id] ?? 'nest';
 }
+
+/**
+ * Where the garden animals stay (owner, 2026-12-14: not crowded by the beds):
+ * on the ground round the tree while there is room, the rest by the pond.
+ */
+const GARDEN_HOMES: Partial<Record<AnimalId, PlaceId>> = {
+  owlet: 'nest',
+  snail: 'nest',
+  mouse: 'nest',
+  ladybird: 'pond',
+  butterfly: 'pond',
+};
 
 /** The animals shown at a place: today's visitors and the friends who stay there. */
 export function animalsAt(

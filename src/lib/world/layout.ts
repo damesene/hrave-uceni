@@ -190,41 +190,26 @@ export interface AnimalSpot {
 const FIXED: Partial<Record<AnimalId, AnimalSpot>> = {
   sparrow: { x: 322, y: 792, k: 0.82 },
   tit: { x: 268, y: 752, k: 1 },
-  jay: { x: 270, y: 800, k: 0.82, flip: true },
+  // On the ground under the feeder, apart from the two at it.
+  jay: { x: 296, y: 902, k: 0.82, flip: true },
   squirrel: { x: 112, y: 972, k: 1.05 },
   deer: { x: 784, y: 458, k: 1.35 },
   hare: { x: 1030, y: 462, k: 1.15, flip: true },
   hedgehog: { x: 800, y: 808, k: 1.2 },
   badger: { x: 978, y: 816, k: 1.2, flip: true },
   owlet: { x: 92, y: 646, k: 0.9 },
-};
-
-/**
- * The garden animals by the bed they stay at, never in it (owner,
- * 2026-12-14): by the Záhonek in the grass under its can and basket, by
- * Louka over its bed's far edge, clear of its name.
- */
-const BY_BED: Partial<Record<PlaceId, Partial<Record<AnimalId, AnimalSpot>>>> = {
-  flowerbed: {
-    ladybird: { x: 452, y: 980, k: 1.2 },
-    butterfly: { x: 532, y: 968, k: 1 },
-    snail: { x: 608, y: 984, k: 1 },
-    mouse: { x: 684, y: 980, k: 1 },
-  },
-  meadow: {
-    ladybird: { x: 412, y: 202, k: 1.2 },
-    butterfly: { x: 462, y: 196, k: 1 },
-    snail: { x: 626, y: 204, k: 1 },
-    mouse: { x: 682, y: 204, k: 1, flip: true },
-  },
+  // The garden animals: round the tree on the ground (the snail left of the
+  // trunk, the mouse right of it), the rest by the pond.
+  snail: { x: 44, y: 884, k: 1 },
+  mouse: { x: 300, y: 986, k: 1, flip: true },
+  ladybird: { x: 92, y: 404, k: 1.2 },
+  butterfly: { x: 292, y: 392, k: 1 },
 };
 
 /** Where an animal is drawn at its place (`placeOfAnimal`). */
 export function animalSpot(id: AnimalId, place: PlaceId): AnimalSpot {
   const fixed = FIXED[id];
   if (fixed) return fixed;
-  const by = BY_BED[place]?.[id];
-  if (by) return by;
   const o = originOf(place);
   return { x: o.x + 180, y: (BED_TOP[place] ?? o.y + 150) - 20, k: 1 };
 }

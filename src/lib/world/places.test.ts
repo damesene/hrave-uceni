@@ -41,8 +41,8 @@ describe('the world (places registry)', () => {
   it('every animal has its place; garden animals stay at the first open bed', () => {
     const g: GardenState = openArea(emptyGarden(), 'meadow');
     for (const id of ANIMAL_IDS) expect(PLACES.map((p) => p.id)).toContain(placeOfAnimal(id, g));
-    expect(placeOfAnimal('snail', g)).toBe('meadow');
-    expect(placeOfAnimal('snail', emptyGarden())).toBe('flowerbed');
+    expect(placeOfAnimal('snail', g)).toBe('nest');
+    expect(placeOfAnimal('butterfly', emptyGarden())).toBe('pond');
     expect(placeOfAnimal('owlet', g)).toBe('nest');
     expect(placeOfAnimal('deer', g)).toBe('forest');
   });

@@ -258,29 +258,27 @@ describe('the world', () => {
     }
   });
 
-  it('the garden animals stay by their bed, never in it, their wish bubbles off the can and the basket', () => {
+  it('the garden animals stand apart: no two animals of a place overlap, none in a bed', () => {
+    const garden = emptyGarden();
+    const boxes = ANIMAL_IDS.map((id) => {
+      const spot = animalSpot(id, placeOfAnimal(id, garden));
+      return {
+        id,
+        box: {
+          x: spot.x - 26 * spot.k,
+          y: spot.y - 40 * spot.k,
+          width: 52 * spot.k,
+          height: 40 * spot.k,
+        },
+      };
+    });
+    for (const a of boxes)
+      for (const b of boxes)
+        if (a.id < b.id) expect(overlaps(a.box, b.box), `${a.id} and ${b.id}`).toBe(false);
     for (const place of ['flowerbed', 'meadow'] as const) {
       const bed = bedBox(place, GARDEN.maxColumns, false);
-      const { can, basket } = bedTools(place);
-      for (const id of ['ladybird', 'butterfly', 'snail', 'mouse'] as const) {
-        const spot = animalSpot(id, place);
-        const body = {
-          x: spot.x - 30 * spot.k,
-          y: spot.y - 50 * spot.k,
-          width: 60 * spot.k,
-          height: 50 * spot.k,
-        };
-        expect(
-          overlaps(body, { x: bed.x, y: bed.y + 8, width: bed.width, height: bed.height - 8 }),
-          `${id} at ${place}`,
-        ).toBe(false);
-        const bubble = { ...wishSpot(spot), ...WISH_BOX };
-        expect(overlaps(bubble, { ...can, ...CAN_BOX }), `${id}'s wish over the can`).toBe(false);
-        expect(
-          overlaps(bubble, { ...basket, width: 92, height: 80 }),
-          `${id}'s wish over the basket`,
-        ).toBe(false);
-      }
+      for (const { id, box } of boxes)
+        expect(overlaps(box, bed), `${id} in the ${place} bed`).toBe(false);
     }
   });
 
