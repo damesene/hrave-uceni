@@ -3,7 +3,7 @@
  * a grid, as data. A place is a garden area of a grade (its bed, a can and
  * a basket), a feeding place of the animals, the nest tree, or scenery. The
  * world page lays them out from this registry, so a new grade's area
- * (Jezírko 3, Sad 4) is a new entry here with its cell, and its drawing.
+ * is a new entry here with its cell, and its drawing.
  * Pure; relative imports only (the thoughts use it).
  *
  * The first world: the far row Rybníček, Louka (grade 2), Les with the

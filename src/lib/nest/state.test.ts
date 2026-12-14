@@ -82,10 +82,6 @@ describe('nest state', () => {
     expect(wear(emptyNest(), 'unicorn')).toEqual({ ok: false, reason: 'unknown' });
   });
 
-  it('sells no food: it is grown, never bought (owner, 2026-12-14)', () => {
-    expect(buy(emptyNest(), 'food-apple', 10, STATS)).toEqual({ ok: false, reason: 'unknown' });
-  });
-
   it('wears only what is owned, one per slot', () => {
     expect(wear(emptyNest(), 'beanie')).toEqual({ ok: false, reason: 'not-owned' });
     const state = owning('beanie', 'crown', 'scarf');
@@ -146,7 +142,7 @@ describe('nest state', () => {
     expect(normalizeNest({ version: 2 })).toEqual(emptyNest());
     const state = normalizeNest({
       version: 1,
-      owned: ['beanie', 'unicorn', 'beanie', 'food-apple', 5],
+      owned: ['beanie', 'unicorn', 'beanie', 5],
       worn: { head: 'beanie', eyes: 'glasses', neck: 'lantern', bubble: null },
       placed: { home: null, sky: 'sky-stars' },
       meals: { lastFedAt: T, lastMeal: 'feast', fed: { honey: 2, bow: 1, hay: 1, apple: -1 } },

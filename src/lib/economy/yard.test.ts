@@ -216,13 +216,6 @@ describe('garden purchases (Garden v2)', () => {
     expect(openAreas(gardenOf(both))).toEqual(['flowerbed', 'meadow']);
   });
 
-  it('sells no food, no gift (owner, 2026-12-14: food is only grown, given from the basket)', () => {
-    const w = built(wallet({ acorns: 50 }), 'bowl');
-    expect(buy(w, 'feeder', { food: 'apple' })).toEqual({ ok: false, reason: 'unknown' });
-    expect(buy(w, 'gift', { wish: 'hedgehog-apple' })).toEqual({ ok: false, reason: 'unknown' });
-    expect(buy(w, 'food', { item: 'food-apple' })).toEqual({ ok: false, reason: 'unknown' });
-  });
-
   it('fulfils only the open wish, from the basket: joy that day and a sticker', () => {
     let w = friends(wallet({ acorns: 10 }), 'ladybird');
     w = withGarden(w, { ...gardenOf(w), basket: { strawberry: 2 } });

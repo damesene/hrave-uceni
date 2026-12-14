@@ -4,16 +4,17 @@
   /**
    * The bird feeder hanging on two ropes from the tree's branch at y = 0,
    * about 110 wide and 150 high below it: a red roof and the tray with the
-   * food poured in (seeds, berries, or a suet ball hanging under the roof).
+   * food poured in (grain, seeds or berries: `foodsAt('bird-feeder')`).
    * Birds only (owner): the page draws the bird that came on the tray's edge.
    * Swings a little on `.move`.
    */
   let { food = null, still = false }: { food?: string | null; still?: boolean } = $props();
   const COLOURS: Record<string, string[]> = {
+    grain: ['#d4a017', '#eab308', '#d4a017', '#eab308', '#d4a017'],
     seeds: ['#1f2937', '#f5f5f4', '#1f2937', '#f5f5f4', '#1f2937'],
     berries: ['#4338ca', '#6d28d9', '#4338ca', '#6d28d9'],
   };
-  const dots = $derived(food && food !== 'suet' ? (COLOURS[food] ?? []) : []);
+  const dots = $derived(food ? (COLOURS[food] ?? []) : []);
 </script>
 
 <g class="swing" class:move={!still}>
@@ -26,22 +27,6 @@
   {/each}
   <rect x="-50" y="110" width="100" height="12" rx="4" fill="#a16207" />
   <path d="M-50 116H50" stroke="#78350f" stroke-width="2" />
-  {#if food === 'suet'}
-    <path d="M0 50V74" stroke="#a8a29e" stroke-width="2" />
-    <circle cx="0" cy="86" r="13" fill="#fef3c7" />
-    <path
-      d="M-12 82Q0 76 12 82M-12 90Q0 96 12 90M-6 74V98M6 74V98"
-      stroke="#16a34a"
-      stroke-width="2"
-      fill="none"
-    />
-    <circle cx="-4" cy="84" r="1.8" fill="#78350f" /><circle
-      cx="5"
-      cy="88"
-      r="1.8"
-      fill="#78350f"
-    />
-  {/if}
 </g>
 
 <style>

@@ -38,7 +38,7 @@ describe('trick shows', () => {
 
   it('knows a trick by name', () => {
     expect(isTrick('spin')).toBe(true);
-    expect(isTrick('eat')).toBe(false);
+    expect(isTrick('fly')).toBe(false);
     expect(isTrick(null)).toBe(false);
   });
 

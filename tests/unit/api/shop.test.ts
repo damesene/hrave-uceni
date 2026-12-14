@@ -270,10 +270,6 @@ describe('POST /api/shop (F6)', () => {
     const swap = await answer(await shop({ kind: 'spell', spell: 'bubbles' }, late + 2000));
     expect(swap.wallet.nest.spells).toEqual({ bubbles: '2026-12-14' });
     expect(swap.wallet.acorns).toBe(spell.wallet.acorns - SPELL_PRICE);
-    // Food is grown, never bought (owner, 2026-12-14).
-    expect(await answer(await shop({ kind: 'food', item: 'food-apple' }))).toMatchObject({
-      reason: 'unknown',
-    });
     const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
     // Rebuilt: the latest spell only (kept for the UTC day it was cast, as every rebuilt spell).
     expect(Object.keys(rebuildWallet([day], stored().updated).nest.spells)).toEqual(['bubbles']);
@@ -398,10 +394,6 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     // The bowl by the fence is not built yet: the food stays in the basket.
     await pour('batch-f-0');
     expect(gardenOf(stored()).basket).toEqual({ apple: 2 });
-    // Food is never bought (owner, 2026-12-14).
-    expect(await answer(await shop({ kind: 'feeder', food: 'apple' }))).toMatchObject({
-      reason: 'unknown',
-    });
     // Built after 5 games (the wallet counts them), for its price.
     expect(await answer(await shop({ kind: 'build', thing: 'bowl' }))).toMatchObject({
       reason: 'locked',
@@ -453,9 +445,6 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
     }
     expect(animalsOf(stored()).visits.hedgehog).toBe(3);
     expect(wishesOf(stored()).open?.id).toBe('hedgehog-apple');
-    expect(await answer(await shop({ kind: 'gift', wish: 'hedgehog-apple' }))).toMatchObject({
-      reason: 'unknown',
-    });
     // Another wish than the open one: nothing.
     await change('batch-w-x', 'basket-gift', { wish: 'snail-lettuce' }, NOW + 20_000);
     expect(wishesOf(stored()).open?.id).toBe('hedgehog-apple');

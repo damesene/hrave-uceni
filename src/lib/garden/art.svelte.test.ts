@@ -52,7 +52,7 @@ describe('garden drawings', () => {
       unmount(app!);
       app = undefined;
     }
-    // Currant and blueberry share a shape in their own colours; no two are the same picture.
+    // Plants sharing a shape differ by their own colours; no two are the same picture.
     expect(drawn.size).toBe(Object.keys(PRODUCE).length);
   });
 

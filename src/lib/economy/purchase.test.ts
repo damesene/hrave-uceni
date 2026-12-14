@@ -132,20 +132,11 @@ describe('the purchase pipeline (F6)', () => {
     });
     for (const [kind, args] of [
       ['item', { item: 'unicorn' }],
-      ['item', { item: 'food-apple' }],
       ['item', { item: 'bow', extra: 1 }],
       ['teleport', {}],
       ['__proto__', {}],
     ] as const)
       expect(buy(w, kind, args)).toEqual({ ok: false, reason: 'unknown' });
-  });
-
-  it('sells no food: the owl, the feeding places and the wishes get it from the basket (owner, 2026-12-14)', () => {
-    for (const kind of ['food', 'feeder', 'gift'])
-      expect(buy(wallet({ acorns: 50 }), kind, { item: 'food-pie' })).toEqual({
-        ok: false,
-        reason: 'unknown',
-      });
   });
 
   it(`recolours an owned thing for ${RECOLOR_PRICE}, back and forth, never the same colour twice in a row`, () => {

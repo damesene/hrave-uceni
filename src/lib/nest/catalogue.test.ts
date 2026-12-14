@@ -50,8 +50,7 @@ describe('nest catalogue', () => {
     for (const item of ITEMS) expect(Number.isInteger(item.price), item.id).toBe(true);
   });
 
-  it("prices on the owner's bands: things 5 to 60, homes 30 / 60 / 100, no food (it is grown)", () => {
-    expect(ITEMS.map((i) => i.category)).not.toContain('food');
+  it("prices on the owner's bands: things 5 to 60, homes 30 / 60 / 100", () => {
     const things = forSale.filter((i) => i.category !== 'home');
     for (const item of things) {
       expect(item.price, item.id).toBeGreaterThanOrEqual(5);

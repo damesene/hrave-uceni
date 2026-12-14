@@ -61,7 +61,7 @@ describe('feeding the owl', () => {
 
   it('ignores what she does not eat (hay, leaves, anything else)', () => {
     const state = emptyNest();
-    for (const not of ['hay', 'leaves', 'bow', 'food-pie']) expect(feed(state, not, T)).toBe(state);
+    for (const not of ['hay', 'leaves', 'bow']) expect(feed(state, not, T)).toBe(state);
   });
 
   it('eats produce of the garden only, every meal a size (owner, 2026-12-14: food is grown)', () => {
