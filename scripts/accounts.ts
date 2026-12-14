@@ -56,7 +56,7 @@ import {
 import { BUCKETS, wranglerStore, type Target } from './r2.ts';
 
 /** Long enough for the 10,000 PBKDF2 iterations to matter (plan, F0); two words are easy for a child. */
-const MIN_PASSWORD = 8;
+const MIN_PASSWORD = 5;
 const README_KEY = 'README.md';
 
 class UsageError extends Error {}

@@ -49,7 +49,7 @@ Install once: `pnpm install`, then `pnpm exec wrangler login` (opens the browser
 
 | Command | What it does |
 |---|---|
-| `pnpm user:add anicka --name "Anička" [--avatar 🦊]` | Asks the password twice (at least 8 characters; two words a child remembers, such as `zelena-zirafa`, are best), hashes it here (PBKDF2-SHA256, 10,000 iterations), writes `users/anicka/user.json` and the entry in `users.json`. No grade: the child plays and is recorded in any grade |
+| `pnpm user:add anicka --name "Anička" [--avatar 🦊]` | Asks the password twice (at least 5 characters; two words a child remembers, such as `zelena-zirafa`, are best), hashes it here (PBKDF2-SHA256, 10,000 iterations), writes `users/anicka/user.json` and the entry in `users.json`. No grade: the child plays and is recorded in any grade |
 | `pnpm user:passwd anicka` | A new password; every device is logged out (`sessionVersion` + 1) and failed logins reset |
 | `pnpm user:deactivate anicka` | Cannot log in any more (`active: false`); every device is logged out (`sessionVersion` + 1). Data stays |
 | `pnpm user:activate anicka` | Can log in again |
