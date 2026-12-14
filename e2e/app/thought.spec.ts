@@ -28,7 +28,7 @@ async function open(page: Page, over: Partial<WalletFile> = {}, at = START): Pro
 const wishing = {
   parts: {
     animals: { version: 1, food: {}, visits: { ladybird: TAME_VISITS }, today: null },
-    wishes: { ...emptyWishes(), made: 1, open: { id: 'ladybird-flower', day: '2026-12-08' } },
+    wishes: { ...emptyWishes(), made: 1, open: { id: 'ladybird-strawberry', day: '2026-12-08' } },
   },
 };
 

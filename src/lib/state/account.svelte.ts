@@ -82,6 +82,17 @@ const walletCache = persisted<WalletFile | null>('hrave-uceni:account-wallet', {
 /** Purchases sent and not answered yet: shown at once, then the API's answer. */
 let buying = $state.raw<PurchaseRequest[]>([]);
 
+/**
+ * The login whose queue is read (`queue.useLogin`): until the app start sets
+ * it, what waits in the queue is not in the wallet shown, so the wallet is
+ * not the child's yet (`walletLoaded`).
+ */
+let queueLogin = $state<string | null>(null);
+function useQueue(login: string | null) {
+  queue.useLogin(login);
+  queueLogin = login;
+}
+
 /** What the page shows of the queue: the last send failed, and how much waits. */
 let queueState = $state({ failed: false, waiting: 0 });
 /** What waits in the queue, for the progress shown (`account.shown`). */
@@ -277,10 +288,11 @@ export const account = {
   },
   /**
    * The wallet came from the API on this device at least once (the app
-   * start's request): until then `wallet` is empty, not the child's.
+   * start's request) and the queue is read: until then `wallet` is empty or
+   * lacks the games not sent yet, not the child's.
    */
   get walletLoaded(): boolean {
-    return walletCache.value !== null;
+    return walletCache.value !== null && queueLogin !== null && queueLogin === profile.value?.login;
   },
   /** What unlocks things in the shop now (known words and facts, stickers, games). */
   get stats(): NestStats | null {
@@ -399,7 +411,7 @@ export async function logIn(
     const body = (await res.json()) as { profile?: unknown };
     const p = parseProfile(JSON.stringify(body.profile ?? null));
     if (!p) return 'offline';
-    queue.useLogin(p.login);
+    useQueue(p.login);
     profile.value = p;
     progressCache.value = null;
     walletCache.value = null;
@@ -418,7 +430,7 @@ export async function logIn(
 /** Sends what waits (one try), then logs out; what could not be sent is dropped with the account. */
 export async function logOut(): Promise<void> {
   await queue.send();
-  queue.useLogin(null);
+  useQueue(null);
   forget();
   try {
     await apiFetch(API.logout, { method: 'POST', credentials: 'same-origin' });
@@ -450,7 +462,7 @@ export function startAccount(): void {
   started = true;
   const p = profile.value;
   if (!p) return;
-  queue.useLogin(p.login);
+  useQueue(p.login);
   listen();
   void startProgressLoad().then(() => {
     if (queue.pending) void queue.send();

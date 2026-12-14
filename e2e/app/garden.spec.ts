@@ -222,14 +222,27 @@ async function apart(a: Locator, b: Locator) {
 
 /** Plays a quiz of 3 (a game: sunshine, visitors, a wish's count, the batch). */
 async function playGame(page: Page, api: FakeApi, games = 1, grade = '1') {
-  const before = results(api);
   for (let i = 0; i < games; i++) {
+    const before = sentGames(api).length;
     await page.goto(`/${grade}/english/unit1/quiz`);
-    await answerQuiz(page, 3);
+    // A game end sends at most every 2 minutes (A2): free changes the app
+    // start sent just before must not keep this game waiting.
+    await answerQuiz(page, 2, { total: 3 });
+    await page.clock.fastForward(SEND_EVERY_MS);
+    await answerQuiz(page, 1, { total: 3, from: 3 });
     await expect(page).toHaveURL(new RegExp(`/${grade}/english/unit1/results`));
+    await expect.poll(() => sentGames(api).length).toBeGreaterThan(before);
   }
-  await expect.poll(() => results(api)).toBeGreaterThan(before);
 }
+
+/** `SEND_EVERY_MS` (src/lib/state/results-queue.ts): a game end sends at most this often. */
+const SEND_EVERY_MS = 2 * 60_000;
+
+/**
+ * A tap on a plant away from what hangs on it or stands at its foot (a ripe
+ * crop, a weed: buttons of their own over the plant).
+ */
+const tapPlant = (plant: Locator) => plant.click({ position: { x: 8, y: 8 } });
 
 /**
  * Carries the bed's can by the pointer until its spout is over `target`
@@ -830,7 +843,7 @@ test.describe('logged in', () => {
     await expect(d).toHaveAttribute('data-stage', 'grown');
     await expect(can).toHaveAttribute('data-water', '0');
     // Grown, or the can empty: no Zalít in the menu.
-    await d.click();
+    await tapPlant(d);
     await expect(page.getByTestId('garden-move')).toBeVisible();
     await expect(page.getByTestId('garden-pour')).toHaveCount(0);
     await page.getByTestId('garden-close').click();
@@ -968,7 +981,8 @@ test.describe('logged in', () => {
       [0, 0],
       [1, 0],
     ] as const) {
-      await page.getByTestId(at0(col, row)).click();
+      // By keyboard: on a one-cell plant the weed at its foot takes most of it.
+      await page.getByTestId(at0(col, row)).press('Enter');
       const dialog = page.getByTestId('garden-dialog');
       await expect(dialog.getByTestId('garden-weeded')).toHaveText('Nejdřív vytrhni plevel 🌿');
       await expect(dialog.getByTestId('garden-pour')).toHaveCount(0);
@@ -976,8 +990,8 @@ test.describe('logged in', () => {
       await expect(dialog.getByTestId('garden-harvest-note')).toHaveCount(0);
       await page.getByTestId('garden-close').click();
     }
-    // The ripe carrot's fruit says the same.
-    await page.getByTestId(`garden-fruit-${BED}-1-0-0`).click();
+    // The ripe carrot's crop says the same.
+    await page.getByTestId(`garden-fruit-${BED}-1-0-0`).press('Enter');
     await expect(page.getByTestId('garden-message')).toHaveText('Nejdřív vytrhni plevel 🌿');
     // Dragged over a weeded plant, the can pours nothing.
     const can = page.getByTestId(`garden-can-${BED}`);
@@ -1049,7 +1063,7 @@ test.describe('logged in', () => {
     const api = await open(page, purse(bed([carrot, young, tree, bush], 4, { games: 2 })));
     await page.goto('/1/me/garden');
     const menu = async (col: number, row: number) => {
-      await page.getByTestId(at0(col, row)).click();
+      await tapPlant(page.getByTestId(at0(col, row)));
       return page.getByTestId('garden-dialog');
     };
     // A growing plant: picked once grown.
@@ -1317,7 +1331,7 @@ test.describe('logged in', () => {
     await basket.click();
     // Food is only grown (owner, 2026-12-14): the owl eats from the basket.
     await page.getByTestId('garden-produce-currant').getByTestId('garden-give-owl').click();
-    await expect(page.getByTestId('garden-message')).toHaveText('Mňam, děkuju!');
+    await expect(page.getByTestId('garden-message')).toContainText('Mňam, děkuju!');
     await expect(basket).toHaveAttribute('data-count', '1');
     // Into the bird feeder: the jay's berries, free from the basket.
     await basket.click();

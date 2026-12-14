@@ -351,6 +351,12 @@
   }
   const weedHref = (index: number) => weeds.find((w) => w.index === index)?.href;
 
+  /** The menu's Sklidit: the plant read before the menu closes (it is the menu's). */
+  function harvestFromMenu(area: string, plant: Plant) {
+    close();
+    onfruit(area, plant);
+  }
+
   function onfruit(area: string, plant: Plant) {
     const seed = getSeed(plant.seed);
     if (!seed?.produce) return;
@@ -589,8 +595,10 @@
       changeGarden(data.grade, 'give-fruit', { fruit: produce });
       message = { kind: 'right', text: `Sova: ${THANKS}` };
     } else if (to === 'wish' && wish) {
-      changeGarden(data.grade, 'basket-gift', { wish: wish.id });
-      message = { kind: 'right', text: `${wish.joy} 💛 Nová nálepka v albu 📒` };
+      // The wish closes with the change: its words read first.
+      const given = wish;
+      changeGarden(data.grade, 'basket-gift', { wish: given.id });
+      message = { kind: 'right', text: `Darováno! ${given.joy} 💛 Nová nálepka mezi Kamarády 📒` };
     } else if (typeof to === 'object') {
       changeGarden(data.grade, 'basket-feeder', { food: to.id });
       message = {
@@ -863,7 +871,7 @@
           <button
             class="btn btn-primary btn-block"
             type="button"
-            onclick={() => (close(), onfruit(s.area, sheetPlant!))}
+            onclick={() => harvestFromMenu(s.area, sheetPlant!)}
             data-testid="garden-harvest"
           >
             🧺 Sklidit{n > 1 ? ` (${n})` : ''}
