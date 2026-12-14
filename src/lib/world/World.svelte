@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import type { ResolvedPathname } from '$app/types';
   import OwlGuide from '#lib/components/OwlGuide.svelte';
   import Basket from '#lib/garden/art/Basket.svelte';
@@ -30,6 +30,11 @@
   import { SCENE_ART, SCENE_OWL } from '#lib/nest/art.js';
   import HueFilters from '#lib/nest/art/HueFilters.svelte';
   import Spells from '#lib/nest/art/Spells.svelte';
+  import TrickShow from '#lib/nest/art/TrickShow.svelte';
+  import type { TrickName } from '#lib/nest/catalogue.js';
+  import { arrivalTrick, TRICK_MS, TRICKS } from '#lib/nest/tricks.js';
+  import { destroySignal, sequence } from '#lib/lifecycle.js';
+  import { after, delay } from '#lib/utils.js';
   import { hueFilter } from '#lib/nest/colors.js';
   import type { SpellId } from '#lib/nest/spells.js';
   import {
@@ -49,6 +54,7 @@
     CONIFER,
     CONIFERS,
     landPath,
+    skyItemSkies,
     spellSkies,
     WORLD,
   } from './layout.js';
@@ -78,7 +84,10 @@
    * can be tapped. The book by the tree opens the friends' book ("Kamarádi").
    * The owl in her tree is the way into the nest, in the home
    * got there (`home`, its back part behind her, its front part over her
-   * feet, as in the nest); today's spell plays over the sky. Everything acts
+   * feet, as in the nest); the sky got in the nest and today's spell play
+   * over the sky. When her tree comes into view (and the world has stopped
+   * moving) she shows one of her active tricks once, as in the nest but
+   * without its sound; the next arrival shows the next one. Everything acts
    * through callbacks; the page decides and keeps the requests (free changes
    * ride with a batch).
    */
@@ -112,6 +121,10 @@
     home?: { id: string; hue: number } | null;
     /** Today's spell, over the sky. */
     spells?: readonly SpellId[];
+    /** The sky got in the nest (a `sky` item id), over the world's sky. */
+    sky?: string | null;
+    /** The owl's active tricks, in order: one shows each time her tree comes into view (none: not known yet). */
+    tricks?: readonly TrickName[];
     /** A tapped plant (its menu) or one the carried can is over: `poured` when the page poured on it. */
     onplant: (area: string, plant: Plant, how: 'tap' | 'drag') => 'poured' | 'other';
     oncell: (area: string, col: number, row: number) => void;
@@ -163,6 +176,8 @@
     onarea = () => {},
     home = null,
     spells = [],
+    sky = null,
+    tricks = [],
   }: Props = $props();
 
   const { width: W, height: H, col: COL, row: ROW, bleed: BLEED } = WORLD;
@@ -172,6 +187,8 @@
   const Home = $derived(home ? SCENE_ART[home.id] : null);
   const HOME_K = OWL.width / SCENE_OWL.width;
   const HOME_AT = `translate(${OWL.x - SCENE_OWL.x * HOME_K} ${OWL.y - SCENE_OWL.y * HOME_K}) scale(${HOME_K})`;
+  /** The sky got in the nest: its drawing (not recolourable, so in its own colours). */
+  const SkyArt = $derived(sky ? SCENE_ART[sky] : null);
 
   // ---- the window and the scale ----
   let frameW = $state(360);
@@ -287,6 +304,56 @@
     void s;
     void tick().then(() => go(fits ? start : here, false));
   });
+
+  // ---- the owl's trick when her tree comes into view ----
+  const destroyed = destroySignal();
+  const settle = sequence(destroyed);
+  const act = sequence(destroyed);
+  /** The world is moving (a scroll, a drag), until a quarter second after its last scroll. */
+  let scrolling = $state(false);
+  $effect(() => {
+    const el = vp;
+    if (!el) return;
+    const onScroll = () => {
+      scrolling = true;
+      after(250, () => (scrolling = false), settle.start());
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
+  const nestPlace = getPlace('nest');
+  /** The tree is on the screen: the whole world, or its place's column and row. */
+  const treeInView = $derived(
+    (!panX || at.col === nestPlace.col) && (!panY || at.row === nestPlace.row),
+  );
+  /** The trick being shown; a new `trickRun` draws the owl anew to play it. */
+  let showing = $state<TrickName | null>(null);
+  let trickRun = $state(0);
+  let arrivals = 0;
+  let atTree = false;
+  $effect(() => {
+    if (!treeInView) {
+      atTree = false;
+      untrack(() => {
+        act.stop();
+        showing = null;
+      });
+      return;
+    }
+    // No tricks yet (the wallet not known yet): the arrival waits for them.
+    if (scrolling || panning || atTree || !tricks.length) return;
+    atTree = true;
+    const trick = arrivalTrick(tricks, arrivals++);
+    if (trick) untrack(() => void showTrick(trick));
+  });
+  async function showTrick(trick: TrickName) {
+    const signal = act.start();
+    showing = trick;
+    trickRun++;
+    if ((await delay(TRICK_MS, signal)) === 'done') showing = null;
+  }
+  /** What the owl wears; during a show its shout takes the speech bubble's place. */
+  const owlWorn = $derived(showing ? worn?.filter((w) => w.slot !== 'bubble') : worn);
 
   // ---- the cans: one by each bed; a drag that starts on one carries it ----
   const empty = $derived(garden.water <= 0);
@@ -563,8 +630,20 @@
           {/each}
         </svg>
 
-        <div class="owl" style="left: {OWL.x}px; top: {OWL.y}px; width: {OWL.width}px">
-          <OwlGuide {worn} />
+        <div
+          class="owl"
+          style="left: {OWL.x}px; top: {OWL.y}px; width: {OWL.width}px"
+          data-testid="world-owl"
+          data-trick={showing}
+          data-shows={trickRun}
+        >
+          {#key trickRun}
+            <OwlGuide
+              worn={owlWorn}
+              mood={showing ? TRICKS[showing].pose : undefined}
+              play={showing}
+            />
+          {/key}
         </div>
         {#if Home && home}
           <svg class="layer" viewBox="0 0 {W} {H}" aria-hidden="true">
@@ -575,6 +654,14 @@
               data-testid="world-home-front"
             >
               <Home part="front" />
+            </g>
+          </svg>
+        {/if}
+        {#if showing}
+          <!-- The trick's particles and shout around the owl, in the nest scene's units put on the world. -->
+          <svg class="layer" viewBox="0 0 {W} {H}" aria-hidden="true">
+            <g transform={HOME_AT}>
+              {#key trickRun}<TrickShow trick={showing} />{/key}
             </g>
           </svg>
         {/if}
@@ -836,6 +923,22 @@
             />
           {/each}
         </svg>
+        {#if SkyArt && sky}
+          <!-- Over the night's tint and sky (stars and fireflies glow at night), under the spell and the signs. -->
+          <svg
+            class="layer sky-item"
+            viewBox="0 0 {W} {H}"
+            aria-hidden="true"
+            data-testid="world-sky"
+            data-item={sky}
+          >
+            {#each skyItemSkies() as pos, i (i)}
+              <g transform="translate({pos.x} {pos.y}) scale({pos.k})" data-sky={sky}>
+                <SkyArt {still} />
+              </g>
+            {/each}
+          </svg>
+        {/if}
         {#if spells.length}
           <!-- Over the night's tint and sky (a spell glows at night too), under the signs. -->
           <svg
@@ -978,7 +1081,8 @@
     overflow: visible;
     pointer-events: none;
   }
-  .spells {
+  .spells,
+  .sky-item {
     z-index: 9;
   }
   button,
