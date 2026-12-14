@@ -1,7 +1,9 @@
 /**
  * `move-plant` (free, F6b): the plant covering a cell moved to the block of
  * its shape whose top left cell is (toCol, toRow) of the same area; what grows
- * there swaps into its old block (`moveTarget` in garden.ts, the one rule).
+ * there swaps into its old block, or the others make room (`moveTarget` in
+ * garden.ts, the one rule: the args name only the plant and its block, the
+ * others' moves follow from it the same way everywhere).
  * Rides with the results batch (`changes.ts`).
  * `{ area: 'flowerbed', col: 0, row: 0, toCol: 1, toRow: 1 }`.
  */

@@ -535,6 +535,18 @@ describe('user:rebuild makes the garden, the animals and the wishes again from t
     shop('feeder', { food: 'seeds' });
     apply([round('garden', 3, 5), quiz({}, 2, 2)]);
     apply([], [change('move-plant', { ...at('meadow', 0, 0), toCol: 0, toRow: 1 })]);
+    // The poppy onto a cell of the hazel (the hazel makes room), then the hazel back (a swap).
+    apply(
+      [],
+      [
+        change('move-plant', { ...at('meadow', 0, 1), toCol: 1, toRow: 1 }),
+        change('move-plant', { ...at('meadow', 0, 0), toCol: 1, toRow: 0 }),
+      ],
+    );
+    expect(gardenOf(w).areas.meadow!.plants).toMatchObject([
+      { seed: 'hazel', col: 1, row: 0 },
+      { seed: 'poppy', col: 0, row: 1 },
+    ]);
     apply([round('garden', 5, 5)]);
     // The next day: more games, the flowerbed bought, the poppy out, the hazel picked.
     t += 86_400_000;

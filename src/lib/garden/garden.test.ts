@@ -13,6 +13,8 @@ import {
   movePlant,
   moveTarget,
   moveTargetAt,
+  moveSpots,
+  kindsAt,
   normalizeGarden,
   openArea,
   openAreas,
@@ -32,7 +34,17 @@ import {
   type GardenState,
   type Plant,
 } from './garden.js';
-import { AREA_IDS, AREAS, areaOfGrade, areaSeeds, PRODUCE, SEEDS } from './seeds.js';
+import {
+  AREA_IDS,
+  AREAS,
+  areaOfGrade,
+  areaSeeds,
+  cellsText,
+  fitsText,
+  PRODUCE,
+  SEEDS,
+  shapeText,
+} from './seeds.js';
 import { FOODS } from '../nest/animals.js';
 import { WISHES } from '../nest/wishes.js';
 
@@ -113,6 +125,26 @@ describe('the bed: 2 rows, columns, shapes', () => {
     expect(placeAt(two, 'meadow', 'tulip', 0, 0)).toBeNull();
   });
 
+  it('says in words how many cells a plant takes and what fits at a tapped cell', () => {
+    expect(['flower', 'bush', 'tree'].map((k) => cellsText(k as 'flower'))).toEqual([
+      '1 políčko',
+      '2 políčka',
+      '4 políčka',
+    ]);
+    expect(shapeText('flower')).toBe('1 políčko');
+    expect(shapeText('bush')).toBe('2 políčka · celý sloupeček');
+    expect(shapeText('tree')).toBe('4 políčka · 2 × 2');
+    expect(fitsText(['flower'])).toBe('kytička');
+    expect(fitsText(['bush', 'flower'])).toBe('kytička i keřík');
+    expect(fitsText(['tree', 'flower', 'bush'])).toBe('kytička, keřík i strom');
+    expect(fitsText([])).toBeNull();
+    const two = sown(bed('flowerbed', 3), 'tulip', 0, 0);
+    expect(kindsAt(two, 'flowerbed', 0, 1)).toEqual(['flower']);
+    expect(kindsAt(two, 'flowerbed', 1, 1)).toEqual(['flower', 'bush', 'tree']);
+    expect(kindsAt(sown(two, 'tulip', 2, 0), 'flowerbed', 1, 1)).toEqual(['flower', 'bush']);
+    expect(kindsAt(two, 'nowhere', 1, 1)).toEqual([]);
+  });
+
   it('plants, moves and pulls out by any cell of the plant; plantAt finds it', () => {
     let g = sown(bed('flowerbed', 3), 'cherry', 0, 0);
     expect(plantAt(g.areas.flowerbed!, 1, 1)).toBe(0);
@@ -124,32 +156,67 @@ describe('the bed: 2 rows, columns, shapes', () => {
     expect(only(g)).toEqual([]);
   });
 
-  describe('moving swaps what grows in the target block (a full bed too)', () => {
+  describe('moving: a swap when there is one, else the others make room', () => {
     /** The plants as "seed@col,row", sorted. */
     const at = (g: GardenState) =>
       only(g)
         .map((p) => `${p.seed}@${p.col},${p.row}`)
         .sort();
-    const full = (...plants: [string, number, number][]) =>
-      plants.reduce((g, [seed, c, r]) => sown(g, seed, c, r), bed('flowerbed', 4));
+    const full = (columns: number, ...plants: [string, number, number][]) =>
+      plants.reduce((g, [seed, c, r]) => sown(g, seed, c, r), bed('flowerbed', columns));
 
     it('flower and flower', () => {
-      const g = full(['tulip', 0, 0], ['daisy', 1, 1]);
+      const g = full(4, ['tulip', 0, 0], ['daisy', 1, 1]);
       expect(at(movePlant(g, 'flowerbed', 0, 0, 1, 1))).toEqual(['daisy@0,0', 'tulip@1,1']);
       // Onto an empty cell: a plain move.
       expect(at(movePlant(g, 'flowerbed', 0, 0, 3, 0))).toEqual(['daisy@1,1', 'tulip@3,0']);
     });
 
+    it('a swap wins even where another place is nearer', () => {
+      // The daisy could step to (1, 0), one cell; the swap sends it to (0, 0).
+      const g = full(2, ['tulip', 0, 0], ['daisy', 1, 1]);
+      const done = moveTarget(g, 'flowerbed', 0, 0, 1, 1);
+      expect(done).toEqual({
+        ok: true,
+        moves: [
+          { index: 0, col: 1, row: 1 },
+          { index: 1, col: 0, row: 0 },
+        ],
+      });
+    });
+
     it('a bush and the two flowers of a column (they keep their rows)', () => {
-      const g = full(['lavender', 0, 0], ['tulip', 2, 0], ['daisy', 2, 1]);
+      const g = full(4, ['lavender', 0, 0], ['tulip', 2, 0], ['daisy', 2, 1]);
       const swapped = movePlant(g, 'flowerbed', 0, 1, 2, 0);
       expect(at(swapped)).toEqual(['daisy@0,1', 'lavender@2,0', 'tulip@0,0']);
-      // And back from a flower: it cannot take one cell of the bush.
-      expect(moveTarget(swapped, 'flowerbed', 0, 0, 2, 0)).toEqual({ ok: false, reason: 'split' });
+      // And back from a flower onto one cell of the bush: the bush steps to the nearest free column.
+      expect(at(movePlant(swapped, 'flowerbed', 0, 0, 2, 0))).toEqual([
+        'daisy@0,1',
+        'lavender@1,0',
+        'tulip@2,0',
+      ]);
+    });
+
+    it('a flower onto a bush: the bush and a flower in its way shift (the owner’s example)', () => {
+      const g = full(2, ['tulip', 0, 0], ['carrot', 0, 1], ['lavender', 1, 0]);
+      const done = moveTarget(g, 'flowerbed', 0, 0, 1, 0);
+      expect(done).toEqual({
+        ok: true,
+        moves: [
+          { index: 0, col: 1, row: 0 },
+          { index: 1, col: 1, row: 1 },
+          { index: 2, col: 0, row: 0 },
+        ],
+      });
+      expect(at(movePlant(g, 'flowerbed', 0, 0, 1, 0))).toEqual([
+        'carrot@1,1',
+        'lavender@0,0',
+        'tulip@1,0',
+      ]);
     });
 
     it('a tree and a block of bushes and flowers; a tree one column over', () => {
-      const g = full(['cherry', 0, 0], ['lavender', 2, 0], ['tulip', 3, 1]);
+      const g = full(4, ['cherry', 0, 0], ['lavender', 2, 0], ['tulip', 3, 1]);
       expect(at(movePlant(g, 'flowerbed', 1, 1, 2, 0))).toEqual([
         'cherry@2,0',
         'lavender@0,0',
@@ -163,45 +230,248 @@ describe('the bed: 2 rows, columns, shapes', () => {
       ]);
     });
 
-    it('refuses a block crossing a plant, outside the bed, or where it stands', () => {
-      const g = full(['cherry', 0, 0], ['cherry', 2, 0]);
-      // A flower cannot take a cell of a tree.
-      const f = sown(bed('flowerbed', 5), 'cherry', 0, 0);
-      const flower = sown(f, 'tulip', 4, 0);
-      expect(moveTarget(flower, 'flowerbed', 4, 0, 1, 1)).toEqual({ ok: false, reason: 'split' });
-      // A tree's 2 × 2 over half of another tree.
-      const three = sown(sown(bed('flowerbed', 5), 'cherry', 0, 0), 'cherry', 3, 0);
-      expect(moveTarget(three, 'flowerbed', 0, 0, 2, 0)).toEqual({ ok: false, reason: 'split' });
+    it('a tree over half of another tree: two plants shift, the fewest that must', () => {
+      const g = full(6, ['cherry', 0, 0], ['cherry', 2, 0], ['tulip', 4, 0], ['daisy', 5, 1]);
+      expect(moveTarget(g, 'flowerbed', 0, 0, 1, 0)).toEqual({
+        ok: true,
+        moves: [
+          { index: 0, col: 1, row: 0 },
+          { index: 1, col: 3, row: 0 },
+          { index: 2, col: 5, row: 0 },
+        ],
+      });
+      // A flower onto a cell of a tree: the tree steps aside.
+      const flower = full(5, ['cherry', 0, 0], ['tulip', 4, 0]);
+      expect(at(movePlant(flower, 'flowerbed', 4, 0, 1, 1))).toEqual(['cherry@2,0', 'tulip@1,1']);
+    });
+
+    it('refuses only outside the bed, where it stands, or when the others would not fit', () => {
+      const g = full(4, ['cherry', 0, 0], ['cherry', 2, 0]);
       // Two whole trees swap.
       expect(at(movePlant(g, 'flowerbed', 0, 0, 2, 0))).toEqual(['cherry@0,0', 'cherry@2,0']);
       expect(movePlant(g, 'flowerbed', 0, 0, 3, 0)).toBe(g);
       expect(moveTarget(g, 'flowerbed', 0, 0, 3, 0)).toEqual({ ok: false, reason: 'outside' });
+      expect(moveTarget(g, 'flowerbed', 0, 0, 1, 0)).toEqual({ ok: false, reason: 'room' });
       expect(moveTarget(g, 'flowerbed', 1, 1, 0, 0)).toEqual({ ok: false, reason: 'here' });
       expect(moveTarget(bed(), 'flowerbed', 0, 0, 0, 1)).toEqual({ ok: false, reason: 'none' });
-      // Every move keeps the bed whole: no two plants on a cell.
-      for (const [tc, tr] of [
-        [1, 0],
-        [2, 0],
-        [3, 1],
-      ] as const) {
-        const moved = movePlant(
-          full(['lavender', 0, 0], ['tulip', 1, 0], ['daisy', 3, 1]),
-          'flowerbed',
-          1,
-          0,
-          tc,
-          tr,
-        );
-        const cells = only(moved).flatMap((p) => cellsOf(p).map(([c, r]) => `${c},${r}`));
-        expect(new Set(cells).size).toBe(cells.length);
-      }
+      // A flower in the middle column leaves no two free columns for the tree.
+      const three = full(3, ['cherry', 0, 0], ['tulip', 2, 0]);
+      expect(moveTarget(three, 'flowerbed', 2, 0, 1, 0)).toEqual({ ok: false, reason: 'room' });
+      expect(movePlant(three, 'flowerbed', 2, 0, 1, 0)).toBe(three);
+      // Nothing changes on a refusal: no plant is ever pulled out.
+      expect(only(movePlant(three, 'flowerbed', 2, 0, 1, 1))).toHaveLength(2);
     });
 
     it('a tap finds the block covering the tapped cell, or says why not', () => {
-      const g = full(['lavender', 0, 0], ['cherry', 2, 0]);
-      expect(moveTargetAt(g, 'flowerbed', 0, 0, 1, 1)).toEqual({ ok: true, col: 1, row: 0 });
-      expect(moveTargetAt(g, 'flowerbed', 0, 0, 3, 1)).toEqual({ ok: false, reason: 'split' });
-      expect(moveTargetAt(g, 'flowerbed', 2, 0, 0, 1)).toEqual({ ok: true, col: 0, row: 0 });
+      const g = full(4, ['lavender', 0, 0], ['cherry', 2, 0]);
+      expect(moveTargetAt(g, 'flowerbed', 0, 0, 1, 1)).toMatchObject({ ok: true, col: 1, row: 0 });
+      // A bush onto a column of the tree: the tree steps one column left.
+      expect(moveTargetAt(g, 'flowerbed', 0, 0, 3, 1)).toEqual({
+        ok: true,
+        col: 3,
+        row: 0,
+        moves: [
+          { index: 0, col: 3, row: 0 },
+          { index: 1, col: 1, row: 0 },
+        ],
+      });
+      expect(moveTargetAt(g, 'flowerbed', 2, 0, 0, 1)).toMatchObject({ ok: true, col: 0, row: 0 });
+      const three = full(3, ['cherry', 0, 0], ['tulip', 2, 0]);
+      expect(moveTargetAt(three, 'flowerbed', 2, 0, 1, 1)).toEqual({ ok: false, reason: 'room' });
+      expect(moveTargetAt(three, 'flowerbed', 2, 0, 2, 0)).toEqual({ ok: false, reason: 'here' });
+      // The spots to light up are exactly the blocks a tap can move it to.
+      const spots = moveSpots(g, 'flowerbed', 0, 0).map((s) => `${s.col},${s.row}`);
+      expect(spots).toEqual(['1,0', '2,0', '3,0']);
+    });
+
+    describe('every move on random beds', () => {
+      /** A seeded random (mulberry32). */
+      const seeded = (seed: number) => () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const SEEDS_BY_KIND = ['tulip', 'daisy', 'carrot', 'lavender', 'cherry'];
+      function randomBed(rand: () => number, columns: number): GardenState {
+        let g = bed('flowerbed', columns);
+        const tries = 1 + Math.floor(rand() * 20);
+        for (let k = 0; k < tries; k++) {
+          const seed = SEEDS_BY_KIND[Math.floor(rand() * SEEDS_BY_KIND.length)]!;
+          g = sown(g, seed, Math.floor(rand() * columns), Math.floor(rand() * 2));
+        }
+        return g;
+      }
+      const KIND_CELLS: Record<string, [number, number]> = {
+        tree: [2, 2],
+        bush: [1, 2],
+        flower: [1, 1],
+      };
+      const mask = (p: Pick<Plant, 'seed' | 'col' | 'row'>) =>
+        cellsOf(p).reduce((m, [c, r]) => m | (1 << (c * 2 + r)), 0);
+      /** The best placement of the others by the rule, found by trying every one (no swap preference). */
+      function bruteForce(g: GardenState, i: number, toCol: number, toRow: number) {
+        const a = g.areas.flowerbed!;
+        type Best = { count: number; distance: number; at: number[] };
+        let best: Best | null = null;
+        const at = a.plants.map((p) => p.col * 2 + p.row);
+        at[i] = toCol * 2 + toRow;
+        const step = (j: number, used: number, count: number, distance: number) => {
+          if (j === a.plants.length) {
+            const found = { count, distance, at: [...at] };
+            const k = found.at.findIndex((v, n) => v !== best?.at[n]);
+            if (
+              !best ||
+              count < best.count ||
+              (count === best.count &&
+                (distance < best.distance ||
+                  (distance === best.distance && k >= 0 && found.at[k]! < best.at[k]!)))
+            )
+              best = found;
+            return;
+          }
+          if (j === i) return step(j + 1, used, count, distance);
+          const p = a.plants[j]!;
+          const kind = SEEDS.find((s) => s.id === p.seed)!.kind;
+          const [cols, rows] = KIND_CELLS[kind]!;
+          for (let c = 0; c + cols <= a.columns; c++)
+            for (let r = 0; r + rows <= 2; r++) {
+              const m = mask({ seed: p.seed, col: c, row: r });
+              if (m & used) continue;
+              const d = Math.abs(c - p.col) + Math.abs(r - p.row);
+              at[j] = c * 2 + r;
+              step(j + 1, used | m, count + (d ? 1 : 0), distance + d);
+            }
+          at[j] = p.col * 2 + p.row;
+        };
+        step(0, mask({ ...a.plants[i]!, col: toCol, row: toRow }), 0, 0);
+        return best as Best | null;
+      }
+
+      it('keeps every plant, inside the bed, never two on a cell, always the same answer', () => {
+        const rand = seeded(42);
+        for (let n = 0; n < 60; n++) {
+          const g = randomBed(rand, 1 + Math.floor(rand() * 6));
+          const a = g.areas.flowerbed!;
+          for (const p of a.plants)
+            for (let c = 0; c < a.columns; c++)
+              for (let r = 0; r < 2; r++) {
+                const done = moveTarget(g, 'flowerbed', p.col, p.row, c, r);
+                expect(moveTarget(g, 'flowerbed', p.col, p.row, c, r)).toEqual(done);
+                if (!done.ok) continue;
+                const moved = movePlant(g, 'flowerbed', p.col, p.row, c, r);
+                const plants = only(moved);
+                expect(plants.map((q) => q.seed)).toEqual(a.plants.map((q) => q.seed));
+                expect(plants[a.plants.indexOf(p)]).toMatchObject({ col: c, row: r });
+                const cells = plants.flatMap((q) => cellsOf(q).map(([x, y]) => `${x},${y}`));
+                expect(new Set(cells).size).toBe(cells.length);
+                for (const q of plants)
+                  expect(
+                    fits(
+                      { ...moved, areas: { flowerbed: { ...a, plants: [] } } },
+                      'flowerbed',
+                      q.seed,
+                      q.col,
+                      q.row,
+                    ),
+                  ).toBe(true);
+              }
+        }
+      });
+
+      it('moves the fewest plants, the shortest way unless it swaps, as trying every placement finds', () => {
+        const rand = seeded(7);
+        let lenient = 0;
+        for (let n = 0; n < 80; n++) {
+          const g = randomBed(rand, 2 + Math.floor(rand() * 3));
+          const a = g.areas.flowerbed!;
+          for (const [i, p] of a.plants.entries())
+            for (let c = 0; c < a.columns; c++)
+              for (let r = 0; r < 2; r++) {
+                if (p.col === c && p.row === r) continue;
+                const done = moveTarget(g, 'flowerbed', p.col, p.row, c, r);
+                const best = bruteForce(g, i, c, r);
+                if (!done.ok) {
+                  if (done.reason === 'room') expect(best).toBeNull();
+                  continue;
+                }
+                expect(best).not.toBeNull();
+                expect(done.moves.length - 1).toBe(best!.count);
+                const at = a.plants.map((q) => q.col * 2 + q.row);
+                for (const m of done.moves) at[m.index] = m.col * 2 + m.row;
+                if (at.every((v, k) => v === best!.at[k])) {
+                  lenient++;
+                  continue;
+                }
+                // Not the shortest: only a swap, which moves just the plants in the block.
+                const block = mask({ ...p, col: c, row: r });
+                for (const m of done.moves.slice(1))
+                  expect(mask(a.plants[m.index]!) & block).not.toBe(0);
+              }
+        }
+        expect(lenient).toBeGreaterThan(50);
+      });
+
+      it('stays fast on a full bed of six columns, moving a tree', () => {
+        const g = full(
+          6,
+          ['cherry', 0, 0],
+          ['lavender', 2, 0],
+          ['tulip', 3, 0],
+          ['daisy', 3, 1],
+          ['cherry', 4, 0],
+        );
+        const nine = full(
+          6,
+          ['tulip', 0, 0],
+          ['carrot', 0, 1],
+          ['cherry', 1, 0],
+          ['daisy', 3, 0],
+          ['tulip', 3, 1],
+          ['lavender', 4, 0],
+          ['carrot', 5, 0],
+          ['daisy', 5, 1],
+        );
+        const flowers = full(
+          6,
+          ['cherry', 0, 0],
+          ...[2, 3, 4, 5].flatMap((c) => [
+            ['tulip', c, 0] as [string, number, number],
+            ['daisy', c, 1] as [string, number, number],
+          ]),
+        );
+        // The slowest of three runs is noise (GC, JIT); the fastest is the search.
+        const time = (run: () => void) =>
+          Math.min(
+            ...[0, 1, 2].map(() => {
+              const t0 = performance.now();
+              run();
+              return performance.now() - t0;
+            }),
+          );
+        let worst = 0;
+        for (const garden of [g, nine, flowers])
+          for (const p of only(garden).filter((q) => q.seed === 'cherry'))
+            for (let c = 0; c < 6; c++)
+              worst = Math.max(
+                worst,
+                time(() => moveTarget(garden, 'flowerbed', p.col, p.row, c, 0)),
+              );
+        // And on random beds of six columns: every plant to every cell, and its spots.
+        const rand = seeded(3);
+        let calls = 0;
+        const t0 = performance.now();
+        for (let n = 0; n < 150; n++) {
+          const garden = randomBed(rand, 6);
+          for (const p of only(garden)) {
+            moveSpots(garden, 'flowerbed', p.col, p.row);
+            calls++;
+          }
+        }
+        const average = (performance.now() - t0) / calls;
+        expect(worst).toBeLessThan(3);
+        expect(average).toBeLessThan(2);
+      });
     });
   });
 

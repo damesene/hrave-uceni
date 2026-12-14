@@ -78,16 +78,16 @@ export const OWL = { x: TREE.x - 62, y: 588, width: 124 } as const;
 export const NEST_HIT = { x: TREE.x - 60, y: OWL.y + 2, width: 120, height: 110 } as const;
 
 /**
- * The friends' book ("Kamarádi") on the grass right of the tree, under the
- * bird feeder: its foot (x, y), its scale, and its tap area (at least 48px
+ * The friends' book ("Kamarádi") on the tree's short left branch, beside
+ * the nest (owner: by the nest, not on the ground): its foot (x, y), its scale, and its tap area (at least 48px
  * at the world's smallest scale, 0.7). It covers no feeding place, animal,
  * wish bubble, the owl or the signs (`layout.test.ts`).
  */
 export const FRIENDS_BOOK = {
-  x: 294,
-  y: 900,
-  k: 1,
-  hit: { x: 254, y: 836, width: 80, height: 74 },
+  x: 54,
+  y: 716,
+  k: 0.82,
+  hit: { x: 16, y: 648, width: 74, height: 74 },
 } as const;
 
 /**
