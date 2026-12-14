@@ -695,3 +695,35 @@ test.describe('logged in', () => {
       },
     );
 });
+
+test.describe('signs in motion', () => {
+  test.use({ storage: LOGGED_IN, reducedMotion: 'no-preference' });
+
+  test('a tapped sign: the signs step away while the world pans, no new name over the old place', async ({
+    page,
+  }) => {
+    await open(page, purse(bed([daisy], 2)));
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.goto('/1/me/garden');
+    await expect(page.getByTestId('world-here')).toHaveText('Záhonek');
+    // Every frame: the left sign's name and whether the signs show.
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: string[] };
+      w.seen = [];
+      const look = () => {
+        const signs = document.querySelector('[data-testid="world-signs"]');
+        const name = document.querySelector('[data-testid="world-sign-left"]')?.textContent?.trim();
+        const shown = signs !== null && getComputedStyle(signs).opacity === '1';
+        const now = shown ? `${name}` : 'away';
+        if (w.seen.at(-1) !== now) w.seen.push(now);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.getByTestId('world-sign-right').click();
+    await expect(page.getByTestId('world-here')).toHaveText('U plotu');
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen))
+      .toEqual(['← Hnízdo', 'away', '← Záhonek']);
+  });
+});

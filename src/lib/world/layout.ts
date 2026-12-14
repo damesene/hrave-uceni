@@ -22,6 +22,48 @@ export const WORLD = {
   horizon: 170,
 } as const;
 
+/**
+ * The land's far edge, the hills against the sky (a closed path down to the
+ * world's foot, `bleed` units past each side). The scenery draws the far hills
+ * with it and the night tint covers exactly it, so no hill is left out of the
+ * night.
+ */
+export function landPath(bleed: number): string {
+  return (
+    `M${-bleed} 140Q${-bleed / 2} 104 -120 136Q-40 150 0 150Q120 112 260 138Q400 104 560 136` +
+    `Q720 108 860 132Q980 110 1080 128Q1300 100 1500 134Q${1080 + bleed / 2} 112 ${1080 + bleed} 130` +
+    `V${WORLD.height}H${-bleed}Z`
+  );
+}
+
+/**
+ * The far conifers on the hills, `[x, y, scale]` at the trunk's foot, and
+ * their shape (`CONIFER`, in tree units). They rise above the land into the
+ * sky, so the night tint covers them as well as `landPath`.
+ */
+export const CONIFERS: readonly (readonly [number, number, number])[] = [
+  [740, 210, 1],
+  [800, 180, 1.2],
+  [880, 200, 1.1],
+  [960, 170, 1.3],
+  [1040, 200, 1.15],
+  [700, 160, 0.6],
+  [640, 150, 0.45],
+  [430, 148, 0.4],
+  [1120, 190, 1.2],
+  [1200, 160, 1.4],
+  [1290, 200, 1.1],
+  [1380, 170, 1.25],
+  [1470, 190, 0.9],
+  [1560, 156, 0.7],
+  [-260, 150, 0.6],
+  [-420, 146, 0.5],
+];
+export const CONIFER = {
+  trunk: 'M-4 0V14H4V0Z',
+  crown: 'M0 -96L-30 -40H-18L-40 0H40L18 -40H30Z',
+} as const;
+
 /** A place's top left corner. */
 export function originOf(place: PlaceId): { x: number; y: number } {
   const p = getPlace(place);

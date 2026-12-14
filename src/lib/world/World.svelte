@@ -38,6 +38,9 @@
     OWL,
     TREE,
     weedCells,
+    CONIFER,
+    CONIFERS,
+    landPath,
     WORLD,
   } from './layout.js';
   import {
@@ -146,6 +149,7 @@
   }: Props = $props();
 
   const { width: W, height: H, col: COL, row: ROW, bleed: BLEED } = WORLD;
+  const uid = $props.id();
 
   // ---- the window and the scale ----
   let frameW = $state(360);
@@ -181,8 +185,26 @@
   });
   const here = $derived(placeAt(at.col, at.row)?.id ?? start);
 
+  /**
+   * A pan started by a tap: where it ends and when it gives up. Until it lands
+   * the place stays the target's and the signs step away (owner: they blinked,
+   * new names jumping in while the world was still on its way).
+   */
+  let travel: { left: number; top: number; until: number } | null = null;
+  let panning = $state(false);
+  function landed() {
+    travel = null;
+    panning = false;
+  }
+
   function measure() {
     if (!vp || !sizer) return;
+    if (travel) {
+      const there =
+        Math.abs(vp.scrollLeft - travel.left) < 2 && Math.abs(vp.scrollTop - travel.top) < 2;
+      if (!there && performance.now() < travel.until) return;
+      landed();
+    }
     const r = sizer.getBoundingClientRect();
     const v = vp.getBoundingClientRect();
     const cx = v.left + v.width / 2 - r.left;
@@ -211,25 +233,27 @@
     if (!vp) return;
     const p = getPlace(id);
     at = { col: p.col, row: p.row };
-    vp.scrollTo({
-      left: panX ? p.col * COL * s : 0,
-      top: panY ? (p.row === 0 ? 0 : vp.scrollHeight) : 0,
-      behavior: smooth && !reduced() ? 'smooth' : 'instant',
-    });
+    const left = Math.min(panX ? p.col * COL * s : 0, vp.scrollWidth - vp.clientWidth);
+    const top = panY && p.row !== 0 ? vp.scrollHeight - vp.clientHeight : 0;
+    const animate = smooth && !reduced();
+    travel = animate ? { left, top, until: performance.now() + 1500 } : null;
+    panning = animate && (Math.abs(vp.scrollLeft - left) >= 2 || Math.abs(vp.scrollTop - top) >= 2);
+    if (!panning) travel = null;
+    vp.scrollTo({ left, top, behavior: animate ? 'smooth' : 'instant' });
   }
   const neighbour = (dc: number, dr: number) => placeAt(at.col + dc, at.row + dr);
 
   /**
    * Where the signs stand on the screen: in the path between the two rows
-   * (`SIGN_BAND`, world units), where no bed is, clamped into the window; the
-   * place's own name above them on a near place, in the sky on a far one.
+   * (`SIGN_BAND`, world units), where no bed is, clamped into the window. The
+   * place's own name is no sign: a label at the window's top (owner: glued
+   * over the up sign it read as one more way to go).
    */
   const SIGN_H = 44;
   const signs = $derived.by(() => {
     const off = panY && at.row === 1 ? H * s - frameH : 0;
     const clamp = (y: number) => Math.max(8, Math.min(frameH - SIGN_H - 8, y));
-    const band = clamp(signBand(here) * s - off);
-    return { band, here: at.row === 1 ? clamp(band - SIGN_H - 2) : 8 };
+    return { band: clamp(signBand(here) * s - off) };
   });
 
   onMount(() => {
@@ -439,7 +463,16 @@
   data-place={here}
   data-fits={fits}
 >
-  <div class="viewport" bind:this={vp} onscroll={measure} data-testid="world-viewport">
+  <div
+    class="viewport"
+    bind:this={vp}
+    onscroll={measure}
+    onscrollend={() => {
+      landed();
+      measure();
+    }}
+    data-testid="world-viewport"
+  >
     <div class="sizer" bind:this={sizer} style="width: {W * s}px; height: {H * s}px">
       {#each PLACES as p (p.id)}
         <div
@@ -708,7 +741,31 @@
           {/if}
         {/if}
 
-        <div class="night-tint" aria-hidden="true"></div>
+        <svg class="night-tint" viewBox="{-BLEED} 0 {W + 2 * BLEED} {H}" aria-hidden="true">
+          <defs>
+            <linearGradient
+              id="{uid}-night"
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              y1="100"
+              x2="0"
+              y2={H}
+            >
+              <stop offset="0" stop-color="#5b63a6" />
+              <stop offset="0.4" stop-color="#6c74b4" />
+              <stop offset="1" stop-color="#7880bc" />
+            </linearGradient>
+          </defs>
+          <g fill="url(#{uid}-night)">
+            <path d={landPath(BLEED)} />
+            {#each CONIFERS as [x, y, k] (x)}
+              <g transform="translate({x} {y}) scale({k})">
+                <path d={CONIFER.trunk} />
+                <path d={CONIFER.crown} />
+              </g>
+            {/each}
+          </g>
+        </svg>
         <svg class="night-sky" viewBox="0 0 {W} {H}" aria-hidden="true">
           {#each [[40, 30], [120, 80], [200, 24], [300, 64], [420, 30], [480, 96], [660, 40], [720, 90], [800, 24], [900, 70], [1000, 36], [1050, 100], [250, 120], [600, 120]] as [x, y], i (i)}
             <path
@@ -740,44 +797,46 @@
     {@const r = panX ? neighbour(1, 0) : null}
     {@const u = panY ? neighbour(0, -1) : null}
     {@const d = panY ? neighbour(0, 1) : null}
-    {#if panX}<Signpost
-        dir="here"
-        label={getPlace(here).name}
-        style="left: 50%; top: {signs.here}px; transform: translateX(-50%)"
-        testid="world-here"
-      />{/if}
-    {#if l}<Signpost
-        dir="left"
-        label={l.name}
-        style="left: 0; top: {signs.band}px"
-        onclick={() => go(l.id)}
-        testid="world-sign-left"
-      />{/if}
-    {#if r}<Signpost
-        dir="right"
-        label={r.name}
-        style="right: 0; top: {signs.band}px"
-        onclick={() => go(r.id)}
-        testid="world-sign-right"
-      />{/if}
-    {#if u}<Signpost
-        dir="up"
-        label={u.name}
-        style={panX
-          ? `left: 50%; top: ${signs.band}px; transform: translateX(-50%)`
-          : 'right: 8px; top: 8px'}
-        onclick={() => go(u.id)}
-        testid="world-sign-up"
-      />{/if}
-    {#if d}<Signpost
-        dir="down"
-        label={d.name}
-        style={panX
-          ? `left: 50%; top: ${signs.band}px; transform: translateX(-50%)`
-          : 'left: 8px; bottom: 8px'}
-        onclick={() => go(d.id)}
-        testid="world-sign-down"
-      />{/if}
+    <div class="signs" class:away={panning} data-testid="world-signs">
+      {#if panX}<Signpost
+          dir="here"
+          label={getPlace(here).name}
+          style="left: 50%; top: 8px; transform: translateX(-50%)"
+          testid="world-here"
+        />{/if}
+      {#if l}<Signpost
+          dir="left"
+          label={l.name}
+          style="left: 0; top: {signs.band}px"
+          onclick={() => go(l.id)}
+          testid="world-sign-left"
+        />{/if}
+      {#if r}<Signpost
+          dir="right"
+          label={r.name}
+          style="right: 0; top: {signs.band}px"
+          onclick={() => go(r.id)}
+          testid="world-sign-right"
+        />{/if}
+      {#if u}<Signpost
+          dir="up"
+          label={u.name}
+          style={panX
+            ? `left: 50%; top: ${signs.band}px; transform: translateX(-50%)`
+            : 'right: 8px; top: 8px'}
+          onclick={() => go(u.id)}
+          testid="world-sign-up"
+        />{/if}
+      {#if d}<Signpost
+          dir="down"
+          label={d.name}
+          style={panX
+            ? `left: 50%; top: ${signs.band}px; transform: translateX(-50%)`
+            : 'left: 8px; bottom: 8px'}
+          onclick={() => go(d.id)}
+          testid="world-sign-down"
+        />{/if}
+    </div>
   {/if}
 </div>
 
@@ -1077,17 +1136,39 @@
     border-bottom: 0;
     border-top-color: #fff;
   }
+  /* The signs over the window; while a tap pans the world they step away. */
+  .signs {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .signs > :global(*) {
+    pointer-events: auto;
+  }
+  /* Away at once (no frame of the new names over the old place), back with a fade. */
+  .signs.away {
+    opacity: 0;
+    transition: none;
+  }
+  .signs.away > :global(*) {
+    pointer-events: none;
+  }
   /* Night: the land under a moonlit tint (below the horizon), the stars, the moon and fireflies over it. */
   .night-tint,
   .night-sky {
     display: none;
     pointer-events: none;
   }
+  /* Placed like the scenery (`.art`) with the same view box, so it covers the land's own outline. */
   .night-tint {
     position: absolute;
-    inset: 150px -700px 0;
+    top: 0;
+    left: -700px;
+    width: calc(100% + 1400px);
+    height: 100%;
     z-index: 8;
-    background: linear-gradient(#5b63a6, #6c74b4 40%, #7880bc);
     mix-blend-mode: multiply;
   }
   .night-sky {

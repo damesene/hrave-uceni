@@ -1,6 +1,7 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
+  import { CONIFER, CONIFERS, landPath } from '../layout.js';
   /**
    * the owl's world behind everything that can be tapped, in world
    * units (1080 × 880): the sky band at the top (far), hills, the forest edge
@@ -52,24 +53,6 @@
     [380, 700],
     [420, 520],
   ]);
-  const CONIFERS: [number, number, number][] = [
-    [740, 210, 1],
-    [800, 180, 1.2],
-    [880, 200, 1.1],
-    [960, 170, 1.3],
-    [1040, 200, 1.15],
-    [700, 160, 0.6],
-    [640, 150, 0.45],
-    [430, 148, 0.4],
-    [1120, 190, 1.2],
-    [1200, 160, 1.4],
-    [1290, 200, 1.1],
-    [1380, 170, 1.25],
-    [1470, 190, 0.9],
-    [1560, 156, 0.7],
-    [-260, 150, 0.6],
-    [-420, 146, 0.5],
-  ];
   const ROUND: [number, number, number][] = [
     [770, 270, 1],
     [930, 280, 1.1],
@@ -158,12 +141,7 @@
 </g>
 
 <!-- the land -->
-<path
-  d="M{-bleed} 140Q{-bleed /
-    2} 104 -120 136Q-40 150 0 150Q120 112 260 138Q400 104 560 136Q720 108 860 132Q980 110 1080 128Q1300 100 1500 134Q{1080 +
-    bleed / 2} 112 {1080 + bleed} 130V1000H{-bleed}Z"
-  class="hill-far"
-/>
+<path d={landPath(bleed)} class="hill-far" />
 <path
   d="M{-bleed} 166Q-200 150 0 170Q200 150 400 168Q620 150 800 166Q960 150 1080 162Q1300 150 {1080 +
     bleed} 168V1000H{-bleed}Z"
@@ -173,8 +151,8 @@
 <!-- the forest edge, top right, and a few far trees on the hills -->
 {#each CONIFERS as [x, y, k] (x)}
   <g transform="translate({x} {y}) scale({k})">
-    <path d="M-4 0V14H4V0Z" class="trunk" />
-    <path d="M0 -96L-30 -40H-18L-40 0H40L18 -40H30Z" class="pine" />
+    <path d={CONIFER.trunk} class="trunk" />
+    <path d={CONIFER.crown} class="pine" />
     <path d="M0 -96L-12 -72L0 -70Z" class="pine-light" />
   </g>
 {/each}

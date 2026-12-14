@@ -3,8 +3,8 @@
    * A sign at an edge of the world's window (owner, "the owl's world"): a
    * small wooden plank, no post, pointing the way to the neighbouring place
    * ("← Hnízdo", "Louka ↓"); a tap goes there. `dir: 'here'` is the place
-   * shown, a plank that is no button: on a phone the place's name lives in
-   * the signs (no other name plate). The page sets where it stands (`style`).
+   * shown: a calm label at the window's top, no plank and no button, so it
+   * never reads as a way to go. The page sets where it stands (`style`).
    */
   let {
     dir,
@@ -75,10 +75,15 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
+  /* Where you are: a calm label, not a plank, so it never reads as a way to go. */
   .here {
-    min-height: 44px;
-    padding: 4px 14px;
+    min-height: 0;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.88);
+    color: #1e1b4b;
     font-size: var(--fs-md);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
     cursor: default;
     pointer-events: none;
   }
