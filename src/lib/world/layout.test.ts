@@ -243,18 +243,50 @@ describe('the world', () => {
     for (const [name, box] of things) expect(overlaps(hit, box), name).toBe(false);
   });
 
-  it('weeds stand on free cells first, then between plants, inside the bed', () => {
+  it('weeds stand on free cells first, then at the foot of a plant, inside the bed', () => {
     const area = {
       columns: 2,
       plants: [{ seed: 'daisy', col: 0, row: 0, growth: 0, produce: 0, cared: false }],
     };
     const cells = weedCells(area, 4);
     expect(cells).toHaveLength(4);
-    expect(cells.slice(0, 3)).not.toContainEqual({ col: 0, row: 0 });
+    expect(cells.slice(0, 3).map(({ col, row }) => `${col}:${row}`)).toEqual(['1:0', '0:1', '1:1']);
+    expect(cells[3]).toEqual({ col: 0, row: 0, span: 1 });
     for (const c of cells) {
       expect(c.col).toBeLessThan(2);
       expect(c.row).toBeLessThan(GARDEN.rows);
     }
+  });
+
+  it('the garden animals stay by their bed, never in it, their wish bubbles off the can and the basket', () => {
+    for (const place of ['flowerbed', 'meadow'] as const) {
+      const bed = bedBox(place, GARDEN.maxColumns, false);
+      const { can, basket } = bedTools(place);
+      for (const id of ['ladybird', 'butterfly', 'snail', 'mouse'] as const) {
+        const spot = animalSpot(id, place);
+        const body = {
+          x: spot.x - 30 * spot.k,
+          y: spot.y - 50 * spot.k,
+          width: 60 * spot.k,
+          height: 50 * spot.k,
+        };
+        expect(
+          overlaps(body, { x: bed.x, y: bed.y + 8, width: bed.width, height: bed.height - 8 }),
+          `${id} at ${place}`,
+        ).toBe(false);
+        const bubble = { ...wishSpot(spot), ...WISH_BOX };
+        expect(overlaps(bubble, { ...can, ...CAN_BOX }), `${id}'s wish over the can`).toBe(false);
+        expect(
+          overlaps(bubble, { ...basket, width: 92, height: 80 }),
+          `${id}'s wish over the basket`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("a tree's weed stands at its foot, in the middle of its block, bigger", () => {
+    const tree = { seed: 'cherry', col: 0, row: 0, growth: 9, produce: 0, cared: false };
+    expect(weedCells({ columns: 2, plants: [tree] }, 1)).toEqual([{ col: 0.5, row: 1, span: 2 }]);
   });
 
   it("today's spell stands over each column's sky: inside its column, its rainbow's feet over the horizon", () => {

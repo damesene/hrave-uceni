@@ -443,8 +443,10 @@
       y: Math.max(0, Math.min(H - CAN_BOX.height, w.y - grab.y)),
     };
     const r = canEl.getBoundingClientRect();
+    // The spout's mouth itself (owner: the can held over the bed waters the
+    // plant whose box its spout is in, not a spot under it).
     const sx = r.left + r.width * 0.98;
-    const sy = r.top + r.height * 0.36 + 46 * s;
+    const sy = r.top + r.height * 0.36;
     let next: Element | null = null;
     for (const el of document.elementsFromPoint(sx, sy)) {
       next = el.closest('[data-plant]');

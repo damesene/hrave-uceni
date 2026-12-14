@@ -45,7 +45,14 @@
     balance: number;
     /** A short reaction per plant (`col:row`): poured, grew, or nothing to pour. */
     fx: Record<string, string>;
-    weeds: { item: string; href: ResolvedPathname; col: number; row: number; index: number }[];
+    weeds: {
+      item: string;
+      href: ResolvedPathname;
+      col: number;
+      row: number;
+      span: number;
+      index: number;
+    }[];
     /** While moving a plant: whether a tap on a cell moves it there, or why not. */
     target?: (col: number, row: number) => null | { ok: true } | { ok: false; text: string };
     /** The plant being moved. */
@@ -350,7 +357,7 @@
       aria-label="Plevel: vytrhnout"
       data-testid="garden-weed-{w.index}"
       data-item={w.item}
-      style="left: {w.col * cell + cell * 0.5}px; top: {(w.row + 0.86) * row}px"
+      style="left: {w.col * cell + cell * 0.5}px; top: {(w.row + 0.86) * row}px; --span: {w.span}"
     >
       <svg viewBox="-30 -50 60 54" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <Weed {still} />
@@ -603,8 +610,8 @@
   }
   /* A weed stands in its cell's soil: its foot on the row's soil line, centred in the cell. */
   .weed {
-    width: max(56px, calc(var(--cell) * 0.95));
-    height: max(52px, calc(var(--row) * 0.74));
+    width: max(56px, calc(var(--cell) * 0.95 * (0.6 + 0.4 * var(--span, 1))));
+    height: max(52px, calc(var(--row) * 0.74 * (0.6 + 0.4 * var(--span, 1))));
     transform: translate(-50%, -100%);
     z-index: 3;
     border-radius: 12px;

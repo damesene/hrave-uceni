@@ -199,21 +199,34 @@ const FIXED: Partial<Record<AnimalId, AnimalSpot>> = {
   owlet: { x: 92, y: 646, k: 0.9 },
 };
 
-/** The garden animals: by the bed they stay at, from its place's corner and its bed top. */
-const BY_BED: Partial<Record<AnimalId, { dx: number; dy: number; k: number; flip?: boolean }>> = {
-  snail: { dx: 330, dy: 214, k: 1 },
-  butterfly: { dx: 326, dy: 46, k: 1 },
-  ladybird: { dx: 44, dy: 50, k: 1.2 },
-  mouse: { dx: 228, dy: 262, k: 1 },
+/**
+ * The garden animals by the bed they stay at, never in it (owner,
+ * 2026-12-14): by the Záhonek in the grass under its can and basket, by
+ * Louka over its bed's far edge, clear of its name.
+ */
+const BY_BED: Partial<Record<PlaceId, Partial<Record<AnimalId, AnimalSpot>>>> = {
+  flowerbed: {
+    ladybird: { x: 452, y: 980, k: 1.2 },
+    butterfly: { x: 532, y: 968, k: 1 },
+    snail: { x: 608, y: 984, k: 1 },
+    mouse: { x: 684, y: 980, k: 1 },
+  },
+  meadow: {
+    ladybird: { x: 412, y: 202, k: 1.2 },
+    butterfly: { x: 462, y: 196, k: 1 },
+    snail: { x: 626, y: 204, k: 1 },
+    mouse: { x: 682, y: 204, k: 1, flip: true },
+  },
 };
 
 /** Where an animal is drawn at its place (`placeOfAnimal`). */
 export function animalSpot(id: AnimalId, place: PlaceId): AnimalSpot {
   const fixed = FIXED[id];
   if (fixed) return fixed;
-  const rel = BY_BED[id] ?? { dx: 180, dy: -20, k: 1 };
+  const by = BY_BED[place]?.[id];
+  if (by) return by;
   const o = originOf(place);
-  return { x: o.x + rel.dx, y: (BED_TOP[place] ?? o.y + 150) + rel.dy, k: rel.k, flip: rel.flip };
+  return { x: o.x + 180, y: (BED_TOP[place] ?? o.y + 150) - 20, k: 1 };
 }
 
 /**
@@ -257,7 +270,7 @@ export function wishSpot(spot: AnimalSpot): { x: number; y: number } {
     b.x >= col * WORLD.col &&
     b.x + w <= (col + 1) * WORLD.col &&
     b.y >= row * WORLD.row &&
-    [...Object.values(FEEDING_SPOTS), { hit: THING_SPOTS.beehive }].every(
+    [...Object.values(FEEDING_SPOTS), { hit: THING_SPOTS.beehive }, ...toolBoxes()].every(
       ({ hit }) =>
         b.x + w <= hit.x ||
         b.x >= hit.x + hit.width ||
@@ -265,6 +278,17 @@ export function wishSpot(spot: AnimalSpot): { x: number; y: number } {
         b.y >= hit.y + hit.height,
     );
   return candidates.find(clear) ?? candidates[0]!;
+}
+
+/** Every bed's can and basket as boxes (a wish bubble never covers them). */
+function toolBoxes(): { hit: { x: number; y: number; width: number; height: number } }[] {
+  return (Object.keys(BED_TOP) as PlaceId[]).flatMap((place) => {
+    const { can, basket } = bedTools(place);
+    return [
+      { hit: { x: can.x, y: can.y, width: CAN_BOX.width, height: CAN_BOX.height } },
+      { hit: { x: basket.x, y: basket.y, width: 92, height: 80 } },
+    ];
+  });
 }
 
 /** A bed's top edge in world units, by its place. */
@@ -347,16 +371,30 @@ export function bedTools(place: PlaceId): {
 export const CAN_BOX = { width: 100, height: 75 } as const;
 
 /**
- * Where the weeds of an area stand: in its soil, on free cells first (left
- * to right, the far row first), then between plants; `count` of them.
+ * Where the weeds of an area stand (owner, 2026-12-14): on free cells first
+ * (left to right, the far row first), in the cell's soil; then at the foot of
+ * a plant, one plant after another, centred under its block and as wide as it
+ * (`span`, its columns: a tree's weed is bigger), never up in its crown.
+ * `col` may be a half column (the middle of a two-column block).
  */
-export function weedCells(area: AreaState, count: number): { col: number; row: number }[] {
+export function weedCells(
+  area: AreaState,
+  count: number,
+): { col: number; row: number; span: number }[] {
   const taken = new Set(area.plants.flatMap((p) => cellsOf(p).map(([c, r]) => `${c}:${r}`)));
-  const free: { col: number; row: number }[] = [];
-  const busy: { col: number; row: number }[] = [];
+  const free: { col: number; row: number; span: number }[] = [];
   for (let row = 0; row < GARDEN.rows; row++)
     for (let col = 0; col < area.columns; col++)
-      (taken.has(`${col}:${row}`) ? busy : free).push({ col, row });
-  const order = [...free, ...busy];
-  return Array.from({ length: count }, (_, i) => order[i % Math.max(1, order.length)]!);
+      if (!taken.has(`${col}:${row}`)) free.push({ col, row, span: 1 });
+  const feet = [...area.plants]
+    .sort((a, b) => a.col - b.col || a.row - b.row)
+    .map((p) => {
+      const cells = cellsOf(p);
+      const cols = new Set(cells.map(([c]) => c)).size;
+      const bottom = Math.max(...cells.map(([, r]) => r));
+      return { col: p.col + (cols - 1) / 2, row: bottom, span: cols };
+    });
+  const order = [...free, ...feet];
+  if (!order.length) return [];
+  return Array.from({ length: count }, (_, i) => order[i % order.length]!);
 }

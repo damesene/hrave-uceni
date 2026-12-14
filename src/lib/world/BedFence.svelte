@@ -31,6 +31,9 @@
   {onclick}
 >
   <svg viewBox="0 0 {50 * pieces} 160" preserveAspectRatio="none" aria-hidden="true">
+    <!-- the rails behind the pickets, so each picket reads whole on any ground -->
+    <rect x="0" y="52" width={50 * pieces} height="9" fill="#c08a4b" />
+    <rect x="0" y="118" width={50 * pieces} height="9" fill="#c08a4b" />
     {#each Array.from({ length: pieces }, (_, i) => i * 50) as x (x)}
       <path
         d="M{x + 6} 160V24l6-10 6 10v136M{x + 32} 160V24l6-10 6 10v136"
@@ -39,8 +42,6 @@
         stroke-width="2"
       />
     {/each}
-    <rect x="0" y="52" width={50 * pieces} height="9" fill="#c08a4b" />
-    <rect x="0" y="118" width={50 * pieces} height="9" fill="#c08a4b" />
   </svg>
   <span class="sign" aria-hidden="true">{sign}</span>
 </button>
