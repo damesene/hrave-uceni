@@ -3,6 +3,7 @@ import { GARDEN } from '../economy/numbers.js';
 import { emptyGarden } from '../garden/garden.js';
 import { ANIMAL_IDS } from '../nest/animals.js';
 import {
+  GARDEN_YARD,
   animalSpot,
   BED_TOP,
   bedBox,
@@ -48,6 +49,19 @@ const BED_PLACES = Object.keys(BED_TOP) as PlaceId[];
 const COLUMNS = Array.from({ length: GARDEN.maxColumns }, (_, i) => i + 1);
 
 describe('the world', () => {
+  it('the Záhonek bed stays inside its fenced yard at every width, under the gate', () => {
+    const Y = GARDEN_YARD;
+    for (let columns = 1; columns <= GARDEN.maxColumns; columns++)
+      for (const fence of [false, true]) {
+        if (columns === GARDEN.maxColumns && fence) continue;
+        const b = bedBox('flowerbed', columns, fence);
+        expect(b.x).toBeGreaterThanOrEqual(Y.x + 2);
+        expect(b.x + b.width).toBeLessThanOrEqual(Y.x + Y.width - 2);
+        expect(b.y).toBeGreaterThanOrEqual(Y.y + 44);
+        expect(b.y + b.height).toBeLessThanOrEqual(Y.y + Y.height);
+      }
+  });
+
   it('is three places wide and two deep', () => {
     expect(WORLD.width).toBe(3 * WORLD.col);
     expect(WORLD.height).toBe(2 * WORLD.row);

@@ -269,6 +269,23 @@ export function wishSpot(spot: AnimalSpot): { x: number; y: number } {
 /** A bed's top edge in world units, by its place. */
 export const BED_TOP: Partial<Record<PlaceId, number>> = { meadow: 206, flowerbed: 650 };
 
+/**
+ * The Záhonek's yard (owner, 2026-12-14): fenced soil holding its widest bed,
+ * its back fence with a gate where the path comes in (`gate`, x and width),
+ * its right side the fence U plotu. World units.
+ */
+export const GARDEN_YARD = {
+  x: 376,
+  y: 596,
+  width: 334,
+  height: 256,
+  gate: { x: 516, width: 46 },
+} as const;
+/** Louka's mown patch in the tall grass around its bed (an ellipse, world units). */
+export const MEADOW_PATCH = { cx: 540, cy: 306, rx: 178, ry: 122 } as const;
+/** The beehive by the meadow, between the tall grass and the krmelec (its foot). */
+export const BEEHIVE = { x: 756, y: 426 } as const;
+
 /** A bed cell's width in world units (narrower for a wide bed, so it stays in its place). */
 export function cellWidth(columns: number, fence: boolean): number {
   return Math.min(64, Math.floor(320 / (columns + (fence ? 0.7 : 0))));

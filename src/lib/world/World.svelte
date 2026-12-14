@@ -79,6 +79,7 @@
     type PlaceId,
   } from './places.js';
   import BedFence from './BedFence.svelte';
+  import AreaGrounds from './art/AreaGrounds.svelte';
   import WorldBed from './WorldBed.svelte';
 
   /**
@@ -724,6 +725,7 @@
       <div class="world" style="transform: scale({s})">
         <svg class="art" viewBox="{-BLEED} 0 {W + 2 * BLEED} {H}" aria-hidden="true">
           <Scenery bleed={BLEED} {still} />
+          <AreaGrounds open={Object.keys(garden.areas)} />
           <g
             transform="translate({FEEDING_SPOTS.krmelec.x} {FEEDING_SPOTS.krmelec
               .y}) scale({FEEDING_SCALE.krmelec})"

@@ -43,6 +43,17 @@
     [880, 700],
     [880, 750],
   ]);
+  // Branches of the path to the beds: up to Louka's patch, down to the Záhonek's gate.
+  const TO_BEDS = [
+    ...stones([
+      [556, 506],
+      [540, 400],
+    ]),
+    ...stones([
+      [556, 520],
+      [539, 600],
+    ]),
+  ];
   const HOME = stones([
     [250, 932],
     [320, 918],
@@ -50,11 +61,12 @@
   ]);
   const DOWN = stones([
     [372, 890],
-    [380, 700],
+    [344, 760],
+    [352, 610],
     [420, 520],
   ]);
   const ROUND: [number, number, number][] = [
-    [770, 270, 1],
+    [800, 276, 1],
     [930, 280, 1.1],
     [1060, 290, 0.9],
     [850, 250, 0.8],
@@ -72,7 +84,7 @@
     [70, 820, 'y'],
     [330, 700, 'p'],
     [300, 380, 'w'],
-    [690, 660, 'y'],
+    [296, 560, 'y'],
     [700, 900, 'p'],
     [1040, 920, 'w'],
     [760, 900, 'y'],
@@ -85,7 +97,7 @@
     [100, 660],
     [310, 780],
     [20, 920],
-    [680, 760],
+    [760, 790],
     [1000, 880],
     [720, 380],
     [400, 420],
@@ -163,7 +175,11 @@
     <circle cx="-14" cy="-38" r="12" class="oak-light" />
   </g>
 {/each}
-<path d="M700 300Q800 286 900 300Q1000 284 1080 296Q1300 282 1500 300V312H700Z" class="bushes" />
+<!-- a hedge along the forest edge, the round trees' feet in it -->
+<path
+  d="M730 304Q760 290 800 298Q850 288 900 300Q960 286 1020 298Q1080 288 1140 298Q1220 286 1300 300Q1400 288 1500 300V334H730Q716 320 730 304Z"
+  class="bushes"
+/>
 
 <!-- the pond, top left -->
 <g class="pond">
@@ -211,18 +227,18 @@
 </g>
 
 <!-- stepping stones between the places -->
-{#each [...PATH, ...GATE, ...HOME, ...DOWN] as [x, y, r], i (i)}
+{#each [...PATH, ...GATE, ...HOME, ...DOWN, ...TO_BEDS] as [x, y, r], i (i)}
   <ellipse cx={x} cy={y} rx="15" ry="9" transform="rotate({r} {x} {y})" class="stone" />
 {/each}
 
 <!-- the garden fence, bottom right, with its gate open toward the forest -->
 <g class="fence">
   <path
-    d="M700 676H812M908 676H{1080 + bleed}M700 706H812M908 706H{1080 + bleed}"
+    d="M710 676H812M908 676H{1080 + bleed}M710 706H812M908 706H{1080 + bleed}"
     class="rail"
     stroke-width="7"
   />
-  {#each Array.from({ length: 16 + Math.ceil(bleed / 24) }, (_, i) => 706 + i * 24).filter((x) => x < 800 || x > 914) as x (x)}
+  {#each Array.from({ length: 16 + Math.ceil(bleed / 24) }, (_, i) => 714 + i * 24).filter((x) => x < 800 || x > 914) as x (x)}
     <path d="M{x} 728V658L{x + 7} 648L{x + 14} 658V728Z" class="picket" />
   {/each}
   <!-- the gate: two square posts, its leaf of pickets swung open on the left one's hinges -->
