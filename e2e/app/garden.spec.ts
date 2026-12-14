@@ -1193,19 +1193,21 @@ test.describe('logged in', () => {
   test('fruit hangs on the plant: a tap picks it into the basket, then to the owl and a feeding place', async ({
     page,
   }) => {
-    const carrots = plant('carrot', 0, 0, { growth: 4, produce: 2, cared: false });
-    const api = await open(page, purse(bed([carrots])));
+    const currant = plant('currant', 0, 0, { growth: 4, produce: 2, cared: false });
+    const api = await open(page, purse(bed([currant])));
     await page.goto('/1/me/garden');
     await page.getByTestId(`garden-fruit-${BED}-0-0-0`).click();
-    await expect(page.getByTestId('garden-message')).toHaveText('Do košíku: 2× mrkev 🧺');
+    await expect(page.getByTestId('garden-message')).toHaveText('Do košíku: 2× rybíz 🧺');
     const basket = page.getByTestId(`garden-basket-${BED}`);
     await expect(basket).toHaveAttribute('data-count', '2');
     await basket.click();
-    await page.getByTestId('garden-produce-carrot').getByTestId('garden-give-owl').click();
+    // Food is only grown (owner, 2026-12-14): the owl eats from the basket.
+    await page.getByTestId('garden-produce-currant').getByTestId('garden-give-owl').click();
+    await expect(page.getByTestId('garden-message')).toHaveText('Mňam, děkuju!');
     await expect(basket).toHaveAttribute('data-count', '1');
-    // Into the krmelec: the hare's carrot, free from the basket.
+    // Into the bird feeder: the jay's berries, free from the basket.
     await basket.click();
-    await page.getByTestId('garden-produce-carrot').getByTestId('garden-give-krmelec').click();
+    await page.getByTestId('garden-produce-currant').getByTestId('garden-give-bird-feeder').click();
     await expect(basket).toHaveAttribute('data-count', '0');
     expect(beyondStart(api)).toEqual([]);
     await playGame(page, api);
@@ -1214,29 +1216,34 @@ test.describe('logged in', () => {
       'give-fruit',
       'basket-feeder',
     ]);
-    // The carrot waits in the krmelec: the hare comes with the next game.
-    expect(animalsOf(api.wallet()).food).toEqual({ krmelec: 'carrot' });
+    // The owl ate (a meal for her fullness); the jay came with the game and ate the berries.
+    expect(api.wallet().nest.meals.fed).toEqual({ currant: 1 });
+    expect(animalsOf(api.wallet())).toMatchObject({ food: {}, visits: { jay: 1 } });
   });
 
-  test('food in the bowl (one request) brings the hedgehog with the next game; three visits tame it', async ({
+  test('food from the basket in the bowl (no request) brings the hedgehog with the next game; three visits tame it', async ({
     page,
   }) => {
-    const api = await open(page, purse(bed(), animals({ hedgehog: TAME_VISITS - 1 })));
+    const api = await open(
+      page,
+      purse(bed([], 1, { basket: { apple: 1 } }), animals({ hedgehog: TAME_VISITS - 1 })),
+    );
     await page.goto('/1/me/garden?place=fence');
     await page.getByTestId('world-feeding-bowl').click();
     await expect(page.getByTestId('garden-food-apple')).toContainText('Ježek: 2 z 3');
     await expect(page.getByTestId('garden-food-apple')).toHaveAttribute('data-state', 'ok');
+    // The badger's honey is not in the basket: where it comes from, never a price.
+    await expect(page.getByTestId('garden-food-honey')).toHaveAttribute('data-state', 'grow');
+    await expect(page.getByTestId('garden-grow-honey')).toHaveText('Med nosí včelky z úlu 🐝');
+    await expect(page.getByTestId('garden-dialog')).not.toContainText('žalud');
     await page.getByTestId('garden-pour-apple').click();
-    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(
-      'Nasypat jablíčko za 2 žaludy?',
-    );
-    await page.getByTestId('garden-yes').click();
-    await expect(page.getByTestId('garden-message')).toHaveText(DONE_TEXT.feeder);
-    expect(shops(api)).toBe(1);
+    await expect(page.getByTestId('garden-message')).toContainText('Nasypáno!');
+    expect(beyondStart(api)).toEqual([]);
     // Looking again: nobody comes without a game.
     await page.reload();
     await expect(page.getByTestId('world-animal-hedgehog')).toHaveCount(0);
     await playGame(page, api);
+    expect(stored(api).basket).toEqual({});
     await page.goto('/1/me/garden?place=fence');
     await expect(page.getByTestId('world-animal-hedgehog')).toHaveAttribute(
       'aria-label',
@@ -1250,13 +1257,14 @@ test.describe('logged in', () => {
     ).toHaveAttribute('data-state', 'known');
   });
 
-  test('a tamed friend wishes: the bubble in the world, a gift for acorns (one request)', async ({
+  test('a tamed friend wishes: the bubble in the world, the gift from the basket only (no request)', async ({
     page,
   }) => {
     const wishes = { ...emptyWishes(), games: 4, made: 0, lastDay: null };
+    const tree = plant('apple', 0, 0, { growth: 8, produce: 1 });
     const api = await open(
       page,
-      purse(bed(), { ...animals({ hedgehog: TAME_VISITS }), [WISHES.key]: wishes }),
+      purse(bed([tree], 2), { ...animals({ hedgehog: TAME_VISITS }), [WISHES.key]: wishes }),
     );
     await page.goto('/1/me/garden?place=fence');
     await expect(page.getByTestId('world-wish')).toHaveCount(0);
@@ -1264,13 +1272,22 @@ test.describe('logged in', () => {
     await page.goto('/1/me/garden?place=fence');
     const bubble = page.getByTestId('world-wish');
     await expect(bubble).toHaveAttribute('data-wish', 'hedgehog-apple');
+    // Nothing in the basket: what to grow, never a price.
     await bubble.click();
-    await page.getByTestId('garden-wish-buy').click();
-    await expect(page.getByTestId('garden-dialog').getByRole('heading')).toHaveText(/^Darovat /);
-    await page.getByTestId('garden-yes').click();
+    await expect(page.getByTestId('garden-wish-grow')).toHaveText('Vypěstuj: jabloň 🌱');
+    await expect(page.getByTestId('garden-wish-basket')).toHaveCount(0);
+    await expect(page.getByTestId('garden-dialog')).not.toContainText('žalud');
+    await page.getByTestId('garden-close').click();
+    // An apple picked into the basket: given from it.
+    await page.goto('/1/me/garden');
+    await page.getByTestId(`garden-fruit-${BED}-0-0-0`).click();
+    await page.goto('/1/me/garden?place=fence');
+    await page.getByTestId('world-wish').click();
+    await page.getByTestId('garden-wish-basket').click();
     await expect(page.getByTestId('garden-message')).toContainText('Darováno');
     await expect(bubble).toHaveCount(0);
-    expect(shops(api)).toBe(1);
+    expect(shops(api)).toBe(0);
+    await playGame(page, api);
     expect(api.wallet().parts?.[WISHES.key]).toMatchObject({ fulfilled: ['hedgehog-apple'] });
   });
 

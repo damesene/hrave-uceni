@@ -25,14 +25,6 @@ import SunHat from '#lib/owl/props/SunHat.svelte';
 import WizardHat from '#lib/owl/props/WizardHat.svelte';
 import Bookshelf from './art/Bookshelf.svelte';
 import FlowerPot from './art/FlowerPot.svelte';
-import FoodApple from './art/FoodApple.svelte';
-import FoodBerries from './art/FoodBerries.svelte';
-import FoodCookie from './art/FoodCookie.svelte';
-import FoodHoney from './art/FoodHoney.svelte';
-import FoodPancake from './art/FoodPancake.svelte';
-import FoodPie from './art/FoodPie.svelte';
-import FoodSeeds from './art/FoodSeeds.svelte';
-import FoodSoup from './art/FoodSoup.svelte';
 import Garland from './art/Garland.svelte';
 import Hammock from './art/Hammock.svelte';
 import HomeCosy from './art/HomeCosy.svelte';
@@ -89,18 +81,6 @@ export const SCENE_ART: Record<string, Drawing> = {
   'home-cosy': HomeCosy,
   'home-hollow': HomeHollow,
   'home-treehouse': HomeTreehouse,
-};
-
-/** Food, in owl units, held in the owl's `hand` slot while she eats. */
-export const FOOD_ART: Record<string, Drawing> = {
-  'food-berries': FoodBerries,
-  'food-seeds': FoodSeeds,
-  'food-apple': FoodApple,
-  'food-cookie': FoodCookie,
-  'food-honey': FoodHoney,
-  'food-pancake': FoodPancake,
-  'food-soup': FoodSoup,
-  'food-pie': FoodPie,
 };
 
 /** The picture of a trick on its shop card. */
@@ -162,8 +142,6 @@ export function previewBox(id: string): string {
     case 'home':
     case 'sky':
       return '0 0 400 300';
-    case 'food':
-      return '-26 -28 52 50';
     case 'bubbles': {
       const glyph = (OWL_ART[id]?.args?.glyph as { w: number } | undefined)?.w ?? 60;
       const half = glyph / 2 + 16;

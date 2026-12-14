@@ -216,13 +216,22 @@ describe.each(STORES)('%s store', (_, make) => {
     // F6: the game's acorn in the wallet (nest.json), spent in the shop with a conditional write.
     const bought = await post(
       '/api/shop',
-      { id: 'buy-0000001', kind: 'food', tz: 60, grade: '2', item: 'food-apple' },
+      {
+        id: 'buy-0000001',
+        kind: 'seed',
+        tz: 60,
+        grade: '2',
+        seed: 'carrot',
+        area: 'flowerbed',
+        col: 0,
+        row: 0,
+      },
       cookie,
     );
     expect(bought.status).toBe(200);
     const wallet = (await bought.json()) as { wallet: { acorns: number } };
     expect(wallet.wallet.acorns).toBeGreaterThanOrEqual(0);
-    expect((await store.read('users/anicka/nest.json'))?.text).toContain('"food-apple":1');
+    expect((await store.read('users/anicka/nest.json'))?.text).toContain('"seed":"carrot"');
   });
 });
 

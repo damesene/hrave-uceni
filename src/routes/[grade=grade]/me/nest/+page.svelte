@@ -27,7 +27,7 @@
     type NestItem,
   } from '#lib/nest/catalogue.js';
   import { HUES, hueName, hueOf, recolorable } from '#lib/nest/colors.js';
-  import { fullness, FULLNESS_TEXT, THANKS, type Fullness } from '#lib/nest/food.js';
+  import { fullness, FULLNESS_TEXT, type Fullness } from '#lib/nest/food.js';
   import {
     activeSpell,
     activeSpells,
@@ -56,7 +56,7 @@
   import { friendsOf } from '#lib/nest/animals.js';
   import AnimalPicture from '#lib/nest/art/AnimalPicture.svelte';
   import { askText, DONE_TEXT, PUT_ON, TAKE_OFF, VERBS } from '#lib/nest/verbs.js';
-  import { after, delay } from '#lib/utils.js';
+  import { delay } from '#lib/utils.js';
   import { hideThought, owlThought, thoughtHref } from '#lib/state/thought.js';
 
   /**
@@ -102,7 +102,7 @@
     );
   }
   /**
-   * The tab to open: `?tab=food`, or `?item=<id>` (the owl's thought about a
+   * The tab to open: `?tab=sky`, or `?item=<id>` (the owl's thought about a
    * thing: its tab, the card shown); also when the thought is tapped here.
    */
   $effect(() => {
@@ -141,12 +141,10 @@
    */
   let swapping = $state<NestItem | null>(null);
   let swapDialog = $state<Dialog>();
-  let eating = $state<string | null>(null);
   let trickIndex = -1;
   let now = $state(Date.now());
 
   const destroyed = destroySignal();
-  const meal = sequence(destroyed);
   const act = sequence(destroyed);
 
   // The time moves on (spells end at midnight, the owl gets peckish): a look each half minute.
@@ -173,8 +171,7 @@
 
   /** What a card shows: why it cannot be bought, or what can be done with it. */
   function cardState(item: NestItem) {
-    if (item.category !== 'food' && nest.owned.includes(item.id))
-      return inUse(nest, item.id) ? 'used' : 'owned';
+    if (nest.owned.includes(item.id)) return inUse(nest, item.id) ? 'used' : 'owned';
     const check = canBuy(nest, item, balance, stats);
     if (check.ok) return 'buy';
     return check.reason === 'owned' || check.reason === 'unknown' ? 'owned' : check.reason;
@@ -218,16 +215,10 @@
       return;
     }
     const item = asked.item;
-    const result = await buy(data.grade, item.category === 'food' ? 'food' : 'item', {
-      item: item.id,
-    });
+    const result = await buy(data.grade, 'item', { item: item.id });
     busy = false;
     if (notNow(result)) return;
     sceneInView();
-    if (item.category === 'food') {
-      feedOwl(item.id);
-      return;
-    }
     // Things got are on or in the nest at once (the purchase put them there).
     message = { kind: 'right', text: DONE_TEXT.item };
     if (item.category === 'tricks') {
@@ -235,25 +226,6 @@
       void show(item.trick, 2);
       if (!nest.tricks.includes(item.id)) askSwap(item);
     }
-  }
-
-  function feedOwl(id: string) {
-    now = Date.now();
-    eating = id;
-    play = null;
-    showing = false;
-    act.start();
-    run++;
-    message = { kind: 'info', text: THANKS };
-    const signal = meal.start();
-    after(
-      2500,
-      () => {
-        eating = null;
-        run++;
-      },
-      signal,
-    );
   }
 
   /** The nest arranged (free): shown at once, sent with the next results batch. */
@@ -325,7 +297,6 @@
    * a shout and its sound, `TRICK_MS` each. A tap meanwhile starts the next.
    */
   async function show(trick: TrickName, times = 1) {
-    if (eating) return;
     sceneInView();
     // The next tap goes on from this trick.
     trickIndex = tricks.findIndex((t) => t.category === 'tricks' && t.trick === trick);
@@ -342,7 +313,7 @@
 
   /** Tapping the owl: her tricks one after another. */
   function owlTapped() {
-    if (!tricks.length || eating) return;
+    if (!tricks.length) return;
     trickIndex = (trickIndex + 1) % tricks.length;
     const item = tricks[trickIndex];
     if (item.category === 'tricks') void show(item.trick);
@@ -373,15 +344,7 @@
   <div class="layout" class:open={things}>
     <section class="home" aria-label="Hnízdo">
       <div class="scene-wrap" bind:this={scene}>
-        <NestScene
-          state={nest}
-          {play}
-          {run}
-          {showing}
-          {eating}
-          spells={spellsOn}
-          onowl={owlTapped}
-        />
+        <NestScene state={nest} {play} {run} {showing} spells={spellsOn} onowl={owlTapped} />
         {#if friends.length}
           <ul class="friends" aria-label="Kamarádi u hnízda">
             {#each friends.slice(0, 6) as id (id)}
@@ -544,7 +507,7 @@
                       disabled={busy}
                       data-testid="nest-buy-{item.id}"
                     >
-                      {item.category === 'food' ? VERBS.food : VERBS.item}
+                      {VERBS.item}
                     </button>
                   {:else if s === 'short'}
                     {@render short(item.price - balance, item.id)}
@@ -614,9 +577,7 @@
           ? spellOn && spellOn.id !== confirming.spell.id
             ? 'Vyměnit'
             : VERBS.spell
-          : confirming.item.category === 'food'
-            ? VERBS.food
-            : VERBS.item}
+          : VERBS.item}
       </button>
     {/if}
   {/snippet}
@@ -633,13 +594,7 @@
       {#if confirming.kind === 'item'}
         <span class="picture big"><ItemPicture id={confirming.item.id} /></span>
         <h2 id="nest-confirm-title">
-          <AcornText
-            text={askText(
-              confirming.item.category === 'food' ? 'food' : 'item',
-              confirming.item.accusative,
-              confirming.item.price,
-            )}
-          />
+          <AcornText text={askText('item', confirming.item.accusative, confirming.item.price)} />
         </h2>
       {:else}
         <span class="picture big spell-picture" aria-hidden="true">{confirming.spell.emoji}</span>

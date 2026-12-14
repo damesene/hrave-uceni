@@ -103,7 +103,7 @@ test.describe('nest', () => {
     await expect(page.getByTestId('header-balance').locator('svg.acorn')).toBeVisible();
     await expect(page.getByTestId('nest-scene')).toHaveAttribute('data-home', 'home-nest');
     await expect(owl(page).locator('[data-slot="bubble"]')).toHaveCount(1);
-    for (const tab of ['wear', 'decor', 'home', 'sky', 'tricks', 'bubbles', 'food']) {
+    for (const tab of ['wear', 'decor', 'home', 'sky', 'tricks', 'bubbles']) {
       await page.getByTestId(`nest-tab-${tab}`).click();
       await expect(page.getByTestId(`nest-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByTestId('nest-items').locator('li').first()).toBeVisible();
@@ -217,9 +217,8 @@ test.describe('nest', () => {
     });
     expect(color).toBe(muted);
     await expect(page.locator('[data-kind="wrong"]')).toHaveCount(0);
-    // Food is still in reach.
-    await page.getByTestId('nest-tab-food').click();
-    await expect(page.getByTestId('nest-buy-food-berries')).toBeVisible();
+    // Food is grown, never got here (owner, 2026-12-14).
+    await expect(page.getByTestId('nest-tab-food')).toHaveCount(0);
   });
 
   test('a new home changes the scene; things go into the nest', async ({ page }) => {
@@ -559,24 +558,6 @@ test.describe('nest', () => {
       }
     },
   );
-
-  test('feeding: "Mňam, děkuju!", full, and again when full', async ({ page }) => {
-    await open(page);
-    await goNest(page);
-    await expect(page.getByTestId('nest-fullness')).toHaveAttribute('data-fullness', 'content');
-    await page.getByTestId('nest-tab-food').click();
-    await page.getByTestId('nest-buy-food-apple').click();
-    await expect(page.getByTestId('nest-confirm')).toContainText('Dát sově jablíčko za 1 žalud?');
-    await page.getByTestId('nest-yes').click();
-    await expect(page.getByTestId('nest-message')).toHaveText('Mňam, děkuju!');
-    await expect(owl(page)).toHaveAttribute('data-play', 'eat');
-    await expect(page.getByTestId('nest-fullness')).toHaveText('Sova je najedená 😊');
-    await skipPause(page);
-    await expect(owl(page).locator('[data-slot="hand"]')).toHaveCount(0);
-    await page.getByTestId('nest-buy-food-apple').click();
-    await page.getByTestId('nest-yes').click();
-    await expect(page.getByTestId('header-balance')).toHaveText('98 žaludů');
-  });
 
   test('the dressed owl on the menus and "Můj pokrok", in its colour', async ({ page }) => {
     const api = await open(page, {

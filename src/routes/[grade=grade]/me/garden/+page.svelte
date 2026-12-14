@@ -40,6 +40,7 @@
     fitsText,
     FOOTPRINT,
     getSeed,
+    growText,
     PRODUCE,
     SEED_PRICE,
     shapeText,
@@ -60,13 +61,13 @@
     type Food,
   } from '#lib/nest/animals.js';
   import AnimalPicture from '#lib/nest/art/AnimalPicture.svelte';
-  import { getItem, unlocked, unlockText } from '#lib/nest/catalogue.js';
+  import { getItem } from '#lib/nest/catalogue.js';
   import { hueOf } from '#lib/nest/colors.js';
   import { activeSpells } from '#lib/nest/spells.js';
   import { activeTricks } from '#lib/nest/tricks.js';
   import { emptyNest } from '#lib/nest/state.js';
-  import { THANKS } from '#lib/nest/food.js';
-  import { askText, DONE_TEXT, VERBS, type VerbKind } from '#lib/nest/verbs.js';
+  import { owlEats, THANKS } from '#lib/nest/food.js';
+  import { askText, BASKET_VERBS, DONE_TEXT, VERBS, type VerbKind } from '#lib/nest/verbs.js';
   import { getWish } from '#lib/nest/wishes.js';
   import { TAME_VISITS } from '#lib/economy/numbers.js';
   import { routes } from '#lib/routes.js';
@@ -102,10 +103,12 @@
   /**
    * The owl's world (owner, "the owl's world"): the garden's beds with their
    * cans and baskets, the animals' feeding places, the tree with the nest,
-   * on one landscape (`World`). Sowing, a column, an area, food at a feeding
-   * place and a gift cost acorns (one request each, `buy`, after a confirm);
-   * pouring, picking, moving, pulling out and giving from the basket are
-   * free (with the next results batch, `changeGarden`). Nothing wilts or
+   * on one landscape (`World`). Sowing, a column, an area and a thing to
+   * build cost acorns (one request each, `buy`, after a confirm); pouring,
+   * picking, moving, pulling out and giving from the basket are free (with
+   * the next results batch, `changeGarden`). Food is never bought (owner,
+   * 2026-12-14): the owl, the feeding places and the wishes get it from the
+   * basket. Nothing wilts or
    * dies. Everything shown is the wallet's (synced).
    */
   let { data }: PageProps = $props();
@@ -187,7 +190,7 @@
     const parts: string[] = [];
     const g = gardenNews(garden);
     if (g?.sunshine) parts.push(`Od minule ${g.sunshine}× zasvítilo sluníčko ☀️`);
-    if (g?.newFruit) parts.push('dozrálo ovoce 🧺');
+    if (g?.newFruit) parts.push('dozrála úroda 🧺');
     if (g?.newWeeds) parts.push('vyrostl plevel 🌿');
     const n = nestNews(animals, wishes, account.wallet?.nest.owned ?? []);
     for (const id of n?.tamed ?? []) parts.push(ANIMALS[id].tamed);
@@ -564,17 +567,13 @@
       changeGarden(data.grade, 'basket-feeder', { food: to.id });
       message = {
         kind: 'right',
-        text: `${DONE_TEXT.feeder} ${FEEDING_PLACES[to.place].name}: kdo přijde po další hře? 👀`,
+        text: `Nasypáno! ${FEEDING_PLACES[to.place].name}: kdo přijde po další hře? 👀`,
       };
     }
   }
   function foodState(f: Food) {
     if (!canFill(animals, f.place)) return 'full';
-    if (!unlocked(f.unlock, stats)) return 'locked';
-    return balance < f.price ? 'short' : 'ok';
-  }
-  function pourFood(f: Food) {
-    confirm('feeder', f.accusative, f.price, () => buy(data.grade, 'feeder', { food: f.id }));
+    return inBasket(garden, f.produce) ? 'ok' : 'grow';
   }
   /** A thing of the world: built (the hive says what it does), locked (why), or to build. */
   function onthing(view: ThingView) {
@@ -600,12 +599,6 @@
     message = friends.includes(id)
       ? { kind: 'info', text: a.tamed }
       : { kind: 'info', text: `${a.name}: ${n} z ${TAME_VISITS} návštěv. Pak bude kamarád 💛` };
-  }
-  function giftWish() {
-    if (!wish) return;
-    confirm('gift', wish.gift.accusative, wish.gift.price, () =>
-      buy(data.grade, 'gift', { wish: wish.id }),
-    );
   }
 </script>
 
@@ -838,14 +831,16 @@
             <ChoiceRow name={produceName(id)} testid="garden-produce-{id}" data-count={n}>
               {#snippet picture()}<ProducePicture {id} />{/snippet}
               {#snippet line()}V košíku: {n}{/snippet}
-              <button
-                class="btn btn-primary btn-sm"
-                type="button"
-                onclick={() => give(id, 'owl')}
-                data-testid="garden-give-owl"
-              >
-                🦉 {VERBS.food}
-              </button>
+              {#if owlEats(id)}
+                <button
+                  class="btn btn-primary btn-sm"
+                  type="button"
+                  onclick={() => give(id, 'owl')}
+                  data-testid="garden-give-owl"
+                >
+                  🦉 {BASKET_VERBS.owl}
+                </button>
+              {/if}
               {#if uses.wish}
                 <button
                   class="btn btn-primary btn-sm"
@@ -853,7 +848,7 @@
                   onclick={() => give(id, 'wish')}
                   data-testid="garden-give-wish"
                 >
-                  {VERBS.gift}: {uses.wish.who}
+                  {BASKET_VERBS.wish}: {uses.wish.who}
                 </button>
               {/if}
               {#each uses.foods as f (f.id)}
@@ -863,7 +858,7 @@
                   onclick={() => give(id, f)}
                   data-testid="garden-give-{f.place}"
                 >
-                  {VERBS.feeder}
+                  {BASKET_VERBS.feeder}
                   {FEEDING_PLACES[f.place].into}
                 </button>
               {/each}
@@ -893,26 +888,23 @@
               {friends.includes(f.animal) ? 'kamarád 💛' : `${n} z ${TAME_VISITS}`}
             {/snippet}
             {#if state === 'ok'}
+              {@const from = inBasket(garden, f.produce)!}
               <button
                 class="btn btn-primary btn-sm"
                 type="button"
-                onclick={() => pourFood(f)}
+                onclick={() => give(from, f)}
                 data-testid="garden-pour-{f.id}"
               >
-                {VERBS.feeder} · <AcornText text={acornText`${acorns(f.price)}`} />
+                {BASKET_VERBS.feeder} z košíku
               </button>
-            {:else if state === 'short'}
-              <span>
-                <AcornText text={acornText`Ještě nasbírej ${acorns(f.price - balance)}`} />
-              </span>
-            {:else if state === 'locked'}
-              <span>🔒 {unlockText(f.unlock)}</span>
+            {:else if state === 'grow'}
+              <span class="grow" data-testid="garden-grow-{f.id}">{growText(f.produce)}</span>
             {/if}
           </ChoiceRow>
         {/each}
       </ChoiceList>
     {:else if sheet?.kind === 'wish' && wish}
-      {@const fromBasket = wish.gift.produce ? inBasket(garden, wish.gift.produce) : null}
+      {@const fromBasket = inBasket(garden, wish.gift.produce)}
       <span class="big" aria-hidden="true"><AnimalPicture id={wish.friend} still /></span>
       <h2 id="garden-dialog-title">{wish.text}</h2>
       <div class="menu">
@@ -923,18 +915,11 @@
             onclick={() => give(fromBasket, 'wish')}
             data-testid="garden-wish-basket"
           >
-            {VERBS.gift} z košíku
+            {BASKET_VERBS.wish} z košíku
           </button>
+        {:else}
+          <p class="note" data-testid="garden-wish-grow">{growText(wish.gift.produce)}</p>
         {/if}
-        <button
-          class="btn btn-secondary btn-block"
-          type="button"
-          onclick={giftWish}
-          disabled={balance < wish.gift.price}
-          data-testid="garden-wish-buy"
-        >
-          <AcornText text={acornText`${VERBS.gift} za ${acorns(wish.gift.price)}`} />
-        </button>
       </div>
     {/if}
   </Dialog>
@@ -966,6 +951,11 @@
   .menu {
     display: grid;
     gap: 8px;
+  }
+  .grow {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-light);
   }
   .shape {
     display: inline-flex;

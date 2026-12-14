@@ -19,7 +19,7 @@ import {
   type WearSlot,
 } from './catalogue.js';
 import { isHue, recolorable } from './colors.js';
-import { feed, type Meals } from './food.js';
+import { owlEats, type Meals } from './food.js';
 import { isSpellId, oneSpell } from './spells.js';
 
 export interface NestState {
@@ -100,9 +100,7 @@ export function canBuy(
   stats: NestStats,
 ): CanBuy {
   if (!item) return { ok: false, reason: 'unknown' };
-  // Food is eaten, never owned: it can always be bought again.
-  if (item.category !== 'food' && state.owned.includes(item.id))
-    return { ok: false, reason: 'owned' };
+  if (state.owned.includes(item.id)) return { ok: false, reason: 'owned' };
   if (!unlocked(item.unlock, stats)) return { ok: false, reason: 'locked' };
   if (item.requires && !state.owned.includes(item.requires))
     return { ok: false, reason: 'needs', item: item.requires };
@@ -113,21 +111,16 @@ export function canBuy(
 export type Bought = { ok: true; state: NestState; balance: number } | ({ ok: false } & BuyRefusal);
 
 /**
- * One purchase: the price taken, the item owned. Food is eaten at once
- * (`now` is its time); nothing else is put on: that is the page's choice.
+ * One purchase: the price taken, the item owned; nothing is put on: that is
+ * the page's choice. (Food is never bought: the owl eats from the garden's
+ * basket, food.ts.)
  */
-export function buy(
-  state: NestState,
-  itemId: string,
-  balance: number,
-  stats: NestStats,
-  now: number,
-): Bought {
+export function buy(state: NestState, itemId: string, balance: number, stats: NestStats): Bought {
   const item = getItem(itemId);
   const check = canBuy(state, item, balance, stats);
   if (!check.ok) return check;
-  const next = item!.category === 'food' ? feed(state, item!, now) : clone(state);
-  if (item!.category !== 'food') next.owned.push(item!.id);
+  const next = clone(state);
+  next.owned.push(item!.id);
   return { ok: true, state: next, balance: balance - item!.price };
 }
 
@@ -238,7 +231,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 export function normalizeNest(raw: unknown): NestState {
   const state = emptyNest();
   if (!isRecord(raw) || raw.version !== 1) return state;
-  const known = new Set(ITEMS.filter((i) => i.category !== 'food').map((i) => i.id));
+  const known = new Set(ITEMS.map((i) => i.id));
   if (Array.isArray(raw.owned))
     for (const id of raw.owned)
       if (typeof id === 'string' && known.has(id) && !state.owned.includes(id))
@@ -303,7 +296,6 @@ function normalizeMeals(raw: unknown): Meals {
     meals.lastMeal = raw.lastMeal;
   if (isRecord(raw.fed))
     for (const [id, n] of Object.entries(raw.fed))
-      if (getItem(id)?.category === 'food' && typeof n === 'number' && Number.isInteger(n) && n > 0)
-        meals.fed[id] = n;
+      if (owlEats(id) && typeof n === 'number' && Number.isInteger(n) && n > 0) meals.fed[id] = n;
   return meals;
 }

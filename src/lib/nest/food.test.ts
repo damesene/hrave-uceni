@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { getItem } from './catalogue.js';
-import { FULL_HOURS, feed, fullness, PECKISH_AFTER_HOURS, THANKS } from './food.js';
+import { PRODUCE } from '../garden/seeds.js';
+import {
+  FULL_HOURS,
+  feed,
+  fullness,
+  OWL_MEALS,
+  owlEats,
+  PECKISH_AFTER_HOURS,
+  THANKS,
+} from './food.js';
 import { emptyNest } from './state.js';
 
 const HOUR = 3_600_000;
 const T = Date.UTC(2026, 11, 13, 12);
-const berries = getItem('food-berries')!;
-const pie = getItem('food-pie')!;
+const berries = 'strawberry';
+const pie = 'honey';
 
 describe('feeding the owl', () => {
   it('a new owl is content, never hungry', () => {
@@ -45,14 +53,20 @@ describe('feeding the owl', () => {
     const once = feed(emptyNest(), berries, T);
     const twice = feed(once, berries, T + HOUR);
     expect(fullness(twice, T + HOUR)).toBe('full');
-    expect(twice.meals.fed).toEqual({ 'food-berries': 2 });
+    expect(twice.meals.fed).toEqual({ strawberry: 2 });
     expect(twice.meals.lastFedAt).toBe(T + HOUR);
-    expect(once.meals.fed).toEqual({ 'food-berries': 1 });
+    expect(once.meals.fed).toEqual({ strawberry: 1 });
     expect(THANKS).toBe('Mňam, děkuju!');
   });
 
-  it('ignores what is not food', () => {
+  it('ignores what she does not eat (hay, leaves, anything else)', () => {
     const state = emptyNest();
-    expect(feed(state, getItem('bow')!, T)).toBe(state);
+    for (const not of ['hay', 'leaves', 'bow', 'food-pie']) expect(feed(state, not, T)).toBe(state);
+  });
+
+  it('eats produce of the garden only, every meal a size (owner, 2026-12-14: food is grown)', () => {
+    for (const p of Object.keys(OWL_MEALS)) expect(Object.hasOwn(PRODUCE, p), p).toBe(true);
+    expect(owlEats('apple')).toBe(true);
+    expect(owlEats('hay')).toBe(false);
   });
 });

@@ -32,7 +32,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
     const t = chooseThought(base({ wishes: wishing(), garden: withWeed(), fullness: 'peckish' }));
     expect(t).toEqual({
       kind: 'wish',
-      text: 'Vrabec by si zobl semínka 🌻',
+      text: 'Vrabec by si zobl zrní 🌾',
       target: { to: 'world', place: 'nest' },
     });
   });
@@ -44,7 +44,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
     });
     expect(chooseThought(base({ garden: withFruit(), fullness: 'peckish' }))).toMatchObject({
       kind: 'fruit',
-      text: 'Na zahrádce dozrálo ovoce 🧺',
+      text: 'Na zahrádce dozrála úroda 🧺',
     });
   });
 
@@ -52,7 +52,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
     expect(chooseThought(base({ fullness: 'peckish' }))).toEqual({
       kind: 'hunger',
       text: 'Trochu mi kručí v bříšku 🍓',
-      target: { to: 'food' },
+      target: { to: 'world', place: 'flowerbed' },
     });
     expect(chooseThought(base({ fullness: 'full' }))?.kind).not.toBe('hunger');
   });
@@ -78,7 +78,7 @@ describe("the owl's thought (one at a time, by priority)", () => {
     expect(code).not.toMatch(/catalogue|price|balance|acorn|canBuy/);
     for (const t of thoughts) {
       expect(t.text, t.text).not.toMatch(/\u{1F330}|žalud|\d/u);
-      expect(['world', 'food']).toContain(t.target.to);
+      expect(t.target.to).toBe('world');
       expect(Object.keys(t).sort()).toEqual(['kind', 'target', 'text']);
     }
   });

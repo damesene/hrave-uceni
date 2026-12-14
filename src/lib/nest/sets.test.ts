@@ -13,7 +13,6 @@ describe('sets', () => {
       for (const id of set.items) {
         const item = getItem(id);
         expect(item, `${set.id}: ${id}`).toBeDefined();
-        expect(item!.category).not.toBe('food');
         expect(item!.starter, `${set.id}: ${id} is a starter`).toBeFalsy();
       }
     }

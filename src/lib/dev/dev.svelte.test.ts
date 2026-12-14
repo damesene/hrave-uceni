@@ -102,13 +102,14 @@ describe('stages', () => {
       expect(await json(historyKey(DEV_LOGIN, day), parseHistory)).not.toBeNull();
     const wallet = await json(walletKey(DEV_LOGIN), parseWallet);
     expect(wallet!.acorns).toBeGreaterThan(0);
-    // The garden: the first area (Záhonek), a second column, a flower and a bush.
+    // The garden: the first area (Záhonek), a second column, a bush (its flower picked whole);
+    // Louka's oats grew the grain the sparrow was fed (food is only grown).
     const garden = gardenOf(wallet!);
     expect(garden.areas.flowerbed).toMatchObject({ columns: 2 });
-    expect(garden.areas.flowerbed!.plants).toHaveLength(2);
-    expect(animalsOf(wallet!).visits).toMatchObject({ sparrow: 3, squirrel: 1 });
-    // The squirrel's bowl built first ("Postavit"), so the squirrel can come.
-    expect(thingsOf(wallet!).built).toEqual(['nut-bowl']);
+    expect(garden.areas.flowerbed!.plants.map((p) => p.seed)).toEqual(['currant']);
+    expect(garden.areas.meadow).toBeDefined();
+    expect(animalsOf(wallet!).visits).toMatchObject({ sparrow: 3 });
+    expect(thingsOf(wallet!).built).toEqual([]);
     expect(wishesOf(wallet!).open).not.toBeNull();
     // An account plays every grade: the current one most, the other too.
     expect(Object.keys(progress!.best).toSorted()).toEqual(['1', '2']);
@@ -128,9 +129,10 @@ describe('stages', () => {
     );
     // The first game opens the Záhonek in any grade; the stage widens and sows the area open.
     const garden = gardenOf((await json(walletKey(DEV_LOGIN), parseWallet))!);
-    expect(Object.keys(garden.areas)).toEqual(['flowerbed']);
+    // Louka after it, for the sparrow's oats.
+    expect(Object.keys(garden.areas)).toEqual(['flowerbed', 'meadow']);
     expect(garden.areas.flowerbed).toMatchObject({ columns: 2 });
-    expect(garden.areas.flowerbed!.plants).toHaveLength(2);
+    expect(garden.areas.flowerbed!.plants.map((p) => p.seed)).toEqual(['currant']);
   });
 
   it('month has more than a week; start is one day', async () => {

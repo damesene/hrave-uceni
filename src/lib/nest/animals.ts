@@ -5,15 +5,17 @@
  * never by time, never by chance):
  *
  * - **Feeding places** (`FEEDING_PLACES`): the child pours food at a place
- *   (acorns, `kinds/feeder.ts`, or produce from the basket); each food
- *   belongs to one place and brings one animal with the next game. The bird
+ *   from the basket (`kinds/basket-feeder.ts`; owner, 2026-12-14: food is
+ *   only grown, never bought); each food is produce of the garden (or the
+ *   beehive's honey), belongs to one place and brings one animal with the
+ *   next game. The bird
  *   feeder on the tree's branch is for birds only, the krmelec at the forest
  *   edge for the deer and the hare, the bowl by the fence for the hedgehog
  *   and the badger, the nut bowl at the tree's foot for the squirrel. Only
  *   the bird feeder stands from the start; the others are built for acorns
  *   first (`src/lib/world/things.ts`).
- * - **The garden** (`GARDEN_SIGNS`): the butterfly comes to a flower in
- *   bloom, the snail to a bed with something growing, the ladybird to a
+ * - **The garden** (`GARDEN_SIGNS`): the butterfly comes to any grown
+ *   one-cell plant, the snail to a bed with something growing, the ladybird to a
  *   grown bush, the mouse to a basket with something in it, the owlet to a
  *   grown tree. One of them comes with each game (the first in order whose
  *   sign holds and who has not come that local day).
@@ -23,8 +25,7 @@
  * One state per child, in the wallet (`src/lib/economy/yard.ts`). Pure;
  * relative imports only (the API runs it).
  */
-import { ACORN_PICTURE } from '../acorns.js';
-import { FEEDER_TERMS, TAME_VISITS, type Unlock } from '../economy/numbers.js';
+import { TAME_VISITS } from '../economy/numbers.js';
 import { stage, type GardenState } from '../garden/garden.js';
 import { getSeed, type ProduceId } from '../garden/seeds.js';
 
@@ -47,7 +48,10 @@ export type AnimalId = (typeof ANIMAL_IDS)[number];
 
 export type FeedingPlaceId = 'bird-feeder' | 'nut-bowl' | 'krmelec' | 'bowl';
 
-/** What brings a garden animal: something in the garden, checked after each game. */
+/**
+ * What brings a garden animal: something in the garden, checked after each
+ * game (`flower-grown`: any grown one-cell plant).
+ */
 export type GardenSign = 'plant' | 'flower-grown' | 'bush-grown' | 'basket' | 'tree-grown';
 
 export interface Animal {
@@ -210,56 +214,55 @@ export const FEEDING_PLACE_IDS = Object.keys(FEEDING_PLACES) as FeedingPlaceId[]
 
 export interface Food {
   id: string;
-  /** "Lojová koule". */
+  /** "Zrní". */
   name: string;
-  /** "Nasypat lojovou kouli za 2 žaludy?" */
+  /** "zrní" ("Nasypat zrní do krmítka"). */
   accusative: string;
-  /** For screen readers; the picture is the drawn produce or `FOOD_PICTURE`. */
+  /** For screen readers; the picture is the drawn produce. */
   emoji: string;
   place: FeedingPlaceId;
   /** The one animal this food brings. */
   animal: AnimalId;
-  /** From `FEEDER_TERMS`. */
-  price: number;
-  unlock: Unlock;
-  /** Produce from the basket that does as this food, free and without the unlock. */
-  produce?: ProduceId[];
+  /**
+   * The produce from the basket that is this food (owner, 2026-12-14: every
+   * food is grown, never bought; the badger's honey is the beehive's).
+   */
+  produce: readonly ProduceId[];
 }
 
-const BERRIES: ProduceId[] = ['currant', 'strawberry'];
-
-const RAW: readonly Omit<Food, 'price' | 'unlock'>[] = [
+const RAW: readonly Food[] = [
   {
-    id: 'seeds',
-    name: 'Semínka',
-    accusative: 'semínka',
-    emoji: '🌻',
+    id: 'grain',
+    name: 'Zrní',
+    accusative: 'zrní',
+    emoji: '🌾',
     place: 'bird-feeder',
     animal: 'sparrow',
-    produce: ['sunflower-seeds'],
+    produce: ['grain'],
   },
   {
-    id: 'suet',
-    name: 'Lojová koule',
-    accusative: 'lojovou kouli',
-    emoji: '🟤',
+    id: 'seeds',
+    name: 'Slunečnicová semínka',
+    accusative: 'slunečnicová semínka',
+    emoji: '🌻',
     place: 'bird-feeder',
     animal: 'tit',
+    produce: ['sunflower-seeds'],
   },
   {
     id: 'berries',
     name: 'Bobule',
     accusative: 'bobule',
-    emoji: '🫐',
+    emoji: '🍓',
     place: 'bird-feeder',
     animal: 'jay',
-    produce: BERRIES,
+    produce: ['currant', 'strawberry'],
   },
   {
-    id: 'acorns',
-    name: 'Žaludy',
-    accusative: 'žaludy',
-    emoji: ACORN_PICTURE,
+    id: 'nuts',
+    name: 'Oříšky',
+    accusative: 'oříšky',
+    emoji: '🥜',
     place: 'nut-bowl',
     animal: 'squirrel',
     produce: ['hazelnut'],
@@ -268,9 +271,10 @@ const RAW: readonly Omit<Food, 'price' | 'unlock'>[] = [
     id: 'hay',
     name: 'Seno',
     accusative: 'seno',
-    emoji: '🌾',
+    emoji: '🌿',
     place: 'krmelec',
     animal: 'deer',
+    produce: ['hay'],
   },
   {
     id: 'carrot',
@@ -301,7 +305,7 @@ const RAW: readonly Omit<Food, 'price' | 'unlock'>[] = [
   },
 ];
 
-export const FOODS: readonly Food[] = RAW.map((food) => ({ ...food, ...FEEDER_TERMS[food.id] }));
+export const FOODS: readonly Food[] = RAW;
 
 const FOOD_BY_ID = new Map(FOODS.map((f) => [f.id, f]));
 export const getFood = (id: string): Food | undefined => FOOD_BY_ID.get(id);

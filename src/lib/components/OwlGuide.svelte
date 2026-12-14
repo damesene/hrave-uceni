@@ -30,9 +30,9 @@
     menu?: boolean;
     /** What the owl wears from the nest (each takes its slot). */
     worn?: readonly OwlProp[];
-    /** Pose changes on top of the outfit's (the nest: eating). */
+    /** Pose changes on top of the outfit's (the nest: a trick's show). */
     mood?: Partial<Pose>;
-    /** A trick or the eating animation, played once on top of the pose's. */
+    /** A trick, played once on top of the pose's. */
     play?: OwlAnimation | null;
   }
 
@@ -287,8 +287,8 @@
   }
 
   /*
-   * The nest's tricks (each a 1.8s show, TRICK_MS in src/lib/nest/tricks.ts)
-   * and eating, played once (a new run remounts the owl). They come after bob,
+   * The nest's tricks (each a 1.8s show, TRICK_MS in src/lib/nest/tricks.ts),
+   * played once (a new run remounts the owl). They come after bob,
    * so a trick on the whole owl replaces the bob while it plays.
    */
   /*
@@ -338,9 +338,6 @@
   }
   .anim-hoot .owl-all {
     animation: owlPuff 0.9s ease-in-out 2;
-  }
-  .anim-eat .owl-head {
-    animation: owlEat 0.5s ease-in-out 3;
   }
 
   @keyframes owlWink {
@@ -467,15 +464,6 @@
     }
     50% {
       transform: scale(1.1, 1.06);
-    }
-  }
-  @keyframes owlEat {
-    0%,
-    100% {
-      transform: rotate(0) translateY(0);
-    }
-    50% {
-      transform: rotate(5deg) translateY(4px);
     }
   }
 

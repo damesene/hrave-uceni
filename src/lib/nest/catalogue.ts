@@ -21,7 +21,7 @@ import { plural } from '../czech.js';
 import { ITEM_TERMS, type Unlock } from '../economy/numbers.js';
 
 /** The shop's tabs, in order. */
-export type CategoryId = 'wear' | 'decor' | 'home' | 'sky' | 'tricks' | 'bubbles' | 'food';
+export type CategoryId = 'wear' | 'decor' | 'home' | 'sky' | 'tricks' | 'bubbles';
 
 export interface Category {
   id: CategoryId;
@@ -37,7 +37,6 @@ export const CATEGORIES: readonly Category[] = [
   { id: 'sky', name: 'Obloha a kouzla', emoji: '🌈' },
   { id: 'tricks', name: 'Triky', emoji: '🎭' },
   { id: 'bubbles', name: 'Bubliny', emoji: '💬' },
-  { id: 'food', name: 'Jídlo', emoji: '🍓' },
 ];
 
 /** Where the owl wears a thing (anchors in src/lib/owl/owl.ts, SLOTS). */
@@ -114,14 +113,7 @@ export type NestItem =
   | (ItemBase & { category: 'decor'; slot: Exclude<SceneSlot, 'home' | 'sky'> })
   | (ItemBase & { category: 'home'; slot: 'home' })
   | (ItemBase & { category: 'sky'; slot: 'sky' })
-  | (ItemBase & { category: 'tricks'; trick: TrickName })
-  | (ItemBase & { category: 'food'; meal: MealSize });
-
-/**
- * How long a meal keeps the owl "najedená" (food.ts). Food is never owned:
- * buying it feeds the owl at once.
- */
-export type MealSize = 'snack' | 'meal' | 'feast';
+  | (ItemBase & { category: 'tricks'; trick: TrickName });
 
 const RAW: readonly DistributiveOmit<NestItem, 'price' | 'unlock'>[] = [
   // Na sovu
@@ -404,64 +396,6 @@ const RAW: readonly DistributiveOmit<NestItem, 'price' | 'unlock'>[] = [
     name: 'Jdeme na to!',
     accusative: 'bublinu „Jdeme na to!“',
   },
-
-  // Jídlo: a game or less, eaten at once (never owned).
-  {
-    id: 'food-berries',
-    category: 'food',
-    meal: 'snack',
-    name: 'Borůvky',
-    accusative: 'borůvky',
-  },
-  {
-    id: 'food-seeds',
-    category: 'food',
-    meal: 'snack',
-    name: 'Semínka',
-    accusative: 'semínka',
-  },
-  {
-    id: 'food-apple',
-    category: 'food',
-    meal: 'snack',
-    name: 'Jablíčko',
-    accusative: 'jablíčko',
-  },
-  {
-    id: 'food-cookie',
-    category: 'food',
-    meal: 'snack',
-    name: 'Sušenka',
-    accusative: 'sušenku',
-  },
-  {
-    id: 'food-honey',
-    category: 'food',
-    meal: 'meal',
-    name: 'Med',
-    accusative: 'med',
-  },
-  {
-    id: 'food-pancake',
-    category: 'food',
-    meal: 'meal',
-    name: 'Palačinka',
-    accusative: 'palačinku',
-  },
-  {
-    id: 'food-soup',
-    category: 'food',
-    meal: 'meal',
-    name: 'Polévka',
-    accusative: 'polévku',
-  },
-  {
-    id: 'food-pie',
-    category: 'food',
-    meal: 'feast',
-    name: 'Žaludový koláč',
-    accusative: 'žaludový koláč',
-  },
 ];
 
 /** Every item with its price and unlock from economy/numbers.ts (one table to tune). */
@@ -485,9 +419,8 @@ export const itemsIn = (category: CategoryId): NestItem[] =>
 export const STARTERS: readonly NestItem[] = ITEMS.filter((item) => item.starter);
 
 /** Whether the item is worn by the owl (its drawing an owl prop), placed in the scene, or a trick. */
-export function itemPlace(item: NestItem): 'owl' | 'scene' | 'trick' | 'food' {
+export function itemPlace(item: NestItem): 'owl' | 'scene' | 'trick' {
   if (item.category === 'tricks') return 'trick';
-  if (item.category === 'food') return 'food';
   return item.category === 'wear' || item.category === 'bubbles' ? 'owl' : 'scene';
 }
 

@@ -21,7 +21,7 @@ const RICH = 10_000;
 function owning(...ids: string[]) {
   let state = emptyNest();
   for (const id of ids) {
-    const r = buy(state, id, RICH, { knownWords: 99, knownFacts: 99, games: 99, stickers: 99 }, T);
+    const r = buy(state, id, RICH, { knownWords: 99, knownFacts: 99, games: 99, stickers: 99 });
     if (!r.ok) throw new Error(`${id}: ${r.reason}`);
     state = r.state;
   }
@@ -39,13 +39,13 @@ describe('nest state', () => {
   });
 
   it('buys for the fixed price, once', () => {
-    const r = buy(emptyNest(), 'bow', 20, STATS, T);
+    const r = buy(emptyNest(), 'bow', 20, STATS);
     expect(r).toMatchObject({ ok: true, balance: 15 });
     if (!r.ok) return;
     expect(r.state.owned).toContain('bow');
     // Not put on by buying: the page decides.
     expect(r.state.worn.neck).toBeNull();
-    expect(buy(r.state, 'bow', 20, STATS, T)).toEqual({ ok: false, reason: 'owned' });
+    expect(buy(r.state, 'bow', 20, STATS)).toEqual({ ok: false, reason: 'owned' });
   });
 
   it('says how many acorns are missing', () => {
@@ -54,7 +54,7 @@ describe('nest state', () => {
       reason: 'short',
       missing: 3,
     });
-    expect(buy(emptyNest(), 'beanie', 5, STATS, T)).toMatchObject({ ok: false, reason: 'short' });
+    expect(buy(emptyNest(), 'beanie', 5, STATS)).toMatchObject({ ok: false, reason: 'short' });
   });
 
   it('refuses a locked item until it unlocks', () => {
@@ -78,17 +78,12 @@ describe('nest state', () => {
   });
 
   it('refuses unknown items', () => {
-    expect(buy(emptyNest(), 'unicorn', RICH, STATS, T)).toEqual({ ok: false, reason: 'unknown' });
+    expect(buy(emptyNest(), 'unicorn', RICH, STATS)).toEqual({ ok: false, reason: 'unknown' });
     expect(wear(emptyNest(), 'unicorn')).toEqual({ ok: false, reason: 'unknown' });
   });
 
-  it('feeds instead of owning food, and sells it again', () => {
-    const r = buy(emptyNest(), 'food-apple', 10, STATS, T);
-    expect(r).toMatchObject({ ok: true, balance: 9 });
-    if (!r.ok) return;
-    expect(r.state.owned).not.toContain('food-apple');
-    expect(r.state.meals).toEqual({ lastFedAt: T, lastMeal: 'snack', fed: { 'food-apple': 1 } });
-    expect(canBuy(r.state, getItem('food-apple'), 8, STATS)).toEqual({ ok: true });
+  it('sells no food: it is grown, never bought (owner, 2026-12-14)', () => {
+    expect(buy(emptyNest(), 'food-apple', 10, STATS)).toEqual({ ok: false, reason: 'unknown' });
   });
 
   it('wears only what is owned, one per slot', () => {
@@ -154,13 +149,13 @@ describe('nest state', () => {
       owned: ['beanie', 'unicorn', 'beanie', 'food-apple', 5],
       worn: { head: 'beanie', eyes: 'glasses', neck: 'lantern', bubble: null },
       placed: { home: null, sky: 'sky-stars' },
-      meals: { lastFedAt: T, lastMeal: 'feast', fed: { 'food-pie': 2, bow: 1, 'food-apple': -1 } },
+      meals: { lastFedAt: T, lastMeal: 'feast', fed: { honey: 2, bow: 1, hay: 1, apple: -1 } },
     });
     expect(state.owned).toEqual(['home-nest', 'trick-wave', 'bubble-ahoj', 'beanie']);
     expect(state.worn).toMatchObject({ head: 'beanie', eyes: null, neck: null, bubble: null });
     expect(state.placed.home).toBe('home-nest');
     expect(state.placed.sky).toBeNull();
-    expect(state.meals).toEqual({ lastFedAt: T, lastMeal: 'feast', fed: { 'food-pie': 2 } });
+    expect(state.meals).toEqual({ lastFedAt: T, lastMeal: 'feast', fed: { honey: 2 } });
   });
 
   it('round-trips through JSON', () => {

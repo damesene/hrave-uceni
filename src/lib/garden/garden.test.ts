@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HIVE_PRODUCE } from '../world/things.js';
+import { GRADE_IDS } from '../curriculum/index.js';
+import { HIVE_PRODUCE, THINGS } from '../world/things.js';
+import { OWL_MEALS } from '../nest/food.js';
 import { GARDEN } from '../economy/numbers.js';
 import {
   addColumn,
@@ -11,6 +13,8 @@ import {
   fruitWaiting,
   harvest,
   harvestYield,
+  pickedWhole,
+  gamesToFruit,
   movePlant,
   moveTarget,
   moveTargetAt,
@@ -88,17 +92,20 @@ describe('the data (one module: areas, plants, produce)', () => {
     expect(SEEDS.some((s) => s.produce === HIVE_PRODUCE)).toBe(false);
   });
 
-  it('every wish and feeder food that takes produce names produce that exists', () => {
-    const named = [
-      ...WISHES.flatMap((w) => w.gift.produce ?? []),
-      ...FOODS.flatMap((f) => f.produce ?? []),
+  it('every food is grown in an area some grade opens: feeding places, wishes, the owl (honey: the beehive)', () => {
+    // Owner, 2026-12-14: food is only grown, never bought. The first area opens in any grade.
+    const open = new Set<string>([FIRST_AREA, ...GRADE_IDS.flatMap((g) => areaOfGrade(g) ?? [])]);
+    const growable = (p: string) =>
+      SEEDS.some((s) => s.produce === p && open.has(s.area)) ||
+      (p === HIVE_PRODUCE && !!THINGS.beehive.needs && open.has(THINGS.beehive.needs));
+    const eaten = [
+      ...FOODS.flatMap((f) => f.produce.map((p) => [`food ${f.id}`, p] as const)),
+      ...WISHES.flatMap((w) => w.gift.produce.map((p) => [`wish ${w.id}`, p] as const)),
+      ...Object.keys(OWL_MEALS).map((p) => ['the owl', p] as const),
     ];
-    expect(named.length).toBeGreaterThan(5);
-    for (const p of named) expect(Object.hasOwn(PRODUCE, p)).toBe(true);
-    // Owner: ježek jablíčko, zajíc mrkev, veverka oříšek, sojka bobule, vrabec semínka.
-    expect(named).toEqual(
-      expect.arrayContaining(['apple', 'carrot', 'hazelnut', 'currant', 'sunflower-seeds']),
-    );
+    expect(eaten.length).toBeGreaterThan(20);
+    for (const [who, p] of eaten) expect(growable(p), `${who}: ${p}`).toBe(true);
+    expect(open).toEqual(new Set(['flowerbed', 'meadow']));
   });
 });
 
@@ -540,16 +547,41 @@ describe('growing, weeds and produce (by games, never by time)', () => {
     expect(canPour(g, 'flowerbed', 1, 0)).toEqual({ ok: false, reason: 'empty' });
   });
 
-  it('a weed every 4th game (at most 3), produce every 5th on a grown plant', () => {
+  it('a weed every 4th game (at most 3), produce every 5th on a grown tree or bush', () => {
     let g = sown(sown(bed('flowerbed', 3), 'carrot', 0, 0), 'apple', 1, 0);
     for (let i = 0; i < 40; i++) g = sunshine(g);
     expect(g.weeds).toBe(GARDEN.maxWeeds);
     expect(pullWeed(g).weeds).toBe(GARDEN.maxWeeds - 1);
-    expect(only(g).map((p) => p.produce)).toEqual([GARDEN.maxFruit, GARDEN.maxFruit]);
+    // A one-cell plant bears nothing on it: it is ripe once grown, picked whole (one).
+    expect(only(g).map((p) => p.produce)).toEqual([0, GARDEN.maxFruit]);
+    expect(harvestYield(only(g)[0])).toBe(1);
     // A cared-for tree gives one more (a drop poured on it since the last harvest).
     g.areas.flowerbed!.plants[1].cared = true;
     expect(harvestYield(only(g)[1])).toBe(GARDEN.maxFruit + 1);
-    expect(fruitWaiting(g)).toBe(2 * GARDEN.maxFruit + 1);
+    expect(fruitWaiting(g)).toBe(1 + GARDEN.maxFruit + 1);
+  });
+
+  it('a one-cell plant is ripe once grown; picking it takes it out, its cell free again', () => {
+    let g = sown(bed('flowerbed', 1), 'carrot', 0, 0);
+    expect(harvestYield(only(g)[0])).toBe(0);
+    expect(harvest(g, 'flowerbed', 0, 0)).toBe(g);
+    g = sunshine(sunshine(g));
+    expect(stage(only(g)[0])).toBe('grown');
+    const picked = harvest(g, 'flowerbed', 0, 0);
+    expect(picked.basket).toEqual({ carrot: 1 });
+    expect(only(picked)).toEqual([]);
+    // A full basket: it stays in the ground.
+    expect(
+      harvest({ ...g, basket: { carrot: GARDEN.basketMax } }, 'flowerbed', 0, 0).areas,
+    ).toEqual(g.areas);
+    // Trees and bushes stay and bear again.
+    expect(pickedWhole({ seed: 'carrot' })).toBe(true);
+    expect(pickedWhole({ seed: 'currant' })).toBe(false);
+    expect(pickedWhole({ seed: 'apple' })).toBe(false);
+    expect(gamesToFruit({ ...g, games: 7 }, 'flowerbed', null)).toBe(3);
+    expect(gamesToFruit({ ...g, games: 7 }, 'meadow', { area: 'meadow', produce: 'honey' })).toBe(
+      2,
+    );
   });
 
   it('the basket: at most 10 of a kind, the rest stays on the plant; taking is one at a time', () => {

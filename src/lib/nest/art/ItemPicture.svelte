@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    FOOD_ART,
     OWL_ART,
     previewBox,
     SCENE_ART,
@@ -26,7 +25,6 @@
   const item = $derived(getItem(id));
   const owl = $derived(OWL_ART[id]);
   const Scene = $derived(SCENE_ART[id]);
-  const Food = $derived(FOOD_ART[id]);
 </script>
 
 {#if item?.category === 'tricks'}
@@ -51,8 +49,6 @@
       <SkyEffect effect={id} box={SCENE_SKY} still />
     {:else if owl}
       <g filter={hueFilter(uid, hue)}><owl.prop {...owl.args} /></g>
-    {:else if Food}
-      <Food />
     {:else if Scene}
       <g filter={hueFilter(uid, hue)}><Scene still /></g>
     {/if}

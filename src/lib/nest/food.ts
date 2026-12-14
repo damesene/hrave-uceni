@@ -1,19 +1,44 @@
 /**
- * Feeding the owl: a gentle use for acorns, never a duty (owner). Fullness is
+ * Feeding the owl: a treat from the garden's basket ("Dát sově", the free
+ * change `give-fruit`; owner, 2026-12-14: food is only grown, never bought),
+ * never a duty (owner). Fullness is
  * computed from the last meal and the time now: no timers, no requests,
- * nothing stored per tick. It only shows in the nest and never touches the
- * games. Three friendly states and nothing beyond them: no starving, no
+ * nothing stored per tick. It shows in the nest (and as the owl's gentle
+ * thought) and never touches the games. Pure; relative imports only (the
+ * API runs it). Three friendly states and nothing beyond them: no starving, no
  * sickness, no sadness, no countdown. Feeding a full owl is a treat.
  */
-import type { MealSize, NestItem } from './catalogue.js';
+import { isProduce, type ProduceId } from '../garden/seeds.js';
 import type { NestState } from './state.js';
+
+/** How long a meal keeps the owl "najedená". */
+export type MealSize = 'snack' | 'meal' | 'feast';
+
+/**
+ * What the owl eats from the basket, and how big a meal each is. Hay and
+ * leaves are for the deer and the hedgehog, not for her.
+ */
+export const OWL_MEALS: Readonly<Partial<Record<ProduceId, MealSize>>> = {
+  strawberry: 'snack',
+  currant: 'snack',
+  carrot: 'snack',
+  lettuce: 'snack',
+  'sunflower-seeds': 'snack',
+  grain: 'snack',
+  apple: 'meal',
+  hazelnut: 'meal',
+  honey: 'feast',
+};
+
+/** Whether the owl eats this produce. */
+export const owlEats = (v: unknown): v is ProduceId => isProduce(v) && OWL_MEALS[v] !== undefined;
 
 export interface Meals {
   /** When the owl last ate (ms since 1970), or never. */
   lastFedAt: number | null;
   /** The size of that meal. */
   lastMeal: MealSize | null;
-  /** How many times each food was eaten, for fun. */
+  /** How many times each produce was eaten, for fun. */
   fed: Record<string, number>;
 }
 
@@ -48,11 +73,12 @@ export function fullness(state: Pick<NestState, 'meals'>, now: number): Fullness
 }
 
 /**
- * The owl eats (full or not: a full owl enjoys a treat and stays full). Not
- * food: the state unchanged. Paying is `buy`'s (state.ts), which calls this.
+ * The owl eats produce from the basket (full or not: a full owl enjoys a
+ * treat and stays full). Not something she eats: the state unchanged. Taking
+ * it from the basket is the change's (`kinds/give-fruit.ts`), which calls this.
  */
-export function feed(state: NestState, food: NestItem, now: number): NestState {
-  if (food.category !== 'food') return state;
+export function feed(state: NestState, produce: string, now: number): NestState {
+  if (!owlEats(produce)) return state;
   const fed = state.meals.fed;
   return {
     ...state,
@@ -61,8 +87,8 @@ export function feed(state: NestState, food: NestItem, now: number): NestState {
     placed: { ...state.placed },
     meals: {
       lastFedAt: now,
-      lastMeal: food.meal,
-      fed: { ...fed, [food.id]: (fed[food.id] ?? 0) + 1 },
+      lastMeal: OWL_MEALS[produce]!,
+      fed: { ...fed, [produce]: (fed[produce] ?? 0) + 1 },
     },
   };
 }

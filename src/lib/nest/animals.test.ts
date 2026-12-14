@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEEDER_TERMS, TAME_VISITS } from '../economy/numbers.js';
+import { TAME_VISITS } from '../economy/numbers.js';
 import { emptyGarden, openArea, plant, type GardenState } from '../garden/garden.js';
 import { isProduce } from '../garden/seeds.js';
 import {
@@ -43,9 +43,23 @@ describe('the animals (data)', () => {
     for (const place of FEEDING_PLACE_IDS) expect(foodsAt(place).length).toBeGreaterThan(0);
   });
 
-  it('every food has its terms and real produce; every animal its wishes', () => {
-    expect(FOODS.map((f) => f.id).sort()).toEqual(Object.keys(FEEDER_TERMS).sort());
-    for (const f of FOODS) for (const p of f.produce ?? []) expect(isProduce(p), p).toBe(true);
+  it('every food is real produce (grown, never bought); every animal its wishes', () => {
+    expect(new Set(FOODS.map((f) => f.id)).size).toBe(FOODS.length);
+    for (const f of FOODS) {
+      expect(f.produce.length, f.id).toBeGreaterThan(0);
+      for (const p of f.produce) expect(isProduce(p), p).toBe(true);
+    }
+    // Owner, 2026-12-14: each animal's food.
+    expect(Object.fromEntries(FOODS.map((f) => [f.animal, f.produce]))).toEqual({
+      sparrow: ['grain'],
+      tit: ['sunflower-seeds'],
+      jay: ['currant', 'strawberry'],
+      squirrel: ['hazelnut'],
+      deer: ['hay'],
+      hare: ['carrot'],
+      hedgehog: ['apple'],
+      badger: ['honey'],
+    });
     expect(Object.keys(FRIEND_WISHES).sort()).toEqual([...ANIMAL_IDS].sort());
     expect(foodOf('snail')).toBeUndefined();
   });
@@ -53,9 +67,9 @@ describe('the animals (data)', () => {
 
 describe('feeding, visits and taming (by games, never by chance)', () => {
   it('a place takes one food at a time; the next game brings its animal and eats it', () => {
-    let s = fill(emptyAnimals(), 'seeds');
+    let s = fill(emptyAnimals(), 'grain');
     expect(canFill(s, 'bird-feeder')).toBe(false);
-    expect(fill(s, 'suet')).toBe(s);
+    expect(fill(s, 'seeds')).toBe(s);
     s = fill(s, 'hay');
     s = visit(s, day(1), emptyGarden(), ALL);
     expect(s.food).toEqual({});
@@ -67,7 +81,7 @@ describe('feeding, visits and taming (by games, never by chance)', () => {
   });
 
   it('a feeding place that does not stand brings no animal; its food waits', () => {
-    const s = fill(fill(emptyAnimals(), 'seeds'), 'hay');
+    const s = fill(fill(emptyAnimals(), 'grain'), 'hay');
     const next = visit(s, day(1), emptyGarden(), (place) => place === 'bird-feeder');
     expect(next.visits).toEqual({ sparrow: 1 });
     expect(next.food).toEqual({ krmelec: 'hay' });
@@ -107,13 +121,13 @@ describe('feeding, visits and taming (by games, never by chance)', () => {
     expect(
       normalizeAnimals({
         version: 1,
-        food: { bowl: 'seeds', krmelec: 'cake', 'bird-feeder': 'suet' },
+        food: { bowl: 'seeds', krmelec: 'cake', 'bird-feeder': 'berries' },
         visits: { unicorn: 3, deer: -1, jay: 2 },
         today: { day: day(1), ids: ['jay', 'unicorn'] },
       }),
     ).toEqual({
       version: 1,
-      food: { 'bird-feeder': 'suet' },
+      food: { 'bird-feeder': 'berries' },
       visits: { jay: 2 },
       today: { day: day(1), ids: ['jay'] },
     });

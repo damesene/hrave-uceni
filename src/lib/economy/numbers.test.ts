@@ -4,9 +4,8 @@ import {
   CHALLENGES_PER_DAY,
   DAILY_GAME_CAP,
   EARN,
-  FEEDER_TERMS,
   ITEM_TERMS,
-  TAME_VISITS,
+  SEED_PRICE,
   THING_TERMS,
 } from './numbers.js';
 
@@ -33,14 +32,15 @@ describe('the economy’s numbers', () => {
   });
 
   it('puts the first thing after 2 or 3 games, and everything over months, not days', () => {
-    const lasting = ITEMS.filter((i) => !i.starter && i.category !== 'food');
+    const lasting = ITEMS.filter((i) => !i.starter);
     const cheapest = Math.min(...lasting.map((i) => i.price));
     // A game brings 1 or 2: the cheapest thing after 2 or 3 good games.
     expect(cheapest / (EARN.finished + EARN.good)).toBeLessThanOrEqual(3);
-    // Everything kept, and taming every feeding animal (its food `TAME_VISITS` times).
-    const taming = Object.values(FEEDER_TERMS).reduce((n, t) => n + t.price * TAME_VISITS, 0);
+    // Everything kept and every thing of the world built. Food is never bought (owner,
+    // 2026-12-14): taming costs only what is sown for it, a seed a meal at most.
     const things = Object.values(THING_TERMS).reduce((n, t) => n + t.price, 0);
-    const all = lasting.reduce((n, i) => n + i.price, 0) + taming + things;
+    expect(SEED_PRICE.flower).toBeLessThanOrEqual(EARN.finished + EARN.good);
+    const all = lasting.reduce((n, i) => n + i.price, 0) + things;
     // Half a school year (about 20 weeks or more) of normal play, about ten weeks very active.
     expect(all / NORMAL).toBeGreaterThanOrEqual(20);
     expect(all / ACTIVE).toBeGreaterThanOrEqual(8);

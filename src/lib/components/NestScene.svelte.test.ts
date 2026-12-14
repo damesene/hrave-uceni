@@ -17,7 +17,6 @@ afterEach(() => {
 
 function scene(props: {
   state: NestState;
-  eating?: string | null;
   bubble?: boolean;
   onowl?: () => void;
   play?: OwlAnimation | null;
@@ -62,14 +61,6 @@ describe('NestScene', () => {
     const el = scene({ state: dressed('crown', 'glasses', 'cape') });
     for (const slot of ['head', 'eyes', 'back'])
       expect(el.querySelector(`[data-slot="${slot}"]`), slot).not.toBeNull();
-  });
-
-  it('shows the food in her wings while she eats, with a happy face', () => {
-    const el = scene({ state: emptyNest(), eating: 'food-apple' });
-    expect(el.querySelector('[data-slot="hand"]')).not.toBeNull();
-    const owl = el.querySelector('[data-testid="owl-guide"]')!;
-    expect(owl.getAttribute('data-eyes')).toBe('smile');
-    expect(owl.getAttribute('data-play')).toBe('eat');
   });
 
   it('the owl is a button that asks for a trick', () => {
@@ -129,19 +120,9 @@ describe('ItemPicture', () => {
     expect(scene({ state, bubble: false }).querySelector('[data-slot="bubble"]')).toBeNull();
   });
 
-  it('shows no trick when the show is off or the owl eats', () => {
+  it('shows no trick when the show is off', () => {
     expect(
       scene({ state: emptyNest(), play: 'spin' }).querySelector('[data-testid="trick-show"]'),
-    ).toBeNull();
-    unmount(app!);
-    app = undefined;
-    expect(
-      scene({
-        state: emptyNest(),
-        play: 'spin',
-        showing: true,
-        eating: 'food-apple',
-      }).querySelector('[data-testid="trick-show"]'),
     ).toBeNull();
   });
 });

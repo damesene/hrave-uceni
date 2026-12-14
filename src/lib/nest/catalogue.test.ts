@@ -25,10 +25,10 @@ describe('nest catalogue', () => {
     }
   });
 
-  it('has a few items in every category, about 50 in all', () => {
+  it('has a few items in every category, about 40 in all (no food: it is grown)', () => {
     for (const c of CATEGORIES) expect(itemsIn(c.id).length, c.id).toBeGreaterThanOrEqual(4);
     expect(ITEMS.every((i) => CATEGORIES.some((c) => c.id === i.category))).toBe(true);
-    expect(ITEMS.length).toBeGreaterThanOrEqual(40);
+    expect(ITEMS.length).toBeGreaterThanOrEqual(35);
   });
 
   it('puts every wearable and scene item in a known slot', () => {
@@ -50,9 +50,9 @@ describe('nest catalogue', () => {
     for (const item of ITEMS) expect(Number.isInteger(item.price), item.id).toBe(true);
   });
 
-  it("prices on the owner's bands: food 1 to 2, things 5 to 60, homes 30 / 60 / 100", () => {
-    for (const item of itemsIn('food')) expect([1, 2], item.id).toContain(item.price);
-    const things = forSale.filter((i) => i.category !== 'food' && i.category !== 'home');
+  it("prices on the owner's bands: things 5 to 60, homes 30 / 60 / 100, no food (it is grown)", () => {
+    expect(ITEMS.map((i) => i.category)).not.toContain('food');
+    const things = forSale.filter((i) => i.category !== 'home');
     for (const item of things) {
       expect(item.price, item.id).toBeGreaterThanOrEqual(5);
       expect(item.price, item.id).toBeLessThanOrEqual(60);
@@ -84,7 +84,7 @@ describe('nest catalogue', () => {
   });
 
   it('unlocks about half the things by learning and playing, never by days', () => {
-    const lasting = forSale.filter((i) => i.category !== 'food');
+    const lasting = forSale;
     const locked = lasting.filter((i) => i.unlock.kind !== 'none');
     expect(locked.length / lasting.length).toBeGreaterThan(0.4);
     expect(locked.length / lasting.length).toBeLessThan(0.65);

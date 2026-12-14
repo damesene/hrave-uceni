@@ -177,13 +177,10 @@ function randomArgs(kind: string, rng: Rng): Record<string, unknown> {
     case 'give-fruit':
       return { fruit: rng.pick(Object.keys(PRODUCE)) };
     case 'basket-gift':
-    case 'gift':
       return { wish: rng.pick(WISHES).id };
     case 'basket-feeder':
-    case 'feeder':
       return { food: rng.pick(FOODS).id };
     case 'item':
-    case 'food':
       return { item: rng.pick(ITEMS).id };
     case 'recolor':
       return { item: rng.pick(ITEMS).id, hue: rng.int(6) };

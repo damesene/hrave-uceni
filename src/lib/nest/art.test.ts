@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OWL_ANIMATIONS, SLOTS } from '#lib/owl/owl.js';
-import {
-  FOOD_ART,
-  OWL_ART,
-  previewBox,
-  SCENE_ART,
-  SCENE_SPOTS,
-  TRICK_EMOJI,
-  wornProps,
-} from './art.js';
+import { OWL_ART, previewBox, SCENE_ART, SCENE_SPOTS, TRICK_EMOJI, wornProps } from './art.js';
 import { ITEMS, itemPlace, SCENE_SLOTS, WEAR_SLOTS } from './catalogue.js';
 import { emptyNest, use } from './state.js';
 import { SKY_BEHAVIOURS, type SkyItemId } from '../sky/behaviours.js';
@@ -21,7 +13,6 @@ describe('nest drawings', () => {
     if (place === 'scene' && item.category === 'sky')
       expect(SKY_BEHAVIOURS[item.id as SkyItemId]).toBeDefined();
     else if (place === 'scene') expect(SCENE_ART[item.id]).toBeDefined();
-    if (place === 'food') expect(FOOD_ART[item.id]).toBeDefined();
     if (item.category === 'tricks') {
       expect(TRICK_EMOJI[item.trick]).toBeDefined();
       expect(OWL_ANIMATIONS).toContain(item.trick);
@@ -32,7 +23,7 @@ describe('nest drawings', () => {
 
   it('draws nothing that is not in the catalogue', () => {
     const ids = new Set(ITEMS.map((i) => i.id));
-    for (const id of [...Object.keys(OWL_ART), ...Object.keys(SCENE_ART), ...Object.keys(FOOD_ART)])
+    for (const id of [...Object.keys(OWL_ART), ...Object.keys(SCENE_ART)])
       expect(ids, id).toContain(id);
   });
 

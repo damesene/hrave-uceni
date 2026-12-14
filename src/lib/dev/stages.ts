@@ -13,10 +13,16 @@ import type { Category } from '#lib/content/types.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
 import { deviceOffset } from '#lib/economy/days.js';
 import { emptyWallet, parseWallet, walletKey } from '#lib/economy/wallet.js';
-import { fullGrowth, harvestYield, openAreas, plantKind } from '#lib/garden/garden.js';
+import { fullGrowth, harvestYield, inBasket, openAreas, plantKind } from '#lib/garden/garden.js';
 import { GARDEN } from '#lib/economy/numbers.js';
 import { GARDEN_VARIANT, WATERING_SIZE } from '#lib/garden/practice.js';
-import { areaOfGrade, areaSeeds, isAreaId, type PlantKind } from '#lib/garden/seeds.js';
+import {
+  areaOfGrade,
+  areaSeeds,
+  isAreaId,
+  type AreaId,
+  type PlantKind,
+} from '#lib/garden/seeds.js';
 import { gardenOf, thingsOf } from '#lib/economy/yard.js';
 import { getFood } from '#lib/nest/animals.js';
 import { isBuilt, THING_IDS, THINGS } from '#lib/world/things.js';
@@ -334,8 +340,29 @@ export async function growOnce(
 const answersRight = (games: { answers: { right: boolean }[] }[]) =>
   games.reduce((n, g) => n + g.answers.filter((a) => a.right).length, 0);
 
+/** Sows one seed at cells of an area, opening the area and widening it first as needed. */
+const crop: StageStep<{ day: number; area: AreaId; seed: string; cells: [number, number][] }> = {
+  id: 'crop',
+  label: 'Zasadit',
+  async run(ctx, { day, area, seed, cells }) {
+    const at = afterGames(ctx, day);
+    const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
+    const state = gardenOf(wallet?.value ?? emptyWallet(new Date(at).toISOString()));
+    if (!state.areas[area] && (await shop(ctx, 'area', { area }, at)))
+      ctx.log.push(`otevřeno: ${area}`);
+    const columns = Math.max(...cells.map(([c]) => c + 1));
+    for (let c = state.areas[area]?.columns ?? GARDEN.startColumns; c < columns; c++)
+      await shop(ctx, 'column', { area }, at);
+    let sown = 0;
+    for (const [col, row] of cells)
+      if (await shop(ctx, 'seed', { seed, area, col, row }, at)) sown++;
+    ctx.log.push(`${seed}: ${sown}×`);
+  },
+};
+
 /**
- * Food poured at its feeding place: the next game brings its animal. A
+ * Food from the basket poured at its feeding place (the free change
+ * `basket-feeder`; food is only grown): the next game brings its animal. A
  * feeding place not built yet ("Postavit", `build`) is built first.
  */
 const feeder: StageStep<{ day: number; food: string }> = {
@@ -345,13 +372,26 @@ const feeder: StageStep<{ day: number; food: string }> = {
     const at = afterGames(ctx, day);
     const place = getFood(food)?.place;
     const thing = THING_IDS.find((id) => THINGS[id].feeding === place);
-    if (thing) {
-      const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
-      const things = thingsOf(wallet?.value ?? emptyWallet(new Date(at).toISOString()));
-      if (!isBuilt(things, thing) && (await shop(ctx, 'build', { thing }, at)))
-        ctx.log.push(`postaveno: ${thing}`);
+    const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
+    const value = wallet?.value ?? emptyWallet(new Date(at).toISOString());
+    if (thing && !isBuilt(thingsOf(value), thing) && (await shop(ctx, 'build', { thing }, at)))
+      ctx.log.push(`postaveno: ${thing}`);
+    if (!inBasket(gardenOf(value), getFood(food)?.produce ?? [])) {
+      ctx.log.push(`${food}: v košíku nic`);
+      return;
     }
-    if (await shop(ctx, 'feeder', { food }, at)) ctx.log.push(`nasypáno: ${food}`);
+    const grade = ctx.grades[0].grade;
+    await sendBatch(
+      ctx.server,
+      {
+        version: 1,
+        id: randomId(),
+        games: [],
+        changes: [{ kind: 'basket-feeder', grade, args: { food } }],
+      },
+      at,
+    );
+    ctx.log.push(`nasypáno: ${food}`);
   },
 };
 
@@ -367,7 +407,6 @@ const nest: StageStep<{ day: number; cheapest: number; category?: string }> = {
         !i.starter &&
         i.unlock.kind === 'none' &&
         !i.requires &&
-        i.category !== 'food' &&
         (category === undefined || i.category === category),
     )
       .toSorted((a, b) => a.price - b.price)
@@ -380,7 +419,7 @@ const nest: StageStep<{ day: number; cheapest: number; category?: string }> = {
 };
 
 /** Every step a stage can use, by id. */
-export const STEPS = { games, acorns, garden, harvest, feeder, nest } as const;
+export const STEPS = { games, acorns, garden, crop, harvest, feeder, nest } as const;
 
 export type StepCall = {
   [K in keyof typeof STEPS]: {
@@ -420,17 +459,32 @@ export const STAGES: Record<StageId, Stage> = {
   week: {
     label: 'týden',
     steps: [
-      { step: 'games', params: { from: 6, to: 3, perDay: 3 } },
-      { step: 'garden', params: { day: 3, columns: 1, plants: GARDEN_WEEK } },
-      { step: 'nest', params: { day: 3, cheapest: 1 } },
+      { step: 'games', params: { from: 6, to: 4, perDay: 3 } },
+      { step: 'acorns', params: { count: 40 } },
+      { step: 'garden', params: { day: 4, columns: 1, plants: GARDEN_WEEK } },
+      { step: 'nest', params: { day: 4, cheapest: 1 } },
+      // Louka's oats: their grain (food is only grown) feeds the sparrow.
+      {
+        step: 'crop',
+        params: {
+          day: 4,
+          area: 'meadow',
+          seed: 'oats',
+          cells: [
+            [0, 0],
+            [0, 1],
+            [1, 0],
+          ],
+        },
+      },
+      { step: 'games', params: { from: 3, to: 3, perDay: 3 } },
+      { step: 'harvest', params: { day: 3 } },
       // The sparrow fed three times, each brought by the next game: a friend, so a wish comes.
-      { step: 'feeder', params: { day: 3, food: 'seeds' } },
+      { step: 'feeder', params: { day: 3, food: 'grain' } },
       { step: 'games', params: { from: 2, to: 2, perDay: 3 } },
-      { step: 'feeder', params: { day: 2, food: 'seeds' } },
+      { step: 'feeder', params: { day: 2, food: 'grain' } },
       { step: 'games', params: { from: 1, to: 1, perDay: 3 } },
-      { step: 'feeder', params: { day: 1, food: 'seeds' } },
-      // The squirrel's bowl too: today's games bring both.
-      { step: 'feeder', params: { day: 1, food: 'acorns' } },
+      { step: 'feeder', params: { day: 1, food: 'grain' } },
       { step: 'games', params: { from: 0, to: 0, perDay: 2 } },
     ],
   },
@@ -443,7 +497,7 @@ export const STAGES: Record<StageId, Stage> = {
       { step: 'games', params: { from: 14, to: 1, perDay: 4 } },
       { step: 'nest', params: { day: 1, cheapest: 5 } },
       { step: 'harvest', params: { day: 1 } },
-      { step: 'feeder', params: { day: 0, food: 'seeds' } },
+      { step: 'feeder', params: { day: 0, food: 'berries' } },
       { step: 'games', params: { from: 0, to: 0, perDay: 3 } },
       { step: 'acorns', params: { count: 20 } },
     ],

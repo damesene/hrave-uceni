@@ -5,7 +5,8 @@
  * 1. a friend's open wish ("Beruška by si moc přála kytičku 🌼") → the
  *    friend's place in the world;
  * 2. garden news: a weed grown, then fruit ripe → its bed in the world;
- * 3. gentle hunger, only when the owl is "trochu hladová" → the nest's food;
+ * 3. gentle hunger, only when the owl is "trochu hladová" → the garden
+ *    with its basket (owner, 2026-12-14: food is only grown, never bought);
  * 4. else nothing.
  *
  * Never pressing: no "must", no reproach, no numbers. A thought never names
@@ -13,7 +14,7 @@
  * (owner: the saving goal "Chtěla bych mašli, ještě 1 žalud" was removed;
  * thoughts.test.ts guards it). Pure.
  */
-import type { GardenState } from '../garden/garden.js';
+import { openAreas, type GardenState } from '../garden/garden.js';
 import {
   placeOfAnimal,
   placeWithFruit,
@@ -27,7 +28,7 @@ import { getWish, type WishState } from './wishes.js';
 export type ThoughtKind = 'wish' | 'weed' | 'fruit' | 'hunger';
 
 /** Where tapping the thought goes. */
-export type ThoughtTarget = { to: 'world'; place: PlaceId } | { to: 'food' };
+export type ThoughtTarget = { to: 'world'; place: PlaceId };
 
 export interface Thought {
   kind: ThoughtKind;
@@ -67,10 +68,17 @@ export function chooseThought(input: ThoughtInput): Thought | null {
   if (fruit)
     return {
       kind: 'fruit',
-      text: 'Na zahrádce dozrálo ovoce 🧺',
+      text: 'Na zahrádce dozrála úroda 🧺',
       target: { to: 'world', place: fruit },
     };
-  if (input.fullness === 'peckish')
-    return { kind: 'hunger', text: 'Trochu mi kručí v bříšku 🍓', target: { to: 'food' } };
+  if (input.fullness === 'peckish') {
+    // The first bed's basket: what the owl eats is grown there.
+    const first = garden ? openAreas(garden)[0] : undefined;
+    return {
+      kind: 'hunger',
+      text: 'Trochu mi kručí v bříšku 🍓',
+      target: { to: 'world', place: (first && placeOfArea(first)) ?? 'flowerbed' },
+    };
+  }
   return null;
 }

@@ -19,10 +19,13 @@
  *   answers of a watering round (`water`). Nothing wilts, dies or shrinks.
  * - Every 4th game a weed comes up (at most 3); which known item it asks
  *   about is chosen when it is shown (`weedCandidates`).
- * - A grown plant with produce bears it every 5th game (at most 3 waiting;
- *   every 3rd in the area of a beehive built, whose honey comes every 4th);
- *   a tree watered since its last harvest gives one more. Picked produce goes
- *   to the basket (at most 10 of a kind, never spoils).
+ * - Every plant bears produce (only useful plants, owner 2026-12-14). A
+ *   grown tree or bush bears it every 5th game (at most 3 waiting; every 3rd
+ *   in the area of a beehive built, whose honey comes every 4th) and stays;
+ *   a tree watered since its last harvest gives one more. A one-cell plant
+ *   is ripe as soon as it is grown and is picked whole: its produce goes to
+ *   the basket and its cell is free to sow again. Picked produce goes to the
+ *   basket (at most 10 of a kind, never spoils).
  * - `normalizeGarden` parses a stored garden strictly: what the data does not
  *   know (an area, a seed, a produce) or what does not fit is dropped. (The
  *   app is in development and nobody has data yet; once real children use it,
@@ -50,7 +53,7 @@ export interface Plant {
   row: number;
   /** Drops grown (0 a seed in the ground; `GARDEN.dropsToGrow` of its kind fully grown). */
   growth: number;
-  /** Produce waiting to be picked (a plant with produce, grown). */
+  /** Produce waiting on a grown tree or bush (a one-cell plant is ripe once grown: always 0). */
   produce: number;
   /** Poured on since the last harvest: a tree gives one more. */
   cared: boolean;
@@ -175,10 +178,26 @@ export interface Hive {
   produce: string;
 }
 
+/** Whether a plant is picked whole once grown (a one-cell plant), not every few games. */
+export const pickedWhole = (plant: Pick<Plant, 'seed'>): boolean => plantKind(plant) === 'flower';
+
+/** How often a tree or bush in an area bears: every `fruitEvery` games, with the beehive's bees every `pollinatedFruitEvery`. */
+export const fruitEvery = (area: string, hive: Hive | null): number =>
+  hive?.area === area ? GARDEN.pollinatedFruitEvery : GARDEN.fruitEvery;
+
+/**
+ * Games until a grown tree or bush in `area` bears next (1 when the next game
+ * does), from the garden's game count.
+ */
+export function gamesToFruit(state: GardenState, area: string, hive: Hive | null): number {
+  const every = fruitEvery(area, hive);
+  return every - (state.games % every);
+}
+
 /**
  * One game played elsewhere: the sun shines and every plant grows a drop's worth; every 4th
- * game a weed comes up (at most 3), every 5th produce on every grown plant
- * that bears it (at most 3 waiting). With a beehive (`hive`), its area's
+ * game a weed comes up (at most 3), every 5th produce on every grown tree and
+ * bush (at most 3 waiting). With a beehive (`hive`), its area's
  * plants bear every 3rd game instead (`pollinatedFruitEvery`), and every 4th
  * game it puts its honey in the basket (`honeyEvery`, as room allows).
  */
@@ -188,27 +207,29 @@ export function sunshine(state: GardenState, hive: Hive | null = null): GardenSt
   grow(next, 1);
   if (next.games % GARDEN.weedEvery === 0 && next.weeds < GARDEN.maxWeeds) next.weeds++;
   for (const [id, area] of Object.entries(next.areas)) {
-    const every = hive?.area === id ? GARDEN.pollinatedFruitEvery : GARDEN.fruitEvery;
-    if (next.games % every !== 0) continue;
-    for (const plant of area.plants) {
-      const seed = getSeed(plant.seed);
-      if (seed?.produce && stage(plant) === 'grown' && plant.produce < GARDEN.maxFruit)
+    if (next.games % fruitEvery(id, hive) !== 0) continue;
+    for (const plant of area.plants)
+      if (!pickedWhole(plant) && stage(plant) === 'grown' && plant.produce < GARDEN.maxFruit)
         plant.produce++;
-    }
   }
   if (hive && next.games % GARDEN.honeyEvery === 0 && basketRoom(next, hive.produce) > 0)
     next.basket[hive.produce] = (next.basket[hive.produce] ?? 0) + 1;
   return next;
 }
 
-/** What picking a plant gives: its produce, one more for a cared-for tree. */
+/**
+ * What picking a plant gives: a grown one-cell plant one (picked whole), a
+ * tree or bush its produce waiting, one more for a cared-for tree.
+ */
 export function harvestYield(plant: Plant): number {
   const seed = getSeed(plant.seed);
-  if (!seed?.produce || plant.produce <= 0) return 0;
+  if (!seed) return 0;
+  if (pickedWhole(plant)) return stage(plant) === 'grown' ? 1 : 0;
+  if (plant.produce <= 0) return 0;
   return plant.produce + (seed.kind === 'tree' && plant.cared ? 1 : 0);
 }
 
-/** Produce waiting on the plants (the "dozrálo ovoce" line). */
+/** Produce waiting on the plants (the "dozrála úroda" line). */
 export const fruitWaiting = (state: GardenState): number =>
   allPlants(state).reduce((n, p) => n + harvestYield(p), 0);
 
@@ -273,7 +294,8 @@ export const basketRoom = (state: GardenState, produce: string): number =>
 
 /**
  * Picks the plant covering a cell into the basket (free): as much as there is
- * room for; what does not fit stays on the plant.
+ * room for; what does not fit stays on the plant. A one-cell plant is picked
+ * whole: its cell is free again.
  */
 export function harvest(state: GardenState, area: string, col: number, row: number): GardenState {
   const a = state.areas[area];
@@ -282,10 +304,14 @@ export function harvest(state: GardenState, area: string, col: number, row: numb
   const plant = a.plants[i];
   const seed = getSeed(plant.seed);
   const ripe = harvestYield(plant);
-  const picked = seed?.produce ? Math.min(ripe, basketRoom(state, seed.produce)) : 0;
-  if (!seed?.produce || picked === 0) return state;
+  const picked = seed ? Math.min(ripe, basketRoom(state, seed.produce)) : 0;
+  if (!seed || picked === 0) return state;
   const next = clone(state);
   next.basket[seed.produce] = (next.basket[seed.produce] ?? 0) + picked;
+  if (pickedWhole(plant)) {
+    next.areas[area].plants.splice(i, 1);
+    return next;
+  }
   // Taken from the plant first, the cared-for tree's one more last.
   const fromPlant = Math.min(plant.produce, picked);
   next.areas[area].plants[i] = {
@@ -776,7 +802,8 @@ function parsePlant(raw: unknown): Plant | null {
     col: raw.col,
     row: raw.row,
     growth: isCount(raw.growth) ? Math.min(raw.growth, fullGrowth(seed)) : 0,
-    produce: seed.produce && isCount(raw.produce) ? Math.min(raw.produce, GARDEN.maxFruit) : 0,
+    produce:
+      seed.kind !== 'flower' && isCount(raw.produce) ? Math.min(raw.produce, GARDEN.maxFruit) : 0,
     cared: raw.cared === true,
   };
 }

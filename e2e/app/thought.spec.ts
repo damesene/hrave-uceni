@@ -116,7 +116,9 @@ test.describe('in the nest', () => {
     await expect(page.getByTestId('owl-thought')).toHaveAttribute('data-kind', 'wish');
   });
 
-  test('a little hungry: a gentle thought that opens the food', async ({ page }) => {
+  test('a little hungry: a gentle thought that opens the garden (food is grown)', async ({
+    page,
+  }) => {
     const nest = {
       ...emptyNest(),
       meals: { lastFedAt: START - 4 * DAY, lastMeal: 'snack' as const, fed: {} },
@@ -130,7 +132,7 @@ test.describe('in the nest', () => {
     const thought = page.getByTestId('owl-thought');
     await expect(thought.getByTestId('owl-thought-text')).toHaveText('Trochu mi kručí v bříšku 🍓');
     await thought.getByTestId('owl-thought-go').click();
-    await expect(page).toHaveURL('/1/me/nest?tab=food');
-    await expect(page.getByTestId('nest-tab-food')).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL('/1/me/garden?place=flowerbed');
+    await expect(page.getByTestId('world')).toBeVisible();
   });
 });

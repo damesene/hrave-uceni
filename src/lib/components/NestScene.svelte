@@ -1,7 +1,6 @@
 <script lang="ts">
   import OwlGuide from '#lib/components/OwlGuide.svelte';
   import {
-    FOOD_ART,
     SCENE_ART,
     SCENE_OWL,
     SCENE_SKY,
@@ -27,8 +26,8 @@
    * owl is a button: tapping it asks for a trick (`onowl`). `play` with a new
    * `run` plays an animation once (the owl is drawn anew); with `showing` a
    * trick is a show (src/lib/nest/tricks.ts): her pose for it, particles and
-   * a shout around her (`TrickShow`), until the page ends it. `eating` puts
-   * that food in her wings with a happy face. Everything else is decorative.
+   * a shout around her (`TrickShow`), until the page ends it. Everything
+   * else is decorative.
    */
   interface Props {
     state: NestState;
@@ -37,7 +36,6 @@
     run?: number;
     /** A trick in `play` is shown (pose, particles, shout) while this is true. */
     showing?: boolean;
-    eating?: string | null;
     /** Spells cast for today (F6), over the nest. */
     spells?: readonly SpellId[];
     /** Her speech bubble from the nest; off where she already speaks (Můj pokrok's greeting). */
@@ -51,7 +49,6 @@
     run = 0,
     showing = false,
     bubble = true,
-    eating = null,
     spells = [],
     onowl,
   }: Props = $props();
@@ -76,27 +73,12 @@
   const front = $derived(placed('front'));
 
   /** The trick being shown, if one is. */
-  const trick = $derived(showing && !eating && isTrick(play) ? play : null);
+  const trick = $derived(showing && isTrick(play) ? play : null);
   /** What the owl wears; during a show its shout takes the speech bubble's place. */
   const worn = $derived(
-    eating && FOOD_ART[eating]
-      ? [...wornProps(state), { slot: 'hand' as const, prop: FOOD_ART[eating] }]
-      : trick || !bubble
-        ? wornProps(state).filter((w) => w.slot !== 'bubble')
-        : wornProps(state),
+    trick || !bubble ? wornProps(state).filter((w) => w.slot !== 'bubble') : wornProps(state),
   );
-  const mood = $derived(
-    eating
-      ? {
-          eyes: 'smile' as const,
-          mouth: 'open' as const,
-          blush: true,
-          wings: ['hold', 'hold'] as ['hold', 'hold'],
-        }
-      : trick
-        ? TRICKS[trick].pose
-        : undefined,
-  );
+  const mood = $derived(trick ? TRICKS[trick].pose : undefined);
 </script>
 
 {#snippet spot(slot: SceneSlot, Art: (typeof SCENE_ART)[string], id: string)}
@@ -138,7 +120,7 @@
     data-testid="nest-owl"
   >
     {#key run}
-      <OwlGuide {worn} {mood} play={eating ? 'eat' : play} />
+      <OwlGuide {worn} {mood} {play} />
     {/key}
   </button>
 

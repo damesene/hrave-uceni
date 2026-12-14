@@ -18,10 +18,10 @@ describe('colours (F6)', () => {
     expect(hueFilter('x', 3)).toBe('url(#x-hue-3)');
   });
 
-  it('recolours whole categories that exist, never food, tricks, bubbles or skies', () => {
+  it('recolours whole categories that exist, never tricks, bubbles or skies', () => {
     const ids = CATEGORIES.map((c) => c.id);
     for (const category of RECOLORABLE) expect(ids).toContain(category);
-    for (const category of ['food', 'tricks', 'bubbles', 'sky'] as const)
+    for (const category of ['tricks', 'bubbles', 'sky'] as const)
       expect(RECOLORABLE.has(category)).toBe(false);
     // Every thing of such a category, so a new one takes colours by itself.
     for (const item of ITEMS) expect(recolorable(item)).toBe(RECOLORABLE.has(item.category));

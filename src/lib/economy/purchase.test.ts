@@ -42,9 +42,6 @@ describe('the purchase pipeline (F6)', () => {
       'area',
       'build',
       'column',
-      'feeder',
-      'food',
-      'gift',
       'item',
       'recolor',
       'seed',
@@ -143,15 +140,12 @@ describe('the purchase pipeline (F6)', () => {
       expect(buy(w, kind, args)).toEqual({ ok: false, reason: 'unknown' });
   });
 
-  it('feeds: food is eaten, never owned, always for sale', () => {
-    const r = buy(wallet({ acorns: 2 }), 'food', { item: 'food-pie' });
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.wallet.acorns).toBe(0);
-    expect(r.wallet.nest.meals).toMatchObject({ lastFedAt: NOW, lastMeal: 'feast' });
-    expect(r.wallet.nest.owned).not.toContain('food-pie');
-    expect(buy(r.wallet, 'food', { item: 'food-pie' })).toMatchObject({ reason: 'short' });
-    expect(buy(r.wallet, 'food', { item: 'bow' })).toEqual({ ok: false, reason: 'unknown' });
+  it('sells no food: the owl, the feeding places and the wishes get it from the basket (owner, 2026-12-14)', () => {
+    for (const kind of ['food', 'feeder', 'gift'])
+      expect(buy(wallet({ acorns: 50 }), kind, { item: 'food-pie' })).toEqual({
+        ok: false,
+        reason: 'unknown',
+      });
   });
 
   it(`recolours an owned thing for ${RECOLOR_PRICE}, back and forth, never the same colour twice in a row`, () => {

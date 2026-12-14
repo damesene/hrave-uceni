@@ -10,14 +10,13 @@ import {
   DAILY_GAME_CAP,
   EARN,
   COLUMN_TERMS,
-  GIFT_PRICES,
   SEED_PRICE,
   SPELL_GAMES_TODAY,
   SPELL_PRICE,
   THING_TERMS,
 } from '../../../src/lib/economy/numbers.js';
 import { animalsOf, gardenOf, thingsOf, wishesOf } from '../../../src/lib/economy/yard.js';
-import { openAreas } from '../../../src/lib/garden/garden.js';
+import { emptyGarden, openAreas } from '../../../src/lib/garden/garden.js';
 import { emptyWallet, walletKey, type WalletFile } from '../../../src/lib/economy/wallet.js';
 import type { BatchGame, ResultsBatch } from '../../../src/lib/progress/batch.js';
 import {
@@ -271,8 +270,10 @@ describe('POST /api/shop (F6)', () => {
     const swap = await answer(await shop({ kind: 'spell', spell: 'bubbles' }, late + 2000));
     expect(swap.wallet.nest.spells).toEqual({ bubbles: '2026-12-14' });
     expect(swap.wallet.acorns).toBe(spell.wallet.acorns - SPELL_PRICE);
-    const fed = await answer(await shop({ kind: 'food', item: 'food-apple' }));
-    expect(fed.wallet.nest.meals.lastMeal).toBe('snack');
+    // Food is grown, never bought (owner, 2026-12-14).
+    expect(await answer(await shop({ kind: 'food', item: 'food-apple' }))).toMatchObject({
+      reason: 'unknown',
+    });
     const day = parseHistory(bucket.json(historyKey('anicka', '2026-12-13')))!;
     // Rebuilt: the latest spell only (kept for the UTC day it was cast, as every rebuilt spell).
     expect(Object.keys(rebuildWallet([day], stored().updated).nest.spells)).toEqual(['bubbles']);
@@ -384,55 +385,79 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
       expect((await shop({ kind: 'column', area: 'meadow', grade })).status).toBe(400);
   });
 
-  it('builds a feeding place, pours food at it; its animal comes with the next game on the game’s local day', async () => {
-    setWallet({ acorns: 15, games: 4 });
-    // The bowl by the fence is not built yet: no food.
+  it('builds a feeding place; food from the basket rides with a batch; its animal comes with the next game on the game’s local day', async () => {
+    const basket = { garden: { ...emptyGarden(), basket: { apple: 2 } } };
+    const pour = (id: string) =>
+      results({
+        version: 1,
+        id,
+        games: [],
+        changes: [{ kind: 'basket-feeder', grade: '2', args: { food: 'apple' } }],
+      });
+    setWallet({ acorns: 15, games: 4, parts: basket });
+    // The bowl by the fence is not built yet: the food stays in the basket.
+    await pour('batch-f-0');
+    expect(gardenOf(stored()).basket).toEqual({ apple: 2 });
+    // Food is never bought (owner, 2026-12-14).
     expect(await answer(await shop({ kind: 'feeder', food: 'apple' }))).toMatchObject({
-      reason: 'closed',
+      reason: 'unknown',
     });
     // Built after 5 games (the wallet counts them), for its price.
     expect(await answer(await shop({ kind: 'build', thing: 'bowl' }))).toMatchObject({
       reason: 'locked',
     });
-    setWallet({ acorns: 15, games: 5 });
+    setWallet({ acorns: 15, games: 5, parts: basket });
     expect((await shop({ kind: 'build', thing: 'bowl' })).status).toBe(200);
     expect(stored().acorns).toBe(15 - THING_TERMS.bowl.price);
     expect(thingsOf(stored()).built).toEqual(['bowl']);
     expect(await answer(await shop({ kind: 'build', thing: 'bowl' }))).toMatchObject({
       reason: 'owned',
     });
-    expect((await shop({ kind: 'feeder', food: 'apple' })).status).toBe(200);
-    // The bowl is full until its animal comes.
-    expect(await answer(await shop({ kind: 'feeder', food: 'apple' }))).toMatchObject({
-      reason: 'full',
-    });
+    await pour('batch-f-1');
+    // The bowl is full until its animal comes: the second apple stays.
+    await pour('batch-f-2');
     expect(animalsOf(stored()).food).toEqual({ bowl: 'apple' });
-    await results(batch('batch-f-1', game()));
+    expect(gardenOf(stored()).basket).toEqual({ apple: 1 });
+    expect(stored().acorns).toBe(15 - THING_TERMS.bowl.price);
+    await results(batch('batch-f-3', game()));
+    // The hedgehog (and the mouse: a basket with something in it).
     expect(animalsOf(stored())).toMatchObject({
       food: {},
-      visits: { hedgehog: 1 },
-      today: { day: '2026-12-13', ids: ['hedgehog'] },
+      visits: { hedgehog: 1, mouse: 1 },
+      today: { day: '2026-12-13', ids: ['hedgehog', 'mouse'] },
     });
   });
 
-  it('opens a wish after 5 games, only from a tamed friend; the gift for it is one request', async () => {
-    setWallet({ acorns: 20, parts: { things: { version: 1, built: ['bowl'] } } });
+  it('opens a wish after 5 games, only from a tamed friend; the gift from the basket rides with a batch', async () => {
+    setWallet({
+      acorns: 20,
+      parts: {
+        things: { version: 1, built: ['bowl'] },
+        garden: { ...emptyGarden(), basket: { apple: 4 } },
+      },
+    });
+    const change = (id: string, kind: string, args: Record<string, unknown>, now: number) =>
+      results({ version: 1, id, games: [], changes: [{ kind, grade: '2', args }] }, now);
     for (let i = 0; i < 5; i++) await results(batch(`batch-w-${i}`, game()), NOW + i * 1000);
     // No friend yet: no wish (only friends wish).
     expect(wishesOf(stored())).toMatchObject({ open: null, games: 5 });
     // The hedgehog fed three times: a friend, and the next game opens its wish.
     for (let i = 0; i < 3; i++) {
-      await shop({ kind: 'feeder', food: 'apple' }, NOW + 6000 + i * 2000);
+      await change(`batch-t-f${i}`, 'basket-feeder', { food: 'apple' }, NOW + 6000 + i * 2000);
       await results(batch(`batch-t-${i}`, game()), NOW + 7000 + i * 2000);
     }
     expect(animalsOf(stored()).visits.hedgehog).toBe(3);
     expect(wishesOf(stored()).open?.id).toBe('hedgehog-apple');
-    expect(await answer(await shop({ kind: 'gift', wish: 'snail-lettuce' }))).toMatchObject({
-      reason: 'no-wish',
+    expect(await answer(await shop({ kind: 'gift', wish: 'hedgehog-apple' }))).toMatchObject({
+      reason: 'unknown',
     });
+    // Another wish than the open one: nothing.
+    await change('batch-w-x', 'basket-gift', { wish: 'snail-lettuce' }, NOW + 20_000);
+    expect(wishesOf(stored()).open?.id).toBe('hedgehog-apple');
     const acorns = stored().acorns;
-    expect((await shop({ kind: 'gift', wish: 'hedgehog-apple' })).status).toBe(200);
-    expect(stored().acorns).toBe(acorns - GIFT_PRICES['hedgehog-apple']);
+    await change('batch-w-g', 'basket-gift', { wish: 'hedgehog-apple' }, NOW + 21_000);
+    expect(stored().acorns).toBe(acorns);
+    expect(gardenOf(stored()).basket).toEqual({});
     expect(wishesOf(stored()).fulfilled).toEqual(['hedgehog-apple']);
   });
 

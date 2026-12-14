@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { GIFT_PRICES } from '../economy/numbers.js';
 import { ANIMAL_IDS } from './animals.js';
 import {
   countGame as countFor,
@@ -98,9 +97,8 @@ describe('wishes', () => {
     expect(normalizeWishes({ version: 1, open: { id: 'x', day: day(1) }, made: -1 })).toEqual(
       emptyWishes(),
     );
-    expect(WISHES.every((w) => w.gift.price >= 1)).toBe(true);
+    expect(WISHES.every((w) => w.gift.produce.length > 0)).toBe(true);
     expect(new Set(WISHES.map((w) => w.id)).size).toBe(WISHES.length);
-    expect(Object.keys(GIFT_PRICES).sort()).toEqual(WISHES.map((w) => w.id).sort());
   });
 
   it('only friends wish: every animal has 1 to 3 wishes, nobody else', () => {

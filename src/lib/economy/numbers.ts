@@ -13,7 +13,8 @@
  * - the homes 30, 60 and 100: about one, two and three weeks of normal play;
  * - the whole shop (about 900 acorns) half a school year of normal play,
  *   about ten weeks of a very active one, before recolouring, spells and
- *   food, which keep acorns useful once everything is owned;
+ *   the garden, which keep acorns useful once everything is owned (food is
+ *   never bought: it is grown, owner 2026-12-14);
  * - about half of the things wait for learning (words or facts known,
  *   album stickers, games played), never for days in a row.
  */
@@ -92,8 +93,8 @@ const stickers = (count: number): Unlock => ({ kind: 'stickers', count });
 
 /**
  * The price and unlock of every shop item, by id (catalogue.ts has the rest
- * of each item). Food 1 to 2, common 5 to 15, better 20 to 30, long goals 40
- * to 60, homes 30 / 60 / 100 (owner). Starters cost 0.
+ * of each item). Common 5 to 15, better 20 to 30, long goals 40 to 60, homes
+ * 30 / 60 / 100 (owner). Starters cost 0.
  */
 export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock }>> = {
   // Na sovu
@@ -139,22 +140,14 @@ export const ITEM_TERMS: Readonly<Record<string, { price: number; unlock: Unlock
   'bubble-hello': { price: 5, unlock: words(3) },
   'bubble-hoot': { price: 8, unlock: none },
   'bubble-go': { price: 12, unlock: games(8) },
-  // Jídlo
-  'food-berries': { price: 1, unlock: none },
-  'food-seeds': { price: 1, unlock: none },
-  'food-apple': { price: 1, unlock: none },
-  'food-cookie': { price: 1, unlock: none },
-  'food-honey': { price: 2, unlock: none },
-  'food-pancake': { price: 2, unlock: none },
-  'food-soup': { price: 2, unlock: none },
-  'food-pie': { price: 2, unlock: none },
 };
 
 /**
- * The garden (F6b, "Garden v2"), the feeder and the friends' wishes. Seeds
- * by kind (owner: flower 2, bush 5, tree 10); areas and bed columns open by
- * the album of their grade, then cost acorns; feeder food 1 or 2 (owner);
- * gifts 2 or 3. Counted in games, never in time.
+ * The garden (F6b, "Garden v2"). Seeds by kind (owner: flower 2, bush 5,
+ * tree 10); areas and bed columns open by the album of their grade, then
+ * cost acorns. Food for the feeding places, the owl and the friends' wishes
+ * is never bought (owner, 2026-12-14): it is grown, so it has no price.
+ * Counted in games, never in time.
  */
 export const SEED_PRICE = { flower: 2, bush: 5, tree: 10 } as const;
 
@@ -195,21 +188,6 @@ export const COLUMN_TERMS: Readonly<Record<number, { price: number; unlock: Albu
 };
 
 /**
- * Each food's price and unlock at its feeding place, by food id
- * (`src/lib/nest/animals.ts` has the rest).
- */
-export const FEEDER_TERMS: Readonly<Record<string, { price: number; unlock: Unlock }>> = {
-  acorns: { price: 1, unlock: none },
-  seeds: { price: 1, unlock: none },
-  suet: { price: 2, unlock: games(5) },
-  apple: { price: 2, unlock: none },
-  berries: { price: 2, unlock: none },
-  carrot: { price: 2, unlock: facts(20) },
-  hay: { price: 2, unlock: words(20) },
-  honey: { price: 2, unlock: words(40) },
-};
-
-/**
  * The things that stand in the owl's world, opened for acorns ("Postavit",
  * owner 2026-12-14), by thing id (`src/lib/world/things.ts` has the rest).
  * The bird feeder stands free from the start, so the first animals come at
@@ -222,30 +200,6 @@ export const THING_TERMS: Readonly<Record<string, { price: number; unlock: Unloc
   bowl: { price: 10, unlock: games(5) },
   krmelec: { price: 15, unlock: games(10) },
   beehive: { price: 20, unlock: none },
-};
-
-/** Each wish's gift price, by wish id (wishes.ts has the rest). */
-export const GIFT_PRICES: Readonly<Record<string, number>> = {
-  'tit-house': 3,
-  'hedgehog-leaves': 2,
-  'badger-honey': 2,
-  'snail-lettuce': 2,
-  'butterfly-flower': 2,
-  'ladybird-flower': 2,
-  'mouse-cheese': 2,
-  'owlet-book': 3,
-  // Wishes for produce: free from the basket, or bought for these.
-  'sparrow-seeds': 2,
-  'tit-seeds': 2,
-  'jay-berries': 2,
-  'squirrel-nut': 2,
-  'deer-apple': 2,
-  'hare-carrot': 2,
-  'hedgehog-apple': 2,
-  'snail-carrot': 2,
-  'butterfly-berries': 2,
-  'mouse-seeds': 2,
-  'mouse-nut': 2,
 };
 
 export const GARDEN = {

@@ -297,3 +297,14 @@ export const areaOfGrade = (grade: string): AreaId | null =>
 
 /** The seeds sold in an area, in order. */
 export const areaSeeds = (area: AreaId): Seed[] => SEEDS.filter((s) => s.area === area);
+
+/**
+ * Where food comes from, in the child's words (owner, 2026-12-14: food is
+ * only grown): "Vypěstuj: rybíz nebo jahody 🌱", the beehive's honey
+ * "Med nosí včelky z úlu 🐝".
+ */
+export function growText(produce: readonly ProduceId[]): string {
+  const names = SEEDS.filter((s) => produce.includes(s.produce)).map((s) => s.accusative);
+  if (!names.length && produce.includes('honey')) return 'Med nosí včelky z úlu 🐝';
+  return `Vypěstuj: ${names.join(' nebo ')} 🌱`;
+}

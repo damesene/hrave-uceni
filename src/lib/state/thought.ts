@@ -63,12 +63,7 @@ export function hideThought(now = Date.now()): void {
 }
 
 export function thoughtHref(grade: Grade, target: ThoughtTarget): string {
-  switch (target.to) {
-    case 'world':
-      return routes.garden(grade, { place: target.place });
-    case 'food':
-      return routes.nest(grade, { tab: 'food' });
-  }
+  return routes.garden(grade, { place: target.place });
 }
 
 /** News from the owl's world for "Můj pokrok": the thought, and the tile's badge ("🐞 přání"). */
