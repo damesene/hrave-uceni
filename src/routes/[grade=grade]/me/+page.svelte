@@ -494,15 +494,14 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
-  /* The world tile (owner, 2026-12-14): on a phone a wide card across the
-     row, the picture filling its width (the world's whole width, the rows
-     round the home bed) and the name under it; on a wide screen nearly the
-     whole world. */
+  /* The world tile (owner, 2026-12-14): the whole world, filling the card's
+     width, the name under it; on a phone a card across the row. */
   .tile.world {
     grid-column: 1 / -1;
   }
   .tile.world .world-pic {
-    height: 170px;
+    height: auto;
+    aspect-ratio: 1080 / 1000;
   }
   @media (min-width: 1000px) {
     .tiles {
@@ -510,9 +509,6 @@
     }
     .tile.world {
       grid-column: auto;
-    }
-    .tile.world .world-pic {
-      height: 172px;
     }
   }
   .tile {
