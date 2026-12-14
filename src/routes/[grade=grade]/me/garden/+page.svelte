@@ -868,9 +868,12 @@
     font-weight: 700;
     color: var(--text-light);
   }
+  /* Centred in the window under the header (56px), never over it (a global reset drops the dialog's own auto margin). */
   .sheet {
+    inset: calc(56px + 12px) 0 12px;
+    margin: auto;
     max-width: min(92vw, 520px);
-    max-height: 86svh;
+    max-height: calc(100svh - 56px - 24px);
     padding: 18px;
     border-radius: var(--radius-lg);
     color: var(--text);

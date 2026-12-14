@@ -272,6 +272,31 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('world')).toHaveAttribute('data-place', 'nest');
   });
 
+  test(
+    'a dialog stands centred under the header, never over it',
+    { tag: '@touch' },
+    async ({ page }) => {
+      await open(page, purse());
+      for (const [w, h] of [
+        [360, 740],
+        [1280, 800],
+      ] as const) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.goto('/1/me/garden?place=nest');
+        await page.getByTestId('world-feeding-bird-feeder').click();
+        const dialog = page.getByTestId('garden-dialog');
+        await expect(dialog).toBeVisible();
+        const box = (await dialog.boundingBox())!;
+        const header = (await page.locator('header.sticky-header').boundingBox())!;
+        expect(box.y, `${w}`).toBeGreaterThanOrEqual(header.y + header.height);
+        expect(box.y + box.height, `${w}`).toBeLessThanOrEqual(h);
+        // Centred across the window.
+        expect(Math.abs(box.x + box.width / 2 - w / 2), `${w}`).toBeLessThanOrEqual(2);
+        await page.getByTestId('garden-cancel').last().click();
+      }
+    },
+  );
+
   test('just looking asks nothing: only the app start', async ({ page }) => {
     const api = await open(page, purse(bed([daisy]), animals({ deer: 1, sparrow: TAME_VISITS })));
     await page.goto('/1/me');
