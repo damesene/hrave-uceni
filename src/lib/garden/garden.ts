@@ -749,11 +749,18 @@ function parseArea(id: AreaId, raw: unknown): AreaState | null {
   if (!isRecord(raw) || !isCount(raw.columns)) return null;
   const columns = Math.min(GARDEN.maxColumns, Math.max(GARDEN.startColumns, raw.columns));
   const area: AreaState = { columns, plants: [] };
-  const probe = (): GardenState => ({ ...emptyGarden(), areas: { [id]: area } });
+  // The cells taken so far: a plant fits (as `fits` says) inside the bed on free cells only.
+  let taken = 0;
   for (const raw2 of Array.isArray(raw.plants) ? raw.plants : []) {
     const p = parsePlant(raw2);
-    if (p && getSeed(p.seed)!.area === id && fits(probe(), id, p.seed, p.col, p.row))
-      area.plants.push(p);
+    const seed = p && getSeed(p.seed)!;
+    if (!p || !seed || seed.area !== id) continue;
+    const { cols, rows } = FOOTPRINT[seed.kind];
+    if (p.col + cols > columns || p.row + rows > GARDEN.rows) continue;
+    const cells = blockMask(seed.kind, p.col, p.row);
+    if (cells & taken) continue;
+    taken |= cells;
+    area.plants.push(p);
   }
   return area;
 }
