@@ -432,8 +432,21 @@ test.describe('nest', () => {
         'href',
         '/1/me/garden?place=nest',
       );
+      const scrolled = () =>
+        page.evaluate(
+          () =>
+            scrollY +
+            (document.querySelector<HTMLElement>('[data-testid="scroll-area"]')?.scrollTop ?? 0),
+        );
+      const before = await scrolled();
       await page.getByTestId('nest-open-things').click();
       const things = page.getByTestId('nest-things');
+      await expect(things).toBeAttached();
+      // The view stays on the owl: opening the things never scrolls.
+      await skipPause(page);
+      expect(await scrolled()).toBe(before);
+      await expect(page.getByTestId('nest-scene')).toBeInViewport({ ratio: 0.9 });
+      await things.scrollIntoViewIfNeeded();
       await expect(things).toBeVisible();
       await expect(page.locator('body')).not.toContainText(/Koupit|koupeno|[Oo]bchod/);
       await page.getByTestId('nest-buy-bow').scrollIntoViewIfNeeded();

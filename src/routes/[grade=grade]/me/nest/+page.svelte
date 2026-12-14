@@ -60,7 +60,7 @@
    * The owl's nest (accounts plan, A18, F6), opened from her tree in the
    * world: the zoomed scene with her worn things, decorations, today's spell,
    * tricks and her tamed friends. Things for her open from here with a tap
-   * ("🎁 Věci pro sovu"), the same on every screen: fixed prices shown up
+   * ("🎁 Věci pro sovu", the view staying on the owl), the same on every screen: fixed prices shown up
    * front, a confirm step with the kind's verb (`verbs.ts`: "Získat", "Dát
    * sově", "Zakouzlit", "Přebarvit"; one request each, `buy`), putting on and
    * "Sundat" for free (riding with the next results batch, `arrangeNest`),
@@ -86,10 +86,16 @@
       scene?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'instant' }),
     );
   }
+  /**
+   * Opens the things below the scene. The view stays on the owl (owner): the
+   * focus goes to the selected tab without scrolling, the child scrolls down.
+   */
   function openThings() {
     things = true;
     void tick().then(() =>
-      document.getElementById('nest-things')?.scrollIntoView({ block: 'nearest' }),
+      document
+        .querySelector<HTMLElement>('#nest-things [role="tab"][aria-selected="true"]')
+        ?.focus({ preventScroll: true }),
     );
   }
   /**
