@@ -5,6 +5,7 @@
   import { describe } from '#lib/curriculum/games.js';
   import { EMPTY_GRADE, getGrade, gradeSubjects, hubGames } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
+  import { account } from '#lib/state/account.svelte.js';
 
   let { data }: PageProps = $props();
 
@@ -16,7 +17,11 @@
   <title>Hravé učení: {gradeName}</title>
 </svelte:head>
 
-<LandingScene prompt={subjects.length > 0 ? 'Vyber si, co chceš procvičovat:' : ''} wide>
+<LandingScene
+  prompt={subjects.length > 0 ? 'Vyber si, co chceš procvičovat:' : ''}
+  wide
+  owlHref={account.loggedIn ? routes.me(data.grade) : undefined}
+>
   {#snippet top()}
     <a
       class="btn btn-secondary btn-sm grade-badge"

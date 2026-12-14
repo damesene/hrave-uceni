@@ -18,6 +18,7 @@ Thumbs.db
 
 # Env
 .env
+.dev.vars
 .env.*
 !.env.example
 !.env.test
@@ -39,3 +40,7 @@ static/audio/**/*.part
 
 # Python bytecode (scripts/)
 __pycache__/
+
+# Children's data pulled from R2 (pnpm data:pull, data:backup): never commit
+/r2-data/
+/backups/

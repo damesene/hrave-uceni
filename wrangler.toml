@@ -1,0 +1,19 @@
+# Cloudflare Pages: the static app in build/ and the API in functions/api/
+# (docs/plans/accounts.md, docs/accounts-setup.md). The dashboard keeps the
+# build command (pnpm build) and the deploy hook; this file holds the
+# compatibility date and the R2 bindings. Secrets (SESSION_KEY) are set in the
+# dashboard, never here.
+name = "hrave-uceni"
+pages_build_output_dir = "build"
+compatibility_date = "2026-12-01"
+
+# Production: the children's data.
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "hrave-uceni-data"
+
+# Previews (every branch but main) never see the children's data.
+[env.preview]
+[[env.preview.r2_buckets]]
+binding = "DATA"
+bucket_name = "hrave-uceni-data-preview"

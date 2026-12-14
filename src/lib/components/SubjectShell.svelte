@@ -1,9 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { ResolvedPathname } from '$app/types';
-  import AppHeader from '#lib/components/AppHeader.svelte';
-  import PageSkeleton from '#lib/components/PageSkeleton.svelte';
-  import Waves from '#lib/components/Waves.svelte';
+  import PageShell from '#lib/components/PageShell.svelte';
   import { subjectDef } from '#lib/curriculum/games.js';
   import type { SubjectId } from '#lib/curriculum/types.js';
   import type { IconId } from '#lib/icons/icons.js';
@@ -53,70 +51,50 @@
   const drawn = $derived(motif ? subjectMotif(subject, motifWords, motifSeed) : null);
 </script>
 
-<div class="app" data-subject={subject}>
-  {#if drawn}
-    <!-- The subject's faint pattern on the sky, under everything, drifting very slowly. -->
-    <svg
-      class="motif"
-      aria-hidden="true"
-      focusable="false"
-      data-testid="subject-motif"
-      data-tile={drawn.tile}
-      style:--motif-tile="{drawn.tile}px"
-      style:--motif-drift="{driftSeconds(drawn.tile)}s"
-    >
-      <defs>
-        <pattern
-          id={patternId}
-          width={drawn.tile}
-          height={drawn.tile}
-          patternUnits="userSpaceOnUse"
-        >
-          <!-- eslint-disable-next-line svelte/no-at-html-tags -- our own drawings and escaped words (motif.ts) -->
-          <g class="motif-shapes">{@html drawn.svg}</g>
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#{patternId})" />
-    </svg>
-  {/if}
-  <!-- Over the motif, so it fades out under the translucent waves. -->
-  <Waves over="motif" />
-  <AppHeader title={def.name} icon={def.icon} {gradeName} {section} {sectionIcon} {back} {home} />
-  <div class="content" bind:this={scroller} data-testid="scroll-area">
-    <div class="inner">
-      {#if loading}<PageSkeleton />{/if}
-      <!-- The page stays mounted while the next one loads, only hidden. -->
-      <div class="page" class:hidden={loading}>
-        {@render children?.()}
-      </div>
-    </div>
-  </div>
-</div>
+<!-- A subject's page: the shared frame (PageShell) in the subject's accent, with its motif. -->
+<PageShell
+  {subject}
+  title={def.name}
+  icon={def.icon}
+  {gradeName}
+  {section}
+  {sectionIcon}
+  {back}
+  {home}
+  {loading}
+  bind:scroller
+  {children}
+>
+  {#snippet backdrop()}
+    {#if drawn}
+      <!-- The subject's faint pattern on the sky, under everything, drifting very slowly. -->
+      <svg
+        class="motif"
+        aria-hidden="true"
+        focusable="false"
+        data-testid="subject-motif"
+        data-tile={drawn.tile}
+        style:--motif-tile="{drawn.tile}px"
+        style:--motif-drift="{driftSeconds(drawn.tile)}s"
+      >
+        <defs>
+          <pattern
+            id={patternId}
+            width={drawn.tile}
+            height={drawn.tile}
+            patternUnits="userSpaceOnUse"
+          >
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -- our own drawings and escaped words (motif.ts) -->
+            <g class="motif-shapes">{@html drawn.svg}</g>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#{patternId})" />
+      </svg>
+    {/if}
+  {/snippet}
+</PageShell>
 
 <style>
-  .app {
-    position: relative;
-    z-index: 1;
-    /*
-     * The small viewport (address bar shown): 100vh is the large one on phones,
-     * taller than the visible page, which then scrolls by the bar's height.
-     */
-    min-height: 100svh;
-    display: flex;
-    flex-direction: column;
-    /*
-     * The page change moves the content 8px down for a moment: clipped here, it
-     * never makes the document taller, so no window scrollbar flashes over the
-     * header (clip, not hidden: the sticky header and the blur keep working).
-     */
-    overflow: clip;
-  }
-
-  .content {
-    width: 100%;
-    flex: 1;
-  }
-
   /*
    * Fixed to the screen behind the content (inside the shell's stacking context),
    * so cards and the header cover it; clicks go through.
@@ -164,41 +142,5 @@
     font-weight: 700;
     text-anchor: middle;
     dominant-baseline: central;
-  }
-
-  .inner {
-    max-width: 700px;
-    margin: 0 auto;
-    padding: 20px;
-  }
-  /* A phone on its side: less air above and below, the height is short. */
-  @media (orientation: landscape) and (max-height: 500px) {
-    .inner {
-      padding-block: 10px;
-    }
-  }
-  .page {
-    display: contents;
-  }
-  .page.hidden {
-    display: none;
-  }
-
-  /*
-   * With a mouse (classic scrollbars) only the content scrolls: the scrollbar
-   * starts below the header, and showing it moves nothing. The gutter is kept on
-   * both sides, so the content stays centred under the title. Touch screens keep
-   * page scrolling: their scrollbars float over the page and the address bar hides.
-   */
-  @media (hover: hover) and (pointer: fine) {
-    .app {
-      height: 100dvh;
-      min-height: 0;
-    }
-    .content {
-      min-height: 0;
-      overflow-y: auto;
-      scrollbar-gutter: stable both-edges;
-    }
   }
 </style>

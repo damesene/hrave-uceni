@@ -1,7 +1,17 @@
 <script lang="ts">
   import type { SubjectId } from '#lib/curriculum/types.js';
+  import { hueFilter } from '#lib/nest/colors.js';
+  import HueFilters from '#lib/nest/art/HueFilters.svelte';
   import type { Reaction } from '#lib/data/scoring.js';
-  import { owlOutfit, SLOTS, WING_ANGLES, type Layer } from '#lib/owl/owl.js';
+  import {
+    owlOutfit,
+    SLOTS,
+    WING_ANGLES,
+    type Layer,
+    type OwlAnimation,
+    type OwlProp,
+    type Pose,
+  } from '#lib/owl/owl.js';
 
   /**
    * The owl guide (the landing owl's body), rigged for animation: every part is
@@ -18,15 +28,25 @@
     reaction?: Reaction;
     /** The menu owl: beside the grid on wide screens, a small one above it on phones. */
     menu?: boolean;
+    /** What the owl wears from the nest (each takes its slot). */
+    worn?: readonly OwlProp[];
+    /** Pose changes on top of the outfit's (the nest: a trick's show). */
+    mood?: Partial<Pose>;
+    /** A trick, played once on top of the pose's. */
+    play?: OwlAnimation | null;
   }
 
-  let { subject, reaction, menu = false }: Props = $props();
+  let { subject, reaction, menu = false, worn, mood, play = null }: Props = $props();
 
-  const outfit = $derived(owlOutfit({ subject, reaction }));
-  const pose = $derived(outfit.pose);
+  const outfit = $derived(owlOutfit({ subject, reaction, worn }));
+  const pose = $derived({ ...outfit.pose, ...mood });
+  const animations = $derived(play ? [...pose.animations, play] : pose.animations);
   const [lx, ly] = $derived(pose.look);
   const name = $derived(reaction ?? subject ?? 'plain');
   const inLayer = (layer: Layer) => outfit.props.filter((p) => SLOTS[p.slot].layer === layer);
+  /** Ids of the recolouring filters, unique on the page. */
+  const uid = $props.id();
+  const recoloured = $derived(outfit.props.some((p) => p.hue));
 
   // The done screen crops to the owl and its sparkles; elsewhere there is room for the bubble.
   const viewBox = $derived(reaction ? '-12 22 224 172' : '-20 0 240 222');
@@ -36,9 +56,14 @@
 </script>
 
 {#snippet slotted(layer: Layer)}
-  {#each inLayer(layer) as { slot, prop: Prop } (slot)}
-    <g class="owl-slot" data-slot={slot} transform="translate({SLOTS[slot].x} {SLOTS[slot].y})">
-      <Prop />
+  {#each inLayer(layer) as { slot, prop: Prop, args, hue } (slot)}
+    <g
+      class="owl-slot"
+      data-slot={slot}
+      data-hue={hue || undefined}
+      transform="translate({SLOTS[slot].x} {SLOTS[slot].y})"
+    >
+      <g filter={hueFilter(uid, hue ?? 0)}><Prop {...args} /></g>
     </g>
   {/each}
 {/snippet}
@@ -111,13 +136,15 @@
   data-owl={name}
   data-eyes={pose.eyes}
   data-mouth={pose.mouth}
+  data-play={play}
 >
   <svg
     {viewBox}
-    class="owl {pose.animations.map((a) => `anim-${a}`).join(' ')}"
+    class="owl {animations.map((a) => `anim-${a}`).join(' ')}"
     aria-hidden="true"
     focusable="false"
   >
+    {#if recoloured}<HueFilters {uid} />{/if}
     <g class="owl-all">
       {@render slotted('behind')}
 
@@ -226,9 +253,16 @@
   .owl-head {
     transform-origin: 100px 122px;
   }
+  /*
+   * The lid: not drawn at all while the eye is open (hidden, not only scaled to
+   * nothing), so no left-over frame of a blink or a wink can cover the eye. Its
+   * animations switch it visible while it closes; they also animate visibility,
+   * so they run on the main thread with the rest of the page.
+   */
   .owl-lid {
     transform-origin: 100px 77px;
     transform: scaleY(0);
+    visibility: hidden;
   }
   .owl-beak {
     transform-origin: 100px 100px;
@@ -252,6 +286,187 @@
     animation: owlWaveR 0.5s ease-in-out 4 alternate;
   }
 
+  /*
+   * The nest's tricks (each a 1.8s show, TRICK_MS in src/lib/nest/tricks.ts),
+   * played once (a new run remounts the owl). They come after bob,
+   * so a trick on the whole owl replaces the bob while it plays.
+   */
+  /*
+   * Hop and flap: only in a trick's show (its pose's animations,
+   * src/lib/nest/tricks.ts), over the trick's own motion. Mávání is the wave
+   * (also the done screen's and the landing owl's) with both.
+   */
+  .anim-hop .owl-all {
+    animation: owlHop 0.6s ease-in-out 3;
+  }
+  .anim-flap .owl-wing-l .owl-wing-move {
+    animation: owlFlapL 0.3s ease-in-out 6;
+  }
+  .anim-flap .owl-wing-r .owl-wing-move {
+    animation: owlFlapR 0.3s ease-in-out 6;
+  }
+  /* Mrknutí: the head tilts, the right eye winks twice, a little bounce. */
+  .anim-wink .owl-eye-r .owl-lid {
+    animation: owlWink 0.9s ease-in-out 2;
+  }
+  /* A wink on a blinking owl: the eye blinks on after it (the later animation wins while it plays). */
+  .anim-blink.anim-wink .owl-eye-r .owl-lid {
+    animation:
+      owlBlink 5.5s ease-in-out 1.2s infinite,
+      owlWink 0.9s ease-in-out 2;
+  }
+  .anim-wink .owl-head {
+    animation: owlTilt 1.8s ease-in-out 1;
+  }
+  .anim-wink .owl-all {
+    animation: owlBounce 0.9s ease-in-out 2;
+  }
+  /* Tanec: rocking jumps side to side (the show adds flapping). */
+  .anim-dance .owl-all {
+    animation: owlDance 0.6s ease-in-out 3;
+  }
+  /* Otočka: a jump with two turns on the spot (the show adds flapping). */
+  .anim-spin .owl-all {
+    animation: owlSpin 1.8s ease-in-out 1;
+  }
+  /* Hú hú: the head stretches up with each call, the body puffs. */
+  .anim-hoot .owl-head {
+    animation: owlHoot 0.45s ease-in-out 4;
+  }
+  .anim-hoot .owl-beak {
+    animation: owlBeak 0.45s ease-in-out 4;
+  }
+  .anim-hoot .owl-all {
+    animation: owlPuff 0.9s ease-in-out 2;
+  }
+
+  @keyframes owlWink {
+    0%,
+    100% {
+      transform: scaleY(0);
+      visibility: hidden;
+    }
+    30%,
+    70% {
+      transform: scaleY(1);
+      visibility: visible;
+    }
+  }
+  @keyframes owlHop {
+    0%,
+    100% {
+      transform: translateY(0) scale(1, 1);
+    }
+    15% {
+      transform: translateY(0) scale(1.08, 0.9);
+    }
+    50% {
+      transform: translateY(-26px) scale(0.96, 1.06);
+    }
+    85% {
+      transform: translateY(0) scale(1.06, 0.94);
+    }
+  }
+  @keyframes owlFlapL {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: rotate(-60deg);
+    }
+  }
+  @keyframes owlFlapR {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: rotate(60deg);
+    }
+  }
+  @keyframes owlTilt {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    20%,
+    80% {
+      transform: rotate(-14deg);
+    }
+  }
+  @keyframes owlBounce {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-12px);
+    }
+  }
+  @keyframes owlDance {
+    0%,
+    100% {
+      transform: rotate(0) translateY(0);
+    }
+    25% {
+      transform: rotate(-16deg) translate(-10px, -18px);
+    }
+    50% {
+      transform: rotate(0) translateY(0);
+    }
+    75% {
+      transform: rotate(16deg) translate(10px, -18px);
+    }
+  }
+  /* A jump with two turns on the spot: narrows to its edge, shows its other side, and back. */
+  @keyframes owlSpin {
+    0%,
+    100% {
+      transform: translateY(0) scaleX(1);
+    }
+    12.5%,
+    37.5%,
+    62.5%,
+    87.5% {
+      transform: translateY(-24px) scaleX(0.05);
+    }
+    25%,
+    75% {
+      transform: translateY(-30px) scaleX(-1);
+    }
+    50% {
+      transform: translateY(-32px) scaleX(1);
+    }
+  }
+  @keyframes owlHoot {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-12px) rotate(-5deg);
+    }
+  }
+  @keyframes owlBeak {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.5);
+    }
+  }
+  @keyframes owlPuff {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.1, 1.06);
+    }
+  }
+
   @keyframes owlBob {
     0%,
     100% {
@@ -266,9 +481,11 @@
     94%,
     100% {
       transform: scaleY(0);
+      visibility: hidden;
     }
     97% {
       transform: scaleY(1);
+      visibility: visible;
     }
   }
   @keyframes owlWaveL {

@@ -12,6 +12,7 @@ test.use({
       'en:max-pexeso': '4',
       'en:max-chain': '2',
       'math:cauldron-count': '1',
+      'math:pyramid-count': '1',
     }),
   },
 });

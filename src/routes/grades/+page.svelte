@@ -6,6 +6,7 @@
   import { gradeOffer } from '#lib/curriculum/index.js';
   import { routes } from '#lib/routes.js';
   import { storedGrade } from '#lib/state/grade.svelte.js';
+  import { account } from '#lib/state/account.svelte.js';
 
   /** The only place the stored grade changes (D11). */
   function choose(grade: GradeId) {
@@ -18,18 +19,11 @@
   <title>Hravé učení: výběr třídy</title>
 </svelte:head>
 
-<LandingScene prompt="Do které třídy chodíš?">
-  {#snippet top()}
-    {#if storedGrade.value}
-      <a
-        class="btn btn-secondary btn-sm back"
-        href={routes.gradeHome(storedGrade.value)}
-        data-testid="grades-back"
-      >
-        ⬅ Zpět
-      </a>
-    {/if}
-  {/snippet}
+<LandingScene
+  framed
+  prompt="Do které třídy chodíš?"
+  owlHref={account.loggedIn && storedGrade.value ? routes.me(storedGrade.value) : undefined}
+>
   {#each GRADES as grade (grade.id)}
     <LandingCard
       number={grade.id}
@@ -41,9 +35,3 @@
     />
   {/each}
 </LandingScene>
-
-<style>
-  .back {
-    margin-top: 8px;
-  }
-</style>

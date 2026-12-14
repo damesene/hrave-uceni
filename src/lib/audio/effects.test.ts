@@ -48,6 +48,19 @@ describe('effect data', () => {
     expect(voices('finish')).toHaveLength(7);
   });
 
+  it('gives every trick its own short sound', () => {
+    const tricks: Effect[] = ['cheer', 'twinkle', 'boogie', 'hoot', 'whirl'];
+    const tunes = tricks.map((e) => EFFECTS[e].map((n) => n.midi).join());
+    expect(new Set(tunes).size).toBe(tricks.length);
+    for (const e of tricks) {
+      expect(effectLength(e), e).toBeGreaterThan(0.4);
+      expect(effectLength(e), e).toBeLessThanOrEqual(1.2);
+      expect(EFFECTS[e].every((n) => n.gain <= 0.3)).toBe(true);
+    }
+    expect(EFFECTS.cheer.map((n) => n.midi)).toEqual([72, 76, 79, 84]);
+    expect(voices('twinkle')).toHaveLength(4);
+  });
+
   it('lasts until its last oscillator stops', () => {
     expect(effectLength('correct')).toBeCloseTo(0.18 + 0.35 + 0.05);
     expect(effectLength('wrong')).toBeCloseTo(0.16 + 0.45 + 0.05);

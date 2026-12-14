@@ -26,7 +26,7 @@ export type Grade = GradeId;
 /**
  * A category id, or `custom` for the custom selection (as `data.wordSetId`).
  * `resolve()` does not encode params; category ids are URL-safe
- * (`URL_SAFE_ID_PATTERN`) and `custom` is reserved by the validator.
+ * (`URL_SAFE_ID_PATTERN`); `custom`, `practice` and `garden` are reserved by the validator.
  */
 export type WordSetId = string;
 
@@ -38,6 +38,64 @@ export const routes = {
   home: (): ResolvedPathname => resolve('/'),
   /** The grade picker. */
   grades: (): ResolvedPathname => resolve('/grades'),
+  /** Logging in (accounts plan, A6); `grade` is where "Hrát bez přihlášení" leads back. */
+  login: (grade?: Grade): ResolvedPathname =>
+    grade ? resolve(`/login?grade=${grade}`) : resolve('/login'),
+  /** "Můj pokrok" of a logged-in child. */
+  me: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me', { grade }),
+  /** The parent view of a logged-in child (accounts plan, A19). */
+  parent: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/parent', { grade }),
+  /**
+   * "Moje album" (accounts plan, A14): its pages, one subject's at a time
+   * (`subject`: its tab, else the one played last), and one page
+   * (`english-unit1`, `math-add-10`).
+   */
+  album: (grade: Grade, subject?: SubjectId): ResolvedPathname =>
+    subject
+      ? resolve(`/[grade=grade]/me/album?subject=${subject}`, { grade })
+      : resolve('/[grade=grade]/me/album', { grade }),
+  albumPage: (grade: Grade, page: string): ResolvedPathname =>
+    resolve('/[grade=grade]/me/album/[page]', { grade, page }),
+  /** "Kamarádi": the animals and the gifts and sets, the book by the owl's tree in her world. */
+  friends: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]/me/friends', { grade }),
+  /** "Procvičit, co mi nejde" of a subject (accounts plan, A13): inside the subject, with its header. */
+  practice: (grade: Grade, subject: SubjectId): ResolvedPathname =>
+    ({
+      english: resolve('/[grade=grade]/english/practice', { grade }),
+      math: resolve('/[grade=grade]/math/practice', { grade }),
+      world: resolve('/[grade=grade]/world/practice', { grade }),
+    })[subject],
+  /**
+   * The owl's world (the garden, the animals' feeding places, the nest tree):
+   * `place` the place shown first; `filled` after a watering round (the can
+   * at that place's bed with a hint).
+   */
+  garden: (grade: Grade, focus?: { place: string; filled?: boolean }): ResolvedPathname => {
+    if (!focus) return resolve('/[grade=grade]/me/garden', { grade });
+    const q = `place=${encodeURIComponent(focus.place)}${focus.filled ? '&filled=1' : ''}`;
+    return resolve(`/[grade=grade]/me/garden?${q}`, { grade });
+  },
+  /**
+   * The garden's watering round ("💧 Zalít", "Garden v2"): one round across
+   * the grade's subjects, each question in its own game.
+   */
+  gardenWater: (grade: Grade): ResolvedPathname =>
+    resolve('/[grade=grade]/me/garden/water', { grade }),
+  /** One weed's question (F6b): inside the item's subject, with its header, like practice; `weed` its cell (`flowerbed-0-1`). */
+  weed: (grade: Grade, subject: SubjectId, weed: string): ResolvedPathname => {
+    const w = encodeURIComponent(weed);
+    if (subject === 'english') return resolve(`/[grade=grade]/english/garden?weed=${w}`, { grade });
+    if (subject === 'math') return resolve(`/[grade=grade]/math/garden?weed=${w}`, { grade });
+    return resolve(`/[grade=grade]/world/garden?weed=${w}`, { grade });
+  },
+  /** The owl's nest and shop (accounts plan, A18, F6; the 🪺 tile on "Můj pokrok"). */
+  nest: (grade: Grade, focus?: { tab: string } | { item: string }): ResolvedPathname => {
+    if (!focus) return resolve('/[grade=grade]/me/nest', { grade });
+    // A tab opened, or a thing shown on its tab (the owl's thought bubble).
+    if ('tab' in focus)
+      return resolve(`/[grade=grade]/me/nest?tab=${encodeURIComponent(focus.tab)}`, { grade });
+    return resolve(`/[grade=grade]/me/nest?item=${encodeURIComponent(focus.item)}`, { grade });
+  },
   /** The subjects of a grade. */
   gradeHome: (grade: Grade): ResolvedPathname => resolve('/[grade=grade]', { grade }),
   subjectHome: (grade: Grade, subject: SubjectId): ResolvedPathname =>

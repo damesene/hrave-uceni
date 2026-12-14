@@ -16,7 +16,6 @@ const ILLUSTRATIONS = new Set([
   'lib/components/Confetti.svelte',
   'lib/components/MathLearnDots.svelte',
   'lib/components/Medal.svelte',
-  'lib/components/Owl.svelte',
   'lib/components/OwlGuide.svelte',
   'lib/components/SkyScene.svelte',
   'lib/components/ThemeIcon.svelte',
@@ -24,7 +23,13 @@ const ILLUSTRATIONS = new Set([
 ]);
 
 /** Folders of illustrations: the owl guide's props (src/lib/owl/props). */
-const ILLUSTRATION_DIRS = ['lib/owl/props/'];
+const ILLUSTRATION_DIRS = [
+  'lib/owl/props/',
+  'lib/nest/art/',
+  'lib/garden/art/',
+  'lib/world/',
+  'lib/sky/',
+];
 const isIllustration = (file: string) =>
   ILLUSTRATIONS.has(file) || ILLUSTRATION_DIRS.some((dir) => file.startsWith(dir));
 
@@ -349,6 +354,10 @@ describe('the shared states stay shared', () => {
     'lib/components/Quiz.svelte': { right: 2, wrong: 2, chosen: 1, off: 1 },
     'lib/components/SpeechRecognition.svelte': { right: 1, wrong: 1 },
     'lib/components/TrueFalse.svelte': { right: 3, wrong: 3, off: 2 },
+    'lib/components/parent/ParentItems.svelte': { chosen: 1 },
+    'lib/world/WorldBed.svelte': { chosen: 1 },
+    'routes/[grade=grade]/me/+page.svelte': { right: 1, empty: 1 },
+    'routes/[grade=grade]/me/nest/+page.svelte': { chosen: 3, empty: 1 },
   };
   it('every state binding has its row in states.spec', () => {
     const found: Record<string, Record<string, number>> = {};

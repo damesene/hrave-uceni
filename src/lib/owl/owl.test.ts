@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { SUBJECTS } from '#lib/curriculum/games.js';
 import { medalReaction } from '#lib/data/scoring.js';
-import { BASE_POSE, OWL_REACTIONS, OWL_SUBJECTS, owlOutfit, SLOTS, WING_ANGLES } from './owl.js';
+import { ITEMS, WEAR_SLOTS } from '#lib/nest/catalogue.js';
+import {
+  BASE_POSE,
+  MARKER_SLOTS,
+  OWL_REACTIONS,
+  OWL_SUBJECTS,
+  owlOutfit,
+  SLOTS,
+  WING_ANGLES,
+} from './owl.js';
 
 describe('owl guide', () => {
   it('has props for every subject, in known slots', () => {
@@ -14,6 +23,20 @@ describe('owl guide', () => {
       const slots = outfit.props.map((p) => p.slot);
       expect(new Set(slots).size, subject.id).toBe(slots.length);
     }
+  });
+
+  it('marks every subject in a slot no shop item takes', () => {
+    for (const subject of SUBJECTS) {
+      const slots = OWL_SUBJECTS[subject.id].props.map((p) => p.slot);
+      expect(
+        slots.some((slot) => MARKER_SLOTS.includes(slot)),
+        subject.id,
+      ).toBe(true);
+    }
+    for (const slot of MARKER_SLOTS) expect(WEAR_SLOTS as readonly string[]).not.toContain(slot);
+    for (const item of ITEMS)
+      if ('slot' in item)
+        expect(MARKER_SLOTS as readonly string[], item.id).not.toContain(item.slot);
   });
 
   it('reacts to every medal with its own face', () => {
@@ -34,6 +57,20 @@ describe('owl guide', () => {
       owlOutfit({ reaction: 'gold' }),
     );
     expect(owlOutfit({})).toEqual({ pose: BASE_POSE, props: [] });
+  });
+
+  it('lets worn things take their slot, the outfit keeps the others', () => {
+    const Hat = OWL_SUBJECTS.math.props[0].prop;
+    const outfit = owlOutfit({ subject: 'world', worn: [{ slot: 'head', prop: Hat }] });
+    expect(outfit.props.filter((p) => p.slot === 'head')).toEqual([{ slot: 'head', prop: Hat }]);
+    expect(outfit.props.map((p) => p.slot).sort()).toEqual(['beside', 'ground', 'head']);
+    expect(owlOutfit({ worn: [] })).toEqual(owlOutfit({}));
+  });
+
+  it('has the nest slots: glasses in front, a scarf under the head, a cape behind', () => {
+    expect(SLOTS.eyes.layer).toBe('front');
+    expect(SLOTS.neck.layer).toBe('hand');
+    expect(SLOTS.back.layer).toBe('behind');
   });
 
   it('turns every wing position it uses', () => {

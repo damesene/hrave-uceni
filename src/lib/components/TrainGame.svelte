@@ -24,6 +24,8 @@
   import Feedback from './Feedback.svelte';
   import GameProgress from './GameProgress.svelte';
   import { judged, type RoundResult } from '#lib/progress.js';
+  import { mathItem } from '#lib/progress/items.js';
+  import { gameRecorder } from '#lib/state/recorder.js';
 
   interface Props {
     /** Leave the game; the route page navigates to the section menu. */
@@ -70,11 +72,14 @@
   let vpWidth = $state(0);
 
   const destroyed = destroySignal();
+  /** Facts and the result, for a logged-in child (no-op otherwise). */
+  const record = gameRecorder('math:train');
   /** The answer's sound; the next round or the done fanfare stops it. */
   const effects = sequence(destroyed);
 
   function submit(n: number) {
     if (phase !== 'playing' || !moved) return;
+    record.recordAnswer(mathItem(cur.total, '-', cur.taken), n === cur.answer, round, n);
     if (n === cur.answer) {
       results = judged(results, round, 'right');
       phase = 'correct';
@@ -94,6 +99,7 @@
     if (round >= count) {
       phase = 'done';
       timer.stop();
+      record.recordGame({ correct: score, total: count, mode: 'score' });
       return;
     }
     cur = genRound();

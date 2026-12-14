@@ -1,7 +1,8 @@
 /**
  * The pills of GameProgress: one per round, coloured by how the round went.
  * Only for games played in rounds that are judged (a game without rounds, such
- * as Learn, Pexeso or the Pyramid, has no strip). Pure, so the rules are
+ * as Learn or Pexeso, has no strip; the Pyramid has one pill per pyramid,
+ * never one per cell). Pure, so the rules are
  * unit-tested (progress.test.ts).
  */
 

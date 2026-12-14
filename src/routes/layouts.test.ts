@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SUBJECTS } from '#lib/curriculum/games.js';
-import { routeSubject } from '#lib/subject-route.js';
+import { inPageShell, routeSubject } from '#lib/subject-route.js';
 
 const grade = join(import.meta.dirname, '[grade=grade]');
 
@@ -89,5 +89,37 @@ describe('game pages', () => {
     expect(flagged, plays ? 'a game page without play: true' : 'a menu with play: true').toBe(
       plays,
     );
+  });
+});
+
+/**
+ * Pages outside the subjects with the header (PageLayout, drawn by the root
+ * layout): the way back and the acorns are the header's, so a page of its own
+ * has no back link or balance chip (two ways back confused the children).
+ */
+describe('pages with the header', () => {
+  const routesDir = import.meta.dirname;
+  const files = (readdirSync(routesDir, { recursive: true }) as string[])
+    .map((f) => f.split('\\').join('/'))
+    .filter((f) => f.endsWith('+page.svelte') || f === '+error.svelte');
+  /** The route id of a page file (`[grade=grade]/me/+page.svelte` is `/[grade=grade]/me`). */
+  const routeId = (file: string) => '/' + file.replace(/\/?\+page\.svelte$/, '');
+  const shelled = files.filter((f) => f === '+error.svelte' || inPageShell(routeId(f)));
+
+  it('covers "Můj pokrok" and every page under it, the login and the picker; not the grade page', () => {
+    for (const id of ['/[grade=grade]/me', '/[grade=grade]/me/nest', '/login', '/grades'])
+      expect(shelled.map(routeId), id).toContain(id);
+    expect(shelled.filter((f) => f.includes('/me/')).length).toBeGreaterThanOrEqual(7);
+    expect(inPageShell('/[grade=grade]')).toBe(false);
+    expect(inPageShell('/[grade=grade]/english')).toBe(false);
+    expect(inPageShell('/[grade=grade]/mex')).toBe(false);
+  });
+
+  it.each(shelled)('%s has no back link or balance chip of its own', (file) => {
+    const source = readFileSync(join(routesDir, file), 'utf8');
+    expect(source, 'a back arrow').not.toMatch(/⬅|←|&larr;/);
+    expect(source, 'a back test id').not.toMatch(/data-testid="[\w-]*-back"/);
+    expect(source, 'a "Zpět" link').not.toMatch(/>\s*Zpět\s*</);
+    expect(source, 'a balance chip').not.toMatch(/data-testid="[\w-]*-balance"|aria-label="Máš /);
   });
 });
