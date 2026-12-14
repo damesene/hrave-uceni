@@ -356,7 +356,7 @@ describe('the shared states stay shared', () => {
     'lib/components/TrueFalse.svelte': { right: 3, wrong: 3, off: 2 },
     'lib/components/parent/ParentItems.svelte': { chosen: 1 },
     'lib/world/WorldBed.svelte': { chosen: 1 },
-    'routes/[grade=grade]/me/+page.svelte': { right: 1 },
+    'routes/[grade=grade]/me/+page.svelte': { right: 1, empty: 1 },
     'routes/[grade=grade]/me/nest/+page.svelte': { chosen: 3, empty: 1 },
   };
   it('every state binding has its row in states.spec', () => {

@@ -12,6 +12,7 @@ import {
   PROGRESS_SUBJECTS,
   STARLESS_GAMES,
   subjectCounts,
+  subjectStars,
   thisWeek,
   unitKnown,
   weekStart,
@@ -177,6 +178,28 @@ describe('stars (A11)', () => {
     });
     expect(STARLESS_GAMES).not.toContain('math:pyramids');
     expect(bestStars(inGrade(p, '1'), 'math:pyramids', ['addition', 'mixed'])).toBe(2);
+  });
+});
+
+describe('stars won per subject ("Můj pokrok")', () => {
+  const best = (stars: number) => ({ correct: 1, total: 1, mode: 'score' as const, stars, at });
+  it('sums the bests of the menus: every game and variant, never practice, the garden or Learn', () => {
+    const progress = {
+      best: {
+        'english:quiz:unit1': best(3),
+        'english:quiz:unit2': best(2),
+        'english:pexeso:unit1': best(1),
+        'english:learn:unit1': best(3),
+        'english:quiz:practice': best(3),
+        'english:quiz:garden': best(3),
+        'math:pyramids:mixed': best(2),
+        'math:cauldron': best(1),
+        'math:problems:garden-weed': best(3),
+      },
+    };
+    expect(subjectStars(progress, 'english')).toBe(6);
+    expect(subjectStars(progress, 'math')).toBe(3);
+    expect(subjectStars(progress, 'world')).toBe(0);
   });
 });
 

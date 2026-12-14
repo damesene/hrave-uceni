@@ -101,6 +101,26 @@ export function unitKnown(
 export const PROGRESS_SUBJECTS = ['english', 'math', 'world'] as const;
 export type ProgressSubject = (typeof PROGRESS_SUBJECTS)[number];
 
+/** Variants that are no game of the menus: their bests never count as stars won. */
+const NOT_A_CARD: ReadonlySet<string> = new Set(['practice', 'garden', 'garden-weed']);
+
+/**
+ * The stars a subject's games have won in the grade ("Můj pokrok"): the sum
+ * of the best stars of every game and variant of the menus (an English game
+ * per word set), never practice or the garden's rounds, never a starless game.
+ */
+export function subjectStars(progress: Pick<GradeProgress, 'best'>, subject: string): number {
+  let stars = 0;
+  for (const [key, best] of Object.entries(progress.best)) {
+    const [s, slug, variant] = key.split(':');
+    if (s !== subject || !slug) continue;
+    if (variant !== undefined && NOT_A_CARD.has(variant)) continue;
+    if (STARLESS_GAMES.includes(`${s}:${slug}` as GameId)) continue;
+    stars += best.stars ?? 0;
+  }
+  return stars;
+}
+
 export interface MasteryCounts {
   known: number;
   learning: number;

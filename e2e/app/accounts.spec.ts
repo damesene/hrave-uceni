@@ -84,7 +84,9 @@ test.describe('logging in', () => {
 
     await me.click();
     await expect(page).toHaveURL('/1/me');
-    await expect(page.getByTestId('me')).toContainText('Ahoj, Anička!');
+    // A greeting without the name (the Czech vocative cannot be derived).
+    await expect(page.getByTestId('me-bubble')).toContainText('Ahoj!');
+    await expect(page.getByTestId('me')).not.toContainText('Anička');
     await expect(page.getByTestId('me-saving-later')).toHaveCount(0);
     // Logging out is in the menu only; from "Můj pokrok" it goes to the grade.
     await expect(page.getByTestId('me-logout')).toHaveCount(0);
@@ -260,8 +262,6 @@ test.describe('logged in', () => {
         'data-count',
         String(facts),
       );
-      // This week of grade 2: none of grade 1's games.
-      await expect(page.getByTestId('me-week')).toHaveText('Nový týden právě začal 🌱');
       expect(api.calls()).toHaveLength(2);
     });
 
@@ -650,17 +650,22 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       expect(api.calls()).toEqual(['GET /api/progress', 'GET /api/progress']);
     });
 
-    test('"Můj pokrok": greeting, the owl, words per subject, this week', async ({ page }) => {
+    test('"Můj pokrok": the owl at home, her line, words and stars per subject', async ({
+      page,
+    }) => {
       const api = await fakeApi(page, {}, STORED);
       await page.goto('/1');
       await openMenu(page);
       await page.getByRole('menuitem', { name: 'Můj pokrok' }).click();
       await expect(page).toHaveURL('/1/me');
       const me = page.getByTestId('me');
-      await expect(me.getByRole('heading', { level: 2 })).toHaveText('Ahoj, Anička!');
-      await expect(page.getByTestId('me-week')).toHaveText('Tento týden: 2 hry a 13 úkolů 💪');
-      // The owl is dressed for the last subject played.
-      await expect(page.getByTestId('owl-guide')).toHaveAttribute('data-owl', 'math');
+      await expect(page.getByTestId('me-bubble')).toContainText('Ahoj!');
+      await expect(me).not.toContainText('Anička');
+      // The owl at home in her round frame, nothing to tap.
+      const owl = page.getByTestId('me-owl');
+      await expect(owl.getByTestId('owl-guide')).toBeVisible();
+      await expect(owl).toHaveAttribute('inert', '');
+      await expect(owl.getByRole('button')).toHaveCount(0);
       const counts = async (subject: string) =>
         Promise.all(
           ['known', 'learning', 'struggling'].map((k) =>
@@ -679,6 +684,9 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
       // No percentages anywhere.
       await expect(me).not.toContainText('%');
       await expect(page.getByTestId('me-subject-math')).toHaveAttribute('href', '/1/math');
+      // The stars won per subject (the bests of the menus): a count with a star.
+      await expect(page.getByTestId('me-english-stars')).toContainText('2');
+      await expect(page.getByTestId('me-math-stars')).toContainText('3');
       await expect(page.getByTestId('me-saving-later')).toHaveCount(0);
       expect(api.calls()).toEqual(['GET /api/progress']);
     });
@@ -686,10 +694,12 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
     test('"Můj pokrok" before any game', async ({ page }) => {
       await fakeApi(page);
       await page.goto('/1/me');
-      await expect(page.getByTestId('me-week')).toHaveText('Nový týden právě začal 🌱');
+      // Nothing won yet: a sprout, never a zero; today's game is the suggestion.
       await expect(page.getByTestId('me-english-fresh')).toBeVisible();
       await expect(page.getByTestId('me-math-fresh')).toBeVisible();
-      await expect(page.getByTestId('owl-guide')).toHaveAttribute('data-owl', 'plain');
+      await expect(page.getByTestId('me-english-stars')).toHaveCount(0);
+      await expect(page.getByTestId('me-suggest')).toHaveAttribute('data-kind', 'challenge');
+      await expect(page.getByTestId('me')).not.toContainText(/\b0\b/);
     });
 
     test.describe('in grade 2 (three subjects)', () => {
@@ -707,18 +717,16 @@ test.describe('stars and "Můj pokrok" (F2)', () => {
             // The same progress seen from grade 2: its words, its games, no stars of grade 1.
             await expect(page.getByTestId('me-english-struggling')).toHaveText('nejde mi 1');
             await expect(page.getByTestId('me-english-known')).toHaveCount(0);
-            await expect(page.getByTestId('me-week')).toHaveText('Tento týden: 1 hra a 4 úkoly 💪');
             await expect(page.getByTestId('me-subject-world')).toBeAttached();
             // Never a zero: Prvouka shows only what it has.
             await expect(page.getByTestId('me-world-learning')).toHaveText('učím se 1');
             await expect(page.getByTestId('me-world-known')).toHaveCount(0);
             await expect(page.getByTestId('me-world-struggling')).toHaveCount(0);
             await expect(page.getByTestId('me-subject-world')).not.toContainText(/\b0\b/);
-            // F4: with the practice tile the page scrolls on a phone (F5 adds two more
-            // tiles); the main button is in view at once, the rest a scroll away.
-            const practice = page.getByTestId('me-practice-english');
-            await expect(practice).toBeInViewport({ ratio: 1 });
-            expect((await practice.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+            // The owl's one big button is in view at once, the rest a scroll away on a phone.
+            const go = page.getByTestId('me-suggest');
+            await expect(go).toBeInViewport({ ratio: 1 });
+            expect((await go.boundingBox())!.height).toBeGreaterThanOrEqual(56);
             // F3: "Pro rodiče", small, at the page's end.
             const parentLink = page.getByTestId('me-parent');
             await parentLink.scrollIntoViewIfNeeded();

@@ -1,10 +1,13 @@
-import { fakeApi, LOGGED_IN, PROGRESS } from '../accounts-fake';
+import { challengeKey } from '../../src/lib/economy/challenges';
+import { deviceOffset, localDayAt } from '../../src/lib/economy/days';
+import { challengesAt, fakeApi, LOGGED_IN, PROGRESS, wallet } from '../accounts-fake';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { expectRound, skipPause } from '../play';
 
 /**
- * "Moje album" and "✨ Něco nového" (docs/plans/accounts.md, A12, A14, F5)
+ * "Moje album" and "Něco nového" (docs/plans/accounts.md, A12, A14, F5; on
+ * "Můj pokrok" the album's tile and the owl's suggestion, owner 2026-12-14)
  * against the fake API: everything from the progress loaded at the start and
  * the grade's words (a static file), never a request of their own.
  */
@@ -55,16 +58,11 @@ test.describe('logged in', () => {
   test('the tiles, the album and its pages: no request but the start', async ({ page }) => {
     const api = await fakeApi(page, {}, STORED);
     await page.goto('/1/me');
-    // Learn was never played: the new thing is Learn in the unit played.
-    const fresh = page.getByTestId('me-new');
-    await expect(fresh.getByRole('heading')).toHaveText('✨ Něco nového');
-    await expect(page.getByTestId('me-new-what')).toHaveText('Učení');
-    await expect(fresh).toHaveAttribute('href', '/1/english/unit1/learn');
-    // pen, book, bag and 4 + 3: four stickers, one Odvážlivec. Never a zero.
-    await expect(page.getByTestId('me-album-what')).toHaveText('4 nálepky, 1 🦁');
+    // pen, book, bag and 4 + 3: four stickers (the tile has no words). Never a zero.
+    await expect(page.getByTestId('me-tile-album')).toHaveAttribute('data-stickers', '4');
     await expect(page.getByTestId('me')).not.toContainText(/\b0\b|neumíš|chyb|prohrál/i);
 
-    await page.getByTestId('me-album').click();
+    await page.getByTestId('me-tile-album').click();
     await expect(page).toHaveURL('/1/me/album');
     await expect(page.getByTestId('album-summary')).toHaveText('4 nálepky, 1 🦁');
     // Learning only, a subject at a time: nothing played yet, the grade's first subject.
@@ -131,8 +129,6 @@ test.describe('logged in', () => {
     await page.getByTestId('header-back').click();
     await page.getByTestId('header-back').click();
     await expect(page).toHaveURL('/1/me');
-    await page.getByTestId('me-new').click();
-    await expect(page).toHaveURL('/1/english/unit1/learn');
     expect(api.calls()).toEqual(['GET /api/progress']);
   });
 
@@ -179,8 +175,8 @@ test.describe('logged in', () => {
       },
     );
     await page.goto('/1/me');
-    await expect(page.getByTestId('me-album-what')).toHaveText('Tady budou tvoje nálepky 🌱');
-    await page.getByTestId('me-practice-math').click();
+    await expect(page.getByTestId('me-tile-album')).toHaveAttribute('data-stickers', '0');
+    await page.getByTestId('me-tile-practice').click();
     for (let round = 1; round <= 2; round++) {
       await expectRound(page, round, 2);
       const problem = page.getByTestId('problems-problem');
@@ -197,8 +193,8 @@ test.describe('logged in', () => {
     await expect(page.getByTestId('done-screen')).toBeVisible();
     await page.getByTestId('done-home').click();
     await expect(page).toHaveURL('/1/me');
-    await expect(page.getByTestId('me-album-what')).toHaveText('1 nálepka, 1 🦁');
-    await page.getByTestId('me-album').click();
+    await expect(page.getByTestId('me-tile-album')).toHaveAttribute('data-stickers', '1');
+    await page.getByTestId('me-tile-album').click();
     // The subject played last opens.
     await expect(page.getByTestId('album-tab-math')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('album-page-math-add-10').click();
@@ -213,13 +209,21 @@ test.describe('logged in', () => {
     await expect.poll(() => api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
   });
 
-  test('every game played: the next unit not played yet', async ({ page }) => {
+  test('every game played: the owl suggests the next unit not played yet', async ({ page }) => {
     const games = ['quiz', 'pexeso', 'truefalse', 'chain', 'speech'];
+    // Today's game already played (its stamp paid) and nothing to practise: something new.
+    const now = NOON.getTime();
+    const play = challengesAt(now).find((c) => c.kind === 'play')!;
+    const day = localDayAt(now, deviceOffset(NOON));
+    // Nothing hard and nothing due again (bag is): nothing waits to be practised.
+    const { 'math:15-9': _hard, 'en:bag:en-cs': _due, ...fine } = STORED.items;
+    void [_hard, _due];
     await fakeApi(
       page,
       {},
       {
         ...STORED,
+        items: fine,
         best: {
           '1': {
             ...Object.fromEntries(games.map((g) => [`english:${g}:unit1`, best])),
@@ -233,11 +237,15 @@ test.describe('logged in', () => {
         },
         recent: [{ id: 'game-0001', g: 'english:learn', gr: '1', at: at(12, 8), n: 10 }],
       },
+      undefined,
+      { wallet: wallet({ days: { [day]: { g: 1, c: [challengeKey('1', play.id)] } } }) },
     );
     await page.goto('/1/me');
-    await expect(page.getByTestId('me-new-what')).toHaveText('🎨 Unit 2 – Barvy');
-    await expect(page.getByTestId('me-new')).toContainText('Nová lekce');
-    await expect(page.getByTestId('me-new')).toHaveAttribute('href', '/1/english/unit2');
+    const go = page.getByTestId('me-suggest');
+    await expect(go).toHaveAttribute('data-kind', 'new');
+    await expect(go).toHaveText(/Unit 2 – Barvy/);
+    await expect(go).toHaveAttribute('href', '/1/english/unit2');
+    await expect(page.getByTestId('me-suggest-line')).toHaveText('Zkusíme něco nového?');
   });
 
   test("the same progress in grade 2: its own suggestion and album, none of grade 1's words", async ({
@@ -245,9 +253,7 @@ test.describe('logged in', () => {
   }) => {
     await fakeApi(page, {}, STORED);
     await page.goto('/2/me');
-    // Grade 1's games do not count as played in grade 2: its first game is new there.
-    await expect(page.getByTestId('me-new')).toHaveAttribute('href', /^\/2\/english\/unit1/);
-    await page.getByTestId('me-album').click();
+    await page.getByTestId('me-tile-album').click();
     await expect(page).toHaveURL('/2/me/album');
     await page.getByTestId('album-page-english-unit1').click();
     await expect(page.getByTestId('album-sticker').first()).toBeVisible();
@@ -264,7 +270,7 @@ test.describe('logged in', () => {
       [1280, 800],
     ])
       test(
-        `${width}x${height}: the practice button in view, the tiles and the album fit`,
+        `${width}x${height}: the owl's button in view, the tiles and the album fit`,
         { tag: '@touch' },
         async ({ page }) => {
           await page.setViewportSize({ width, height });
@@ -283,20 +289,20 @@ test.describe('logged in', () => {
           await page.goto('/2/me');
           const across = () =>
             page.evaluate(() => document.scrollingElement!.scrollWidth - innerWidth);
-          const practice = page.getByTestId('me-practice-english');
+          const go = page.getByTestId('me-suggest');
           // A phone on its side scrolls to it; elsewhere it is in view at once.
-          if (height < 500) await practice.scrollIntoViewIfNeeded();
-          await expect(practice).toBeInViewport({ ratio: 1 });
-          for (const id of ['me-new', 'me-album']) {
+          if (height < 500) await go.scrollIntoViewIfNeeded();
+          await expect(go).toBeInViewport({ ratio: 1 });
+          for (const id of ['me-tile-world', 'me-tile-album', 'me-tile-practice']) {
             const tile = page.getByTestId(id);
-            await tile.scrollIntoViewIfNeeded();
+            await tile.evaluate((el) => el.scrollIntoView({ block: 'center' }));
             await expect(tile).toBeInViewport({ ratio: 1 });
             expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(48);
           }
-          await expect(page.getByTestId('me-album-what')).toHaveText('2 nálepky, 1 🦁');
+          await expect(page.getByTestId('me-tile-album')).toHaveAttribute('data-stickers', '2');
           expect(await across()).toBe(0);
 
-          await page.getByTestId('me-album').click();
+          await page.getByTestId('me-tile-album').click();
           // A tab per subject of the grade, each at least 48px, side by side.
           await expect(page.getByRole('tab')).toHaveText(['Angličtina', 'Matematika', 'Prvouka']);
           for (const tab of await page.getByRole('tab').all()) {

@@ -291,7 +291,7 @@ test.describe('logged in', () => {
       await expect(page.getByRole('link', { name: /Zpět|Domů|⬅/ })).toHaveCount(1);
     };
     await page.goto('/1/me');
-    await page.getByTestId('me-garden').click();
+    await page.getByTestId('me-tile-world').click();
     await expect(page).toHaveURL('/1/me/garden');
     await header('U sovy', '/1/me', true);
     await page.getByTestId('world-nest').click();
@@ -366,8 +366,9 @@ test.describe('logged in', () => {
   test('just looking asks nothing: only the app start', async ({ page }) => {
     const api = await open(page, purse(bed([daisy]), animals({ deer: 1, sparrow: TAME_VISITS })));
     await page.goto('/1/me');
-    await expect(page.getByTestId('me-garden-what')).toHaveText('Sázej a zalévej 🌱');
-    await page.getByTestId('me-garden').click();
+    // Nothing waits in the world: the tile has no badge.
+    await expect(page.getByTestId('me-tile-world-badge')).toHaveCount(0);
+    await page.getByTestId('me-tile-world').click();
     await page.getByTestId(cell(0, 1)).click();
     await expect(page.getByTestId('garden-dialog')).toBeVisible();
     // The footprint as a small picture, never the word "Kytička" for a carrot.
@@ -1406,7 +1407,7 @@ test.describe('logged in', () => {
         }
         await expect(page.locator('body')).not.toContainText(/Koupit|[Oo]bchod/);
         await page.goto('/1/me');
-        await expect(page.getByTestId('me-garden')).toBeVisible();
+        await expect(page.getByTestId('me-tile-world')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(
           0,
         );

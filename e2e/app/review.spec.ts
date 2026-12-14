@@ -29,7 +29,7 @@ const STORED = {
 
 /** "Můj pokrok" → album → Unit 1, inside the app (a reload would load the progress again). */
 async function openUnit1(page: Page) {
-  await page.getByTestId('me-album').click();
+  await page.getByTestId('me-tile-album').click();
   await page.getByTestId('album-page-english-unit1').click();
   await expect(page).toHaveURL('/1/me/album/english-unit1');
 }
@@ -41,7 +41,7 @@ test('before its interval a known word is known: nothing waits', async ({ page }
   await page.clock.install({ time: MONDAY });
   await fakeApi(page, {}, STORED);
   await page.goto('/1/me');
-  await expect(page.getByTestId('me-practice-done')).toHaveText('Všechno ti jde! 🎉');
+  await expect(page.getByTestId('me-tile-practice')).toHaveAttribute('data-count', '0');
   await openUnit1(page);
   await expect(sticker(page, 'en:bag')).toHaveAttribute('data-state', 'known');
   await expect(sticker(page, 'en:bag')).not.toContainText('🔁');
@@ -53,7 +53,7 @@ test('past its interval a known word is due: 🔁 in the album, offered in pract
   await page.clock.install({ time: NOON });
   const api = await fakeApi(page, {}, STORED);
   await page.goto('/1/me');
-  await expect(page.getByTestId('me-practice-what')).toHaveText('Na procvičení: 1 slovíčko');
+  await expect(page.getByTestId('me-tile-practice')).toHaveAttribute('data-count', '1');
 
   await openUnit1(page);
   // Reached once, never lost: the sticker keeps its colour with 🔁.
@@ -66,7 +66,7 @@ test('past its interval a known word is due: 🔁 in the album, offered in pract
   await page.getByTestId('header-back').click();
   await page.getByTestId('header-back').click();
   await expect(page).toHaveURL('/1/me');
-  await page.getByTestId('me-practice-english').click();
+  await page.getByTestId('me-tile-practice').click();
   await expect(page).toHaveURL('/1/english/practice');
   const asked: string[] = [];
   for (let i = 1; i <= 2; i++) {
@@ -81,7 +81,7 @@ test('past its interval a known word is due: 🔁 in the album, offered in pract
   // Back to "umím" at once, with no further request.
   await page.getByTestId('done-home').click();
   await expect(page).toHaveURL('/1/me');
-  await expect(page.getByTestId('me-practice-done')).toHaveText('Všechno ti jde! 🎉');
+  await expect(page.getByTestId('me-tile-practice')).toHaveAttribute('data-count', '0');
   await openUnit1(page);
   await expect(sticker(page, 'en:bag')).toHaveAttribute('data-state', 'known');
   await expect(sticker(page, 'en:bag')).not.toContainText('🔁');

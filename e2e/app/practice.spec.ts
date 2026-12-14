@@ -70,19 +70,16 @@ test.describe('logged in', () => {
     await page.clock.install({ time: NOON });
   });
 
-  test('the tile says what waits per subject, in words', async ({ page }) => {
+  test('the tile: what waits as a badge, the subject with the most', async ({ page }) => {
     const api = await fakeApi(page, {}, STORED);
     await page.goto('/1/me');
-    const tile = page.getByTestId('me-practice');
-    await expect(tile.getByRole('heading')).toHaveText('🎯 Procvičit, co mi nejde');
-    await expect(page.getByTestId('me-practice-what')).toHaveText(
-      'Na procvičení: 2 slovíčka a 1 příklad',
-    );
-    await expect(page.getByTestId('me-practice-english')).toHaveAttribute(
-      'href',
-      '/1/english/practice',
-    );
-    await expect(page.getByTestId('me-practice-math')).toHaveAttribute('href', '/1/math/practice');
+    const tile = page.getByTestId('me-tile-practice');
+    await expect(tile).toContainText('Procvičit');
+    // 2 words and 1 fact wait: the badge counts them all, the tile leads to the words.
+    await expect(tile).toHaveAttribute('data-count', '3');
+    await expect(tile.locator('.badge')).toHaveText('3');
+    await expect(tile).toHaveAttribute('data-subject', 'english');
+    await expect(tile).toHaveAttribute('href', '/1/english/practice');
     // Never a zero, never a tone of failure.
     await expect(tile).not.toContainText(/\b0\b/);
     await expect(page.getByTestId('me')).not.toContainText(/neumíš|chyb|prohrál/i);
@@ -92,7 +89,15 @@ test.describe('logged in', () => {
   test('a math round by keyboard: the facts waiting, one batch at its end', async ({ page }) => {
     const api = await fakeApi(page, {}, STORED);
     await page.goto('/1/me');
-    await page.getByTestId('me-practice-math').click();
+    // The tile leads to the words (most waiting); the facts' round from a link in the app.
+    await page.evaluate(() => {
+      const a = document.createElement('a');
+      a.href = '/1/math/practice';
+      a.textContent = 'math';
+      a.dataset.testid = 'jump';
+      document.body.append(a);
+    });
+    await page.getByTestId('jump').click();
     await expect(page).toHaveURL('/1/math/practice');
     await expect(page.getByTestId('header-subtitle')).toHaveText('1. třída · 🎯 Procvičování');
     await expect(page.getByTestId('header-back')).toHaveAttribute('href', '/1/me');
@@ -152,9 +157,7 @@ test.describe('logged in', () => {
 
     await page.getByTestId('done-home').click();
     await expect(page).toHaveURL('/1/me');
-    await expect(page.getByTestId('me-practice-what')).toHaveText(
-      'Na procvičení: 2 slovíčka a 1 příklad',
-    );
+    await expect(page.getByTestId('me-tile-practice')).toHaveAttribute('data-count', '3');
     expect(api.calls()).toEqual(['GET /api/progress', 'POST /api/results']);
   });
 
@@ -164,7 +167,7 @@ test.describe('logged in', () => {
     async ({ page }) => {
       const api = await fakeApi(page, {}, STORED);
       await page.goto('/1/me');
-      await page.getByTestId('me-practice-english').click();
+      await page.getByTestId('me-tile-practice').click();
       await expect(page).toHaveURL('/1/english/practice');
       const question = page.getByTestId('quiz-question');
       const asked: Record<string, string> = {};
@@ -200,8 +203,9 @@ test.describe('logged in', () => {
       await page.getByTestId('done-home').click();
       await expect(page).toHaveURL('/1/me');
       // No English word waits any more; the math fact still does.
-      await expect(page.getByTestId('me-practice-what')).toHaveText('Na procvičení: 1 příklad');
-      await expect(page.getByTestId('me-practice-english')).toHaveCount(0);
+      const tile = page.getByTestId('me-tile-practice');
+      await expect(tile).toHaveAttribute('data-count', '1');
+      await expect(tile).toHaveAttribute('href', '/1/math/practice');
       // The practice game counts as practice: the unit's quiz card keeps its stars.
       await page.goto('/1/english/unit1');
       await expect(page.getByTestId('menu-quiz-stars')).toHaveAttribute('data-stars', '2');
@@ -209,21 +213,25 @@ test.describe('logged in', () => {
     },
   );
 
-  test('nothing waiting: "Všechno ti jde!" and no button; the page goes back', async ({ page }) => {
+  test('nothing waiting: no badge and no way in; the page goes back', async ({ page }) => {
     const fine = { ...STORED, items: { 'en:pen:cs-en': item(2), 'math:9-5': item(4) } };
     await fakeApi(page, {}, fine);
     await page.goto('/1/me');
-    await expect(page.getByTestId('me-practice-done')).toHaveText('Všechno ti jde! 🎉');
-    await expect(page.getByTestId('me-practice').getByRole('link')).toHaveCount(0);
+    const tile = page.getByTestId('me-tile-practice');
+    await expect(tile).toHaveAttribute('data-count', '0');
+    await expect(tile).not.toHaveAttribute('href');
+    await expect(tile.locator('.badge')).toHaveCount(0);
+    await expect(page.getByTestId('me-suggest')).not.toHaveAttribute('data-kind', 'practice');
     await page.goto('/1/math/practice');
     await expect(page).toHaveURL('/1/me');
   });
 
-  test('before any game: no button, a word on what comes', async ({ page }) => {
+  test('before any game: no badge and no way in', async ({ page }) => {
     await fakeApi(page);
     await page.goto('/1/me');
-    await expect(page.getByTestId('me-practice-fresh')).toBeVisible();
-    await expect(page.getByTestId('me-practice').getByRole('link')).toHaveCount(0);
+    const tile = page.getByTestId('me-tile-practice');
+    await expect(tile).toHaveAttribute('data-count', '0');
+    await expect(tile).not.toHaveAttribute('href');
   });
 
   test.describe('in grade 2', () => {
@@ -232,8 +240,9 @@ test.describe('logged in', () => {
     }) => {
       await fakeApi(page, {}, STORED);
       await page.goto('/2/me');
-      await expect(page.getByTestId('me-practice-what')).toHaveText('Na procvičení: 1 příklad');
-      await expect(page.getByTestId('me-practice-english')).toHaveCount(0);
+      const tile = page.getByTestId('me-tile-practice');
+      await expect(tile).toHaveAttribute('data-count', '1');
+      await expect(tile).toHaveAttribute('data-subject', 'math');
       await page.goto('/2/english/practice');
       await expect(page).toHaveURL('/2/me');
     });
@@ -251,8 +260,8 @@ test.describe('logged in', () => {
         },
       );
       await page.goto('/2/me');
-      await expect(page.getByTestId('me-practice-what')).toHaveText('Na procvičení: 1 úloha');
-      await page.getByTestId('me-practice-world').click();
+      await expect(page.getByTestId('me-tile-practice')).toHaveAttribute('data-count', '1');
+      await page.getByTestId('me-tile-practice').click();
       await expect(page).toHaveURL('/2/world/practice');
       const kinds: string[] = [];
       for (let i = 1; i <= 2; i++) {

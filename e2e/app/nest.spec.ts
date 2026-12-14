@@ -589,10 +589,9 @@ test.describe('nest', () => {
     }
     // Each a reload here (an app start): the progress each time, nothing more.
     expect(api.calls()).toEqual(Array(5).fill('GET /api/progress'));
-    // "Můj pokrok": the nest tile with the balance.
-    await expect(page.getByTestId('me-nest-acorns')).toHaveText('100 žaludů');
-    await page.getByTestId('me-nest').click();
-    await expect(page).toHaveURL('/1/me/nest');
+    // "Můj pokrok": the balance in the header; the nest only through the world (no tile).
+    await expect(page.getByTestId('header-balance')).toHaveAttribute('data-balance', '100');
+    await expect(page.locator('[data-testid="me"] a[href="/1/me/nest"]')).toHaveCount(0);
   });
 
   test(
@@ -604,10 +603,13 @@ test.describe('nest', () => {
       await page.goto('/1/me');
       const play = page.locator('[data-challenge="play:english:quiz"]');
       await expect(play).toHaveAttribute('data-done', 'false');
-      await expect(page.getByTestId('me-challenge')).toHaveCount(3);
-      // Never a zero: no acorns yet says what they are for; a challenge not begun, what it pays.
-      await expect(page.getByTestId('me-nest-acorns')).toHaveText('Tady utratíš žaludy');
+      await expect(page.getByTestId('me-stamps').locator('[data-challenge]')).toHaveCount(3);
+      // Never a zero on the page: a challenge not begun says what it pays.
+      await expect(page.getByTestId('header-balance')).toHaveAttribute('data-balance', '0');
       await expect(page.getByTestId('me')).not.toContainText(/\b0\b/);
+      // Today's game is the owl's suggestion, with what its stamp pays.
+      await expect(page.getByTestId('me-suggest')).toHaveAttribute('data-kind', 'challenge');
+      await expect(page.getByTestId('me-suggest')).toContainText(`+${acornsText(EARN.challenge)}`);
 
       await page.goto('/1/english/unit1/quiz');
       await answerQuiz(page, 3, { wrong: [2] });
@@ -622,7 +624,11 @@ test.describe('nest', () => {
       await page.goto('/1/me');
       await expect(play).toHaveAttribute('data-done', 'true');
       await expect(play).toContainText(`+${acornsText(EARN.challenge)}`);
-      await expect(page.getByTestId('me-nest-acorns')).toHaveText(acornsText(earned));
+      await expect(page.getByTestId('header-balance')).toHaveAttribute(
+        'data-balance',
+        String(earned),
+      );
+      await expect(page.getByTestId('me-suggest')).not.toHaveAttribute('data-kind', 'challenge');
     },
   );
 
@@ -652,7 +658,7 @@ test.describe('nest', () => {
         await open(page, { nest: nest(['bow']) });
         for (const path of ['/1/me/nest', '/1/me']) {
           await page.goto(path);
-          await expect(page.getByTestId(path === '/1/me' ? 'me-nest' : 'nest-scene')).toBeVisible();
+          await expect(page.getByTestId(path === '/1/me' ? 'me-hero' : 'nest-scene')).toBeVisible();
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(
             0,
           );

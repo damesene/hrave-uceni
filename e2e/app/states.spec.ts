@@ -451,13 +451,13 @@ test.describe('Nest', () => {
     await expectState(daisy, 'chosen');
   });
 
-  test('"Můj pokrok": a challenge done, right', async ({ page }) => {
+  test('"Můj pokrok": a stamp done, right; one still to get, empty', async ({ page }) => {
     await page.clock.install({ time: NOON });
-    const [play] = challengesAt(NOON.getTime());
+    const [play, other] = challengesAt(NOON.getTime());
     const progress = { ...PROGRESS, recent: finishedAt(NOON.getTime(), [{ g: play.game! }]) };
     await fakeApi(page, {}, progress, PROFILE, { now: () => NOON.getTime() });
     await page.goto('/1/me');
-    const mark = page.locator(`[data-challenge="${play.id}"] .challenge-mark`);
-    await expectState(mark, 'right');
+    await expectState(page.locator(`[data-challenge="${play.id}"] .face`), 'right');
+    await expectState(page.locator(`[data-challenge="${other.id}"] .face`), 'empty');
   });
 });

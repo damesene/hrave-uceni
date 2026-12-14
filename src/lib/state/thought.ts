@@ -3,11 +3,16 @@
  * nest: the one thought `chooseThought` picks from the wallet as shown (no
  * request), where tapping it goes, and the ✕ that hides it for the rest of
  * the child's local day on this device (`hrave-uceni:thought-hidden`, with
- * the login). Logged in, with the wallet from the API, only.
+ * the login). Logged in, with the wallet from the API, only. "Můj pokrok"
+ * says the same news in the owl's speech bubble (`worldNews`: a wish, a weed,
+ * fruit; never hunger, the nest is reached through the world) with a badge on
+ * the world's tile.
  */
 import { deviceOffset, localDayAt } from '#lib/economy/days.js';
 import { fullness } from '#lib/nest/food.js';
+import { ANIMALS } from '#lib/nest/animals.js';
 import { chooseThought, type Thought, type ThoughtTarget } from '#lib/nest/thoughts.js';
+import { getWish } from '#lib/nest/wishes.js';
 import { routes, type Grade } from '#lib/routes.js';
 import { account } from './account.svelte.js';
 import { gardenShown, wishesShown } from './garden.js';
@@ -63,5 +68,32 @@ export function thoughtHref(grade: Grade, target: ThoughtTarget): string {
       return routes.garden(grade, { place: target.place });
     case 'food':
       return routes.nest(grade, { tab: 'food' });
+  }
+}
+
+/** News from the owl's world for "Můj pokrok": the thought, and the tile's badge ("🐞 přání"). */
+export interface WorldNews {
+  thought: Thought;
+  badge: string;
+}
+
+/** What waits in the world now (a wish, weeds, ripe fruit), or null; never hidden by the ✕. */
+export function worldNews(): WorldNews | null {
+  const wallet = account.wallet;
+  if (!account.profile || !wallet || !account.walletLoaded) return null;
+  const wishes = wishesShown();
+  const thought = chooseThought({ wishes, garden: gardenShown(), fullness: 'full' });
+  if (!thought) return null;
+  switch (thought.kind) {
+    case 'wish': {
+      const wish = wishes.open ? getWish(wishes.open.id) : undefined;
+      return { thought, badge: `${wish ? ANIMALS[wish.friend].emoji : '💭'} přání` };
+    }
+    case 'weed':
+      return { thought, badge: '🌿 plevel' };
+    case 'fruit':
+      return { thought, badge: '🧺 úroda' };
+    default:
+      return null;
   }
 }

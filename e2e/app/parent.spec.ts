@@ -347,11 +347,13 @@ test.describe('acorns', () => {
     await expect(box.getByTestId('parent-acorns-balance')).toHaveText('Teď má 49 žaludů');
 
     await page.goto('/1/me');
+    // The owl says it in her bubble, once.
     await expect(page.getByTestId('me-parent-gift')).toHaveText('Rodiče ti poslali 10 žaludů 💛');
-    await expect(page.getByTestId('me-nest-acorns')).toHaveAttribute('data-acorns', '49');
+    await expect(page.getByTestId('me-bubble')).toContainText('Rodiče ti poslali');
+    await expect(page.getByTestId('header-balance')).toHaveAttribute('data-balance', '49');
     // Once: the next visit says nothing (and asks nothing new of the API but the start).
     await page.reload();
-    await expect(page.getByTestId('me-nest-acorns')).toBeVisible();
+    await expect(page.getByTestId('me-suggest')).toBeVisible();
     await expect(page.getByTestId('me-parent-gift')).toHaveCount(0);
     expect(api.calls().filter((c) => c.startsWith('POST /api/parent/acorns'))).toHaveLength(2);
   });
