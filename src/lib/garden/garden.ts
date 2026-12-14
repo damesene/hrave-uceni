@@ -646,8 +646,24 @@ export function moveTarget(
   if (p.col === toCol && p.row === toRow) return { ok: false, reason: 'here' };
   if (toCol < 0 || toRow < 0 || toCol + cols > a.columns || toRow + rows > GARDEN.rows)
     return { ok: false, reason: 'outside' };
-  const moves = swap(a, i, toCol, toRow) ?? arrange(a, i, toCol, toRow);
+  const moves = swap(a, i, toCol, toRow) ?? arranged(a, i, toCol, toRow);
   return moves ? { ok: true, moves } : { ok: false, reason: 'room' };
+}
+
+/** `arrange`'s last answer: the bed (its columns, each plant's seed and place) and the move as its key. */
+let lastArranged: { key: string; moves: PlantMove[] | null } | null = null;
+
+/**
+ * `arrange`, remembering its last answer: a move's price and its apply ask
+ * the same question in turn (`kinds/move-plant.ts`), and the search is the
+ * slowest part of a results request. The answer depends only on what makes
+ * the key; each caller gets its own copy.
+ */
+function arranged(a: AreaState, i: number, toCol: number, toRow: number): PlantMove[] | null {
+  let key = `${a.columns}:${i}:${toCol}:${toRow}`;
+  for (const p of a.plants) key += `|${p.seed}:${p.col}:${p.row}`;
+  if (lastArranged?.key !== key) lastArranged = { key, moves: arrange(a, i, toCol, toRow) };
+  return lastArranged.moves && lastArranged.moves.map((m) => ({ ...m }));
 }
 
 /** Moves the plant covering a cell to the block at (toCol, toRow), the others as `moveTarget` says; free. */
