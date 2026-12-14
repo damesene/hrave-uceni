@@ -1004,6 +1004,19 @@ test.describe('logged in', () => {
       const plants = [plant('tulip', 0, 0), plant('carrot', 0, 1), plant('lavender', 1, 0)];
       await open(page, purse(bed(plants, 2)));
       await page.goto('/1/me/garden');
+      // Measured once the world has settled at its start place (under load it may still be scrolling there).
+      await expect(page.getByTestId('world')).toHaveAttribute('data-place', 'flowerbed');
+      await expect(page.getByTestId(at0(1, 0))).toBeInViewport();
+      // Two reads in a row agree: it is not moving any more.
+      let seen = '';
+      await expect
+        .poll(async () => {
+          const now = JSON.stringify(await page.getByTestId(at0(0, 0)).boundingBox());
+          const still = now === seen;
+          seen = now;
+          return still;
+        })
+        .toBe(true);
       const b = (await page.getByTestId(at0(0, 0)).boundingBox())!;
       const t = (await page.getByTestId(at0(1, 0)).boundingBox())!;
       const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
