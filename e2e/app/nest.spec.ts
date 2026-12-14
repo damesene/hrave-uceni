@@ -3,7 +3,7 @@ import { ACORN_FORMS } from '../../src/lib/acorns';
 import { plural } from '../../src/lib/czech';
 import { deviceOffset, localDayAt } from '../../src/lib/economy/days';
 import {
-  DAILY_GAME_CAP,
+  DAILY_FULL_EARN,
   EARN,
   RECOLOR_PRICE,
   SPELL_GAMES_TODAY,
@@ -613,16 +613,20 @@ test.describe('nest', () => {
     },
   );
 
-  test('the daily cap: a calm line, the game still counts', async ({ page }) => {
+  test('past the soft daily limit: the medal pays, a calm line, the game counts', async ({
+    page,
+  }) => {
     const at = dayWhere((game) => game !== 'english:quiz');
     const day = localDayAt(at, deviceOffset(new Date(at)));
-    await open(page, { acorns: 20, days: { [day]: { g: DAILY_GAME_CAP, c: [] } } }, at);
+    await open(page, { acorns: 20, days: { [day]: { g: DAILY_FULL_EARN, c: [] } } }, at);
     await page.goto('/1/english/unit1/quiz');
     await answerQuiz(page, 3, { wrong: [2] });
     await expect(page).toHaveURL(/results/);
+    // Silver (one wrong): 1 past the limit, and the line.
     await expect(page.getByTestId('done-acorns')).toHaveText(
-      'Dnes už máš všechny žaludy, zítra další',
+      '+1 žalud Dnes už jen za medaili: 🥇 2, 🥈 1, zítra zase víc',
     );
+    await expect(page.getByTestId('done-acorns')).toHaveAttribute('data-acorns', '1');
     await expect(page.getByTestId('done-acorns')).toHaveAttribute('data-capped', 'true');
   });
 

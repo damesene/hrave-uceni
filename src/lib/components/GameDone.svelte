@@ -4,7 +4,6 @@
   import { destroySignal } from '#lib/lifecycle.js';
   import { onMount, type Snippet } from 'svelte';
   import { prefersReducedMotion } from 'svelte/motion';
-  import Acorn from './Acorn.svelte';
   import AcornAmount from './AcornAmount.svelte';
   import Confetti from './Confetti.svelte';
   import Medal from './Medal.svelte';
@@ -99,7 +98,7 @@
     <p class="acorns" data-testid="done-acorns" data-acorns={award.n} data-capped={award.capped}>
       {#if award.n > 0}<span class="acorns-got"><AcornAmount n={award.n} sign="+" /></span>{/if}
       {#if award.capped}
-        <span class="acorns-cap">Dnes už máš všechny žaludy<Acorn />, zítra další</span>
+        <span class="acorns-cap">Dnes už jen za medaili: 🥇 2, 🥈 1, zítra zase víc</span>
       {/if}
     </p>
   {/if}

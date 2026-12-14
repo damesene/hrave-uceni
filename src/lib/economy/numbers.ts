@@ -1,12 +1,12 @@
 /**
  * Every number of the acorn economy in one place (accounts plan, "F6
  * decisions"), so the owner can tune it here and nowhere else: what a game
- * earns, the daily cap, the challenges, and what each thing costs and what
+ * earns, the soft daily limit, the challenges, and what each thing costs and what
  * unlocks it. Plain data, no imports: the browser, the API and the scripts
  * read the same values.
  *
  * Small numbers a child can count. A normal week (2 or 3 games a day) brings
- * about 30 to 40 acorns, a very active one 80 to 100 (the daily cap). Under
+ * about 30 to 40 acorns, a very active one 80 to 100 (the soft daily limit). Under
  * these numbers (`expectedWeeks` in numbers.test.ts checks the curve):
  * - the first thing (5) after 2 or 3 games; common things (5 to 15) every day
  *   or two; better ones (20 to 30) about a week; long goals (40 to 60) two;
@@ -27,15 +27,24 @@ export const EARN = {
   good: 1,
   /** Each item that reached "umím" after "nejde mi" (Odvážlivec, A14). */
   brave: 3,
-  /** A finished daily challenge (not counted in the cap). */
+  /** A finished daily challenge (outside the soft daily limit). */
   challenge: 2,
 } as const;
 
 /** Stars of a good game. */
 export const GOOD_STARS = 2;
 
-/** At most this many acorns from games in the child's local day; the game still plays past it. */
-export const DAILY_GAME_CAP = 15;
+/**
+ * The soft daily limit (owner, 2026-12-14: no hard cap): acorns from games in
+ * the child's local day are earned in full up to this many; past it a game
+ * brings only what its medal gives (`PAST_LIMIT_BY_STARS`: gold 2, silver 1,
+ * bronze nothing; a practice or garden round by its result's stars), so a
+ * good game is still worth it. Challenges are outside it.
+ */
+export const DAILY_FULL_EARN = 15;
+
+/** Acorns a game brings past the soft daily limit, by its stars (0 to 3). */
+export const PAST_LIMIT_BY_STARS: readonly number[] = [0, 0, 1, 2];
 
 /** Challenges offered each day, and paid at most (A17). */
 export const CHALLENGES_PER_DAY = 3;
@@ -56,7 +65,7 @@ export const CHALLENGE_TARGETS = {
  * the counters per day the wallet keeps (`DAYS_KEPT`) always cover it.
  */
 export const EARN_WINDOW_DAYS = 7;
-/** Days of counters the wallet keeps (the cap, challenges paid). */
+/** Days of counters the wallet keeps (the soft daily limit, challenges paid). */
 export const DAYS_KEPT = 10;
 
 /**
@@ -73,7 +82,7 @@ export const SPELL_PRICE = 2;
 
 /**
  * A spell opens after this many games finished on the child's local day
- * (owner: a reward for playing, not a shortcut; rounds count once, like the cap).
+ * (owner: a reward for playing, not a shortcut; rounds count once, like the daily limit).
  */
 export const SPELL_GAMES_TODAY = 2;
 
