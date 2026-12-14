@@ -23,7 +23,7 @@ import { applyStage, clearAllDev, createDevApp, devLogIn, type DevApp } from './
 import { randomId } from '#lib/progress/batch.js';
 import { DEV_PREFIX } from './marker.js';
 import { gameSpecs, playGame, seeded } from './play.js';
-import { STAGES, STAGE_IDS, STEPS, devAcorns } from './stages.js';
+import { STAGES, STAGE_IDS, STEPS, devAcorns, gameTimes } from './stages.js';
 import { DEV_LOGIN } from './user.js';
 
 const ORIGIN = 'http://localhost:5173';
@@ -139,6 +139,18 @@ describe('stages', () => {
     const start = await json(progressKey(DEV_LOGIN), parseProgress);
     expect(Object.keys(month!.items).length).toBeGreaterThan(Object.keys(start!.items).length);
     expect((await json(historyIndexKey(DEV_LOGIN), parseIndex))!.days).toHaveLength(1);
+  });
+
+  it("today's games stay on today just after midnight, in order", () => {
+    const midnight = new Date(2026, 11, 14).getTime();
+    const utcMidnight = Date.UTC(2026, 11, 14);
+    for (const now of [midnight + 60_000, utcMidnight + 60_000, midnight + 15 * 3_600_000]) {
+      const times = gameTimes(now, 0, 3);
+      const dayStart = Math.max(now - (now % 86_400_000), new Date(now).setHours(0, 0, 0, 0));
+      for (const t of times) expect(t).toBeGreaterThanOrEqual(dayStart);
+      expect(times.at(-1)!).toBeLessThan(now);
+      expect([...times].sort((a, b) => a - b)).toEqual(times);
+    }
   });
 
   it('every stage uses registered steps', () => {

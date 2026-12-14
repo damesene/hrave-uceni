@@ -61,13 +61,29 @@ export interface StageStep<P> {
 }
 
 const MINUTE = 60_000;
+/** Today's actions happen within this much before now (squeezed when the day is younger). */
+const TODAY_SPAN = 120 * MINUTE;
+
+/**
+ * `minutes` before now, kept on today: just after midnight the last two hours are squeezed
+ * into the time since the day began (the local day and the UTC day, as history files are
+ * named by UTC day), so today's games never fall on yesterday. Order is kept.
+ */
+function earlierToday(now: number, minutes: number): number {
+  const local = new Date(now);
+  local.setHours(0, 0, 0, 0);
+  const since = now - Math.max(local.getTime(), now - (now % DAY_MS));
+  return now - minutes * MINUTE * Math.min(1, since / TODAY_SPAN);
+}
 
 /** Times of `count` games on the day `daysAgo` before today: the afternoon, or up to now today. */
-function gameTimes(now: number, daysAgo: number, count: number): number[] {
+export function gameTimes(now: number, daysAgo: number, count: number): number[] {
+  const minutesBefore = (i: number) => 5 + (count - i) * 20;
+  if (daysAgo === 0)
+    return Array.from({ length: count }, (_, i) => earlierToday(now, minutesBefore(i)));
   const day = new Date(now - daysAgo * DAY_MS);
-  day.setHours(18, 0, 0, 0);
-  const end = daysAgo === 0 ? now - 5 * MINUTE : day.getTime();
-  return Array.from({ length: count }, (_, i) => end - (count - i) * 20 * MINUTE);
+  day.setHours(18, 5, 0, 0);
+  return Array.from({ length: count }, (_, i) => day.getTime() - minutesBefore(i) * MINUTE);
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -111,7 +127,7 @@ export function gradeOfGame(grades: readonly GradeWorld[], i: number, day: numbe
 
 /** The time of a step's action on `day` days ago: after that day's games, or before today's. */
 function afterGames(ctx: StageContext, day: number): number {
-  if (day === 0) return ctx.now - 90 * MINUTE;
+  if (day === 0) return earlierToday(ctx.now, 90);
   const at = new Date(ctx.now - day * DAY_MS);
   at.setHours(18, 10, 0, 0);
   return at.getTime();
@@ -139,7 +155,7 @@ const games: StageStep<GamesParams> = {
       await sendBatch(
         ctx.server,
         { version: 1, id: randomId(), games: list },
-        times.at(-1)! + 3 * MINUTE,
+        day === 0 ? earlierToday(ctx.now, 2) : times.at(-1)! + 3 * MINUTE,
       );
       count += list.length;
     }
