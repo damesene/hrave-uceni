@@ -49,6 +49,7 @@ export interface Refusal {
     | 'full'
     | 'no-wish'
     | 'empty'
+    | 'closed'
     | (string & {});
   /** `short`: acorns still to collect; `games`: games still to finish today. */
   missing?: number;

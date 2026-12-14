@@ -17,7 +17,9 @@ import { fullGrowth, harvestYield, openAreas, plantKind } from '#lib/garden/gard
 import { GARDEN } from '#lib/economy/numbers.js';
 import { GARDEN_VARIANT, WATERING_SIZE } from '#lib/garden/practice.js';
 import { areaOfGrade, areaSeeds, isAreaId, type PlantKind } from '#lib/garden/seeds.js';
-import { gardenOf } from '#lib/economy/yard.js';
+import { gardenOf, thingsOf } from '#lib/economy/yard.js';
+import { getFood } from '#lib/nest/animals.js';
+import { isBuilt, THING_IDS, THINGS } from '#lib/world/things.js';
 import { gradeSubjects } from '#lib/curriculum/index.js';
 import { clockItem, englishItem, mathItem } from '#lib/progress/items.js';
 import { ITEMS } from '#lib/nest/catalogue.js';
@@ -332,13 +334,24 @@ export async function growOnce(
 const answersRight = (games: { answers: { right: boolean }[] }[]) =>
   games.reduce((n, g) => n + g.answers.filter((a) => a.right).length, 0);
 
-/** Food poured at its feeding place: the next game brings its animal. */
+/**
+ * Food poured at its feeding place: the next game brings its animal. A
+ * feeding place not built yet ("Postavit", `build`) is built first.
+ */
 const feeder: StageStep<{ day: number; food: string }> = {
   id: 'feeder',
   label: 'Nasypat',
   async run(ctx, { day, food }) {
-    if (await shop(ctx, 'feeder', { food }, afterGames(ctx, day)))
-      ctx.log.push(`nasypáno: ${food}`);
+    const at = afterGames(ctx, day);
+    const place = getFood(food)?.place;
+    const thing = THING_IDS.find((id) => THINGS[id].feeding === place);
+    if (thing) {
+      const wallet = await readFile(ctx.server.store, walletKey(DEV_LOGIN), parseWallet);
+      const things = thingsOf(wallet?.value ?? emptyWallet(new Date(at).toISOString()));
+      if (!isBuilt(things, thing) && (await shop(ctx, 'build', { thing }, at)))
+        ctx.log.push(`postaveno: ${thing}`);
+    }
+    if (await shop(ctx, 'feeder', { food }, at)) ctx.log.push(`nasypáno: ${food}`);
   },
 };
 

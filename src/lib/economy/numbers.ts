@@ -209,6 +209,21 @@ export const FEEDER_TERMS: Readonly<Record<string, { price: number; unlock: Unlo
   honey: { price: 2, unlock: words(40) },
 };
 
+/**
+ * The things that stand in the owl's world, opened for acorns ("Postavit",
+ * owner 2026-12-14), by thing id (`src/lib/world/things.ts` has the rest).
+ * The bird feeder stands free from the start, so the first animals come at
+ * once; the nut bowl soon after (a common thing), the bowl by the fence and
+ * the krmelec once games are played, the beehive once Louka is open (a
+ * better thing: it pollinates Louka and gives honey).
+ */
+export const THING_TERMS: Readonly<Record<string, { price: number; unlock: Unlock }>> = {
+  'nut-bowl': { price: 6, unlock: none },
+  bowl: { price: 10, unlock: games(5) },
+  krmelec: { price: 15, unlock: games(10) },
+  beehive: { price: 20, unlock: none },
+};
+
 /** Each wish's gift price, by wish id (wishes.ts has the rest). */
 export const GIFT_PRICES: Readonly<Record<string, number>> = {
   'tit-house': 3,
@@ -251,6 +266,10 @@ export const GARDEN = {
   maxWeeds: 3,
   /** Produce about every 5th game on a grown plant that bears it, at most 3 waiting (owner). */
   fruitEvery: 5,
+  /** With the beehive built, its area's plants bear every 3rd game instead (the bees pollinate). */
+  pollinatedFruitEvery: 3,
+  /** The beehive puts a honey in the basket every 4th game (up to `basketMax`). */
+  honeyEvery: 4,
   maxFruit: 3,
   /** At most this many of a kind in the basket; it never spoils (owner). */
   basketMax: 10,

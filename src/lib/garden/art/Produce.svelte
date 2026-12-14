@@ -64,4 +64,10 @@
   <path d="M0 -8V-13" stroke="#78350f" stroke-width="2" />
   <path d="M1 -11Q8 -16 10 -10Q4 -8 1 -11Z" fill="#4d9a3a" />
   <ellipse cx="-4" cy="-1" rx="2.5" ry="3.5" fill="#fecaca" />
+{:else if id === 'honey'}
+  <path d="M-9 -6Q-11 4 -8 10Q0 14 8 10Q11 4 9 -6Z" fill="#f59e0b" />
+  <path d="M-10 -8H10V-4H-10Z" fill="#b45309" />
+  <path d="M-8 -12Q0 -16 8 -12V-8H-8Z" fill="#fde68a" />
+  <path d="M-6 -4Q-6 2 -3 3Q-1 2 -1 -4" fill="#fbbf24" />
+  <ellipse cx="-4" cy="4" rx="1.5" ry="3" fill="#fef3c7" />
 {/if}

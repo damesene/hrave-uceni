@@ -19,7 +19,8 @@
  *   answers of a watering round (`water`). Nothing wilts, dies or shrinks.
  * - Every 4th game a weed comes up (at most 3); which known item it asks
  *   about is chosen when it is shown (`weedCandidates`).
- * - A grown plant with produce bears it every 5th game (at most 3 waiting);
+ * - A grown plant with produce bears it every 5th game (at most 3 waiting;
+ *   every 3rd in the area of a beehive built, whose honey comes every 4th);
  *   a tree watered since its last harvest gives one more. Picked produce goes
  *   to the basket (at most 10 of a kind, never spoils).
  * - `normalizeGarden` parses a stored garden strictly: what the data does not
@@ -168,22 +169,35 @@ export function addColumn(state: GardenState, area: string): GardenState {
   return next;
 }
 
+/** A beehive standing in the world (`src/lib/world/things.ts`): the area its bees pollinate, and its produce. */
+export interface Hive {
+  area: string;
+  produce: string;
+}
+
 /**
  * One game played elsewhere: the sun shines and every plant grows a drop's worth; every 4th
  * game a weed comes up (at most 3), every 5th produce on every grown plant
- * that bears it (at most 3 waiting).
+ * that bears it (at most 3 waiting). With a beehive (`hive`), its area's
+ * plants bear every 3rd game instead (`pollinatedFruitEvery`), and every 4th
+ * game it puts its honey in the basket (`honeyEvery`, as room allows).
  */
-export function sunshine(state: GardenState): GardenState {
+export function sunshine(state: GardenState, hive: Hive | null = null): GardenState {
   const next = clone(state);
   next.games++;
   grow(next, 1);
   if (next.games % GARDEN.weedEvery === 0 && next.weeds < GARDEN.maxWeeds) next.weeds++;
-  if (next.games % GARDEN.fruitEvery === 0)
-    for (const plant of allPlants(next)) {
+  for (const [id, area] of Object.entries(next.areas)) {
+    const every = hive?.area === id ? GARDEN.pollinatedFruitEvery : GARDEN.fruitEvery;
+    if (next.games % every !== 0) continue;
+    for (const plant of area.plants) {
       const seed = getSeed(plant.seed);
       if (seed?.produce && stage(plant) === 'grown' && plant.produce < GARDEN.maxFruit)
         plant.produce++;
     }
+  }
+  if (hive && next.games % GARDEN.honeyEvery === 0 && basketRoom(next, hive.produce) > 0)
+    next.basket[hive.produce] = (next.basket[hive.produce] ?? 0) + 1;
   return next;
 }
 

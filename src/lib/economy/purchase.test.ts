@@ -40,6 +40,7 @@ describe('the purchase pipeline (F6)', () => {
   it('registers every kind: purchases, and the free changes that ride with a batch', () => {
     expect(Object.keys(PURCHASES).sort()).toEqual([
       'area',
+      'build',
       'column',
       'feeder',
       'food',

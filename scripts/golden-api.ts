@@ -35,6 +35,7 @@ import { FOODS } from '../src/lib/nest/animals.ts';
 import { ITEMS, SCENE_SLOTS, WEAR_SLOTS } from '../src/lib/nest/catalogue.ts';
 import { SPELL_IDS } from '../src/lib/nest/spells.ts';
 import { WISHES } from '../src/lib/nest/wishes.ts';
+import { THING_IDS } from '../src/lib/world/things.ts';
 import { GAME_IDS, type BatchGame, type ResultsBatch } from '../src/lib/progress/batch.ts';
 import { formatFile, userKey, usersKey } from '../src/lib/progress/files.ts';
 import { RECORDED_GRADES } from '../src/lib/progress/grades.ts';
@@ -199,6 +200,8 @@ function randomArgs(kind: string, rng: Rng): Record<string, unknown> {
     case 'column':
     case 'area':
       return { area: rng.pick(AREA_IDS) };
+    case 'build':
+      return { thing: rng.pick(THING_IDS) };
     default:
       return {};
   }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateCategories } from '#lib/content/validate.js';
 import { gradeContent } from '#lib/curriculum/index.js';
 import type { GradeId } from '#lib/curriculum/grades.js';
-import { animalsOf, gardenOf, wishesOf } from '#lib/economy/yard.js';
+import { animalsOf, gardenOf, thingsOf, wishesOf } from '#lib/economy/yard.js';
 import { parseWallet, walletKey } from '#lib/economy/wallet.js';
 import {
   historyIndexKey,
@@ -107,6 +107,8 @@ describe('stages', () => {
     expect(garden.areas.flowerbed).toMatchObject({ columns: 2 });
     expect(garden.areas.flowerbed!.plants).toHaveLength(2);
     expect(animalsOf(wallet!).visits).toMatchObject({ sparrow: 3, squirrel: 1 });
+    // The squirrel's bowl built first ("Postavit"), so the squirrel can come.
+    expect(thingsOf(wallet!).built).toEqual(['nut-bowl']);
     expect(wishesOf(wallet!).open).not.toBeNull();
     // An account plays every grade: the current one most, the other too.
     expect(Object.keys(progress!.best).toSorted()).toEqual(['1', '2']);

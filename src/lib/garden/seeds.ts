@@ -68,7 +68,8 @@ export type ProduceId =
   | 'currant'
   | 'blueberry'
   | 'apple'
-  | 'pear';
+  | 'pear'
+  | 'honey';
 
 export interface Produce {
   /** "Mrkev". */
@@ -78,7 +79,7 @@ export interface Produce {
   emoji: string;
 }
 
-/** What the plants bear: for the owl, the friends' wishes and the feeder. */
+/** What the plants bear (and the beehive's honey): for the owl, the friends' wishes and the feeder. */
 export const PRODUCE: Record<ProduceId, Produce> = {
   cherry: { name: 'Třešně', accusative: 'třešně', emoji: '🍒' },
   carrot: { name: 'Mrkev', accusative: 'mrkev', emoji: '🥕' },
@@ -94,6 +95,8 @@ export const PRODUCE: Record<ProduceId, Produce> = {
   blueberry: { name: 'Borůvky', accusative: 'borůvky', emoji: '🫐' },
   apple: { name: 'Jablíčko', accusative: 'jablíčko', emoji: '🍎' },
   pear: { name: 'Hruška', accusative: 'hrušku', emoji: '🍐' },
+  // Not borne by a plant: the beehive gives it (`src/lib/world/things.ts`).
+  honey: { name: 'Med', accusative: 'med', emoji: '🍯' },
 };
 
 export const isProduce = (v: unknown): v is ProduceId =>

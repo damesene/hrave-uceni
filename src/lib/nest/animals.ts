@@ -9,7 +9,9 @@
  *   belongs to one place and brings one animal with the next game. The bird
  *   feeder on the tree's branch is for birds only, the krmelec at the forest
  *   edge for the deer and the hare, the bowl by the fence for the hedgehog
- *   and the badger, the nut bowl at the tree's foot for the squirrel.
+ *   and the badger, the nut bowl at the tree's foot for the squirrel. Only
+ *   the bird feeder stands from the start; the others are built for acorns
+ *   first (`src/lib/world/things.ts`).
  * - **The garden** (`GARDEN_SIGNS`): the butterfly comes to a flower in
  *   bloom, the snail to a bed with something growing, the ladybird to a
  *   grown bush, the mouse to a basket with something in it, the owlet to a
@@ -295,6 +297,7 @@ const RAW: readonly Omit<Food, 'price' | 'unlock'>[] = [
     emoji: '🍯',
     place: 'bowl',
     animal: 'badger',
+    produce: ['honey'],
   },
 ];
 
@@ -368,11 +371,17 @@ export const animalsToday = (state: AnimalsState, today: string): AnimalId[] =>
 
 /**
  * A game finished on the local day `day` with the garden as it is after the
- * game: every feeding place with food brings its animal (the food eaten),
- * and the first garden animal whose sign holds and who is not here yet that
- * day comes. Each arrival is a visit (`TAME_VISITS` make a friend).
+ * game: every feeding place that stands (`open`, `src/lib/world/things.ts`)
+ * with food brings its animal (the food eaten), and the first garden animal
+ * whose sign holds and who is not here yet that day comes. Each arrival is a
+ * visit (`TAME_VISITS` make a friend).
  */
-export function visit(state: AnimalsState, day: string, garden: GardenState): AnimalsState {
+export function visit(
+  state: AnimalsState,
+  day: string,
+  garden: GardenState,
+  open: (place: FeedingPlaceId) => boolean,
+): AnimalsState {
   const next = clone(state);
   const here = next.today?.day === day ? next.today.ids : [];
   const come = (id: AnimalId) => {
@@ -380,6 +389,7 @@ export function visit(state: AnimalsState, day: string, garden: GardenState): An
     if (!here.includes(id)) here.push(id);
   };
   for (const place of FEEDING_PLACE_IDS) {
+    if (!open(place)) continue;
     const food = next.food[place] && getFood(next.food[place]);
     if (!food) continue;
     delete next.food[place];

@@ -6,6 +6,7 @@
  * the results batch: `FREE_CHANGES` in changes.ts.
  */
 import { areaPurchase } from './kinds/area.js';
+import { buildPurchase } from './kinds/build.js';
 import { columnPurchase } from './kinds/column.js';
 import { feederPurchase } from './kinds/feeder.js';
 import { foodPurchase } from './kinds/food.js';
@@ -26,4 +27,5 @@ export const PURCHASES: Readonly<Record<string, PurchaseKind<unknown>>> = {
   [columnPurchase.kind]: columnPurchase,
   [feederPurchase.kind]: feederPurchase,
   [giftPurchase.kind]: giftPurchase,
+  [buildPurchase.kind]: buildPurchase,
 };

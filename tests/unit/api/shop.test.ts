@@ -14,8 +14,9 @@ import {
   SEED_PRICE,
   SPELL_GAMES_TODAY,
   SPELL_PRICE,
+  THING_TERMS,
 } from '../../../src/lib/economy/numbers.js';
-import { animalsOf, gardenOf, wishesOf } from '../../../src/lib/economy/yard.js';
+import { animalsOf, gardenOf, thingsOf, wishesOf } from '../../../src/lib/economy/yard.js';
 import { openAreas } from '../../../src/lib/garden/garden.js';
 import { emptyWallet, walletKey, type WalletFile } from '../../../src/lib/economy/wallet.js';
 import type { BatchGame, ResultsBatch } from '../../../src/lib/progress/batch.js';
@@ -379,8 +380,23 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
       expect((await shop({ kind: 'column', area: 'meadow', grade })).status).toBe(400);
   });
 
-  it('pours food at its place; its animal comes with the next game on the game’s local day', async () => {
-    setWallet({ acorns: 5 });
+  it('builds a feeding place, pours food at it; its animal comes with the next game on the game’s local day', async () => {
+    setWallet({ acorns: 15, games: 4 });
+    // The bowl by the fence is not built yet: no food.
+    expect(await answer(await shop({ kind: 'feeder', food: 'apple' }))).toMatchObject({
+      reason: 'closed',
+    });
+    // Built after 5 games (the wallet counts them), for its price.
+    expect(await answer(await shop({ kind: 'build', thing: 'bowl' }))).toMatchObject({
+      reason: 'locked',
+    });
+    setWallet({ acorns: 15, games: 5 });
+    expect((await shop({ kind: 'build', thing: 'bowl' })).status).toBe(200);
+    expect(stored().acorns).toBe(15 - THING_TERMS.bowl.price);
+    expect(thingsOf(stored()).built).toEqual(['bowl']);
+    expect(await answer(await shop({ kind: 'build', thing: 'bowl' }))).toMatchObject({
+      reason: 'owned',
+    });
     expect((await shop({ kind: 'feeder', food: 'apple' })).status).toBe(200);
     // The bowl is full until its animal comes.
     expect(await answer(await shop({ kind: 'feeder', food: 'apple' }))).toMatchObject({
@@ -396,7 +412,7 @@ describe('the garden, the animals and the wishes on the API (F6b, Garden v2)', (
   });
 
   it('opens a wish after 5 games, only from a tamed friend; the gift for it is one request', async () => {
-    setWallet({ acorns: 20 });
+    setWallet({ acorns: 20, parts: { things: { version: 1, built: ['bowl'] } } });
     for (let i = 0; i < 5; i++) await results(batch(`batch-w-${i}`, game()), NOW + i * 1000);
     // No friend yet: no wish (only friends wish).
     expect(wishesOf(stored())).toMatchObject({ open: null, games: 5 });

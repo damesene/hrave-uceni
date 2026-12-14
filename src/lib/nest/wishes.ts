@@ -92,7 +92,7 @@ export const FRIEND_WISHES: Readonly<Record<AnimalId, readonly RawWish[]>> = {
     {
       id: 'badger-honey',
       text: 'Jezevec by si dal kapičku medu.',
-      gift: { name: 'Med', accusative: 'med', emoji: '🍯' },
+      gift: { name: 'Med', accusative: 'med', emoji: '🍯', produce: ['honey'] },
     },
   ],
   snail: [

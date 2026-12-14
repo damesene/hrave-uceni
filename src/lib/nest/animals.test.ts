@@ -22,6 +22,8 @@ import {
 import { FRIEND_WISHES } from './wishes.js';
 
 const day = (d: number) => `2026-12-${String(d).padStart(2, '0')}`;
+/** Every feeding place standing (the world's things built). */
+const ALL = () => true;
 
 describe('the animals (data)', () => {
   it('every feeding animal has exactly one food, at its own place; garden animals none', () => {
@@ -55,44 +57,51 @@ describe('feeding, visits and taming (by games, never by chance)', () => {
     expect(canFill(s, 'bird-feeder')).toBe(false);
     expect(fill(s, 'suet')).toBe(s);
     s = fill(s, 'hay');
-    s = visit(s, day(1), emptyGarden());
+    s = visit(s, day(1), emptyGarden(), ALL);
     expect(s.food).toEqual({});
     expect(s.visits).toEqual({ sparrow: 1, deer: 1 });
     expect(animalsToday(s, day(1))).toEqual(['sparrow', 'deer']);
     expect(animalsToday(s, day(2))).toEqual([]);
     // A game with no food and nothing in the garden: nobody new, today stays.
-    expect(visit(s, day(1), emptyGarden())).toEqual(s);
+    expect(visit(s, day(1), emptyGarden(), ALL)).toEqual(s);
+  });
+
+  it('a feeding place that does not stand brings no animal; its food waits', () => {
+    const s = fill(fill(emptyAnimals(), 'seeds'), 'hay');
+    const next = visit(s, day(1), emptyGarden(), (place) => place === 'bird-feeder');
+    expect(next.visits).toEqual({ sparrow: 1 });
+    expect(next.food).toEqual({ krmelec: 'hay' });
   });
 
   it(`an animal that came ${TAME_VISITS} times is a friend, and stays one`, () => {
     let s: AnimalsState = emptyAnimals();
     for (let i = 0; i < TAME_VISITS; i++) {
       expect(isFriend(s, 'hedgehog')).toBe(false);
-      s = visit(fill(s, 'apple'), day(1 + i), emptyGarden());
+      s = visit(fill(s, 'apple'), day(1 + i), emptyGarden(), ALL);
     }
     expect(friendsOf(s)).toEqual(['hedgehog']);
-    s = visit(s, day(9), emptyGarden());
+    s = visit(s, day(9), emptyGarden(), ALL);
     expect(isFriend(s, 'hedgehog')).toBe(true);
   });
 
   it('garden animals come by their sign, one a game, each once a local day', () => {
     let g: GardenState = plant(openArea(emptyGarden(), 'flowerbed'), 'flowerbed', 'tulip', 0, 0);
-    let s = visit(emptyAnimals(), day(1), g);
+    let s = visit(emptyAnimals(), day(1), g, ALL);
     expect(s.visits).toEqual({ snail: 1 });
     // The tulip in bloom: the butterfly next; the snail came today already.
     g.areas.flowerbed!.plants[0].growth = 2;
     g = { ...g, basket: { carrot: 1 } };
-    s = visit(s, day(1), g);
-    s = visit(s, day(1), g);
+    s = visit(s, day(1), g, ALL);
+    s = visit(s, day(1), g, ALL);
     expect(s.visits).toEqual({ snail: 1, butterfly: 1, mouse: 1 });
     // Everyone came today: nobody more.
-    expect(visit(s, day(1), g)).toEqual(s);
+    expect(visit(s, day(1), g, ALL)).toEqual(s);
     // The next day the snail first again.
-    expect(visit(s, day(2), g).visits.snail).toBe(2);
+    expect(visit(s, day(2), g, ALL).visits.snail).toBe(2);
   });
 
   it('storage: reads back what it wrote, unknown ids dropped, anything broken empty', () => {
-    const s = visit(fill(fill(emptyAnimals(), 'seeds'), 'apple'), day(1), emptyGarden());
+    const s = visit(fill(fill(emptyAnimals(), 'seeds'), 'apple'), day(1), emptyGarden(), ALL);
     const again = fill(s, 'carrot');
     expect(normalizeAnimals(JSON.parse(JSON.stringify(again)))).toEqual(again);
     expect(

@@ -2,13 +2,14 @@
  * `basket-feeder` (free, "Garden v2"): an empty feeding place filled with
  * produce from the basket that stands in for its food (`Food.produce`: a
  * carrot for the hare, nuts for the squirrel), no acorns and no unlock
- * (grown at home). Rides with the results batch (`changes.ts`). `{ food: 'carrot' }`.
+ * (grown at home), at a feeding place that stands (`things.ts`). Rides with the results batch (`changes.ts`). `{ food: 'carrot' }`.
  */
 import { inBasket, takeFromBasket } from '../../garden/garden.js';
 import { canFill, fill, getFood } from '../../nest/animals.js';
 import type { PurchaseKind } from '../purchase.js';
+import { feedingOpen } from '../../world/things.js';
 import { withPart } from '../wallet.js';
-import { ANIMALS_PART, animalsOf, gardenOf, withGarden } from '../yard.js';
+import { ANIMALS_PART, animalsOf, gardenOf, thingsOf, withGarden } from '../yard.js';
 
 export const basketFeederChange: PurchaseKind<{ food: string }> = {
   kind: 'basket-feeder',
@@ -20,6 +21,7 @@ export const basketFeederChange: PurchaseKind<{ food: string }> = {
   },
   price(wallet, { food }) {
     const found = getFood(food)!;
+    if (!feedingOpen(thingsOf(wallet), found.place)) return { ok: false, reason: 'closed' };
     if (!canFill(animalsOf(wallet), found.place)) return { ok: false, reason: 'full' };
     return inBasket(gardenOf(wallet), found.produce!)
       ? { ok: true, price: 0 }
@@ -30,6 +32,7 @@ export const basketFeederChange: PurchaseKind<{ food: string }> = {
     const garden = gardenOf(wallet);
     const produce = inBasket(garden, found.produce!);
     if (!produce || !canFill(animalsOf(wallet), found.place)) return wallet;
+    if (!feedingOpen(thingsOf(wallet), found.place)) return wallet;
     return withPart(
       withGarden(wallet, takeFromBasket(garden, produce)),
       ANIMALS_PART,

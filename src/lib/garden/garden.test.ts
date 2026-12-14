@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HIVE_PRODUCE } from '../world/things.js';
 import { GARDEN } from '../economy/numbers.js';
 import {
   addColumn,
@@ -77,11 +78,14 @@ describe('the data (one module: areas, plants, produce)', () => {
     expect(new Set(SEEDS.map((s) => s.id)).size).toBe(SEEDS.length);
   });
 
-  it('every produce is borne by a plant sold somewhere, and the owner’s produce is there', () => {
+  it('every produce is borne by a plant sold somewhere (honey: the beehive), and the owner’s produce is there', () => {
     for (const id of ['carrot', 'hazelnut', 'sunflower-seeds'])
       expect(SEEDS.some((s) => s.produce === id)).toBe(true);
     for (const produce of Object.keys(PRODUCE))
-      expect(SEEDS.some((s) => s.produce === produce)).toBe(true);
+      expect(produce === HIVE_PRODUCE || SEEDS.some((s) => s.produce === produce), produce).toBe(
+        true,
+      );
+    expect(SEEDS.some((s) => s.produce === HIVE_PRODUCE)).toBe(false);
   });
 
   it('every wish and feeder food that takes produce names produce that exists', () => {

@@ -10,7 +10,7 @@ import { acorns, acornText, type AcornText } from '../acorns.js';
 
 /** What acorns are spent on: the purchase kinds a child confirms. */
 export type VerbKind =
-  'item' | 'food' | 'spell' | 'seed' | 'feeder' | 'recolor' | 'column' | 'area' | 'gift';
+  'item' | 'food' | 'spell' | 'seed' | 'feeder' | 'recolor' | 'column' | 'area' | 'gift' | 'build';
 
 /** The button's verb ("Získat") for each kind. */
 export const VERBS: Record<VerbKind, string> = {
@@ -23,6 +23,7 @@ export const VERBS: Record<VerbKind, string> = {
   column: 'Rozšířit',
   area: 'Otevřít',
   gift: 'Darovat',
+  build: 'Postavit',
 };
 
 /** Taking a thing off the owl or out of the nest, or putting a trick away: one word everywhere. */
@@ -49,4 +50,5 @@ export const DONE_TEXT: Record<VerbKind, string> = {
   column: 'Záhon je větší! 🌱',
   area: 'Nové místo je tvoje! 🌼',
   gift: 'Darováno! 💛',
+  build: 'Postaveno! 🔨',
 };
