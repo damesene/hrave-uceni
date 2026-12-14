@@ -38,7 +38,7 @@ Run once after the first deploy to a preview or production, then note the result
 - [ ] Play one game logged in: Workers & Pages, the project, Functions requests shows one `/api/results` request for it; R2, `hrave-uceni-data-preview`, shows `users/test/progress.json`, `users/test/history/index.json`, `users/test/history/<YYYY-MM-DD>.json` and `users/test/nest.json` (the acorns). Play one more game in another grade: the same files, the game in the day's history with `"grade"` of that grade.
 - [ ] Buy something in the nest ("Můj pokrok", 🪺 Hnízdo): one `/api/shop` request; `users/test/nest.json` shows it owned.
 - [ ] Sow a seed in the garden ("Můj pokrok", 🌻 Zahrádka): one `/api/shop` request; `users/test/nest.json` shows the plant under `parts.gardens`.
-- [ ] Workers & Pages, the project, Functions metrics: the CPU time of `/api/results` stays well under 10 ms (locally 3.1 ms in the worst realistic case, `pnpm bench:results`).
+- [ ] Workers & Pages, the project, Functions metrics: the CPU time of `/api/results` stays well under 10 ms (locally 4.6 ms in the worst realistic case, 5.2 ms with ten games at once, `pnpm bench:results`).
 - [ ] Play logged out: the Functions request count does not change.
 - [ ] Parent view (F3): open "Pro rodiče" as the test user. Functions requests shows `/api/parent/unlock` and one or two `/api/parent?month=...` requests, and their CPU stays well under 10 ms (locally 2.5 to 3.1 ms for a heavy month, `pnpm bench:parent`; with a PIN the unlock about 3.6 ms). Set a PIN with `pnpm user:pin test --preview` and open it again.
 - [ ] `pnpm user:remove test --preview` afterwards.
