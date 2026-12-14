@@ -13,6 +13,13 @@ export { MAX_ACTIVE_TRICKS } from './catalogue.js';
 
 /** How long one trick shows (the motion, the particles, the shout). */
 export const TRICK_MS = 1800;
+/** The least time between two of the owl's tricks in the world (owner: not at every pass by her tree). */
+export const ARRIVAL_TRICK_GAP_MS = 60_000;
+
+/** Whether an arrival at the tree may show a trick: the first one, or `ARRIVAL_TRICK_GAP_MS` after the last. */
+export function trickDue(lastAt: number | null, now: number): boolean {
+  return lastAt === null || now - lastAt >= ARRIVAL_TRICK_GAP_MS;
+}
 
 export type Particle = 'hearts' | 'sparkles' | 'notes' | 'stars' | 'rings';
 

@@ -7,7 +7,7 @@ import { animalsOf, gardenOf, WISHES } from '../../src/lib/economy/yard';
 import { TAME_VISITS } from '../../src/lib/economy/numbers';
 import type { WalletFile } from '../../src/lib/economy/wallet';
 import { fakeApi, LOGGED_IN, PROFILE, PROGRESS, wallet, type FakeApi } from '../accounts-fake';
-import { TRICK_MS } from '../../src/lib/nest/tricks';
+import { ARRIVAL_TRICK_GAP_MS, TRICK_MS } from '../../src/lib/nest/tricks';
 import { effectLog, expect, test } from '../fixtures';
 import { answerQuiz, expectRound, skipPause } from '../play';
 
@@ -522,7 +522,7 @@ test.describe('logged in', () => {
     });
 
   test(
-    'the owl shows a trick when her tree comes into view, once per arrival, at random but never the same twice, silently',
+    'the owl shows a trick when her tree comes into view, once per arrival and at most once a minute, at random but never the same twice, silently',
     { tag: '@touch' },
     async ({ page }) => {
       const nest = emptyNest();
@@ -557,11 +557,20 @@ test.describe('logged in', () => {
       await expect(owl).not.toHaveAttribute('data-trick');
       await page.clock.runFor(5000);
       await expect(owl).toHaveAttribute('data-shows', '1');
-      // Away and back: the other one (never the same twice in a row).
-      await page.getByTestId('world-sign-right').click();
-      await expect(world).toHaveAttribute('data-place', 'flowerbed');
-      await page.getByTestId('world-sign-left').click();
-      await expect(world).toHaveAttribute('data-place', 'nest');
+      // Away and straight back: nothing (at most one trick a minute).
+      const awayAndBack = async () => {
+        await page.getByTestId('world-sign-right').click();
+        await expect(world).toHaveAttribute('data-place', 'flowerbed');
+        await page.getByTestId('world-sign-left').click();
+        await expect(world).toHaveAttribute('data-place', 'nest');
+      };
+      await awayAndBack();
+      await page.clock.runFor(TRICK_MS);
+      await expect(owl).toHaveAttribute('data-shows', '1');
+      await expect(show).toHaveCount(0);
+      // A minute later, away and back: the other one (never the same twice in a row).
+      await page.clock.runFor(ARRIVAL_TRICK_GAP_MS);
+      await awayAndBack();
       await expect(owl).toHaveAttribute('data-trick', first === 'wink' ? 'wave' : 'wink');
       await expect(owl).toHaveAttribute('data-shows', '2');
       // The world stays calm: no sound. Tapping her still opens the nest.
@@ -569,6 +578,11 @@ test.describe('logged in', () => {
       await page.clock.runFor(TRICK_MS + 100);
       await page.getByTestId('world-nest').click();
       await expect(page).toHaveURL('/1/me/nest');
+      // Back from the nest within the minute: the gap holds across pages.
+      await page.getByTestId('header-back').click();
+      await expect(world).toHaveAttribute('data-place', 'nest');
+      await page.clock.runFor(TRICK_MS);
+      await expect(owl).toHaveAttribute('data-shows', '0');
       expect(beyondStart(api)).toEqual([]);
     },
   );

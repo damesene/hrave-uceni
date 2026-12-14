@@ -1,3 +1,12 @@
+<script lang="ts" module>
+  import type { TrickName as ArrivalTrick } from '#lib/nest/catalogue.js';
+  /**
+   * The owl's last trick in the world and when (`Date.now()`), kept for the
+   * app's life, so leaving the world and coming back within the gap shows none.
+   */
+  const arrival: { trick: ArrivalTrick | null; at: number | null } = { trick: null, at: null };
+</script>
+
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import type { ResolvedPathname } from '$app/types';
@@ -32,7 +41,7 @@
   import Spells from '#lib/nest/art/Spells.svelte';
   import TrickShow from '#lib/nest/art/TrickShow.svelte';
   import type { TrickName } from '#lib/nest/catalogue.js';
-  import { arrivalTrick, TRICK_MS, TRICKS } from '#lib/nest/tricks.js';
+  import { arrivalTrick, TRICK_MS, TRICKS, trickDue } from '#lib/nest/tricks.js';
   import { destroySignal, sequence } from '#lib/lifecycle.js';
   import { after, delay } from '#lib/utils.js';
   import { hueFilter } from '#lib/nest/colors.js';
@@ -352,7 +361,6 @@
   /** The trick being shown; a new `trickRun` draws the owl anew to play it. */
   let showing = $state<TrickName | null>(null);
   let trickRun = $state(0);
-  let lastTrick: TrickName | null = null;
   let atTree = false;
   $effect(() => {
     if (!treeInView) {
@@ -366,9 +374,14 @@
     // No tricks yet (the wallet not known yet): the arrival waits for them.
     if (scrolling || panning || atTree || !tricks.length) return;
     atTree = true;
-    const trick = arrivalTrick(tricks, lastTrick, Math.random);
-    lastTrick = trick;
-    if (trick) untrack(() => void showTrick(trick));
+    // At most one trick a minute, however often the child passes by.
+    const now = Date.now();
+    if (!trickDue(arrival.at, now)) return;
+    const trick = arrivalTrick(tricks, arrival.trick, Math.random);
+    if (!trick) return;
+    arrival.trick = trick;
+    arrival.at = now;
+    untrack(() => void showTrick(trick));
   });
   async function showTrick(trick: TrickName) {
     const signal = act.start();

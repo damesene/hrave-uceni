@@ -5,7 +5,15 @@ import { TRICK_SHOUTS } from '../icons/glyphs.js';
 import { OWL_ANIMATIONS } from '../owl/owl.js';
 import { ITEMS } from './catalogue.js';
 import { emptyNest } from './state.js';
-import { activeTricks, arrivalTrick, isTrick, TRICK_MS, TRICKS } from './tricks.js';
+import {
+  activeTricks,
+  ARRIVAL_TRICK_GAP_MS,
+  arrivalTrick,
+  isTrick,
+  TRICK_MS,
+  TRICKS,
+  trickDue,
+} from './tricks.js';
 
 describe('trick shows', () => {
   const sold = ITEMS.flatMap((i) => (i.category === 'tricks' ? [i.trick] : []));
@@ -55,5 +63,12 @@ describe('trick shows', () => {
     // The starter wave alone repeats; none active, none.
     expect(arrivalTrick(['wave'], 'wave', () => 0.5)).toBe('wave');
     expect(arrivalTrick([], null, () => 0)).toBeNull();
+  });
+
+  it('a trick in the world at most once a minute', () => {
+    expect(ARRIVAL_TRICK_GAP_MS).toBe(60_000);
+    expect(trickDue(null, 5)).toBe(true);
+    expect(trickDue(1000, 1000 + 59_999)).toBe(false);
+    expect(trickDue(1000, 1000 + 60_000)).toBe(true);
   });
 });
