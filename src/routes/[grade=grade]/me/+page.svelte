@@ -494,8 +494,19 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
+  /* The world tile shows the whole world (owner, 2026-12-14): on a phone a
+     wide card across the row, the picture left and its name beside it. */
   .tile.world {
     grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .tile.world .world-pic {
+    flex: 0 0 52%;
+  }
+  .tile.world .tile-name {
+    flex: 1;
   }
   @media (min-width: 1000px) {
     .tiles {
@@ -503,6 +514,12 @@
     }
     .tile.world {
       grid-column: auto;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+    }
+    .tile.world .world-pic {
+      flex: none;
     }
   }
   .tile {
@@ -539,11 +556,11 @@
   }
   .world-pic {
     display: block;
-    height: 150px;
+    height: auto;
+    aspect-ratio: 1080 / 1000;
   }
   @media (min-width: 1000px) {
-    .pic,
-    .world-pic {
+    .pic {
       height: 172px;
     }
   }

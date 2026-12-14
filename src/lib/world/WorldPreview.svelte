@@ -14,8 +14,9 @@
    * A small live picture of the owl's world around one place ("Můj pokrok",
    * the tile "U sovy"; owner, 2026-12-14): the world's own drawings (the
    * scenery, the areas' ground, the tree, every open bed with its plants,
-   * weeds and fruit, the can and the basket), cropped to `place` and scaled
-   * to the box it is given. Nothing in it can be tapped or focused (`inert`):
+   * weeds and fruit, the can and the basket), shown across the world's
+   * whole width (owner, 2026-12-14: more of the map), the rows around `place`
+   * as the box's height allows, scaled to the box it is given. Nothing in it can be tapped or focused (`inert`):
    * the tile around it is the link. Still: no idle motion, no request.
    */
   interface Props {
@@ -23,11 +24,11 @@
     place: PlaceId;
     /** Where the weeds' links would go (they cannot be followed here). */
     weedHref: ResolvedPathname;
-    /** How many world units of width the picture shows. */
+    /** How many world units of width the picture shows (default: the whole world's width). */
     span?: number;
   }
 
-  let { garden, place, weedHref, span = 520 }: Props = $props();
+  let { garden, place, weedHref, span = WORLD.width }: Props = $props();
 
   let width = $state(0);
   let height = $state(0);
