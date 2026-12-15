@@ -38,7 +38,7 @@ export const GOOD_STARS = 2;
  * The soft daily limit (owner, 2026-12-14: no hard cap): acorns from games in
  * the child's local day are earned in full up to this many; past it a game
  * brings only what its medal gives (`PAST_LIMIT_BY_STARS`: gold 2, silver 1,
- * bronze nothing; a practice or garden round by its result's stars), so a
+ * bronze nothing; a practice round by its result's stars), so a
  * good game is still worth it. Challenges are outside it.
  */
 export const DAILY_FULL_EARN = 15;

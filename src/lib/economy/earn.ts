@@ -90,9 +90,8 @@ export function earnBatch(input: {
 
   /**
    * A mixed watering round (one game per subject, `BatchGame.round`): its
-   * games by round id, so the last of them earns for the whole round (good
-   * when any of them made something better, every Odvážlivec counted) and
-   * the others are its parts (`pt`: they water, earn nothing, count once).
+   * games by round id; the last of them is the round, the others are its
+   * parts (`pt`: they water, count once).
    */
   const roundGames = new Map<string, number[]>();
   batch.games.forEach((game, i) => {
@@ -105,16 +104,15 @@ export function earnBatch(input: {
     const tz = game.tz ?? 0;
     const d = localDayAt(game.started, tz);
     const late = daysFrom(d, localDayAt(now, tz)) > EARN_WINDOW_DAYS;
-    // The garden's rounds earn like a practice round (F6b).
+    // The garden's rounds (watering, a weed) earn nothing and count for no challenge (owner,
+    // 2026-12-15): they only water or pull the weed.
     const round = gardenRound(game.variant);
-    const practice = game.variant === PRACTICE_VARIANT || round !== undefined;
     const together = game.round !== undefined ? roundGames.get(game.round) : undefined;
     const part = together !== undefined && together.at(-1) !== i;
-    const games = together ?? [i];
     const stars = game.result ? resultStars(game.result) : 0;
-    const good = practice ? games.some((g) => improved.has(g)) : stars >= GOOD_STARS;
-    const braves = games.reduce((n, g) => n + (brave.get(g) ?? 0), 0);
-    const full = late || part ? 0 : EARN.finished + (good ? EARN.good : 0) + braves * EARN.brave;
+    const good = game.variant === PRACTICE_VARIANT ? improved.has(i) : stars >= GOOD_STARS;
+    const full =
+      late || round ? 0 : EARN.finished + (good ? EARN.good : 0) + (brave.get(i) ?? 0) * EARN.brave;
     // In full up to the day's limit; past it what the medal gives (never less for the game
     // that crosses it).
     const room = Math.max(0, DAILY_FULL_EARN - usedOn(d));
@@ -139,7 +137,7 @@ export function earnBatch(input: {
       entry.r = game.result?.correct ?? 0;
     }
     entries.push(entry);
-    if (!late && !part)
+    if (!late && !round)
       lastOfDay.set(`${d}|${game.grade}`, { d, grade: game.grade, game: game.id });
   });
 

@@ -12,6 +12,7 @@
  */
 import type { GameId } from '../progress/batch.js';
 import type { RecentGame } from '../progress/files.js';
+import { gardenRound } from '../garden/practice.js';
 import { localDayAt } from './days.js';
 import { CHALLENGE_TARGETS, CHALLENGES_PER_DAY } from './numbers.js';
 
@@ -136,18 +137,11 @@ export function dayGames(
   grade: string,
 ): DayGame[] {
   const out: DayGame[] = [];
-  /** A mixed watering round (`rd`) is one game: its parts add their right answers to it. */
-  const rounds = new Map<string, DayGame>();
   for (const g of recent ?? []) {
     if (g.f !== 1 || g.gr !== grade || localDayAt(g.at, g.z ?? 0) !== day) continue;
-    const same = g.rd !== undefined ? rounds.get(g.rd) : undefined;
-    if (same) {
-      same.r += g.r ?? 0;
-      continue;
-    }
-    const game: DayGame = { g: g.g, r: g.r ?? 0, ...(g.s === undefined ? {} : { s: g.s }) };
-    if (g.rd !== undefined) rounds.set(g.rd, game);
-    out.push(game);
+    // The garden's rounds (watering, a weed) count for no challenge (owner, 2026-12-15).
+    if (gardenRound(g.v)) continue;
+    out.push({ g: g.g, r: g.r ?? 0, ...(g.s === undefined ? {} : { s: g.s }) });
   }
   return out;
 }

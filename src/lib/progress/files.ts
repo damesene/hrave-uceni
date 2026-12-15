@@ -135,15 +135,13 @@ export interface RecentGame {
    * Added in F6 (the day's challenges, computed alike in the browser and the
    * API; left out by older files): `f` 1 once finished, `r` right answers,
    * `s` the stars of its result, `z` the device's offset from UTC in minutes
-   * (its local day), `v` its variant; `rd` the mixed watering round it is a
-   * part of (F6b: the round counts as one game for the challenges).
+   * (its local day), `v` its variant (a garden round counts for no challenge).
    */
   f?: 1;
   r?: number;
   s?: number;
   z?: number;
   v?: string;
-  rd?: string;
 }
 
 /** Best results of one grade, by game and variant (`english:quiz:unit1`, `math:learn:addition`). */
@@ -390,7 +388,6 @@ export function parseProgress(value: unknown): ProgressFile | null {
       if (game.s !== undefined && !isCount(game.s)) return null;
       if (game.z !== undefined && !Number.isSafeInteger(game.z)) return null;
       if (game.v !== undefined && !isString(game.v)) return null;
-      if (game.rd !== undefined && !isString(game.rd)) return null;
     }
   }
   // Keys, then each value: much faster than `Object.values` over thousands of items.
