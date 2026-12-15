@@ -96,8 +96,8 @@ export interface BatchGame {
   tz?: number;
   /**
    * The garden's mixed watering round this game is a part of (one game per
-   * subject of the round, all in the same batch): the round's games earn
-   * once, on the last of them (`earnBatch`).
+   * subject of the round, all in the same batch). A garden round counts for
+   * nothing but its water (`earnBatch`), so nothing reads it beyond the record.
    */
   round?: string;
 }

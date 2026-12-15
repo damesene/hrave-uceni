@@ -24,8 +24,8 @@
    * this host's: one progress strip over every question (each game draws it
    * with the round's pills before its own), one timer, one end. Recording:
    * one game per subject (`english:quiz:garden`, ...), all with the same
-   * `round` id, finished together at the end and sent in one batch; their
-   * acorns come once, on the last of them (`earnBatch`).
+   * `round` id, finished together at the end and sent in one batch; it only
+   * waters: no acorns, no challenge, no game counted (`earnBatch`).
    *
    * The can stands over the strip and fills as the child answers: a drop
    * falls in after a right first try only, a wrong one adds nothing (the

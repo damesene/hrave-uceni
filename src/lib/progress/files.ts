@@ -135,15 +135,13 @@ export interface RecentGame {
    * Added in F6 (the day's challenges, computed alike in the browser and the
    * API; left out by older files): `f` 1 once finished, `r` right answers,
    * `s` the stars of its result, `z` the device's offset from UTC in minutes
-   * (its local day), `v` its variant; `rd` the mixed watering round it is a
-   * part of (F6b: the round counts as one game for the challenges).
+   * (its local day), `v` its variant (a garden round counts for no challenge).
    */
   f?: 1;
   r?: number;
   s?: number;
   z?: number;
   v?: string;
-  rd?: string;
 }
 
 /** Best results of one grade, by game and variant (`english:quiz:unit1`, `math:learn:addition`). */
@@ -240,9 +238,8 @@ export interface ParentAction {
  * A game line also carries `gr`, the grade it was played in (its garden
  * gets the sunshine), and for the garden's own rounds `gd` (`water` or `weed`),
  * `a` the questions answered and `r` those right (F6b, `tickYard`), on a
- * weed's round `w` the cell of the weed it pulls (`flowerbed-0-1`); `pt` 1 on a
- * game that is a part of a mixed watering round but not its last: it waters
- * (its `a`), earns nothing and is not counted again for the feeder and wishes.
+ * weed's round `w` the cell of the weed it pulls (`flowerbed-0-1`); a garden
+ * round only waters or pulls its weed and counts for nothing else.
  * `at` is when the API stored it; `capped` 1 when the soft daily limit took some or all.
  */
 export interface LedgerEntry {
@@ -263,7 +260,6 @@ export interface LedgerEntry {
   r?: number;
   i?: number;
   w?: string;
-  pt?: 1;
   note?: string;
 }
 
@@ -289,7 +285,6 @@ export function isLedgerEntry(value: unknown): value is LedgerEntry {
   if (value.d !== undefined && !(isString(value.d) && DAY.test(value.d))) return false;
   if (value.args !== undefined && !isRecord(value.args)) return false;
   if (value.capped !== undefined && value.capped !== 1) return false;
-  if (value.pt !== undefined && value.pt !== 1) return false;
   if (value.note !== undefined && !(isString(value.note) && value.note.length <= NOTE_MAX))
     return false;
   return true;
@@ -390,7 +385,6 @@ export function parseProgress(value: unknown): ProgressFile | null {
       if (game.s !== undefined && !isCount(game.s)) return null;
       if (game.z !== undefined && !Number.isSafeInteger(game.z)) return null;
       if (game.v !== undefined && !isString(game.v)) return null;
-      if (game.rd !== undefined && !isString(game.rd)) return null;
     }
   }
   // Keys, then each value: much faster than `Object.values` over thousands of items.
