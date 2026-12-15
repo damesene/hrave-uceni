@@ -121,20 +121,17 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
   const hive = hiveBuilt(built) ? { area: HIVE_AREA } : null;
   const open = (place: Parameters<typeof feedingOpen>[1]) => feedingOpen(things, place);
   for (const e of games) {
+    if (e.gd) {
+      // A garden round only waters or pulls its weed when all right (owner, 2026-12-15).
+      const right = (e.a ?? 0) > 0 && e.r === e.a;
+      garden = e.gd === 'water' ? water(garden, e.r ?? 0) : right ? pullAt(garden, e.w) : garden;
+      continue;
+    }
     const day = e.d ?? e.at.slice(0, 10);
     if (e.gr !== undefined) {
-      garden = openFirstArea(garden);
-      garden =
-        e.gd === 'water'
-          ? water(garden, e.r ?? 0)
-          : e.gd === 'weed'
-            ? (e.a ?? 0) > 0 && e.r === e.a
-              ? pullAt(garden, e.w)
-              : garden
-            : sunshine(garden, hive);
-      if (!e.gd && hive && garden.games % NUMBERS.honeyEvery === 0) things = makeHoney(things);
+      garden = sunshine(openFirstArea(garden), hive);
+      if (hive && garden.games % NUMBERS.honeyEvery === 0) things = makeHoney(things);
     }
-    if (e.gd) continue;
     animals = visit(animals, day, garden, open);
     wishes = countGame(wishes, day, friendsOf(animals));
   }

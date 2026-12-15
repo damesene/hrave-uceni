@@ -185,8 +185,8 @@ export function applyEarnings(
   for (const e of entries) {
     if (e.why === 'shop' || e.why === 'change') continue;
     acorns += e.n;
-    // A garden round (`gd`) counts for nothing: not a game, not the spells' games of the day.
-    if (e.why === 'game' && e.gd) continue;
+    // A garden round (`gd`, `n` 0) counts for nothing: not a game, not the spells' games of the day.
+    if (e.gd) continue;
     if (e.why === 'game') games++;
     if (!e.d) continue;
     const day = days[e.d] ?? { g: 0, c: [] };
