@@ -106,8 +106,9 @@ function pullAt(garden: GardenState, w: string | undefined): GardenState {
  * - the animals: food at a feeding place that stands (`things`) brings its animal, the garden one
  *   garden animal, on the game's local day (`d`);
  * - the wishes: counted, a new wish from a friend when due.
- * Garden rounds count for the feeder and the wishes like any game (a mixed
- * watering round once: its parts, `pt`, only water). Other lines are left out.
+ * A garden round (`gd`: watering, a weed) only waters or pulls its weed: it
+ * brings no animal and counts for no wish (owner, 2026-12-15). Other lines are
+ * left out.
  */
 export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): WalletFile {
   const games = lines.filter((e) => e.why === 'game');
@@ -133,8 +134,7 @@ export function tickYard(wallet: WalletFile, lines: readonly LedgerEntry[]): Wal
             : sunshine(garden, hive);
       if (!e.gd && hive && garden.games % NUMBERS.honeyEvery === 0) things = makeHoney(things);
     }
-    // A part of a mixed watering round counts once, with its last game.
-    if (e.pt) continue;
+    if (e.gd) continue;
     animals = visit(animals, day, garden, open);
     wishes = countGame(wishes, day, friendsOf(animals));
   }

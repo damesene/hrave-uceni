@@ -238,9 +238,8 @@ export interface ParentAction {
  * A game line also carries `gr`, the grade it was played in (its garden
  * gets the sunshine), and for the garden's own rounds `gd` (`water` or `weed`),
  * `a` the questions answered and `r` those right (F6b, `tickYard`), on a
- * weed's round `w` the cell of the weed it pulls (`flowerbed-0-1`); `pt` 1 on a
- * game that is a part of a mixed watering round but not its last: it waters
- * (its `a`), earns nothing and is not counted again for the feeder and wishes.
+ * weed's round `w` the cell of the weed it pulls (`flowerbed-0-1`); a garden
+ * round only waters or pulls its weed and counts for nothing else.
  * `at` is when the API stored it; `capped` 1 when the soft daily limit took some or all.
  */
 export interface LedgerEntry {
@@ -261,7 +260,6 @@ export interface LedgerEntry {
   r?: number;
   i?: number;
   w?: string;
-  pt?: 1;
   note?: string;
 }
 
@@ -287,7 +285,6 @@ export function isLedgerEntry(value: unknown): value is LedgerEntry {
   if (value.d !== undefined && !(isString(value.d) && DAY.test(value.d))) return false;
   if (value.args !== undefined && !isRecord(value.args)) return false;
   if (value.capped !== undefined && value.capped !== 1) return false;
-  if (value.pt !== undefined && value.pt !== 1) return false;
   if (value.note !== undefined && !(isString(value.note) && value.note.length <= NOTE_MAX))
     return false;
   return true;

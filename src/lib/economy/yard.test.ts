@@ -315,20 +315,26 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     expect(gardenOf(w).weeds).toEqual([one]);
   });
 
-  it('a garden round earns nothing and counts for no challenge, but for the games (owner)', () => {
+  it('a garden round only waters or pulls its weed: it counts for nothing else (owner)', () => {
     for (const variant of ['garden', weedVariant({ area: 'flowerbed', col: 0, row: 0 })]) {
-      const r = play(wallet(), progress(), batch([round(variant, 5, 5)]));
+      // Food waits at the nut bowl and the bird feeder: a game would bring their animals.
+      let w = built(wallet(), 'nut-bowl');
+      w = withPart(w, ANIMALS_PART, fill(fill(animalsOf(w), 'nuts'), 'grain'));
+      const r = play(w, progress(), batch([round(variant, 5, 5)]));
       const line = r.entries.find((e) => e.why === 'game')!;
       expect(line).toMatchObject({ n: 0, a: 5, r: 5, gr: '2' });
       expect(r.entries.some((e) => e.why === 'challenge')).toBe(false);
       expect(r.wallet.acorns).toBe(0);
-      expect(r.wallet.games).toBe(1);
-      expect(r.wallet.days['2026-12-13'].g).toBe(0);
+      expect(r.wallet.games).toBe(0);
+      expect(r.wallet.days).toEqual({});
+      expect(gardenOf(r.wallet).games).toBe(0);
+      expect(animalsOf(r.wallet).visits).toEqual({});
+      expect(wishesOf(r.wallet).games).toBe(0);
       expect(dayGames(r.progress.recent, '2026-12-13', '2')).toEqual([]);
     }
   });
 
-  it('a mixed watering round: one game per subject, counting once, all watering, earning nothing', () => {
+  it('a mixed watering round: one game per subject, every right answer a drop, nothing else', () => {
     const items: Record<string, ItemProgress> = {
       'math:7+8': { l: 1, r: 0, w: 2, t: '2026-12-12T10:00:00.000Z' },
     };
@@ -346,7 +352,7 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
       });
     const at = '2026-12-13T09:50:00.000Z';
     const games = [
-      // The fact got better in the first part: the round is a good one.
+      // The fact got better in the first part: still no acorns.
       part('math:problems', [
         { item: 'math:7+8', right: true, at },
         { item: 'math:2+3', right: true, at },
@@ -360,18 +366,17 @@ describe('games drive the garden, the feeder and the wishes (tickYard)', () => {
     const w0 = withGarden(wallet(), { ...emptyGarden(), water: 1 });
     const r = play(w0, progress({ items }), batch(games));
     const lines = r.entries.filter((e) => e.why === 'game');
-    // No acorns, even though something got better; the last game is the round, the others parts.
-    expect(lines.map((e) => [e.n, e.pt, e.a])).toEqual([
-      [0, 1, 2],
-      [0, 1, 2],
-      [0, undefined, 1],
+    // No acorns, even though something got better.
+    expect(lines.map((e) => [e.n, e.a])).toEqual([
+      [0, 2],
+      [0, 2],
+      [0, 1],
     ]);
-    // Every right answer a drop (1 + 4 right: a full can); the wallet and the wishes count one game.
+    // Every right answer a drop (1 + 4 right: a full can); no game counted, no spell's game.
     expect(gardenOf(r.wallet).water).toBe(GARDEN.canSize);
-    expect(r.wallet.games).toBe(1);
-    expect(wishesOf(r.wallet).games).toBe(1);
-    // And the spells' games of the day (`f`) once.
-    expect(Object.values(r.wallet.days).map((d) => d.f)).toEqual([1]);
+    expect(r.wallet.games).toBe(0);
+    expect(wishesOf(r.wallet).games).toBe(0);
+    expect(r.wallet.days).toEqual({});
     // The challenges do not count it (owner, 2026-12-15).
     expect(dayGames(r.progress.recent, '2026-12-13', '2')).toEqual([]);
   });
